@@ -12,6 +12,7 @@ import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase-client';
 import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
+import { JobQueue } from '@/components/ai-studio/job-queue';
 import { EmptyState, ErrorState, PageHeader } from '@/components/dashboard/shared';
 
 // P1 honesty fix: the hook score below is a LOCAL HEURISTIC computed only
@@ -233,11 +234,12 @@ export default function HookAnalyzerPage() {
               {queueing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengirim ke antrean...</> : <><Send className="mr-2 h-4 w-4" /> Minta Penilaian Muse via Antrean</>}
             </Button>
             {queuedJobId && (
-              <p className="text-xs text-muted-foreground">Status: menunggu dikerjakan Muse (job {queuedJobId.slice(0, 8)}…). Hasilnya muncul di antrean AI Studio saat selesai.</p>
+              <p className="text-xs text-muted-foreground">Status: menunggu dikerjakan Muse (job {queuedJobId.slice(0, 8)}…). Hasilnya muncul di bawah ini saat selesai.</p>
             )}
           </Card>
         </div>
       )}
+      <JobQueue feature="hook-analyzer" title="Hasil Hook Analyzer dari Muse" />
     </div>
   );
 }

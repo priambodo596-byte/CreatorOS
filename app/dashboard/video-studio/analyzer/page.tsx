@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase-client';
 import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
+import { JobQueue } from '@/components/ai-studio/job-queue';
 import { EmptyState, ErrorState, PageHeader, formatNumber } from '@/components/dashboard/shared';
 
 // P1 honesty fix: the previous analyzer fabricated scene/speaker/face/
@@ -205,11 +206,12 @@ export default function VideoAnalyzerPage() {
               {queueing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengirim ke antrean...</> : <><Send className="mr-2 h-4 w-4" /> Minta Analisis via Antrean AI Studio</>}
             </Button>
             {queuedJobId && (
-              <p className="text-xs text-muted-foreground">Status: menunggu dikerjakan Muse (job {queuedJobId.slice(0, 8)}…). Hasilnya muncul di antrean AI Studio saat selesai.</p>
+              <p className="text-xs text-muted-foreground">Status: menunggu dikerjakan Muse (job {queuedJobId.slice(0, 8)}…). Hasilnya muncul di bawah ini saat selesai.</p>
             )}
           </Card>
         </div>
       )}
+      <JobQueue feature="video-analyzer" title="Hasil Video Analyzer dari Muse" />
     </div>
   );
 }

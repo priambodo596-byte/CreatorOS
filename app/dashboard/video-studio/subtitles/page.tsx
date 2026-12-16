@@ -42,6 +42,7 @@ import { useToast } from '@/hooks/use-toast';
 import { getSyncedVideos, type SyncedVideo } from '@/lib/youtube';
 import { type SubtitleResult } from '@/lib/video-tools';
 import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
+import { JobQueue } from '@/components/ai-studio/job-queue';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -802,6 +803,7 @@ export default function SubtitlesPage() {
           </div>
         </div>
       )}
+      <JobQueue feature="subtitles" title="Hasil Subtitles dari Muse" />
     </div>
   );
 }

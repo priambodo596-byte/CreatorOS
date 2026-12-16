@@ -40,6 +40,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { type VoiceoverResult } from '@/lib/video-tools';
 import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
+import { JobQueue } from '@/components/ai-studio/job-queue';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -1036,6 +1037,7 @@ export default function VoiceoverPage() {
           </Card>
         </div>
       </div>
+      <JobQueue feature="voiceover" title="Hasil Voice Over dari Muse" />
     </div>
   );
 }

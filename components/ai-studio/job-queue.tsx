@@ -22,10 +22,15 @@ import { cn } from '@/lib/utils';
  */
 export function JobQueue({
   kind,
+  feature,
+  title = 'Antrean AI Studio',
   refreshSignal = 0,
   onUseResult,
 }: {
-  kind: AIStudioJobKind;
+  kind?: AIStudioJobKind;
+  /** params.feature tag(s) of the requesting page, e.g. "video-clipper". */
+  feature?: string | string[];
+  title?: string;
   refreshSignal?: number;
   onUseResult?: (job: AIStudioJob) => void;
 }) {
@@ -33,9 +38,10 @@ export function JobQueue({
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
 
+  const featureKey = Array.isArray(feature) ? feature.join(',') : feature;
   const load = React.useCallback(async () => {
     try {
-      const rows = await listAIStudioJobs(kind, 20);
+      const rows = await listAIStudioJobs(kind, 20, featureKey ? featureKey.split(',') : undefined);
       setJobs(rows);
       setError(null);
     } catch (e) {
@@ -43,24 +49,25 @@ export function JobQueue({
     } finally {
       setLoading(false);
     }
-  }, [kind]);
+  }, [kind, featureKey]);
 
   React.useEffect(() => {
     void load();
   }, [load, refreshSignal]);
 
-  const hasActive = jobs.some((j) => j.status === 'pending' || j.status === 'in_progress');
+  // Poll continuously: a job enqueued from this same page (or another
+  // feature page) must appear here without a manual refresh, and its
+  // result must replace the pending state when Muse finishes it.
   React.useEffect(() => {
-    if (!hasActive) return;
     const t = setInterval(() => void load(), 10000);
     return () => clearInterval(t);
-  }, [hasActive, load]);
+  }, [load]);
 
   return (
     <Card className="glass space-y-3 p-4">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold">Antrean AI Studio</h3>
+          <h3 className="text-sm font-semibold">{title}</h3>
           <p className="text-xs text-muted-foreground">
             Permintaan dikerjakan Muse secara pribadi, bukan AI provider instan.
           </p>

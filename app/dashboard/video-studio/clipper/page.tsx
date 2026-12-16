@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase-client';
 import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
+import { JobQueue } from '@/components/ai-studio/job-queue';
 import { EmptyState, ErrorState, PageHeader } from '@/components/dashboard/shared';
 
 // P1 honesty fix: the previous "AI Clipper" invented viral score / CTR /
@@ -206,7 +207,7 @@ export default function ClipperPage() {
             </div>
             {queuedJobId && (
               <p className="text-xs text-muted-foreground">
-                Status: menunggu dikerjakan Muse (job {queuedJobId.slice(0, 8)}…). Hasilnya muncul di antrean AI Studio saat selesai; belum ada klip yang dibuat sekarang.
+                Status: menunggu dikerjakan Muse (job {queuedJobId.slice(0, 8)}…). Hasilnya muncul di bawah ini saat selesai; belum ada klip yang dibuat sekarang.
               </p>
             )}
           </Card>
@@ -245,6 +246,7 @@ export default function ClipperPage() {
           </div>
         </>
       )}
+      <JobQueue feature="video-clipper" title="Hasil AI Clipper dari Muse" />
     </div>
   );
 }

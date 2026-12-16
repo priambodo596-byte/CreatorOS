@@ -38,6 +38,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { fetchThumbnails, type ThumbnailRow } from '@/lib/thumbnail-studio';
 import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
+import { JobQueue } from '@/components/ai-studio/job-queue';
 
 const CATEGORIES = [
   'General', 'Gaming', 'Education', 'Tech', 'Vlog', 'Finance', 'Podcast', 'Review', 'Music', 'Sports',
@@ -266,6 +267,7 @@ export default function ThumbnailStudioPage() {
           </div>
         )}
       </div>
+      <JobQueue feature={["thumbnail-generate", "thumbnail"]} title="Hasil Thumbnail Generator dari Muse" />
     </div>
   );
 }

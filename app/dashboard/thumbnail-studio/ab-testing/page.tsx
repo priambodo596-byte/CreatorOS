@@ -39,6 +39,7 @@ import {
   type ABTestRow,
 } from '@/lib/thumbnail-studio';
 import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
+import { JobQueue } from '@/components/ai-studio/job-queue';
 import { supabase } from '@/lib/supabase-client';
 
 const MAX_VARIANTS = 4;
@@ -348,6 +349,7 @@ export default function ABTestingPage() {
           </div>
         )}
       </div>
+      <JobQueue feature="thumbnail-ab-test" title="Hasil A/B Testing dari Muse" />
     </div>
   );
 }

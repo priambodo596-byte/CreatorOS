@@ -70,6 +70,7 @@ import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase-client';
 import { useYouTubeSync } from '@/hooks/use-youtube-sync';
 import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
+import { JobQueue } from '@/components/ai-studio/job-queue';
 import {
   EmptyState,
   ErrorState,
@@ -1604,6 +1605,7 @@ function BottomToolbar({
           Export (belum tersedia)
         </Button>
       </div>
+      <JobQueue feature="video-studio-shorts" title="Hasil permintaan Shorts dari Muse" />
     </div>
   );
 }

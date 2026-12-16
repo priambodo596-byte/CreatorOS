@@ -36,6 +36,7 @@ import {
   type AIPromptRow,
 } from '@/lib/thumbnail-studio';
 import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
+import { JobQueue } from '@/components/ai-studio/job-queue';
 
 const MODELS = [
   { id: 'gpt-image', name: 'GPT Image' },
@@ -303,6 +304,7 @@ export default function AIPromptStudioPage() {
           </div>
         )}
       </div>
+      <JobQueue feature="thumbnail-ai-prompt" title="Hasil AI Prompts dari Muse" />
     </div>
   );
 }

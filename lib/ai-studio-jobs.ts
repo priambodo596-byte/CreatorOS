@@ -88,6 +88,7 @@ export async function enqueueAIStudioJob(input: {
 export async function listAIStudioJobs(
   kind?: AIStudioJobKind,
   limit = 20,
+  feature?: string | string[],
 ): Promise<AIStudioJob[]> {
   let query = supabase
     .from('ai_studio_jobs')
@@ -95,6 +96,15 @@ export async function listAIStudioJobs(
     .order('created_at', { ascending: false })
     .limit(limit);
   if (kind) query = query.eq('kind', kind);
+  // Feature pages (AI Clipper, Video Analyzer, ...) enqueue kind="chat" jobs
+  // tagged params.feature; filtering here is what makes a finished result
+  // show up on the page that requested it.
+  const features = (Array.isArray(feature) ? feature : feature ? [feature] : []).filter(Boolean);
+  if (features.length === 1) {
+    query = query.eq('params->>feature', features[0]);
+  } else if (features.length > 1) {
+    query = query.in('params->>feature', features);
+  }
 
   const { data, error } = await query;
   if (error) {
