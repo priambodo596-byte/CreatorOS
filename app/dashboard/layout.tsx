@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth-context';
 import DashboardSidebar from '@/components/dashboard/sidebar';
 import { DashboardTopbar } from '@/components/dashboard/topbar';
 import { AICopilot } from '@/components/dashboard/ai-copilot';
+import { JobProcessCenter } from '@/components/ai-studio/job-process';
 import { Loader2 } from 'lucide-react';
 
 export default function DashboardLayout({
@@ -44,6 +45,7 @@ export default function DashboardLayout({
         </main>
       </div>
       <AICopilot />
+      <JobProcessCenter />
     </div>
   );
 }

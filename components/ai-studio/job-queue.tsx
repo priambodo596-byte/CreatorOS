@@ -10,6 +10,7 @@ import {
   type AIStudioJobKind,
 } from '@/lib/ai-studio-jobs';
 import { copyToClipboard } from '@/lib/ai-studio';
+import { openJobProcess } from '@/components/ai-studio/job-process';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -134,6 +135,14 @@ function JobCard({
         <span className="text-xs text-muted-foreground">
           {new Date(job.created_at).toLocaleString('id-ID')}
         </span>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="ml-auto h-7 px-2 text-xs"
+          onClick={() => openJobProcess(job)}
+        >
+          Lihat proses
+        </Button>
       </div>
 
       <p className={cn('mt-2 whitespace-pre-wrap text-sm', job.status !== 'done' && 'line-clamp-3')}>

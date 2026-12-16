@@ -82,7 +82,22 @@ export async function enqueueAIStudioJob(input: {
         'Pastikan migrasi ai_studio_jobs sudah dijalankan di Supabase.',
     );
   }
-  return data as AIStudioJob;
+  const job = data as AIStudioJob;
+  // Open the global process modal so the user sees Muse working.
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('creatoros:job-process', { detail: job }));
+  }
+  return job;
+}
+
+export async function getAIStudioJob(id: string): Promise<AIStudioJob | null> {
+  const { data, error } = await supabase
+    .from('ai_studio_jobs')
+    .select(JOB_COLUMNS)
+    .eq('id', id)
+    .maybeSingle();
+  if (error) throw new Error(`Gagal membaca status pekerjaan: ${error.message}`);
+  return (data as AIStudioJob | null) ?? null;
 }
 
 export async function listAIStudioJobs(
