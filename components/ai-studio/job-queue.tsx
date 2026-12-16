@@ -213,7 +213,36 @@ function JobCard({
                 </div>
               ))}
             </div>
-          ) : job.result ? (
+          ) : null}
+          {Array.isArray(job.result?.scenes) && ((job.result?.scenes as Array<Record<string, unknown>>).length > 0) && (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+              {(job.result?.scenes as Array<Record<string, unknown>>).map((sc, i) => (
+                <div key={i} className="overflow-hidden rounded-md border border-border/50 bg-background/50">
+                  {typeof sc.thumbnail_url === 'string' && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={sc.thumbnail_url} alt={String(sc.label ?? `Adegan ${i + 1}`)} className="aspect-video w-full object-cover" />
+                  )}
+                  <p className="p-1.5 text-xs">
+                    {String(sc.label ?? `Adegan ${i + 1}`)} · {Number(sc.start ?? 0).toFixed(1)}–{Number(sc.end ?? 0).toFixed(1)} dtk
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+          {Array.isArray(job.result?.frames) && ((job.result?.frames as Array<Record<string, unknown>>).length > 0) && (
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+              {(job.result?.frames as Array<Record<string, unknown>>).map((fr, i) => (
+                <figure key={i} className="overflow-hidden rounded-md border border-border/50 bg-background/50">
+                  {typeof fr.public_url === 'string' && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={fr.public_url} alt={`Frame ${String(fr.at_seconds)} detik`} className="aspect-video w-full object-cover" />
+                  )}
+                  <figcaption className="p-1 text-[11px] text-muted-foreground">t={Number(fr.at_seconds ?? 0).toFixed(1)} dtk</figcaption>
+                </figure>
+              ))}
+            </div>
+          )}
+          {job.result && !Array.isArray(job.result?.clips) && !Array.isArray(job.result?.scenes) && !Array.isArray(job.result?.frames) ? (
             <pre className="overflow-x-auto rounded-md border border-border/50 bg-background/50 p-3 text-xs">
               {JSON.stringify(job.result, null, 2)}
             </pre>

@@ -13,6 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase-client';
 import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
 import { JobQueue } from '@/components/ai-studio/job-queue';
+import { VIDEO_IMPORT_COLUMNS, videoJobParams, hasStoredFile, type VideoImportRow as LibraryVideo } from '@/lib/video-library';
 import { EmptyState, ErrorState, PageHeader } from '@/components/dashboard/shared';
 
 // P1 honesty fix: the hook score below is a LOCAL HEURISTIC computed only
@@ -24,11 +25,7 @@ import { EmptyState, ErrorState, PageHeader } from '@/components/dashboard/share
 // saved, and a deeper hook review goes to the ai_studio_jobs queue
 // (kind "hook") for Muse.
 
-interface VideoImportRow {
-  id: string; source: string; name: string; url?: string;
-  thumbnail_url?: string; duration_seconds?: number; video_id?: string;
-  metadata?: Record<string, unknown>; created_at?: string;
-}
+type VideoImportRow = LibraryVideo;
 
 const POWER_WORDS = ['secret', 'never', 'best', 'worst', 'ultimate', 'proven', 'shocking', 'insane', 'free', 'easy', 'fast', 'rahasia', 'jangan', 'terbaik', 'gratis', 'cepat', 'gila'];
 const CURIOSITY_WORDS = ['why', 'how', 'what', 'nobody', 'truth', 'kenapa', 'bagaimana', 'apa', 'ternyata'];
@@ -101,7 +98,7 @@ export default function HookAnalyzerPage() {
     try {
       const { data, error: queryError } = await supabase
         .from('video_imports')
-        .select('id, source, name, url, thumbnail_url, duration_seconds, video_id, metadata, created_at')
+        .select(VIDEO_IMPORT_COLUMNS)
         .order('created_at', { ascending: false }).limit(100);
       if (queryError) throw queryError;
       setVideoImports((data || []) as VideoImportRow[]);
@@ -129,13 +126,20 @@ export default function HookAnalyzerPage() {
     }
     setQueueing(true); setQueuedJobId(null);
     try {
+      const stored = hasStoredFile(selected);
       const job = await enqueueAIStudioJob({
         kind: 'hook',
         prompt:
           `Nilai dan perbaiki hook/judul ini: "${title}"` +
-          (selected ? ` (video: ${selected.name}${selected.url ? `, ${selected.url}` : ''})` : '') +
-          '. Beri 3–5 alternatif hook + alasan singkat. Jangan mengarang skor retention/CTR terukur.',
-        params: { feature: 'hook-analyzer', video_import_id: selected?.id ?? null, title },
+          (selected
+            ? ` (video: ${selected.name}${selected.duration_seconds ? `, durasi ${selected.duration_seconds} detik` : ''})`
+            : '') +
+          (stored
+            ? '. Video ini sudah diupload ke library CreatorOS dan file-nya terlampir di params job (storage_path): WAJIB buka isi videonya dengan worker ffmpeg (scripts/video-worker.py prepare-hook), nilai hook dari frame detik-detik pertama dan adegan nyata, lalu beri 3–5 alternatif hook spesifik sesuai isi video, bukan templat. Jangan mengarang skor retention/CTR terukur atau transkrip yang tidak ada.'
+            : '. Beri 3–5 alternatif hook + alasan singkat. Jangan mengarang skor retention/CTR terukur.'),
+        // Full library context: without storage_path the worker only sees a
+        // file name and can only answer with a generic template.
+        params: { feature: 'hook-analyzer', title, ...videoJobParams(selected) },
       });
       setQueuedJobId(job.id);
       toast({ title: 'Masuk antrean Muse', description: 'Permintaan hook menunggu dikerjakan Muse di antrean AI Studio.' });
@@ -148,7 +152,7 @@ export default function HookAnalyzerPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Hook Analyzer"
-        description="Skor di halaman ini adalah estimasi heuristik lokal dari teks judul saja — bukan analisis isi video dan bukan prediksi retention. Penilaian mendalam minta lewat antrean AI Studio (Muse)."
+        description="Skor di halaman ini estimasi heuristik lokal dari teks judul. Penilaian Muse lewat antrean membuka isi video yang kamu pilih dari library (frame detik pertama + adegan), jadi alternatif hook-nya spesifik sesuai isi."
       />
       <Card className="glass border-warning/30 p-4">
         <div className="flex items-start gap-3">
@@ -188,7 +192,13 @@ export default function HookAnalyzerPage() {
                       // eslint-disable-next-line @next/next/no-img-element
                       <RemoteImage src={v.thumbnail_url} alt={v.name} className="h-12 w-20 shrink-0 rounded object-cover" />
                     )}
-                    <span className="min-w-0 truncate text-sm font-medium">{v.name}</span>
+                    <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium">{v.name}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {v.storage_path ? 'File ada di library — Muse bisa menonton isinya' : 'Tanpa file upload — Muse hanya menilai judul/metadata'}
+                          {v.duration_seconds ? ` · ${v.duration_seconds} detik` : ''}
+                        </span>
+                      </span>
                   </button>
                 ))}
               </div>
