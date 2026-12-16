@@ -181,11 +181,34 @@ function JobCard({
               {job.result_text}
             </div>
           )}
-          {job.result && (
+          {Array.isArray(job.result?.clips) && ((job.result?.clips as Array<Record<string, unknown>> | undefined)?.length ?? 0) > 0 ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {((job.result?.clips as Array<Record<string, unknown>>) ?? []).map((clip, i) => (
+                <div key={i} className="overflow-hidden rounded-md border border-border/50 bg-background/50">
+                  {typeof clip.public_url === 'string' && (
+                    // eslint-disable-next-line jsx-a11y/media-has-caption
+                    <video src={clip.public_url} controls preload="metadata" className="aspect-[9/16] w-full bg-black object-contain" />
+                  )}
+                  <div className="space-y-1 p-2 text-xs">
+                    <p className="font-medium">{String(clip.title ?? `Klip ${i + 1}`)}</p>
+                    <p className="text-muted-foreground">
+                      {Number(clip.start ?? 0).toFixed(1)}–{Number(clip.end ?? 0).toFixed(1)} detik
+                      {clip.score != null && <> · skor sinyal {String(clip.score)}</>}
+                    </p>
+                    {typeof clip.public_url === 'string' && (
+                      <a href={clip.public_url} download className="font-medium text-primary underline">
+                        Unduh klip
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : job.result ? (
             <pre className="overflow-x-auto rounded-md border border-border/50 bg-background/50 p-3 text-xs">
               {JSON.stringify(job.result, null, 2)}
             </pre>
-          )}
+          ) : null}
         </div>
       )}
     </div>

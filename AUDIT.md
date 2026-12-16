@@ -514,3 +514,13 @@ menunggu keputusan Rio tidak berubah dari daftar P1 (executor workflow,
 provider berbayar/import cloud, bucket private, middleware cookie, drop
 tabel, SEO Analytics/Developer API, scope monetisasi) ditambah optimasi
 gambar remote dan pemecahan bundle recharts bila nanti terasa lambat.
+
+- ✅ **Upload + ffmpeg AI Clipper nyata (16 Des 2026):** halaman Clipper
+  menerima upload MP4 milik user (pernyataan hak, progress) ke bucket privat
+  `videos/<user-id>/`, membuat job `video-clipper` berisi storage path;
+  worker `scripts/video-clipper.py` (dijalankan Muse dari antrean) memakai
+  ffprobe/ffmpeg: scene cut, loudness per detik, skor sinyal terukur,
+  memotong 3 klip vertikal 9:16 ke bucket publik `clips`, menulis
+  `video_clips` + hasil job; UI menampilkan player + unduh. Teruji
+  end-to-end dengan video orisinal Rio. Worker siap diganti
+  provider/Composio Platform saat launching.

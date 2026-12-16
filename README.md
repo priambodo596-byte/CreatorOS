@@ -50,7 +50,14 @@
 
 - **Video Editor** — Editor/scene editor berbasis CRUD proyek (bukan
   timeline editor penuh dengan render)
-- **AI Clipper** — UI clipper; sebagian skornya estimasi, bukan analisis AI
+- **AI Clipper** — Upload video milikmu (dengan pernyataan hak) ke bucket
+  privat `videos`, masuk antrean `ai_studio_jobs`; worker Muse
+  (`scripts/video-clipper.py`, ffmpeg) mendeteksi scene cut + loudness,
+  memotong 3 klip vertikal 9:16 ke bucket publik `clips`, dan hasilnya
+  tampil sebagai player di halaman Clipper. Skor = sinyal terukur, bukan
+  prediksi viral. Link YouTube hanya analisis metadata, tidak diunduh.
+  Saat launching, worker Muse diganti provider/Composio Platform di
+  belakang antrean yang sama tanpa mengubah UI.
 - **Viral Finder** — Discover trending video patterns
 - **Hook Analyzer** — Analyze and optimize hooks
 - **Scene Editor** — Scene-level editing

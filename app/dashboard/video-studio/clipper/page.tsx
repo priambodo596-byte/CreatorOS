@@ -3,7 +3,7 @@ import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Scissors, Loader2, Clock, Heart, Youtube, AlertCircle, Send, Download } from 'lucide-react';
+import { Scissors, Loader2, Clock, Heart, Youtube, AlertCircle, Send, Upload } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -12,7 +12,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { supabase } from '@/lib/supabase-client';
+import { supabase, supabaseUrl, supabaseAnonKey } from '@/lib/supabase-client';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Progress } from '@/components/ui/progress';
 import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
 import { JobQueue } from '@/components/ai-studio/job-queue';
 import { EmptyState, ErrorState, PageHeader } from '@/components/dashboard/shared';
@@ -30,7 +32,7 @@ interface VideoImportRow {
   id: string; source: string; name: string; url: string | null;
   thumbnail_url: string | null; duration_seconds: number | null;
   size_bytes: number | null; video_id: string | null;
-  metadata: Record<string, unknown> | null; favorite: boolean; created_at: string;
+  metadata: Record<string, unknown> | null; favorite: boolean; created_at: string; storage_path: string | null;
 }
 interface VideoClipRow {
   id: string; title: string; platform: string | null;
@@ -61,6 +63,10 @@ export default function ClipperPage() {
   const [requestNote, setRequestNote] = useState('');
   const [queueing, setQueueing] = useState(false);
   const [queuedJobId, setQueuedJobId] = useState<string | null>(null);
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [rightsConfirmed, setRightsConfirmed] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [uploading, setUploading] = useState(false);
   const selectedVideo = imports.find((v) => v.id === selectedVideoId) || null;
 
   const loadData = useCallback(async () => {
@@ -71,7 +77,7 @@ export default function ClipperPage() {
       if (!userId) { setError('Kamu harus login dulu untuk memakai Clipper.'); return; }
       const [importsRes, clipsRes] = await Promise.all([
         supabase.from('video_imports')
-          .select('id, source, name, url, thumbnail_url, duration_seconds, size_bytes, video_id, metadata, favorite, created_at')
+          .select('id, source, name, url, thumbnail_url, duration_seconds, size_bytes, video_id, metadata, favorite, created_at, storage_path')
           .eq('user_id', userId).order('created_at', { ascending: false }),
         supabase.from('video_clips')
           .select('id, title, platform, duration_seconds, status, output_url, thumbnail_url, favorite, created_at')
@@ -118,6 +124,10 @@ export default function ClipperPage() {
           video_id: selectedVideo?.video_id ?? null,
           youtube_url: youtubeUrl.trim() || null,
           duration_seconds: selectedVideo?.duration_seconds ?? null,
+          storage_bucket: selectedVideo?.storage_path ? 'videos' : null,
+          storage_path: selectedVideo?.storage_path ?? null,
+          file_name: selectedVideo?.name ?? null,
+          size_bytes: selectedVideo?.size_bytes ?? null,
         },
       });
       setQueuedJobId(job.id);
@@ -127,6 +137,73 @@ export default function ClipperPage() {
     } finally { setQueueing(false); }
   }, [selectedVideo, youtubeUrl, requestNote, toast]);
 
+  // Upload jalur nyata: file milik user -> bucket privat "videos/<user-id>/"
+  // dengan progress, baris video_imports, lalu job antrean video-clipper
+  // berisi storage path. Worker Muse (ffmpeg) yang memotongnya; hasil klip
+  // tampil di panel JobQueue di bawah. Link YouTube tidak pernah diunduh.
+  const handleUploadAndQueue = useCallback(async () => {
+    if (!uploadFile) return;
+    if (!rightsConfirmed) {
+      toast({ title: 'Konfirmasi hak dulu', description: 'Centang pernyataan bahwa video ini milikmu / kamu punya hak mengolahnya.', variant: 'destructive' });
+      return;
+    }
+    setUploading(true); setUploadProgress(0); setQueuedJobId(null);
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      const userId = authData.user?.id;
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!userId || !token) throw new Error('Kamu harus login dulu untuk upload.');
+      const durationSeconds = await new Promise<number>((resolve) => {
+        const probe = document.createElement('video');
+        probe.preload = 'metadata';
+        probe.onloadedmetadata = () => { URL.revokeObjectURL(probe.src); resolve(Math.round(probe.duration) || 0); };
+        probe.onerror = () => resolve(0);
+        probe.src = URL.createObjectURL(uploadFile);
+      });
+      const storagePath = `${userId}/${Date.now()}-${uploadFile.name.replace(/[^a-zA-Z0-9._-]+/g, '-')}`;
+      await new Promise<void>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', `${supabaseUrl}/storage/v1/object/videos/${storagePath}`);
+        xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+        xhr.setRequestHeader('apikey', supabaseAnonKey);
+        xhr.setRequestHeader('Content-Type', uploadFile.type || 'video/mp4');
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) setUploadProgress(Math.round((e.loaded / e.total) * 100));
+        };
+        xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`Upload gagal (${xhr.status}): ${xhr.responseText.slice(0, 200)}`)));
+        xhr.onerror = () => reject(new Error('Upload gagal: koneksi terputus.'));
+        xhr.send(uploadFile);
+      });
+      const { data: importRow, error: insertError } = await supabase.from('video_imports').insert({
+        user_id: userId, source: 'local', name: uploadFile.name, url: null,
+        duration_seconds: durationSeconds, size_bytes: uploadFile.size,
+        storage_path: storagePath, metadata: { mime_type: uploadFile.type, rights_confirmed: true },
+      }).select('id').single();
+      if (insertError) throw new Error(insertError.message);
+      const job = await enqueueAIStudioJob({
+        kind: 'chat',
+        prompt:
+          `Permintaan AI Clipper (ffmpeg): potong momen terbaik dari video upload "${uploadFile.name}" ` +
+          `(durasi ${formatDuration(durationSeconds)}, ${formatBytes(uploadFile.size)}) menjadi klip vertikal 9:16. ` +
+          'Skor dari sinyal terukur (scene cut + loudness), bukan prediksi viral.' +
+          (requestNote.trim() ? `\nCatatan Rio: ${requestNote.trim()}` : ''),
+        params: {
+          feature: 'video-clipper', storage_bucket: 'videos', storage_path: storagePath,
+          file_name: uploadFile.name, size_bytes: uploadFile.size,
+          duration_seconds: durationSeconds, video_import_id: importRow?.id ?? null,
+          rights_confirmed: true,
+        },
+      });
+      setQueuedJobId(job.id);
+      toast({ title: 'Upload selesai, masuk antrean Muse', description: 'Worker ffmpeg Muse akan memotong klipnya; hasil tampil di panel bawah.' });
+      setUploadFile(null); setRightsConfirmed(false);
+      await loadData();
+    } catch (err) {
+      toast({ title: 'Upload/antrean gagal', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
+    } finally { setUploading(false); setUploadProgress(null); }
+  }, [uploadFile, rightsConfirmed, requestNote, toast, loadData]);
+
   if (loading) {
     return <div className="flex items-center justify-center p-12"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>;
   }
@@ -135,17 +212,18 @@ export default function ClipperPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Clipper"
-        description="Analisis momen & pemotongan otomatis belum tersedia di CreatorOS. Kirim permintaan klip ke antrean AI Studio untuk dikerjakan Muse; halaman ini hanya menampilkan metadata video yang nyata."
+        description="Upload video milikmu, worker ffmpeg Muse memotong momen terbaiknya jadi klip vertikal 9:16 lewat antrean AI Studio. Link YouTube hanya untuk analisis metadata, tidak diunduh."
       />
       <Card className="glass border-warning/30 p-4">
         <div className="flex items-start gap-3">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
           <div className="text-sm text-muted-foreground">
-            <p className="font-medium text-foreground">Belum ada analisis AI di halaman ini</p>
+            <p className="font-medium text-foreground">Cara kerja Clipper ini</p>
             <p className="mt-1">
-              Skor viral, prediksi CTR/retention, face tracking, dan export klip versi lama adalah
-              simulasi dan sudah dihapus. Yang nyata di sini: daftar video &amp; metadata file kamu,
-              plus antrean permintaan ke Muse.
+              Upload file video milikmu di bawah; Muse menjalankan ffmpeg dari antrean: deteksi
+              scene cut, loudness audio, lalu memotong 3 klip vertikal terbaik dengan skor sinyal
+              terukur, bukan prediksi viral/CTR. Video dari link YouTube tidak diunduh, hanya
+              dianalisis metadatanya.
             </p>
           </div>
         </div>
@@ -154,8 +232,21 @@ export default function ClipperPage() {
       {error ? <ErrorState message={error} onRetry={loadData} /> : (
         <>
           <Card className="glass space-y-4 p-5">
+            <div className="space-y-3 rounded-lg border border-border/50 p-4">
+              <Label className="block">Upload video milikmu (MP4)</Label>
+              <Input type="file" accept="video/mp4" onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)} />
+              {uploadFile && <p className="text-xs text-muted-foreground">{uploadFile.name} · {formatBytes(uploadFile.size)}</p>}
+              <label className="flex items-start gap-2 text-sm">
+                <Checkbox checked={rightsConfirmed} onCheckedChange={(v) => setRightsConfirmed(v === true)} className="mt-0.5" />
+                <span>Saya menyatakan video ini milik saya / saya punya hak untuk mengolah dan memotongnya.</span>
+              </label>
+              {uploadProgress !== null && <Progress value={uploadProgress} />}
+              <Button onClick={handleUploadAndQueue} disabled={uploading || !uploadFile || !rightsConfirmed} className="bg-gradient-to-r from-primary to-accent text-white">
+                {uploading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengupload {uploadProgress ?? 0}%...</> : <><Upload className="mr-2 h-4 w-4" /> Upload &amp; Minta Klip ffmpeg</>}
+              </Button>
+            </div>
             <div>
-              <Label className="mb-1.5 block">Video dari library</Label>
+              <Label className="mb-1.5 block">atau video dari library</Label>
               {imports.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Belum ada video di library (video_imports kosong). Kamu tetap bisa menempel URL YouTube di bawah.</p>
               ) : (
@@ -187,7 +278,7 @@ export default function ClipperPage() {
               </div>
             )}
             <div>
-              <Label className="mb-1.5 block">atau URL YouTube</Label>
+              <Label className="mb-1.5 block">atau URL YouTube (analisis metadata saja, tidak diunduh)</Label>
               <div className="relative">
                 <Youtube className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input value={youtubeUrl} onChange={(e) => setYoutubeUrl(e.target.value)} placeholder="https://youtube.com/watch?v=..." className="pl-9" />
@@ -200,9 +291,6 @@ export default function ClipperPage() {
             <div className="flex flex-wrap gap-2">
               <Button onClick={handleQueueRequest} disabled={queueing || (!selectedVideo && !youtubeUrl.trim())} className="bg-gradient-to-r from-primary to-accent text-white">
                 {queueing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengirim ke antrean...</> : <><Send className="mr-2 h-4 w-4" /> Minta Klip via Antrean AI Studio</>}
-              </Button>
-              <Button variant="outline" disabled title="CreatorOS belum bisa memotong video">
-                <Download className="mr-2 h-4 w-4" /> Export Klip (belum bisa memotong)
               </Button>
             </div>
             {queuedJobId && (
