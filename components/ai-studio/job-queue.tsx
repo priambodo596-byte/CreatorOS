@@ -313,7 +313,48 @@ function JobCard({
               </p>
             </div>
           )}
-          {job.result && !Array.isArray(job.result?.clips) && !Array.isArray(job.result?.scenes) && !Array.isArray(job.result?.frames) && job.result?.thumbnail == null && job.result?.transcript == null ? (
+          {job.result?.download != null && typeof job.result.download === 'object' && (
+            <div className="flex gap-3 overflow-hidden rounded-md border border-border/50 bg-background/50 p-3">
+              {typeof (job.result.download as Record<string, unknown>).thumbnail_url === 'string' && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={(job.result.download as Record<string, unknown>).thumbnail_url as string}
+                  alt={String((job.result.download as Record<string, unknown>).title ?? 'Video')}
+                  className="aspect-video w-32 shrink-0 rounded object-cover"
+                />
+              )}
+              <div className="min-w-0 space-y-1 text-xs">
+                <p className="text-sm font-medium">
+                  {String((job.result.download as Record<string, unknown>).title ?? 'Video tersimpan')}
+                </p>
+                <p className="text-muted-foreground">
+                  {String((job.result.download as Record<string, unknown>).channel_title ?? '')}
+                  {' · '}
+                  {Number((job.result.download as Record<string, unknown>).duration_seconds ?? 0).toFixed(1)} detik
+                  {' · '}
+                  {(Number((job.result.download as Record<string, unknown>).size_bytes ?? 0) / 1024 / 1024).toFixed(2)} MB
+                  {' · MP4 '}
+                  {String((job.result.download as Record<string, unknown>).width ?? '')}x
+                  {String((job.result.download as Record<string, unknown>).height ?? '')}
+                </p>
+                <p className="text-muted-foreground">
+                  Tersimpan di library bersama + Asset Library. Siap dipakai di
+                  AI Clipper, Analyzer, Hook, Scene Editor, dan Subtitles.
+                </p>
+                {typeof (job.result.download as Record<string, unknown>).source_url === 'string' && (
+                  <a
+                    href={(job.result.download as Record<string, unknown>).source_url as string}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-primary underline"
+                  >
+                    Buka sumber di YouTube
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+          {job.result && !Array.isArray(job.result?.clips) && !Array.isArray(job.result?.scenes) && !Array.isArray(job.result?.frames) && job.result?.thumbnail == null && job.result?.transcript == null && job.result?.download == null ? (
             <pre className="overflow-x-auto rounded-md border border-border/50 bg-background/50 p-3 text-xs">
               {JSON.stringify(job.result, null, 2)}
             </pre>

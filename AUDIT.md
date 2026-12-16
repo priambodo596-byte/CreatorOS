@@ -619,3 +619,38 @@ Team/Billing/Developer API multi-user, integrasi eksternal berikutnya.
   job fa01d465 untuk kamu-bukan-malas.mp4: done, transkrip Indonesia
   157 kata akurat, SRT 1.824 byte + VTT + TXT tersimpan di assets kategori
   subtitles dan tampil di halaman Subtitles dengan tombol unduh.
+
+## Unduh & Simpan Video YouTube (milik sendiri/berlisensi) — 2026-12-16
+
+- **UI nyata** Video Studio > Unduh & Simpan Video
+  (`/dashboard/video-studio/download`): daftar video channel terhubung dari
+  `youtube_videos` tersinkron dengan tombol Unduh & Simpan (video private
+  dinonaktifkan, yang sudah di library ditandai), plus form tempel URL
+  dengan checkbox pernyataan "video ini milik saya / saya punya hak
+  mengunduh dan menyimpannya" yang wajib dicentang dan tercatat di job.
+  Panel hasil/antrean + modal proses sama seperti fitur lain;
+  `result.download` dirender di job-queue (thumbnail, durasi, ukuran,
+  resolusi, tautan sumber).
+- **Worker nyata** `scripts/youtube-download-worker.py`: job
+  feature=youtube-download-own -> gerbang hak ditegakkan di worker (video
+  milik channel terhubung, diverifikasi ke youtube_connections +
+  youtube_videos + metadata yt-dlp, ATAU rights_confirmed + pernyataan
+  tercatat; selain itu failed jujur tanpa mengunduh) -> yt-dlp (venv
+  workspace `~/workspace/tools/yt-dlp-venv`, fallback player_client
+  android_vr karena IP mesin kena bot-check klien web; tanpa cookies)
+  unduh MP4 terbaik maks 1080p/500 MB -> bucket privat `videos/<user>/`
+  (chunked 40 MB di atas 40 MB, pola sama dengan upload browser) ->
+  baris `video_imports` source=youtube + `assets` kategori
+  youtube-downloads dengan metadata sumber/channel/dasar hak -> job done.
+  Video langsung muncul di library bersama (Clipper/Analyzer/Hook/Scene/
+  Subtitles). Video private/terbatas/live gagal jujur, tanpa bypass.
+- **Batas hak cipta**: video berhak cipta pihak ketiga tidak diunduh untuk
+  disimpan/re-upload/klip. Uji penolakan job 1312c823 (video pihak ketiga
+  tanpa pernyataan hak): failed dengan penjelasan, tidak ada unduhan.
+- **Bukti end-to-end**: job f6e6fd7d video Pridev "#programer"
+  (J8G-LuK6n_c, 22 detik) done: MP4 576x1024, 2.317.518 byte tersimpan di
+  bucket videos, video_imports 5c3b8169 + assets d80acf32 terverifikasi,
+  rights_basis=own_channel.
+- **Rute antrean**: cron cek-antrean 2 menit diperbarui mengarahkan job
+  youtube-download-own ke worker ini; batas tetapnya menyebut worker ini
+  satu-satunya jalur unduh YouTube.

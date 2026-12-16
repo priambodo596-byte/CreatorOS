@@ -42,6 +42,7 @@ import {
   Bell,
   HelpCircle,
   Scissors,
+  HardDriveDownload,
   Activity,
   Gauge,
   Hash,
@@ -143,6 +144,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: 'Voice Over', icon: Mic, href: '/dashboard/video-studio/voiceover' },
       { label: 'B-Roll Library', icon: Film, href: '/dashboard/video-studio/broll' },
       { label: 'Music Library', icon: Music, href: '/dashboard/video-studio/music' },
+      { label: 'Unduh & Simpan Video', icon: HardDriveDownload, href: '/dashboard/video-studio/download', badge: 'New' },
     ],
   },
   {
