@@ -1,9 +1,17 @@
 # CreatorOS AI
 
-**All-in-One Creator Studio** — A powerful SaaS platform for content creators to manage, optimize, and automate their entire content workflow. Built with Next.js, Supabase, and cutting-edge AI integrations.
+**All-in-One Creator Studio** — A creator workspace to manage, optimize, and automate a content workflow. Built with Next.js and Supabase.
 
-![CreatorOS AI](https://img.shields.io/badge/Status-Active-brightgreen)
-![Next.js](https://img.shields.io/badge/Next.js-14-black)
+> **Status saat ini (Desember 2026): dipakai pribadi dulu, belum launching.**
+> CreatorOS saat ini alat pribadi pemiliknya; AI Studio dikerjakan Muse
+> lewat antrean (lihat di bawah), bukan AI provider instan. Rencana
+> launching/menjual menyusul setelah fondasi dan integrasinya lengkap.
+> README ini membedakan fitur yang sudah nyata dari yang belum ada —
+> daftar "belum ada" bukan fitur tersembunyi, memang belum dibangun.
+> Audit lengkapnya ada di `AUDIT.md`.
+
+![CreatorOS AI](https://img.shields.io/badge/Status-Personal%20use-yellow)
+![Next.js](https://img.shields.io/badge/Next.js-13.5-black)
 ![Supabase](https://img.shields.io/badge/Supabase-FFD700)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6)
 
@@ -13,49 +21,61 @@
 
 ### 📊 Dashboard
 
-- Real-time YouTube channel analytics (views, subscribers, watch time)
+- YouTube channel analytics (views, subscribers, watch time) dari data
+  hasil sync terakhir ke Supabase — **bukan real-time**; angka berubah
+  setelah sync dijalankan, bukan streaming langsung dari YouTube
 - Workspace summary (projects, draft/scheduled/published content)
-- AI usage tracking & storage monitoring
-- Traffic sources & retention charts
+- Storage monitoring
+- Traffic sources & retention charts (dari data sync/analytics yang tersedia)
 
 ### 🤖 AI Studio
 
-- **AI Chat** — Conversational AI assistant
-- **Script Generator** — Generate video scripts with AI
-- **Storyboard Generator** — Scene-by-scene storyboard creation
-- **Hook Generator** — Viral hook suggestions
-- **CTA Generator** — Call-to-action optimization
-- **Script Rewrite** — Rewrite and improve scripts
-- **Script Translation** — Multi-language translation
+> **Status saat ini (pribadi dulu):** AI Studio adalah antrean permintaan
+> pribadi, bukan AI provider instan. Permintaan dari UI masuk tabel
+> `ai_studio_jobs` dan dikerjakan Muse (agen pribadi pemilik) lewat
+> `scripts/ai-studio-jobs.mjs`; UI menampilkan status jujur "menunggu
+> dikerjakan Muse" dan hasil saat selesai. Pilihan model di UI hanya label
+> preferensi. Saat launching untuk dijual, sisi pekerja diganti integrasi
+> Composio Platform / AI provider di belakang antrean yang sama.
+
+- **AI Chat** — Antrean permintaan chat untuk Muse
+- **Script Generator** — Minta script video lewat antrean
+- **Storyboard Generator** — Minta storyboard scene-by-scene lewat antrean
+- **Hook Generator** — Minta variasi hook lewat antrean
+- **CTA Generator** — Minta variasi CTA lewat antrean
+- **Script Rewrite** — Minta rewrite script lewat antrean
+- **Script Translation** — Minta terjemahan script lewat antrean
 
 ### 🎬 Video Studio
 
-- **Video Editor** — Full-featured timeline editor
-- **AI Clipper** — Automatic highlight clipping
+- **Video Editor** — Editor/scene editor berbasis CRUD proyek (bukan
+  timeline editor penuh dengan render)
+- **AI Clipper** — UI clipper; sebagian skornya estimasi, bukan analisis AI
 - **Viral Finder** — Discover trending video patterns
 - **Hook Analyzer** — Analyze and optimize hooks
 - **Scene Editor** — Scene-level editing
 - **Subtitles & Captions** — Auto-generated subtitles
-- **Voice Over** — AI voiceover generation
-- **B-Roll Library** — Stock footage library
-- **Music Library** — Royalty-free music
+- **Voice Over** — Belum ada TTS/AI voiceover nyata
+- **B-Roll Library** — Aset yang diupload sendiri (belum ada library stok)
+- **Music Library** — Aset yang diupload sendiri (belum ada library stok)
+- **Import dari Google Drive / Dropbox / Screen Recording** — **Coming
+  soon**: tombolnya ada dan menampilkan toast "Coming soon", integrasinya
+  belum dibangun (menunggu keputusan, bukan fitur yang sudah jalan)
 
 ### 🖼️ Thumbnail Studio
 
-- **AI Thumbnail Generator** — Generate thumbnails with AI
+- **Thumbnail Generator** — Belum ada image generation AI
 - **Thumbnail Editor** — Advanced image editor
-- **A/B Testing** — Test multiple thumbnail variants
+- **A/B Testing** — UI varian thumbnail (belum A/B test sungguhan di YouTube)
 - **Brand Kit** — Manage brand assets and colors
 - **Asset Library** — Organized asset management
 
 ### 🔍 SEO Studio
 
 - **SEO Optimizer** — Full video SEO optimization
-- **Title Generator** — AI-powered title suggestions
-- **Description Generator** — Auto-generated descriptions
-- **Tags Generator** — Smart tag recommendations
-- **Hashtag Generator** — Trending hashtag suggestions
-- **Chapters Generator** — Video chapter creation
+- **Title/Tags Generator** — Variasi template string, bukan AI
+- **Description/Hashtag/Chapters Generator** — Sebagian belum berfungsi
+  penuh; lihat `AUDIT.md`
 - **Keyword Research** — YouTube keyword analysis
 - **SEO Analytics** — Track SEO performance
 
@@ -64,41 +84,59 @@
 - **Content Calendar** — Visual content scheduling
 - **Draft/Scheduled/Published/Archived** — Full lifecycle management
 - **Categories & Tags** — Content organization
-- **Playlists** — YouTube playlist management
+- **Playlists** — Playlist internal CreatorOS untuk mengelompokkan
+  konten sendiri; **bukan** manajemen playlist YouTube (playlist YouTube
+  hasil sync hanya dibaca, tidak diubah dari sini)
 - **Trash** — Soft delete with restore
 
 ### 📈 Analytics
 
-- **Overview** — Channel performance dashboard
-- **Revenue** — Monetization analytics
-- **Audience** — Demographics & behavior
-- **Retention** — Audience retention analysis
+- **Overview** — Channel performance dashboard dari data hasil sync
+- **Revenue** — **Belum bisa menampilkan revenue asli**: butuh scope
+  monetisasi YouTube (`yt-analytics-monetary.readonly`) yang saat ini
+  tidak diminta saat OAuth (scope sekarang: `youtube.readonly`,
+  `yt-analytics.readonly`, `youtube.upload`). Angka revenue apa pun di UI
+  sebelum scope itu ditambah + user reconnect adalah estimasi, bukan data
+  monetisasi YouTube.
+- **Audience** — Demographics & behavior (sejauh data Analytics API tersedia)
+- **Retention** — Audience retention analysis (sejauh data sync tersedia)
 
 ### 🔄 Automation
 
-- **Workflow Builder** — Drag-and-drop automation pipeline
-- **AI Agents** — Automated AI content generation
-- **Scheduled Jobs** — Cron-based task scheduling
-- **Integrations Center** — Connect third-party services
-- **Webhooks** — Event-driven webhook triggers
+- **Workflow Builder** — UI + CRUD workflow (eksekusi nyata belum ada)
+- **AI Agents** — UI/tabel agent (eksekusi agent nyata belum ada)
+- **Scheduled Jobs** — UI/tabel job (cron runner belum ada)
+- **Integrations Center** — YouTube nyata; tab lain belum ada backend-nya
+- **Webhooks** — CRUD webhook (pengiriman keluar belum terverifikasi)
 - **Activity Logs** — Audit trail for all actions
 
 ### 🔗 Integrations
 
-- **YouTube** — Full OAuth, Data API v3, Analytics API
-- **Google Account** — Google OAuth 2.0, Drive, Calendar
-- **AI Providers** — OpenAI, Gemini, StoryShort, HeyGen, ElevenLabs, Stability AI
-- **Storage** — Supabase Storage integration
-- **Social Media** — TikTok, Instagram, Facebook, X/Twitter, LinkedIn, Pinterest
-- **Automation** — n8n, Make, Zapier, Pabbly, IFTTT
-- **Notifications** — Discord, Telegram, Slack, Email, Firebase
-- **Developer API** — REST & GraphQL endpoints, API key management
+Yang sudah nyata hanya YouTube dan Supabase Storage. Sisanya **belum ada**
+(UI Integrations Center menampilkannya dengan badge backend belum ada):
+
+- **YouTube** — OAuth, Data API v3, Analytics API (scope lihat Analytics
+  di atas; publish butuh scope `youtube.upload`, user lama harus reconnect)
+- **Storage** — Supabase Storage
+- **Google Drive / Calendar** — belum ada (import cloud = Coming soon)
+- **AI Providers** (OpenAI, Gemini, HeyGen, ElevenLabs, dll) — belum ada;
+  AI Studio saat ini antrean pribadi yang dikerjakan Muse
+- **Social Media** (TikTok, Instagram, Facebook, X/Twitter, LinkedIn,
+  Pinterest) — belum ada
+- **Automation eksternal** (n8n, Make, Zapier, Pabbly, IFTTT) — belum ada
+- **Notifications** (Discord, Telegram, Slack, Email, Firebase) — belum ada
+- **Developer API** (REST/GraphQL) — belum ada; API key bisa dibuat dan
+  disimpan sebagai hash, tetapi belum ada API yang memvalidasi/memakainya
 
 ### 👥 Team & Settings
 
-- **Team Management** — Multi-user workspace
-- **API Keys** — Secure key management
-- **Audit Logs** — Complete activity history
+- **Team** — UI dan tabel `team_members` ada, tetapi RLS-nya owner-only:
+  workspace **belum benar-benar berbagi data antar-user** dan undangan
+  belum memberi akses. Anggap fitur team belum ada sampai sharing
+  workspace dibangun.
+- **API Keys** — Key bisa dibuat; yang disimpan hash SHA-256 + prefix.
+  Belum ada Developer API yang memvalidasi key tersebut (lihat Integrations).
+- **Audit Logs** — Tabel log ada; cakupan pencatatannya belum lengkap
 - **Storage Management** — Usage monitoring
 
 ---
@@ -107,7 +145,7 @@
 
 | Category           | Technology                                       |
 | ------------------ | ------------------------------------------------ |
-| **Framework**      | Next.js 14 (App Router)                          |
+| **Framework**      | Next.js 13.5.1 (App Router) + React 18.2         |
 | **Language**       | TypeScript                                       |
 | **Database**       | Supabase (PostgreSQL)                            |
 | **Auth**           | Supabase Auth                                    |
@@ -118,7 +156,7 @@
 | **Animations**     | Framer Motion                                    |
 | **Charts**         | Recharts                                         |
 | **Icons**          | Lucide React                                     |
-| **AI/ML**          | OpenAI, Gemini, ElevenLabs, HeyGen, Stability AI |
+| **AI**             | Antrean pribadi Muse (`ai_studio_jobs`); belum ada AI provider |
 | **YouTube API**    | YouTube Data API v3, YouTube Analytics API       |
 
 ---
@@ -164,21 +202,34 @@ CreatorOS/
 │   ├── use-youtube-data.ts     # YouTube data hooks
 │   ├── use-youtube-sync.ts     # Sync state hooks
 │   ├── use-dashboard-summary.ts
+│   ├── use-content-list.ts
+│   ├── use-new-video-wizard.ts
+│   ├── use-supabase-query.ts
+│   ├── use-video-upload.ts
 │   └── use-toast.ts            # Toast notifications
+├── scripts/
+│   ├── ai-studio-jobs.mjs      # Pekerja antrean AI Studio (Muse)
+│   └── README-ai-studio-jobs.md
 ├── supabase/
-│   ├── functions/              # Edge functions
+│   ├── config.toml             # verify_jwt eksplisit per Edge Function
+│   ├── functions/              # 13 Edge Functions (Deno)
+│   │   ├── _shared/cors.ts     # CORS bersama (ALLOWED_ORIGINS)
 │   │   ├── youtube-oauth/      # YouTube OAuth flow
-│   │   ├── youtube-sync/       # Full YouTube data sync
+│   │   ├── youtube-sync/       # YouTube data sync
 │   │   ├── youtube-analytics/  # Analytics reports
 │   │   ├── youtube-keywords/   # Keyword research
-│   │   ├── youtube-trending/   # Trending videos
+│   │   ├── youtube-trending/   # Trending videos + tulis cache
 │   │   ├── youtube-competitor/ # Competitor analysis
-│   │   ├── ai-studio/          # AI generation
-│   │   ├── seo-tools/          # SEO optimization
-│   │   ├── thumbnail-tools/    # Thumbnail generation
-│   │   └── video-tools/        # Video processing
+│   │   ├── youtube-publish/    # Upload/publish ke YouTube
+│   │   ├── youtube-download/   # Belum didukung (501 jujur)
+│   │   ├── ai-studio/          # Enqueue job antrean Muse (202)
+│   │   ├── seo-tools/          # SEO template tools
+│   │   ├── thumbnail-tools/    # Thumbnail tools
+│   │   ├── video-tools/        # Video tools
+│   │   └── video-upload/       # Signed upload video
 │   └── migrations/             # Database migrations
-└── config/                     # Configuration files
+├── AUDIT.md                    # Audit fitur/keamanan + status perbaikan
+└── TODO.md
 ```
 
 ---
@@ -191,7 +242,6 @@ CreatorOS/
 - **npm** or **yarn**
 - **Supabase** account (free tier works)
 - **Google Cloud Console** project (for YouTube API)
-- **OpenAI** / **Gemini** / **ElevenLabs** API keys (optional)
 
 ### Installation
 
@@ -209,19 +259,28 @@ cp .env.example .env.local
 
 ### Environment Variables
 
+Frontend (`.env.local`, contoh lengkap di `.env.example`) hanya butuh:
+
 ```env
-# Supabase
 NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
-
-# Google OAuth (YouTube)
-NEXT_PUBLIC_GOOGLE_CLIENT_ID=your_google_client_id
-
-# AI Providers (optional)
-OPENAI_API_KEY=your_openai_key
-GEMINI_API_KEY=your_gemini_key
-ELEVENLABS_API_KEY=your_elevenlabs_key
 ```
+
+Sisanya adalah **Supabase Edge Function secrets**, bukan env frontend —
+set dengan `supabase secrets set ...`, jangan taruh di `.env.local` dan
+jangan commit:
+
+| Secret | Dipakai untuk |
+| --- | --- |
+| `YOUTUBE_CLIENT_ID` / `YOUTUBE_CLIENT_SECRET` (atau `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`) | OAuth YouTube di Edge Functions |
+| `YOUTUBE_REDIRECT_URI` | Callback OAuth; harus persis sama dengan Authorized redirect URI di Google Cloud Console |
+| `YOUTUBE_API_KEY` | Fallback YouTube Data API (trending/keywords/competitor) bila user belum connect channel; function tetap wajib login |
+| `ALLOWED_ORIGINS` | Daftar origin frontend yang diizinkan CORS Edge Functions, dipisah koma. Belum diset = fallback `*` untuk dev/pribadi; wajib diset sebelum launching publik |
+| `SUPABASE_URL` / `SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` | Biasanya tersedia otomatis di Edge Functions |
+
+Tidak ada env AI provider yang dipakai kode saat ini (tidak ada
+`OPENAI_API_KEY`/`GEMINI_API_KEY`/`ELEVENLABS_API_KEY`/
+`NEXT_PUBLIC_GOOGLE_CLIENT_ID`); AI Studio berjalan lewat antrean Muse.
 
 ### Database Setup
 
@@ -253,9 +312,12 @@ npm start
 
 ### Authentication
 
-- **Supabase Auth** handles session management
+- **Supabase Auth** handles session management (email/password, termasuk
+  forgot/reset password; guard dashboard saat ini di client, sesi disimpan
+  supabase-js di localStorage — belum ada middleware/cookie session)
 - YouTube OAuth flow via Supabase Edge Functions with offline token refresh
-- Sensitive credentials stored securely in database (never exposed to frontend)
+- Token YouTube hanya terbaca service-role (column privileges); enkripsi
+  token at-rest belum ada
 
 ### YouTube Integration
 
@@ -264,19 +326,25 @@ npm start
 - Rate limiting with exponential backoff (3 retries)
 - Daily analytics aggregated in `youtube_analytics_daily` table
 
-### Automation Engine
+### Automation
 
-- Drag-and-drop workflow builder with 23+ node types
-- Version history with rollback support
-- Execution history with node-level results
-- Import/export workflows as JSON
+- Workflow builder UI + CRUD workflow/version/execution di Supabase
+- Eksekusi workflow/agent/scheduled job yang nyata **belum ada** (belum ada
+  executor/cron runner); jangan anggap hasil "Run" sebagai pekerjaan nyata
+  sampai executor dibangun — lihat `AUDIT.md`
 
 ### Security
 
-- Row-Level Security (RLS) on all Supabase tables
+- Row-Level Security (RLS) on Supabase tables
 - Service role key used only in edge functions (never exposed to client)
-- API keys encrypted at rest
-- OAuth tokens stored securely with refresh token rotation
+- Edge Functions memverifikasi JWT user (`auth.getUser`) dan mengambil
+  userId dari token, bukan dari body request; CORS dibatasi lewat
+  `ALLOWED_ORIGINS` (fallback `*` bila belum diset)
+- API keys disimpan sebagai hash SHA-256 (bukan terenkripsi; memang tidak
+  perlu bisa dibaca balik), tetapi belum ada API yang memvalidasinya
+- Bucket storage saat ini publik: listing anon sudah dicabut, tetapi siapa
+  pun yang tahu URL persis file tetap bisa mengunduhnya. Private bucket +
+  signed URL adalah keputusan terpisah sebelum launching
 
 ---
 

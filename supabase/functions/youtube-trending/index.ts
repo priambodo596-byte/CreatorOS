@@ -1,22 +1,35 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers":
-    "Content-Type, Authorization, X-Client-Info, Apikey, x-user-token, apikey",
-  "Access-Control-Max-Age": "86400",
-};
+import { getCorsHeaders } from "../_shared/cors.ts";
 
-function json(body: unknown, status = 200): Response {
+function json(req: Request, body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
   });
 }
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+
+// Verifikasi JWT user dari Authorization header. userId HANYA diambil dari
+// token yang terverifikasi auth server (auth.getUser), tidak pernah dari body
+// request. Anon key bukan JWT user, jadi ditolak -> pemanggil balas 401.
+async function requireUserId(req: Request): Promise<string | null> {
+  const authHeader = req.headers.get("Authorization") ?? "";
+  if (!authHeader.startsWith("Bearer ")) return null;
+  const token = authHeader.slice("Bearer ".length).trim();
+  if (!token) return null;
+  const userClient = createClient(SUPABASE_URL, ANON_KEY, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false },
+  });
+  const { data, error } = await userClient.auth.getUser(token);
+  if (error || !data.user) return null;
+  return data.user.id;
+}
 const YOUTUBE_API_KEY = Deno.env.get("YOUTUBE_API_KEY") || "";
 
 function getOAuthCredentials() {
@@ -97,11 +110,6 @@ function estimateAudience(viewCount: number): string {
 
 async function refreshAccessToken(refreshToken: string): Promise<{ access_token: string; expires_in: number }> {
   const creds = getOAuthCredentials();
-  console.log("[youtube-trending] Refresh diagnostics:", {
-    client_id_prefix: creds.clientId.slice(0, 8) + "...",
-    client_secret_length: creds.clientSecret.length,
-    has_refresh_token: !!refreshToken,
-  });
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -117,7 +125,6 @@ async function refreshAccessToken(refreshToken: string): Promise<{ access_token:
     console.error("[youtube-trending] Token refresh failed:", {
       httpStatus: res.status,
       responseBody: err,
-      client_id_prefix: creds.clientId.slice(0, 8) + "...",
     });
     if (res.status === 401 && err.includes("invalid_client")) {
       throw new Error("Google rejected the OAuth credentials (invalid_client). Verify YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET match a single Google OAuth Client, then re-connect your YouTube account.");
@@ -204,20 +211,26 @@ async function fetchTrending(
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
-    return new Response(null, { status: 200, headers: corsHeaders });
+    return new Response(null, { status: 200, headers: getCorsHeaders(req) });
   }
 
   try {
-    const payload = await req.json();
+    // Wajib login: mencegah kuota YOUTUBE_API_KEY / token koneksi user
+    // dibakar pihak tak dikenal. userId & accessToken dari body diabaikan;
+    // token YouTube diambil server-side dari koneksi milik user terverifikasi.
+    const userId = await requireUserId(req);
+    if (!userId) {
+      return json(req, { error: "Unauthorized" }, 401);
+    }
+
+    const payload = await req.json().catch(() => ({}));
     const region: string = payload.region || payload.country || "US";
     const category: string = payload.category || "0";
     const maxResults: number = Math.min(50, Math.max(1, payload.maxResults || 25));
-    const userId: string | undefined = payload.userId;
-    const accessToken: string | undefined = payload.accessToken;
 
-    let token: string | undefined = accessToken;
+    let token: string | undefined;
 
-    if (!token && userId) {
+    if (!token) {
       const conn = await getUserConnection(userId);
       if (conn) {
         token = conn.accessToken;
@@ -227,7 +240,6 @@ Deno.serve(async (req: Request) => {
             { headers: { Authorization: `Bearer ${token}` } },
           );
           if (testRes.status === 401 && conn.refreshToken) {
-            console.log("[trending] Access token expired, refreshing...");
             const refreshed = await refreshAccessToken(conn.refreshToken);
             token = refreshed.access_token;
             await updateConnectionToken(userId, token, refreshed.expires_in);
@@ -239,7 +251,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (!token && !YOUTUBE_API_KEY) {
-      return json(
+      return json(req, 
         {
           error: "No YouTube authentication available. Connect your YouTube account in Settings or configure YOUTUBE_API_KEY.",
           needsConnection: true,
@@ -251,7 +263,7 @@ Deno.serve(async (req: Request) => {
     const items = await fetchTrending(token || "", region, category, maxResults);
 
     if (items.length === 0) {
-      return json({
+      return json(req, {
         videos: [],
         fetchedAt: new Date().toISOString(),
         region,
@@ -328,14 +340,62 @@ Deno.serve(async (req: Request) => {
 
     videos.sort((a, b) => b.trend_score - a.trend_score);
 
-    return json({
+    // Tulis cache server-side (P1-18): trending_videos_cache hanya punya
+    // policy SELECT untuk authenticated, jadi insert dari frontend selalu
+    // ditolak RLS. Service-role di sini melewati RLS; frontend hanya baca.
+    // Kegagalan cache tidak menggagalkan respons trending, tapi dilaporkan
+    // jujur lewat cacheWritten dan log.
+    let cacheWritten = false;
+    try {
+      const serviceClient = createClient(SUPABASE_URL, SERVICE_KEY, {
+        auth: { persistSession: false },
+      });
+      const rows = videos.map((v) => ({
+        id: v.video_id,
+        video_id: v.video_id,
+        title: v.title,
+        channel_title: v.channel_title,
+        channel_id: v.channel_id || null,
+        thumbnail_url: v.thumbnail_url,
+        published_at: v.published_at,
+        view_count: v.view_count,
+        like_count: v.like_count,
+        comment_count: v.comment_count,
+        duration: v.duration,
+        category_id: v.category_id || null,
+        country: v.country,
+        language: v.language,
+        growth_rate: v.growth_rate,
+        trend_score: v.trend_score,
+        virality_score: v.virality_score,
+        estimated_audience: v.estimated_audience,
+        view_velocity: v.view_velocity,
+        cached_at: v.cached_at,
+      }));
+      const { error: cacheError } = await serviceClient
+        .from("trending_videos_cache")
+        .upsert(rows, { onConflict: "id" });
+      if (cacheError) {
+        console.warn("[youtube-trending] Cache upsert failed:", cacheError.message);
+      } else {
+        cacheWritten = true;
+      }
+    } catch (cacheErr) {
+      console.warn(
+        "[youtube-trending] Cache upsert failed:",
+        cacheErr instanceof Error ? cacheErr.message : cacheErr,
+      );
+    }
+
+    return json(req, {
       videos,
       fetchedAt: new Date().toISOString(),
       region,
       category,
+      cacheWritten,
     });
   } catch (err) {
     console.error("[youtube-trending] Error:", err instanceof Error ? { message: err.message, stack: err.stack } : err);
-    return json({ error: err instanceof Error ? err.message : "Unknown error" }, 500);
+    return json(req, { error: err instanceof Error ? err.message : "Unknown error" }, 500);
   }
 });

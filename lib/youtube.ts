@@ -31,6 +31,9 @@ export interface AnalyticsRow {
   likes: number;
   comments: number;
   shares: number;
+  /** Real estimatedRevenue from YouTube Analytics sync (USD); 0 when the
+   *  monetization scope/data is unavailable. Never fabricate from RPM. */
+  estimatedRevenue: number;
 }
 
 export interface VideoInfo {
@@ -184,12 +187,22 @@ async function callAnalyticsEdgeFunction(action: string, params?: Record<string,
 
 // ─── OAuth Functions ─────────────────────────────────────────────────────────
 
+async function requireSessionToken(): Promise<string> {
+  const { data: session } = await supabase.auth.getSession();
+  const token = session?.session?.access_token;
+  if (!token) {
+    throw new Error('Authentication required: sign in before connecting YouTube.');
+  }
+  return token;
+}
+
 export async function getAuthUrl(): Promise<{ authUrl: string; state: string }> {
+  const token = await requireSessionToken();
   const res = await fetch(
     `${supabaseUrl}/functions/v1/youtube-oauth?action=auth-url`,
     {
       headers: {
-        Authorization: `Bearer ${supabaseAnonKey}`,
+        Authorization: `Bearer ${token}`,
         apikey: supabaseAnonKey,
       },
     },
@@ -198,16 +211,22 @@ export async function getAuthUrl(): Promise<{ authUrl: string; state: string }> 
   return res.json();
 }
 
-export async function exchangeCode(code: string, userId: string) {
-  return callOAuthEdgeFunction('youtube-oauth', { action: 'callback', code, userId });
+/**
+ * Tukar OAuth code. Identitas user diambil Edge Function dari session JWT
+ * (Authorization header), bukan dari body. Parameter userId dipertahankan
+ * hanya untuk kompatibilitas pemanggil lama dan tidak dikirim.
+ */
+export async function exchangeCode(code: string, _userId?: string) {
+  return callOAuthEdgeFunction('youtube-oauth', { action: 'callback', code });
 }
 
 async function callOAuthEdgeFunction(name: string, body: unknown) {
+  const token = await requireSessionToken();
   const res = await fetch(`${supabaseUrl}/functions/v1/${name}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${supabaseAnonKey}`,
+      Authorization: `Bearer ${token}`,
       apikey: supabaseAnonKey,
     },
     body: JSON.stringify(body),
@@ -220,6 +239,7 @@ async function callOAuthEdgeFunction(name: string, body: unknown) {
 }
 
 export async function getConnection(): Promise<YouTubeConnection | null> {
+  // Kolom aman saja: access_token/refresh_token tidak pernah dibaca frontend.
   const { data, error } = await supabase
     .from('youtube_connections')
     .select('id, channel_id, channel_title, channel_thumbnail, connected_at')
@@ -271,6 +291,7 @@ export async function fetchAnalytics(
       likes: Number(obj.likes || 0),
       comments: Number(obj.comments || 0),
       shares: Number(obj.shares || 0),
+      estimatedRevenue: Number(obj.estimatedRevenue || 0),
     };
   });
 }
@@ -314,8 +335,10 @@ export async function fetchTopCountries(): Promise<{ country: string; views: num
 
 // ─── Full Sync (via youtube-sync edge function) ──────────────────────────────
 
+/** Parameter userId dipertahankan untuk kompatibilitas pemanggil lama;
+ *  identitas diambil Edge Function dari session JWT, tidak dikirim di body. */
 export async function triggerFullSync(
-  userId: string,
+  _userId: string,
   options?: {
     syncComments?: boolean;
     syncAnalytics?: boolean;
@@ -323,25 +346,18 @@ export async function triggerFullSync(
     analyticsEndDate?: string;
   },
 ): Promise<SyncResult> {
-  const { data: session } = await supabase.auth.getSession();
-  const token = session?.session?.access_token;
+  const token = await requireSessionToken();
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     apikey: supabaseAnonKey,
+    Authorization: `Bearer ${token}`,
   };
-
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  } else {
-    headers.Authorization = `Bearer ${supabaseAnonKey}`;
-  }
 
   const res = await fetch(`${supabaseUrl}/functions/v1/youtube-sync`, {
     method: 'POST',
     headers,
     body: JSON.stringify({
-      userId,
       syncComments: options?.syncComments ?? true,
       syncAnalytics: options?.syncAnalytics ?? true,
       analyticsStartDate: options?.analyticsStartDate,
@@ -453,6 +469,7 @@ export async function getSyncedAnalytics(startDate?: string, endDate?: string): 
     likes: Number(row.likes || 0),
     comments: Number(row.comments || 0),
     shares: Number(row.shares || 0),
+    estimatedRevenue: Number(row.estimated_revenue || 0),
   }));
 }
 
@@ -468,10 +485,14 @@ export async function getSyncLogs(limit = 5): Promise<SyncLog[]> {
 }
 
 export async function disconnectYouTube() {
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session?.session?.user?.id;
+  if (!userId) throw new Error('Authentication required');
+
   const { error } = await supabase
     .from('youtube_connections')
     .delete()
-    .neq('id', '00000000-0000-0000-0000-000000000000');
+    .eq('user_id', userId);
 
   if (error) throw error;
 }

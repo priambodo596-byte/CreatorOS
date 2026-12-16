@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -541,7 +542,7 @@ export default function AssetLibraryPage() {
                   className="relative aspect-video cursor-pointer overflow-hidden bg-muted/30"
                   onClick={() => setPreviewAsset(asset)}
                 >
-                  <img
+                  <RemoteImage
                     src={asset.url}
                     alt={asset.name}
                     className="h-full w-full object-cover transition group-hover:scale-105"
@@ -712,7 +713,7 @@ export default function AssetLibraryPage() {
               <Card className="glass overflow-hidden p-0">
                 {/* Image */}
                 <div className="relative flex max-h-[60vh] items-center justify-center bg-black/30">
-                  <img
+                  <RemoteImage
                     src={previewAsset.url}
                     alt={previewAsset.name}
                     className="max-h-[60vh] w-full object-contain"

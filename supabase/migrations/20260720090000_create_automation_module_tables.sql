@@ -33,6 +33,17 @@ CREATE TABLE IF NOT EXISTS workflows (
 
 ALTER TABLE workflows ENABLE ROW LEVEL SECURITY;
 
+-- Replay fix (2026-12-16): `workflows` was already created by
+-- 20260719000732 (trigger/actions/enabled shape), so the CREATE TABLE above
+-- is a no-op and status/trigger_type/version never exist -- the
+-- idx_workflows_status index below then failed on a fresh database.
+-- Add the columns idempotently; the corrective migration
+-- 20261216090000 does the same for the live database, which will not
+-- re-run this already-applied file.
+ALTER TABLE workflows ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'draft';
+ALTER TABLE workflows ADD COLUMN IF NOT EXISTS trigger_type text NOT NULL DEFAULT 'manual';
+ALTER TABLE workflows ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
+
 DROP POLICY IF EXISTS "select_own_workflows" ON workflows;
 CREATE POLICY "select_own_workflows" ON workflows FOR SELECT
   TO authenticated USING (auth.uid() = user_id);

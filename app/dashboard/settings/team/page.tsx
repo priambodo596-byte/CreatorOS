@@ -172,16 +172,16 @@ export default function TeamManagementPage() {
       });
       await insertActivityLog({
         module: 'team',
-        action: 'Invited team member',
+        action: 'Recorded team invite (not sent)',
         entity_type: 'team_member',
         entity_id: created.id,
-        details: { email, role: inviteRole },
+        details: { email, role: inviteRole, invitation_sent: false },
         level: 'info',
       });
 
       toast({
-        title: 'Invitation sent',
-        description: `${email} has been invited as ${inviteRole}.`,
+        title: 'Catatan undangan tersimpan',
+        description: `${email} tercatat sebagai ${inviteRole} (pending), tapi email undangan TIDAK terkirim — belum ada mekanisme undangan/akses workspace.`,
       });
       setInviteOpen(false);
       setInviteEmail('');
@@ -189,7 +189,7 @@ export default function TeamManagementPage() {
     } catch (e) {
       toast({
         title: 'Invite failed',
-        description: e instanceof Error ? e.message : 'Could not send invite.',
+        description: e instanceof Error ? e.message : 'Could not save the invite record.',
         variant: 'destructive',
       });
     } finally {
@@ -334,14 +334,21 @@ export default function TeamManagementPage() {
     <div className="space-y-6">
       <PageHeader
         title="Team Management"
-        description="Invite teammates, manage roles, and control access to your workspace."
+        description="Catatan anggota tim. Undangan email dan akses workspace bersama belum tersedia."
         actions={
           <Button onClick={() => setInviteOpen(true)} className="gap-2">
             <UserPlus className="h-4 w-4" />
-            Invite Member
+            Catat undangan
           </Button>
         }
       />
+
+      <Card className="glass border-warning/40 p-4 text-sm text-muted-foreground">
+        <span className="font-medium text-warning">Catatan jujur:</span>{" "}
+        daftar ini hanya catatan lokalmu. Tidak ada email undangan yang terkirim,
+        tidak ada mekanisme accept, dan anggota tercatat belum bisa mengakses
+        workspace ini.
+      </Card>
 
       {/* Stats */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -388,11 +395,11 @@ export default function TeamManagementPage() {
         <EmptyState
           icon={Users}
           title="No team members yet"
-          description="Invite your first teammate to start collaborating."
+          description="Belum ada catatan anggota. Undangan email belum tersedia."
           action={
             <Button onClick={() => setInviteOpen(true)} className="gap-2">
               <UserPlus className="h-4 w-4" />
-              Invite Member
+              Catat undangan
             </Button>
           }
         />
@@ -601,11 +608,12 @@ export default function TeamManagementPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <UserPlus className="h-5 w-5" />
-              Invite Team Member
+              Catat undangan tim
             </DialogTitle>
             <DialogDescription>
-              Send an invitation to join your workspace. They will start with a
-              pending status.
+              Ini hanya menyimpan catatan berstatus pending. Email undangan tidak
+              terkirim dan orangnya belum mendapat akses workspace — mekanisme
+              undangan belum ada.
             </DialogDescription>
           </DialogHeader>
 
@@ -659,12 +667,12 @@ export default function TeamManagementPage() {
               {inviting ? (
                 <>
                   <Clock className="h-4 w-4 animate-spin" />
-                  Sending...
+                  Menyimpan...
                 </>
               ) : (
                 <>
                   <Mail className="h-4 w-4" />
-                  Send Invite
+                  Simpan catatan undangan
                 </>
               )}
             </Button>

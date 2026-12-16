@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Hash,
@@ -8,10 +8,8 @@ import {
   Copy,
   Check,
   Loader2,
-  TrendingUp,
   Search,
   Filter,
-  BarChart3,
   Target,
 } from 'lucide-react';
 import {
@@ -25,7 +23,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
 import {
   Select,
   SelectContent,
@@ -35,29 +32,17 @@ import {
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
-import { supabase, supabaseUrl, supabaseAnonKey } from '@/lib/supabase-client';
+import { generateHashtags, SEO_TEMPLATE_NOTE, type GeneratedHashtag } from '@/lib/seo-tools';
 
-type CompetitionLevel = 'Low' | 'Medium' | 'High';
 type RelevanceLevel = 'High' | 'Medium' | 'Low';
 
-interface Hashtag {
-  tag: string;
-  relevance: RelevanceLevel;
-  competition: CompetitionLevel;
-  competitionScore: number;
-  searchVolume: number;
-  trendScore: number;
-}
+// Tags are derived locally from the entered words. There is no
+// search-volume/competition data source, so none is displayed.
+type Hashtag = GeneratedHashtag;
 
 interface HashtagResult {
   hashtags: Hashtag[];
 }
-
-const COMPETITION_COLORS: Record<CompetitionLevel, string> = {
-  Low: 'bg-success/15 text-success border-success/30',
-  Medium: 'bg-yellow-500/15 text-yellow-600 border-yellow-500/30',
-  High: 'bg-destructive/15 text-destructive border-destructive/30',
-};
 
 const RELEVANCE_COLORS: Record<RelevanceLevel, string> = {
   High: 'bg-primary/15 text-primary border-primary/30',
@@ -65,19 +50,8 @@ const RELEVANCE_COLORS: Record<RelevanceLevel, string> = {
   Low: 'bg-muted text-muted-foreground border-border',
 };
 
-const COMPETITION_FILTERS: Array<CompetitionLevel | 'All'> = ['All', 'Low', 'Medium', 'High'];
+const RELEVANCE_FILTERS: Array<RelevanceLevel | 'All'> = ['All', 'High', 'Medium', 'Low'];
 
-function formatVolume(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-  return n.toString();
-}
-
-function getTrendIcon(score: number) {
-  if (score >= 70) return <TrendingUp className="h-3 w-3 text-success" />;
-  if (score >= 40) return <TrendingUp className="h-3 w-3 text-yellow-500" />;
-  return <TrendingUp className="h-3 w-3 text-destructive rotate-180" />;
-}
 
 export default function HashtagGeneratorPage() {
   const { toast } = useToast();
@@ -88,7 +62,7 @@ export default function HashtagGeneratorPage() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<HashtagResult | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [competitionFilter, setCompetitionFilter] = useState<CompetitionLevel | 'All'>('All');
+  const [relevanceFilter, setRelevanceFilter] = useState<RelevanceLevel | 'All'>('All');
   const [selectedTags, setSelectedTags] = useState<Set<string>>(new Set());
   const [copiedAll, setCopiedAll] = useState(false);
   const [copiedSelected, setCopiedSelected] = useState(false);
@@ -97,10 +71,10 @@ export default function HashtagGeneratorPage() {
     if (!result) return [];
     return result.hashtags.filter((h) => {
       const matchesSearch = !searchQuery || h.tag.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesCompetition = competitionFilter === 'All' || h.competition === competitionFilter;
-      return matchesSearch && matchesCompetition;
+      const matchesRelevance = relevanceFilter === 'All' || h.relevance === relevanceFilter;
+      return matchesSearch && matchesRelevance;
     });
-  }, [result, searchQuery, competitionFilter]);
+  }, [result, searchQuery, relevanceFilter]);
 
   const groupedHashtags = useMemo(() => {
     const groups: Record<RelevanceLevel, Hashtag[]> = { High: [], Medium: [], Low: [] };
@@ -132,41 +106,14 @@ export default function HashtagGeneratorPage() {
     setResult(null);
     setSelectedTags(new Set());
     try {
-      const { data: session } = await supabase.auth.getSession();
-      const token = session?.session?.access_token;
-
-      const res = await fetch(`${supabaseUrl}/functions/v1/seo-tools`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          apikey: supabaseAnonKey,
-          Authorization: `Bearer ${token || supabaseAnonKey}`,
-        },
-        body: JSON.stringify({
-          action: 'hashtags',
-          title: title.trim(),
-          topic: topic.trim(),
-          niche: niche.trim(),
-        }),
+      const data = await generateHashtags({
+        title: title.trim(),
+        topic: topic.trim(),
+        niche: niche.trim(),
       });
-
-      if (!res.ok) {
-        const text = await res.text();
-        throw new Error(`Failed (${res.status}): ${text}`);
-      }
-
-      const data = await res.json();
-      const hashtags: Hashtag[] = (data.hashtags || []).map((h: Record<string, unknown>) => ({
-        tag: String(h.tag || ''),
-        relevance: (h.relevance as RelevanceLevel) || 'Medium',
-        competition: (h.competition as CompetitionLevel) || 'Medium',
-        competitionScore: Number(h.competitionScore ?? 50),
-        searchVolume: Number(h.searchVolume ?? 0),
-        trendScore: Number(h.trendScore ?? 50),
-      }));
-
+      const hashtags: Hashtag[] = data.hashtags || [];
       setResult({ hashtags });
-      toast({ title: 'Hashtags generated', description: `${hashtags.length} hashtags found` });
+      toast({ title: 'Hashtags built from your words', description: `${hashtags.length} hashtags (local template, not AI)` });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unknown error';
       setError(msg);
@@ -200,9 +147,10 @@ export default function HashtagGeneratorPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Hashtag Generator"
-        description="Generate 30 relevant YouTube hashtags with competition, volume, and trend data"
+        title="Hashtag Generator (Template)"
+        description="Build hashtags from your title, topic, and niche words — no volume/competition data is available, so none is shown"
       />
+      <p className="rounded-xl border border-border bg-muted/20 p-3 text-xs text-muted-foreground">{SEO_TEMPLATE_NOTE}</p>
 
       {/* Input form */}
       <Card className="glass p-5">
@@ -249,7 +197,7 @@ export default function HashtagGeneratorPage() {
             ) : (
               <>
                 <Sparkles className="mr-2 h-4 w-4" />
-                Generate Hashtags
+                Build Hashtags
               </>
             )}
           </Button>
@@ -263,9 +211,9 @@ export default function HashtagGeneratorPage() {
             <Card className="glass p-8">
               <div className="flex flex-col items-center justify-center text-center">
                 <Loader2 className="h-10 w-10 animate-spin text-primary" />
-                <p className="mt-4 text-sm font-medium">Generating hashtags...</p>
+                <p className="mt-4 text-sm font-medium">Building hashtags from your words...</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Analyzing competition, search volume, and trend scores
+                  Deriving tags from your title, topic, and niche
                 </p>
               </div>
             </Card>
@@ -330,14 +278,14 @@ export default function HashtagGeneratorPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     <Filter className="h-4 w-4 text-muted-foreground" />
-                    <Select value={competitionFilter} onValueChange={(v) => setCompetitionFilter(v as CompetitionLevel | 'All')}>
+                    <Select value={relevanceFilter} onValueChange={(v) => setRelevanceFilter(v as RelevanceLevel | 'All')}>
                       <SelectTrigger className="w-[140px]">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {COMPETITION_FILTERS.map((f) => (
+                        {RELEVANCE_FILTERS.map((f) => (
                           <SelectItem key={f} value={f}>
-                            {f === 'All' ? 'All Competition' : `${f} Competition`}
+                            {f === 'All' ? 'All Relevance' : `${f} Relevance`}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -391,29 +339,9 @@ export default function HashtagGeneratorPage() {
                               <span className="min-w-0 flex-1 truncate text-sm font-medium">
                                 #{h.tag}
                               </span>
-                              {/* Metrics */}
-                              <div className="hidden items-center gap-3 sm:flex">
-                                <div className="flex items-center gap-1.5">
-                                  <Badge variant="outline" className={cn('gap-1 border', COMPETITION_COLORS[h.competition])}>
-                                    {h.competition}
-                                  </Badge>
-                                </div>
-                                <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                                  <BarChart3 className="h-3 w-3" />
-                                  {formatVolume(h.searchVolume)}
-                                </div>
-                                <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                                  {getTrendIcon(h.trendScore)}
-                                  {h.trendScore}
-                                </div>
-                              </div>
-                              {/* Mobile metrics */}
-                              <div className="flex flex-col items-end gap-1 sm:hidden">
-                                <Badge variant="outline" className={cn('gap-1 border', COMPETITION_COLORS[h.competition])}>
-                                  {h.competition}
-                                </Badge>
-                                <span className="text-xs text-muted-foreground">{formatVolume(h.searchVolume)}</span>
-                              </div>
+                              <Badge variant="outline" className="shrink-0 text-xs">
+                                from {h.source}
+                              </Badge>
                             </div>
                           </motion.div>
                         );
@@ -427,7 +355,7 @@ export default function HashtagGeneratorPage() {
                 <EmptyState
                   icon={Search}
                   title="No hashtags match your filters"
-                  description="Try adjusting your search query or competition filter."
+                  description="Try adjusting your search query or relevance filter."
                 />
               )}
             </div>
@@ -437,7 +365,7 @@ export default function HashtagGeneratorPage() {
             <EmptyState
               icon={Hash}
               title="No hashtags generated yet"
-              description="Enter your video title, topic, and niche above, then click Generate to discover relevant hashtags."
+              description="Enter your video title, topic, and niche above, then click Build Hashtags. Tags are derived locally from those words."
             />
           </motion.div>
         )}

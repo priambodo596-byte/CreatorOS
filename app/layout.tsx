@@ -10,21 +10,28 @@ const spaceGrotesk = Space_Grotesk({
   variable: '--font-display',
 });
 
+// metadataBase menentukan URL absolut Open Graph/Twitter. Set
+// NEXT_PUBLIC_SITE_URL ke domain final saat deploy (lihat .env.example);
+// fallback localhost hanya untuk pengembangan lokal.
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+
 export const metadata: Metadata = {
-  title: 'CreatorOS AI — AI-Powered YouTube Content Studio',
+  metadataBase: new URL(siteUrl),
+  title: 'CreatorOS — YouTube Content Studio',
   description:
-    'The all-in-one AI platform for YouTube creators. Research trends, generate scripts, create thumbnails, optimize SEO, edit videos, and publish — all powered by AI.',
+    'Studio konten YouTube pribadi: riset tren, antrean AI Studio, thumbnail, SEO, kalender konten, analitik hasil sync, dan publishing.',
   openGraph: {
-    title: 'CreatorOS AI — AI-Powered YouTube Content Studio',
+    title: 'CreatorOS — YouTube Content Studio',
     description:
-      'The all-in-one AI platform for YouTube creators. Research, script, edit, optimize, and publish — powered by AI.',
+      'Riset, script, thumbnail, SEO, analitik, dan publishing YouTube dalam satu studio pribadi.',
     type: 'website',
+    url: '/',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'CreatorOS AI — AI-Powered YouTube Content Studio',
+    title: 'CreatorOS — YouTube Content Studio',
     description:
-      'The all-in-one AI platform for YouTube creators. Research, script, edit, optimize, and publish — powered by AI.',
+      'Riset, script, thumbnail, SEO, analitik, dan publishing YouTube dalam satu studio pribadi.',
   },
 };
 
@@ -34,7 +41,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="dark">
+    <html lang="id" className="dark">
       <body
         className={`${inter.variable} ${spaceGrotesk.variable} font-sans antialiased`}
       >

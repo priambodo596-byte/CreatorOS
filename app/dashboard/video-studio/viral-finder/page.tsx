@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -395,7 +396,7 @@ export default function ViralFinderPage() {
                 <div className="relative aspect-video w-full overflow-hidden bg-muted">
                   {video.thumbnail_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={video.thumbnail_url} alt={video.title} className="h-full w-full object-cover" />
+                    <RemoteImage src={video.thumbnail_url} alt={video.title} className="h-full w-full object-cover" />
                   ) : (
                     <div className="flex h-full items-center justify-center">
                       <Youtube className="h-8 w-8 text-muted-foreground" />

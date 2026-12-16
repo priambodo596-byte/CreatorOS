@@ -91,6 +91,14 @@ export default function SignInPage() {
                 />
               </div>
             </div>
+            <div className="text-right">
+              <Link
+                href="/auth/forgot-password"
+                className="text-sm font-medium text-primary hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <Button
               type="submit"
               disabled={loading}

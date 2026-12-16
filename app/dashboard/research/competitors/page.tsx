@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useCallback } from 'react';
 import { motion } from 'framer-motion';
@@ -275,7 +276,7 @@ export default function CompetitorAnalysisPage() {
                       rel="noopener noreferrer"
                       className="relative block aspect-video w-full overflow-hidden rounded-lg sm:w-64"
                     >
-                      <img
+                      <RemoteImage
                         src={channel.mostViewedVideo.thumbnail}
                         alt={channel.mostViewedVideo.title}
                         className="h-full w-full object-cover"
@@ -347,7 +348,7 @@ export default function CompetitorAnalysisPage() {
                         <div className="glass glass-hover overflow-hidden rounded-lg">
                           {video.thumbnail && (
                             <div className="relative aspect-video w-full overflow-hidden">
-                              <img
+                              <RemoteImage
                                 src={video.thumbnail}
                                 alt={video.title}
                                 className="h-full w-full object-cover"

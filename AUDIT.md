@@ -1,0 +1,516 @@
+# Audit CreatorOS — 16 Desember 2026
+
+Audit menyeluruh: janji README vs implementasi nyata, bug, dan keamanan dasar.
+Metode: baca kode (app/, lib/, components/, hooks/, supabase/functions/, supabase/migrations/),
+jalankan `npm run typecheck`, `npm run lint`, `npm run build`, dan smoke-test server
+produksi lokal. Database live dan dashboard Supabase **tidak** diperiksa, jadi status
+deploy Edge Functions, `verify_jwt`, dan isi tabel live belum terverifikasi.
+Tidak ada kode yang diubah oleh audit ini; tidak ada commit/push.
+
+## Ringkasan eksekutif
+
+Fondasinya lebih bagus dari dugaan: typecheck bersih, build sukses, semua route utama
+ter-render, RLS aktif di semua 50 tabel, tidak ada secret ter-hardcode, dan jalur YouTube
+(OAuth, sync, analytics, research, publishing) adalah kode nyata yang memanggil Google API.
+Masalahnya ada di tiga lapis:
+
+1. **Keamanan Edge Functions** — beberapa fungsi service-role percaya identitas dari body
+   request tanpa verifikasi JWT. Ini satu-satunya lubang yang bisa dieksploitasi orang lain.
+2. **Fitur "AI" sebagian besar belum ada** — Edge Function `ai-studio` adalah stub 501,
+   tidak ada panggilan OpenAI/Gemini/ElevenLabs/HeyGen di mana pun; beberapa metrik
+   (viral score, CTR, health status, eksekusi workflow) dihasilkan `Math.random()`.
+3. **Database tidak bisa dibangun ulang dari kosong** — migrasi kedua gagal di project
+   baru, dan migrasi duplikat membuat beberapa skema diam-diam tidak pernah diterapkan,
+   yang mematahkan fitur nyata.
+
+## Hasil verifikasi yang dijalankan
+
+| Pemeriksaan | Hasil |
+|---|---|
+| `npm run typecheck` | ✅ bersih |
+| `npm run lint` | ⚠️ 57 warning, semua `@next/next/no-img-element` (`<img>`), 0 error |
+| `npm run build` | ✅ sukses; semua route statis (○), First Load JS bersama 79,8 kB |
+| Smoke-test server lokal | ✅ 22 route utama balas 200 (`/`, auth, dashboard, ai-studio, ai-chat, video-studio, clipper, thumbnail-studio, seo-studio, content, calendar, analytics, automation, integrations, research, settings, publishing, projects, tasks, assets, help); route tak dikenal 404 |
+| Log server | ⚠️ `metadata.metadataBase` belum diset (OG image pakai localhost) |
+| Supabase auth health (dari sesi sebelumnya) | ✅ HTTP 200 dengan `.env.local` saat ini |
+
+Catatan: smoke-test hanya membuktikan halaman ter-render. Karena semua halaman statis dan
+guard dashboard hanya di client, 200 di `/dashboard` tanpa login itu normal untuk pola ini;
+perilaku setelah login dan panggilan Edge Function belum terverifikasi live (fungsi belum
+ter-deploy dari repo ini / secrets belum diset).
+
+## Klasifikasi fitur: README vs nyata
+
+Legenda: **Nyata** = UI → lib → Supabase/Edge Function yang ada dan memanggil API asli ·
+**Sebagian** = campuran nyata + simulasi · **UI saja** = tampilan tanpa backend ·
+**Dummy** = data/metrik palsu disajikan sebagai nyata · **Rusak** = panggilan ke
+tabel/kolom/fungsi yang tidak ada · **Belum ada**.
+
+| Area (janji README) | Status | Bukti ringkas |
+|---|---|---|
+| Auth (Supabase Auth) | Nyata | `lib/auth-context.tsx:45-53` signInWithPassword/signUp asli. Guard hanya client (`app/dashboard/layout.tsx:18-32`), tanpa `middleware.ts`; sign-up tanpa `emailRedirectTo`; tidak ada forgot password / OAuth login |
+| Dashboard (analytics YouTube real-time, workspace summary, AI usage, traffic/retention) | Sebagian | `app/dashboard/page.tsx` pakai `useYouTubeData` + `useDashboardSummary` (data Supabase nyata bila channel tersambung & ter-sync). "Real-time" sebenarnya data hasil sync; AI usage/storage perlu dicek sumbernya |
+| AI Studio (chat, script, storyboard, hook, CTA, rewrite, translate) | **Antrean pribadi (16 Des 2026)** | Permintaan masuk tabel `ai_studio_jobs` (migrasi `20261216092000`) dan dikerjakan Muse secara pribadi via `scripts/ai-studio-jobs.mjs`; UI menampilkan status jujur "menunggu dikerjakan Muse" + hasil saat done. Bukan AI provider; siap diganti Composio Platform saat launching. Simulasi chat/streaming palsu dihapus. `/dashboard/ai-chat` redirect ke `ai-studio?mode=chat` |
+| Video Studio — editor/scene editor | Sebagian/UI | Halaman ada, sebagian CRUD `video_projects`/`video_clips`; bukan timeline editor penuh seperti janji README. Import Google Drive/Dropbox/Screen Recording = toast "Coming soon" (`video-studio/page.tsx:1075-1099`) |
+| Video Studio — AI Clipper | **Dummy metrik** | Clip duration, viral score, CTR, retention, SEO score, faceTracking/autoZoom dari `Math.random()` (`clipper/page.tsx:371-520`) disajikan sebagai analisis AI |
+| Video Studio — Analyzer / Hook Analyzer | Sebagian/dummy | Speaking speed acak (`analyzer/page.tsx:318`), stage durasi acak; sebagian analisis heuristik lokal |
+| Video Studio — Subtitles | Sebagian | `video-tools` action `subtitles` ada di Edge Function; kualitas/akurasi belum terverifikasi |
+| Video Studio — Voice Over | **Dummy** | `video-tools` action `voiceover` mengembalikan nada sine-wave placeholder sebagai WAV base64, bukan TTS |
+| Video Studio — B-Roll / Music Library | UI/sebagian | Halaman ada; tidak ada integrasi library stok nyata yang terverifikasi |
+| Video Studio — Viral Finder / Trending | Nyata (kode) | `youtube-trending` memanggil YouTube Data API asli; tapi upsert cache `view_velocity` rusak (kolom tak ada, lihat P0-5) dan frontend insert cache ditolak RLS |
+| Thumbnail Studio — AI Generator | **Dummy/sebagian** | `thumbnail-tools` mengembalikan foto stok Pexels hardcoded (`index.ts:154-161`), bukan generate AI. Insert `ai_prompts` rusak (skema duplikat) |
+| Thumbnail Studio — Editor/Brand Kit/Asset Library/Templates/A-B | Sebagian | CRUD Supabase nyata di sebagian halaman; preview template dipilih `Math.random()` dari daftar tetap; bucket `thumbnails` yang dipakai `lib/video-tools.ts:139` tidak ada migrasinya |
+| SEO Studio — Title/Description/Tags/Hashtag/Chapters | Sebagian (template) | `seo-tools` Edge Function nyata tapi isinya variasi template string (`generateTitleVariations`, `generateTagVariations`), bukan AI. Beberapa halaman fetch langsung ke fungsi itu |
+| SEO Studio — Keyword Research | Nyata (kode) | `youtube-keywords` memanggil YouTube API; tapi "save keyword" rusak: tabel `seo_saved_keywords` tidak ada migrasi |
+| SEO Studio — simpan deskripsi | **Rusak** | `descriptions/page.tsx:200` insert ke `seo_saved_content` yang tidak ada di migrasi |
+| SEO Studio — Analytics | Sebagian | Halaman ada; sumber data perlu verifikasi live |
+| Content Management (calendar, draft/scheduled/published/archived, categories, tags, playlists, trash) | Nyata (CRUD) | `lib/content.ts` 26 query Supabase; 10 halaman content. Playlists = playlist internal, bukan manajemen playlist YouTube seperti janji README |
+| Calendar / Projects / Tasks | Nyata (CRUD) | Query Supabase langsung di halaman; tabel `calendar_events`, `projects`, `tasks` ada |
+| Publishing (upload ke YouTube, download) | Nyata (kode), belum bisa jalan | `youtube-publish`/`youtube-download` memanggil Google API asli, tapi scope OAuth belum ada `youtube.upload` sehingga publish ditolak Google; keamanan lihat P0-1 |
+| Analytics (overview, revenue, audience, retention) | Sebagian | Overview pakai `useYouTubeData`; revenue/audience/retention bergantung data `youtube_analytics_daily` hasil sync + Analytics API. Belum terverifikasi live; "revenue" butuh scope monetisasi yang tidak diminta OAuth |
+| Research (competitors, keywords, viral score) | Nyata (kode) sebagian | `lib/youtube-research.ts` → `youtube-competitor`/`youtube-keywords` API asli; viral score heuristik lokal |
+| Automation — Workflow Builder | **Dummy eksekusi** | CRUD workflow nyata (`lib/automation.ts` 53 query), tapi "Run" hanya `setTimeout` 2–3 detik lalu semua node "success" dengan durasi `Math.random()` (`automation/page.tsx:852-866`) lalu disimpan sebagai execution nyata. Bukan drag-and-drop engine 23+ node seperti README; `workflow_nodes`/`workflow_edges` tak pernah dipakai kode |
+| Automation — AI Agents | UI/sebagian | Tabel `ai_agents`/`agent_runs` ada; tidak ada eksekusi agent nyata (AI backend stub) |
+| Automation — Scheduled Jobs | UI/sebagian | Tabel `scheduled_jobs` ada; tidak ada cron runner yang menjalankan job |
+| Automation — Integrations Center | Sebagian | Tab YouTube nyata (OAuth/sync/disconnect, baru diperbaiki sesi sebelumnya); 8 tab lain UI framework badge "Backend belum ada" — jujur, tapi janji README (Google, AI Providers, Social, n8n/Zapier, Discord/Telegram, Developer API) belum ada |
+| Automation — Webhooks | Sebagian | CRUD + generate secret nyata; tidak ada pengiriman webhook keluar yang terverifikasi. Secret terbaca frontend via `select('*')` |
+| Automation — API / health | **Dummy** | Health status `Math.random() > 0.25 ? 'healthy' : 'degraded'` (`automation/api/page.tsx:471`) |
+| Automation — Activity Logs | Sebagian | Tabel `activity_logs`/`audit_logs` ada; cakupan pencatatan belum terverifikasi |
+| Assets / Brand | Sebagian/rusak | CRUD `assets` nyata, tapi bucket `assets` yang dipakai upload (`assets/page.tsx:74`) tidak dibuat migrasi (yang ada `creatoros-assets`) |
+| Settings — profil/avatar | Rusak sebagian | Upload avatar ke bucket `avatars` (`settings/page.tsx:308`) yang tidak ada migrasinya |
+| Settings — API Keys | Sebagian | Generate + simpan hash SHA-256 + prefix sudah benar (`lib/automation.ts:781-801`); tapi tidak ada Developer API (REST/GraphQL) yang memvalidasi key itu. Halaman settings lain generate key pakai `Math.random()` (`settings/page.tsx:219`) — entropi lemah |
+| Settings — Team | UI/sebagian | `team_members` owner-only di RLS, jadi tidak benar-benar berbagi workspace antar-user |
+| Settings — Storage | Sebagian | Monitoring dari tabel/bucket; akurasi belum terverifikasi |
+| Help | Nyata (dokumentasi) | Teks FAQ statis, memang bukan data |
+| Landing page | Nyata (marketing) | Preview dashboard mock memang disengaja (`components/landing/landing-hero.tsx:85`) |
+
+## Temuan keamanan & database (ringkas)
+
+Yang sudah benar: 50 tabel semuanya RLS aktif dengan pola per-user
+(`auth.uid() = user_id`), tidak ada policy anon/public di tabel, tidak ada secret
+ter-hardcode (grep pola JWT/`sk-`/`AIza`/`GOCSPX-`/private key bersih), service-role
+hanya di 7 Edge Function, `.env.local` ter-gitignore dan tidak ter-track, `api_keys`
+hanya menyimpan hash.
+
+Yang bermasalah dirinci di daftar prioritas di bawah.
+
+---
+
+## Daftar perbaikan terprioritas
+
+Estimasi usaha kasar untuk satu developer yang sudah kenal kode ini.
+
+### P0 — menghalangi pakai / berbahaya
+
+1. **Edge Functions service-role percaya identitas dari body (IDOR/impersonasi).**
+   `youtube-publish/index.ts:337-373` (cukup `draftId` orang lain → upload ke channel
+   korban), `youtube-download/index.ts:96-113`, `youtube-sync/index.ts:490-495`
+   (`userId` dari payload), `youtube-oauth/index.ts:83-86,146` (token bisa ditempel ke
+   akun lain), `youtube-trending/index.ts:215-225`. Anon key publik lolos `verify_jwt`
+   platform, jadi itu tidak menolong. Perbaikan: ambil user dari `auth.getUser()` header
+   Authorization (pola benar sudah ada di `video-upload`, `seo-tools`,
+   `thumbnail-tools`, `video-tools`), cek kepemilikan draft, jangan terima `userId`
+   dari body. **Usaha: 0,5–1 hari.**
+2. **`youtube-analytics` men-decode JWT tanpa verifikasi tanda tangan**
+   (`index.ts:191-215`, hanya `atob()` ambil `sub`). Aman hanya jika `verify_jwt=true`;
+   tidak ada `supabase/config.toml` di repo untuk memastikannya. Ganti `auth.getUser()`
+   dan commit `config.toml` dengan `verify_jwt` eksplisit per function. **Usaha: 1–2 jam.**
+3. **Token OAuth YouTube plaintext dan terbaca frontend.**
+   `access_token`/`refresh_token` kolom text biasa
+   (`20260716035413...sql:81-82`; komentar "encrypted at app level" tidak terbukti di
+   kode), policy SELECT memberi pemilik semua kolom. Pola sama:
+   `api_integrations.credentials`, `webhooks.secret` via `select('*')`
+   (`lib/automation.ts:530,621`). Perbaikan: cabut SELECT kolom token dari role
+   `authenticated` (view/column privileges/tabel terpisah), enkripsi at-rest.
+   Sekalian tambah scope `youtube.upload` (+ reconnect) agar publish bisa jalan, dan
+   ganti redirect URI default yang masih domain bolt.host lama
+   (`youtube-oauth/index.ts`). **Usaha: 0,5 hari.**
+4. **Migrasi gagal di database kosong.**
+   `20260716045646...sql:6-8` me-REVOKE `public.rls_auto_enable()` yang tidak pernah
+   dibuat migrasi mana pun → `supabase migration up` berhenti di file kedua di project
+   baru. Bungkus `IF EXISTS` atau buat fungsinya. **Usaha: <1 jam + uji replay.**
+5. **Migrasi duplikat, skema kedua diam-diam terabaikan** (semua `IF NOT EXISTS`):
+   `ai_prompts` (insert Thumbnail Studio `prompt`/`result_url` ditolak; query sidebar
+   `.eq('builtin', false)` padahal kolom `is_builtin`), `workflows`,
+   `workflow_versions`, `trending_videos_cache` (upsert `view_velocity` gagal).
+   Satukan skema, tulis migrasi koreksi untuk DB live. **Usaha: 0,5–1 hari.**
+6. **Tabel & bucket dipakai kode tapi tidak ada migrasinya.**
+   Tabel `seo_saved_content`, `seo_saved_keywords`; bucket `assets`, `avatars`,
+   `thumbnails` (migrasi hanya membuat `creatoros-assets`, `clips`, `videos`).
+   Fitur save SEO, upload aset/avatar/thumbnail gagal di project hasil migrasi.
+   Tambah migrasi atau arahkan kode ke bucket yang ada. **Usaha: 2–4 jam.**
+7. **AI Studio/AI Chat tidak berfungsi sama sekali.** *(Ditangani 16 Des 2026
+   sebagai antrean pribadi: lihat Status perbaikan di bawah. Provider AI untuk
+   launching/jualan tetap keputusan nanti, jalur Composio Platform.)*
+   `supabase/functions/ai-studio/index.ts` stub 501 untuk 6 action; tidak ada provider
+   AI terhubung. Ini fitur inti janji README. Putuskan provider (Gemini/OpenAI/dll),
+   implementasikan + secrets + rate limit, atau turunkan janji UI/README.
+   **Usaha: 1–3 hari tergantung provider & kuota.**
+
+### P1 — fitur belum sesuai janji
+
+8. **Metrik palsu disajikan sebagai analisis AI:** viral score/CTR/retention/SEO score
+   clipper (`clipper/page.tsx:371-520`), speaking speed analyzer, health status
+   automation API, preview template acak. Ganti dengan perhitungan nyata atau label
+   jujur "estimasi/simulasi". **Usaha: 0,5–2 hari.**
+9. **Eksekusi workflow & scheduled jobs pura-pura:** Run = delay + semua node sukses
+   acak, disimpan sebagai execution; tidak ada cron runner. Implementasikan executor
+   minimal (node nyata satu per satu) atau tandai sebagai simulasi. **Usaha: 2–5 hari.**
+10. **Voiceover placeholder sine-wave** (`video-tools`) dan **thumbnail "AI" = foto
+    stok Pexels hardcoded** (`thumbnail-tools:154-161`), **SEO generator = template
+    string** (`seo-tools`). Sambungkan provider nyata (TTS, image gen, LLM) atau
+    relabel jujur. **Usaha: 1–3 hari per fitur.**
+11. **Integrations selain YouTube belum ada** (Google Drive/Calendar, AI providers,
+    TikTok/IG/FB/X, n8n/Make/Zapier, Discord/Telegram/Slack, Developer API
+    REST/GraphQL) padahal README mencantumkannya sebagai fitur. UI saat ini sudah
+    jujur (badge backend belum ada); README yang perlu diturunkan atau backend dibangun
+    bertahap. **Usaha: per integrasi 0,5–3 hari.**
+12. **Storage bucket publik + policy anon bisa listing.**
+    `creatoros-assets` & `clips` public; policy `read_public_creatoros_assets`
+    (`20260720023724...sql:56-60`) mengizinkan anon me-list isi bucket, berlawanan
+    dengan komentarnya. Hapus policy, pertimbangkan private + signed URL.
+    **Usaha: 2–4 jam.**
+13. **CORS `*` di 13 Edge Function; beberapa tanpa auth** (`youtube-competitor`,
+    `youtube-keywords`, `youtube-trending` fallback `YOUTUBE_API_KEY` server tanpa
+    auth user → kuota bisa dibakar orang). Tambah auth + batasi origin.
+    **Usaha: 0,5 hari.**
+14. **Auth belum lengkap:** guard hanya client (tanpa middleware), sign-up tanpa
+    `emailRedirectTo` (user terpental bila konfirmasi email aktif), password min 6,
+    tidak ada forgot/reset password. **Usaha: 0,5 hari.**
+15. **Team tidak berbagi data** (RLS `team_members` owner-only) dan **API key tidak
+    bisa dipakai** (tidak ada API yang memvalidasinya); generate key di
+    `settings/page.tsx:219` pakai `Math.random()`. **Usaha: 1–3 hari.**
+16. **Playlists content ≠ playlist YouTube**, **revenue analytics** butuh scope yang
+    tidak diminta, **"real-time" dashboard** sebenarnya data sync. Selaraskan janji
+    atau implementasikan. **Usaha: bervariasi.**
+17. **Env & dokumentasi tidak sinkron:** README mencantumkan
+    `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `OPENAI_API_KEY`, `GEMINI_API_KEY`,
+    `ELEVENLABS_API_KEY` yang tidak dipakai kode, dan tidak menyebut secret Edge
+    Function (`YOUTUBE_CLIENT_ID/SECRET`, `YOUTUBE_REDIRECT_URI`, `YOUTUBE_API_KEY`);
+    `.env.example` belum ter-commit sehingga instruksi README gagal di clone segar,
+    dan belum menyebut `YOUTUBE_API_KEY`. **Usaha: 1–2 jam.**
+18. **Insert cache trending dari frontend ditolak RLS** (`trending_videos_cache` tanpa
+    policy INSERT/UPDATE; `trending/page.tsx:386`). Pindahkan tulis ke Edge Function.
+    **Usaha: 1–2 jam.**
+19. **README mengklaim Next.js 14** padahal `package.json` Next 13.5.1 + React 18.2;
+    struktur folder `config/` di README tidak ada. Upgrade atau koreksi README.
+    **Usaha: koreksi 15 menit; upgrade 0,5–2 hari.**
+20. **Import cloud "Coming soon"** (Drive/Dropbox/screen recording) di Video Studio.
+    **Usaha: per sumber 0,5–2 hari.**
+21. **Tabel tak terpakai** `workflow_nodes`, `workflow_edges`, `youtube_analytics`
+    (digantikan `youtube_analytics_daily`) — hapus atau pakai, agar skema tidak
+    membingungkan. **Usaha: 1–2 jam.**
+
+### P2 — poles
+
+22. 57 warning lint `<img>` → `next/image` bertahap. **Usaha: 0,5 hari.**
+23. `metadata.metadataBase` belum diset; OG image salah di produksi. **Usaha: <1 jam.**
+24. `lint_output.txt` (298 baris output error Windows) ter-commit di root repo; hapus +
+    gitignore. File migrasi bernama ganda (`..._table.sql.sql`, prefix dobel) dan
+    `20260719150915` yang isinya 100% komentar — rapikan. **Usaha: <1 jam.**
+25. `console.*` 25 di frontend, 94 di Edge Functions (mencatat userId/channel ID,
+    prefix client ID, panjang secret). Kurangi untuk produksi. **Usaha: 2–4 jam.**
+26. Tidak ada security headers (CSP dll) di `next.config.js`/`netlify.toml`.
+    **Usaha: 1–2 jam.**
+27. Fungsi trigger `set_updated_at_uploaded_videos` belum `search_path` tetap;
+    `content_activities`/`workflow_edges` tanpa policy UPDATE (cek disengaja atau
+    tidak). **Usaha: <1 jam.**
+28. Satu `dangerouslySetInnerHTML` (`studio-right-sidebar.tsx:498`) hanya teks statis
+    — risiko rendah, catat saja.
+29. Semua halaman statis, bundle per halaman 180–220 kB First Load; pertimbangkan
+    code-splitting halaman studio besar. **Usaha: 0,5–1 hari.**
+
+## Rekomendasi urutan perbaikan
+
+1. **Tutup lubang keamanan dulu** (P0-1, P0-2, P0-3, P1-12, P1-13) sebelum deploy
+   publik / connect channel asli. Ini yang bisa merugikan Rio dan user lain.
+2. **Bereskan database** (P0-4, P0-5, P0-6, P1-18): replay migrasi dari kosong harus
+   berhasil, lalu uji di project Supabase Rio.
+3. **Deploy Edge Functions + secrets, uji YouTube end-to-end** untuk channel Pridev
+   (connect → sync → analytics → publish dengan scope upload). Ini jalur nilai
+   tercepat karena kodenya sudah nyata.
+4. **Putuskan AI provider dan hidupkan `ai-studio`** (P0-7), lalu ganti generator
+   template/placeholder (P1-10) memakai provider yang sama.
+5. **Jujurkan metrik simulasi** (P1-8, P1-9): label estimasi atau hitung nyata,
+   supaya Rio tidak mengambil keputusan konten dari angka acak.
+6. **Selaraskan README/env** (P1-11, P1-17, P1-19) dan poles P2 sambil jalan.
+
+## Addendum — temuan rinci klasifikasi fitur
+
+Bagian ini melengkapi tabel di atas dengan bukti file yang lebih spesifik.
+
+### Dummy/simulasi disajikan sebagai nyata
+- **AI Chat adalah template simulasi**: `generateSimulatedResponse()`
+  (`app/dashboard/ai-studio/page.tsx:578-589`) + streaming pura-pura `setInterval`
+  (`:151`), lalu disimpan ke DB seolah jawaban AI. Daftar model GPT-4o/Gemini/
+  StoryShort/HeyGen hardcoded (`lib/ai-studio-models.ts:14-56`); pilihan model dan
+  temperature tidak dikirim ke mana pun. Generate/Continue non-chat hanya `setTimeout`.
+  AI Copilot global: textarea + Send tanpa handler
+  (`components/dashboard/ai-copilot.tsx:52-63`). Route `ai-chat` dan
+  `ai-studio/{script,hooks,cta,rewrite,storyboard,translate}` hanya redirect 5 baris.
+- **Eksekusi automation semuanya simulasi yang menulis sukses ke DB**: Run workflow
+  (delay + node sukses acak), AI Agent run (progress +10 sampai 100), Scheduled Jobs
+  Run Now (selesai 2 detik, tidak ada cron), Test webhook (tidak mengirim HTTP,
+  langsung `last_status: success, 200`), Test connection (health `Math.random()`).
+  Katalog 23 node hanya label + form config, tidak ada executor per node.
+- **Thumbnail "AI"** = 4 foto stok Pexels tetap + skor CTR/visual/SEO dari hash judul;
+  analyze/A-B test CTR dan face/eye detection dari hash URL, gambar tidak pernah
+  dilihat (`supabase/functions/thumbnail-tools:153-293`). AI Prompts memakai satu foto
+  placeholder yang sama untuk semua prompt.
+- **Voiceover** = WAV nada sine 440Hz; **subtitle** = 8 kalimat template generik;
+  voice clone simulasi 2 detik lalu toast sukses.
+- **Analisis video/hook/scene/clipper**: emosi, objek, retention, CTR, fitur AI dari
+  `Math.random`/heuristik judul, sebagian disimpan ke `video_analyses`/`hook_analyses`
+  sebagai hasil analisis. Export clipper tidak memotong video; yang diupload file
+  sumber utuh.
+- **Revenue** = estimasi RPM karangan $3/1k views (padahal sync mengambil
+  `estimatedRevenue` asli tapi tidak ditampilkan); **Retention** = kurva sintetis
+  `exp(-kt)`; label "CTR" top-videos sebenarnya like/view. Demografi umur/gender
+  tidak ada di UI meski action `demographics` ada di Edge Function.
+- **Toast sukses tanpa kerja**: upload/fetch/export Video Studio & Scene Editor,
+  publish di New Video Wizard (`components/dashboard/new-video-wizard.tsx:1760-1768`),
+  "Invitation sent" team tanpa email terkirim dan tanpa mekanisme accept/akses
+  workspace, rekomendasi AI B-Roll/Music hardcoded, billing angka hardcoded +
+  tombol Upgrade mati, tab Settings Workspace/Models/Notifications tanpa persistensi.
+- **Tombol mati**: AI Copilot send, panel AI Studio (copy/regenerate/continue/
+  attach/mic/save), dashboard Last-30-days/Quick-Generate, publishing
+  Generate-AI-Thumbnail/end-screen, topbar bell/copilot, avatar topbar foto Pexels
+  hardcoded.
+- Skor turunan Research (search volume, difficulty, trend/virality) adalah rumus
+  lokal dari data YouTube asli — wajar sebagai estimasi, tapi UI tidak melabelinya.
+
+### Rusak (pasti gagal saat dipakai)
+- **SEO Descriptions/Hashtags/Chapters rusak total**: memanggil action
+  `description`/`hashtags`/`chapters` yang tidak ada di `seo-tools` (hanya
+  `generate-titles`/`generate-tags`) → selalu 400 Unknown action. SEO Analytics query
+  kolom `created_at` yang tidak ada di `seo_analytics_cache` (adanya `cached_at`) dan
+  tidak ada kode yang menulis tabel itu.
+- **`youtube-download` rusak**: fetch halaman watch lalu menyimpan HTML sebagai
+  `.mp4` ke Storage, sehingga alur download→publish menghasilkan file korup.
+- **Upload aset rusak berlapis**: bucket `assets`/`thumbnails`/`avatars` tidak dibuat
+  migrasi, ditambah insert kolom `size`/`metadata`/`tags` yang tidak ada di tabel
+  `assets` (editor thumbnail, asset-library, B-Roll/Music). Preview editor yang
+  disimpan hanya background kosong tanpa layer; layer gambar tidak ikut terexport.
+  Jalur brand kit yang benar memakai bucket `creatoros-assets`.
+- **API key versi tab Settings** memakai `Math.random()` dan `key_hash: btoa(rawKey)`
+  — bukan hash, bisa dibalik (`app/dashboard/settings/page.tsx:219-223`). Halaman API
+  Keys khusus sudah benar (SHA-256).
+- **Publish/schedule di Content** hanya mengubah status DB lokal, tidak menerbitkan
+  ke YouTube; `publishing/schedule` hanya daftar baca-saja.
+- Fallback diam-diam: `lib/supabase-client.ts` placeholder bila env kosong sehingga
+  aplikasi tampak jalan tapi semua query gagal; beberapa load menelan error.
+
+### Belum ada sama sekali vs README
+Semua provider AI, editor video timeline/render, transkripsi, TTS, stock B-roll/music
+library (yang ada hanya aset upload sendiri), A/B testing thumbnail sungguhan,
+scheduler/cron, executor workflow/agent, pengiriman webhook, integrasi
+sosial/automation/notifikasi selain YouTube, Google Drive/Calendar, REST/GraphQL
+Developer API (`app/api/` tidak ada), billing, Google login, reset password.
+
+---
+
+## Status perbaikan P0 — 16 Desember 2026
+
+- ✅ **P0-1 selesai (kode):** semua Edge Function service-role memverifikasi JWT via
+  `auth.getUser()`, userId hanya dari token, ownership draft dicek; body tidak lagi
+  jadi sumber identitas. Frontend mengirim session access token. Perlu deploy ulang.
+- ✅ **P0-2 selesai (kode):** decode JWT manual di `youtube-analytics` dihapus;
+  `supabase/config.toml` baru dengan `verify_jwt=true` untuk 13 function.
+- ✅ **P0-3 sebagian besar selesai:** scope `youtube.upload` ditambah (user lama wajib
+  reconnect), redirect URI env-driven tanpa fallback bolt.host, migrasi column
+  privileges membuat token hanya terbaca service-role. **Sisa:** enkripsi token
+  at-rest; `api_integrations.credentials`/`webhooks.secret` masih terbaca pemilik
+  sampai frontend diganti explicit column list.
+- ✅ **P0-4 selesai:** migrasi REVOKE dibuat aman bila fungsi tak ada; replay 23/23
+  migrasi dari kosong sukses di Postgres lokal tertanam (stub auth/storage ala
+  Supabase, bukan Supabase asli).
+- ✅ **P0-5 selesai:** skema duplikat ai_prompts/workflows/workflow_versions/
+  trending_videos_cache disatukan via migrasi koreksi idempoten.
+- ✅ **P0-6 selesai:** tabel seo_saved_content/seo_saved_keywords, bucket
+  assets/avatars/thumbnails, dan kolom assets size/metadata/tags ditambah migrasi.
+- ✅ **youtube-download korup dihentikan:** kini 501 jujur "belum didukung" setelah
+  auth+ownership, tidak menyimpan HTML sebagai .mp4. File korup lama di Storage
+  perlu dibersihkan manual.
+- ✅ **P0-7 ditangani sebagai antrean pribadi (16 Des 2026):** Rio memutuskan
+  CreatorOS untuk pribadi dulu, Muse yang menjalankan AI Studio, launching/
+  jualan nanti. Migrasi `20261216092000_ai_studio_jobs_queue.sql` membuat tabel
+  `ai_studio_jobs` (kind chat/script/storyboard/hook/cta/rewrite/translate,
+  status pending/in_progress/done/failed, RLS per-user, indeks status+created_at).
+  UI AI Studio/AI Chat tidak lagi simulasi: kirim permintaan = job pending,
+  status jujur "menunggu dikerjakan Muse", daftar pekerjaan + hasil/error
+  ditampilkan; pilihan model dilabeli preferensi, bukan yang menjalankan.
+  `scripts/ai-studio-jobs.mjs` (+ README) adalah jalur Muse memproses antrean
+  (list/claim/complete/fail, service-role dari env). Edge Function `ai-studio`
+  tidak lagi stub 501: wajib JWT, memasukkan job ke antrean, balas 202 jujur.
+  Belum di-deploy/dijalankan di Supabase live: Rio perlu menjalankan migrasi
+  baru dan menyediakan service-role key lewat jalur aman saat Muse memproses.
+  Provider AI/Composio Platform untuk launching tetap pekerjaan nanti.
+- Verifikasi: typecheck bersih, lint hanya warning `<img>` lama, build sukses,
+  smoke-test route utama 200. Belum di-deploy ke Supabase live; database live Rio
+  belum diubah.
+
+## Status perbaikan P1 — 16 Desember 2026
+
+Prinsip: fitur jujur. Yang bisa nyata dibuat nyata; yang belum bisa dilabeli
+"belum tersedia / dikerjakan Muse via antrean AI Studio". Tidak ada simulasi
+pengganti. Belum commit/push; Supabase live belum disentuh — migrasi baru dan
+redeploy Edge Function masih langkah manual Rio.
+
+- ✅ **P1-8 metrik palsu selesai:** clipper/analyzer/hook-analyzer hanya metadata
+  nyata atau antrean Muse (skor viral/CTR/retention/emosi/speaking-speed acak
+  dihapus, tidak lagi disimpan ke DB); health automation tidak lagi `Math.random`;
+  preview template tidak lagi foto stok acak; revenue memakai `estimatedRevenue`
+  asli sync (nol = "belum tersedia", bukan RPM karangan), kurva retention sintetis
+  dihapus, "CTR" like/view diganti nama Like Rate, skor Research dilabeli estimasi
+  heuristik lokal dari data YouTube asli.
+- ✅ **P1-9 eksekusi pura-pura selesai (jujur, executor belum dibangun):** Run
+  workflow/agent/scheduled-jobs dinonaktifkan berlabel "executor/cron belum
+  tersedia", tidak ada lagi execution sukses palsu ditulis ke DB; riwayat lama
+  dilabeli mungkin simulasi. Test webhook kini POST sungguhan dari browser
+  (timeout 10 dtk, status asli dicatat; terbatas CORS). Pengiriman event otomatis
+  menunggu executor.
+- ✅ **P1-10 placeholder selesai (jujur):** voiceover sine/subtitle template/voice
+  clone dan thumbnail "AI" foto stok + skor hash dihapus; `video-tools` dan
+  `thumbnail-tools` membalas 501 jujur, UI mengantrekan ke Muse. SEO generator
+  dilabeli template lokal bukan AI. Provider TTS/transkripsi/image-gen = keputusan
+  launching nanti.
+- ✅ **SEO rusak diperbaiki:** action `description`/`hashtags`/`chapters` kini ada
+  di `seo-tools` (template lokal berlabel; chapters hanya dari timestamp nyata
+  deskripsi video, tidak mengarang waktu; metrik hashtag karangan dihapus). SEO
+  Analytics query `cached_at` + empty-state jujur (belum ada penulis cache).
+- ✅ **Settings API key diperbaiki:** `crypto.getRandomValues` + hash SHA-256
+  (bukan `Math.random`/`btoa`); dilabeli Developer API belum ada, key belum bisa
+  dipakai. Billing/Upgrade dan tab tanpa persistensi dilabeli/dinonaktifkan.
+- ✅ **Publish/schedule Content jujur:** status internal CreatorOS, bukan terbit ke
+  YouTube; publishing/schedule read-only berlabel. Publishing nyata diperbaiki:
+  draft disimpan sebelum publish, jadwal memaksa private + validasi waktu.
+- ✅ **Kolom sensitif ditutup (kode + migrasi, belum diterapkan):** frontend explicit
+  column list tanpa `api_integrations.credentials`/`webhooks.secret`/`api_keys.key_hash`;
+  migrasi `20261216100000` mencabut SELECT kolom itu dari authenticated/anon
+  (write-only, service-role full). Urutan aman: deploy frontend dulu, baru migrasi.
+- ✅ **P1-12 storage:** migrasi `20261216101000` mencabut policy anon listing
+  `creatoros-assets`/`clips`, SELECT authenticated owner-only. Bucket tetap publik
+  agar URL tersimpan tidak patah — private + signed URL menunggu keputusan.
+- ✅ **P1-13 CORS:** helper `_shared/cors.ts` di 13 Edge Function membaca secret
+  `ALLOWED_ORIGINS`; belum diset = fallback `*` terdokumentasi, wajib diset sebelum
+  launching. Auth JWT P0 terverifikasi di semua function.
+- ✅ **P1-14 auth sebagian besar:** forgot/reset password nyata, `emailRedirectTo`,
+  min password 8, konfirmasi email jujur. Middleware guard menunggu migrasi sesi
+  cookie (`@supabase/ssr`); guard client tetap.
+- ✅ **P1-11/15/16/17/19 README & env diselaraskan:** Next 13.5.1, integrasi selain
+  YouTube belum ada, playlist internal, revenue butuh scope monetisasi, dashboard
+  data sync bukan real-time, Team belum berbagi, API key belum ada API-nya, env
+  tak terpakai dihapus, `YOUTUBE_API_KEY` + `ALLOWED_ORIGINS` didokumentasikan.
+- ✅ **P1-18 trending cache:** upsert dipindah server-side ke `youtube-trending`
+  (service-role setelah auth); frontend hanya membaca.
+- ⏳ **P1-20 import cloud** tetap "Coming soon" jujur, menunggu keputusan pembangunan.
+- ⏳ **P1-21 tabel tak terpakai** (`workflow_nodes`, `workflow_edges`,
+  `youtube_analytics`) terverifikasi tidak dipakai kode, sengaja tidak di-drop
+  sebelum cek isi data live.
+- ✅ **Tombol mati/toast palsu dibersihkan** di area yang diaudit: AI Copilot kini
+  mengantrekan chat ke Muse, bell/avatar/billing/upgrade/team-invite jujur,
+  wizard menyimpan draft (tidak klaim publish), thumbnail wizard mengantrekan
+  konsep ke Muse.
+- Verifikasi: typecheck bersih, lint 52 warning `<img>` lama 0 error, build sukses,
+  smoke-test 20 route utama 200, grep `Math.random` sisa hanya ID/nama file/boundary
+  dan komentar penjelasan, replay migrasi dari kosong 26/26 di Postgres tertanam
+  (PGlite + stub Supabase) dan 2 migrasi P1 baru idempoten. Batas: bukan Supabase
+  asli; perilaku setelah login dan Edge Function live belum terverifikasi.
+
+### Menunggu keputusan Rio
+1. Executor workflow/agent/cron + pengiriman webhook server-side: bangun sekarang
+   atau tetap rancangan selama pribadi?
+2. Provider nyata TTS/transkripsi/generate gambar/analisis video/render-export,
+   dan import cloud Drive/Dropbox: nanti saat launching (Composio Platform) atau
+   lebih awal berbayar?
+3. Bucket private + signed URL; middleware sesi cookie; drop 3 tabel tak terpakai;
+   cleanup data karangan lama di DB (execution/analisis/skor simulasi).
+4. SEO Analytics: bangun penulis cache atau hapus halaman. Developer API: bangun
+   atau hapus pembuatan key. Kind antrean khusus thumbnail/voiceover/dll vs pola
+   `kind:'chat'` + `params.feature` saat ini.
+5. Revenue: reconnect dengan scope monetisasi bila `estimatedRevenue` tetap 0.
+
+## Status perbaikan P2 — 16 Desember 2026
+
+Prinsip sama: nyata atau jujur, tanpa simulasi baru. Belum commit/push;
+Supabase live belum disentuh — migrasi P2 baru dan redeploy masih langkah
+manual Rio bersama migrasi P0/antrean/P1 sebelumnya.
+
+- ✅ **P2-22 warning `<img>` selesai:** 76 pemakaian `<img>` di 37 file diganti
+  komponen `components/ui/remote-image.tsx` (pembungkus `next/image`):
+  src null/kosong dari database dirender placeholder seukuran className
+  (next/image langsung akan melempar error), width/height default hanya
+  petunjuk aspect-ratio dan ukuran tampil tetap dari className pemanggil
+  (semua pemakaian memang punya kelas w/h/aspect eksplisit).
+  `images.unoptimized` tetap aktif karena sumber remote dinamis;
+  mengaktifkan optimasi perlu `remotePatterns` per host + keputusan
+  biaya/bandwidth. Bonus: 4 error lint lama `react/no-unescaped-entities`
+  (revenue, automation/api) dan 44 tombol ikon tanpa label kini ber-
+  `aria-label` Bahasa Indonesia. Hasil: `npm run lint` **0 warning,
+  0 error** (sebelumnya 52 warning `<img>` + 4 error), eslint langsung ke
+  app/components/lib/hooks juga bersih.
+- ✅ **P2-23 metadataBase selesai:** `app/layout.tsx` membaca
+  `NEXT_PUBLIC_SITE_URL` (didokumentasikan di `.env.example`), fallback
+  `http://localhost:3000` untuk lokal; judul/deskripsi OG/Twitter
+  diselaraskan jujur (bukan "all powered by AI"), `lang="id"`.
+  Rio wajib mengisi domain final saat deploy agar OG URL benar.
+- ✅ **P2-24 kebersihan repo sebagian besar:** `lint_output.txt` dihapus +
+  masuk `.gitignore`. Nama migrasi lama (prefix/akhiran ganda, satu file
+  100% komentar) **sengaja tidak di-rename/dihapus**: Supabase mencatat
+  versi terterap dari nama file, rename mengacaukan riwayat migrasi live.
+  Alasannya didokumentasikan di `supabase/migrations/README.md`.
+- ✅ **P2-25 console selesai:** 45 `console.log` info/diagnostik dihapus dari
+  frontend (hooks) dan Edge Functions, termasuk log prefix client ID,
+  panjang client secret/refresh token, channel ID, dan storage path;
+  sisa `console.error`/`console.warn` operasional dipertahankan tanpa
+  potongan kredensial. `console.log` kini 0 di app/components/lib/hooks/
+  supabase/functions.
+- ✅ **P2-26 security headers selesai:** CSP, `X-Content-Type-Options`,
+  `X-Frame-Options: DENY`, `Referrer-Policy`, dan `Permissions-Policy`
+  di `next.config.js` dan dicerminkan di `netlify.toml` (terverifikasi di
+  respons server produksi lokal). CSP masih mengizinkan `https:`/`wss:`
+  untuk connect dan `https:` untuk img/media (Supabase + thumbnail remote
+  banyak host) serta `'unsafe-inline'` script/style (runtime Next.js);
+  persempit ke domain final saat launching.
+- ✅ **P2-27 trigger/policy selesai:** migrasi baru idempoten
+  `20261216110000_p2_trigger_search_path_policy_notes.sql` memasang
+  `search_path = pg_catalog, public` pada
+  `set_updated_at_uploaded_videos()` (satu-satunya fungsi trigger yang
+  belum) dan mencatat via COMMENT bahwa `content_activities` (log
+  append-only, kode hanya insert+select) dan `workflow_edges`
+  (delete+insert, menunggu keputusan drop P1-21) sengaja tanpa policy
+  UPDATE.
+- ✅ **P2-28 dangerouslySetInnerHTML selesai:** saran statis AI Studio kini
+  dirender sebagai teks biasa. Satu-satunya yang tersisa adalah
+  `components/ui/chart.tsx` (pola shadcn: CSS variabel chart dari config
+  kode, bukan input user) — risiko rendah, dipertahankan.
+- ⚠️ **P2-29 bundle sebagian:** New Video Wizard (1.936 baris, sebelumnya
+  terimpor statis di topbar semua halaman dashboard) kini `next/dynamic`
+  ssr:false dan hanya dimuat saat dibuka; `optimizePackageImports`
+  lucide-react/recharts/date-fns ditambahkan. Terukur jujur: First Load JS
+  praktis tidak berubah (shared 79,8→79,9 kB; /dashboard 313 kB,
+  /dashboard/analytics 316 kB — recharts mendominasi halaman analytics).
+  Penurunan nyata butuh memecah section chart recharts per halaman atau
+  mengganti library chart; itu pekerjaan tersendiri, bukan polesan, dan
+  tidak menghalangi pemakaian pribadi.
+- Verifikasi: typecheck bersih, lint 0/0, build sukses (warning lama
+  `@supabase/realtime-js` critical dependency saja), smoke-test 20 route
+  utama 200 + route tak dikenal 404 + security headers hadir, replay
+  migrasi dari kosong **27/27** di Postgres tertanam (PGlite + stub
+  Supabase) dan migrasi P2 aman dijalankan ulang; `search_path` dan
+  COMMENT terkonfirmasi. Batas sama: bukan Supabase asli; perilaku
+  setelah login dan Edge Function live belum terverifikasi.
+
+### Kesiapan pakai pribadi setelah deploy manual Rio
+Kode siap dipakai pribadi begitu Rio: (1) backup database; (2) deploy
+frontend; (3) jalankan migrasi baru P0/antrean/P1/P2 berurutan (frontend
+dulu sebelum migrasi kolom sensitif P1); (4) set secrets Edge Function
+(`YOUTUBE_CLIENT_ID/SECRET`, `YOUTUBE_REDIRECT_URI` persis Google Cloud
+Console, `ALLOWED_ORIGINS`, `NEXT_PUBLIC_SITE_URL` di frontend) dan
+redeploy semua Edge Function; (5) reconnect YouTube (scope upload baru)
+lalu uji connect → sync → publish Pridev; (6) sediakan service-role key
+lewat jalur aman agar Muse memproses antrean AI Studio. Yang tetap
+menunggu keputusan Rio tidak berubah dari daftar P1 (executor workflow,
+provider berbayar/import cloud, bucket private, middleware cookie, drop
+tabel, SEO Analytics/Developer API, scope monetisasi) ditambah optimasi
+gambar remote dan pemecahan bundle recharts bila nanti terasa lambat.

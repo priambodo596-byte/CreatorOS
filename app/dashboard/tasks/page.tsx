@@ -254,7 +254,7 @@ export default function TasksPage() {
                         <p className="text-sm font-medium line-clamp-2">{task.title}</p>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0">
+                            <Button variant="ghost" size="icon" aria-label="Menu lainnya" className="h-6 w-6 shrink-0">
                               <MoreHorizontal className="h-3.5 w-3.5" />
                             </Button>
                           </DropdownMenuTrigger>

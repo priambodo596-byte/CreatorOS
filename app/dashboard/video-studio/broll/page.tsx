@@ -56,8 +56,9 @@ const CATEGORIES: Category[] = [
   'Travel',
 ];
 
-// AI recommendation presets — categories the engine suggests for common video types.
-const AI_RECOMMENDATIONS: { category: Category; reason: string; gradient: string }[] = [
+// Contoh kategori statis (bukan rekomendasi AI): pintasan filter untuk library upload sendiri.
+// Rekomendasi AI/stock library belum tersedia.
+const EXAMPLE_CATEGORIES: { category: Category; reason: string; gradient: string }[] = [
   { category: 'Nature', reason: 'Great for vlogs & travel intros', gradient: 'from-emerald-500/20 to-teal-500/10' },
   { category: 'City', reason: 'Perfect for lifestyle & urban content', gradient: 'from-sky-500/20 to-indigo-500/10' },
   { category: 'Technology', reason: 'Ideal for tech reviews & tutorials', gradient: 'from-violet-500/20 to-fuchsia-500/10' },
@@ -266,7 +267,7 @@ export default function BRollPage() {
     setSearch('');
     toast({
       title: `Showing ${cat} B-roll`,
-      description: 'Filtered your library for this recommendation.',
+      description: 'Library kamu difilter ke kategori contoh ini.',
     });
   };
 
@@ -284,7 +285,7 @@ export default function BRollPage() {
     >
       <PageHeader
         title="B-Roll Library"
-        description="Browse, upload, and manage your video B-roll assets"
+        description="Library B-roll dari upload kamu sendiri. Stock library & rekomendasi AI belum tersedia; kartu kategori di bawah hanya contoh statis untuk filter."
         actions={
           <Button onClick={() => fileInputRef.current?.click()} disabled={uploading}>
             {uploading ? (
@@ -311,19 +312,19 @@ export default function BRollPage() {
         onChange={handleUpload}
       />
 
-      {/* AI Recommendations */}
+      {/* Contoh kategori (statis, bukan AI) */}
       <Card className="glass overflow-hidden p-0">
         <div className="flex items-center gap-2 border-b border-white/5 px-5 py-3">
           <Sparkles className="h-4 w-4 text-primary" />
           <h2 className="font-display text-sm font-semibold tracking-tight">
-            Recommended B-Roll for your videos
+            Contoh Kategori B-Roll (bukan rekomendasi AI)
           </h2>
           <Badge variant="secondary" className="ml-auto">
-            AI
+            Contoh statis
           </Badge>
         </div>
         <div className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4">
-          {AI_RECOMMENDATIONS.map((rec, i) => (
+          {EXAMPLE_CATEGORIES.map((rec, i) => (
             <motion.div
               key={rec.category}
               initial={{ opacity: 0, y: 12 }}
@@ -541,7 +542,7 @@ export default function BRollPage() {
                   {/* Hover overlay: preview + drag hint */}
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
                     <Button
-                      size="icon"
+                      size="icon" aria-label="Putar"
                       className="h-10 w-10 rounded-full"
                       onClick={() => setPreviewAsset(asset)}
                     >
@@ -555,7 +556,7 @@ export default function BRollPage() {
                   {/* Quick actions */}
                   <div className="absolute right-2 top-2 flex gap-1">
                     <Button
-                      size="icon"
+                      size="icon" aria-label="Lihat"
                       variant="secondary"
                       className="h-7 w-7 glass"
                       title="Preview"
@@ -564,7 +565,7 @@ export default function BRollPage() {
                       <Eye className="h-3.5 w-3.5" />
                     </Button>
                     <Button
-                      size="icon"
+                      size="icon" aria-label="Unduh"
                       variant="secondary"
                       className="h-7 w-7 glass"
                       title="Download"
@@ -573,7 +574,7 @@ export default function BRollPage() {
                       <Download className="h-3.5 w-3.5" />
                     </Button>
                     <Button
-                      size="icon"
+                      size="icon" aria-label="Hapus"
                       variant="destructive"
                       className="h-7 w-7"
                       title="Delete"
@@ -645,7 +646,7 @@ export default function BRollPage() {
                     {previewAsset.name}
                   </h3>
                   <Button
-                    size="icon"
+                    size="icon" aria-label="Tutup"
                     variant="ghost"
                     className="h-7 w-7"
                     onClick={() => setPreviewAsset(null)}

@@ -42,31 +42,18 @@ import {
 import { Inbox } from 'lucide-react';
 
 // ---------------------------------------------------------------------------
-// Revenue estimation helpers
-// ---------------------------------------------------------------------------
-// YouTube does not expose revenue via the public Data API for most channels.
-// We estimate revenue using a well-known industry RPM (revenue per 1K views)
-// range and the real analytics rows (views + estimatedMinutesWatched) that
-// come from the synced analytics data.
-//
-//   estimatedRevenue = (views / 1000) * RPM
-//
-// RPM varies by niche; we use a conservative blended rate and adjust by
-// engagement (likes + comments) as a proxy for content quality / ad demand.
-
-const BASE_RPM = 3.0; // USD per 1,000 views (blended average)
-const ENGAGEMENT_BOOST = 0.0008; // per like/comment unit of lift on RPM
-
-function estimateRowRevenue(row: {
-  views: number;
-  estimatedMinutesWatched: number;
-  likes: number;
-  comments: number;
-}): number {
-  if (row.views <= 0) return 0;
-  const engagement = row.likes + row.comments;
-  const rpm = BASE_RPM + Math.min(engagement * ENGAGEMENT_BOOST, 4.0); // cap lift at +$4
-  return (row.views / 1000) * rpm;
+// Revenue: real estimatedRevenue from YouTube Analytics sync only.
+// P1 honesty fix: this page previously invented revenue with a made-up
+// $3/1k-views RPM (+ engagement boost) even though sync already stores
+// the real estimated_revenue. Now: if no row has estimatedRevenue > 0,
+// revenue is labelled unavailable (channel not monetized / monetization
+// scope missing) instead of showing fabricated dollars. RPM below is
+// derived from real revenue / real views; CPM is not available from this
+// data and is not shown as if it were RPM.
+function rowRevenue(row: { estimatedRevenue?: number }): number {
+  return typeof row.estimatedRevenue === 'number' && row.estimatedRevenue > 0
+    ? row.estimatedRevenue
+    : 0;
 }
 
 function formatCurrency(n: number): string {
@@ -134,6 +121,7 @@ export default function RevenueAnalyticsPage() {
   const loading = sync.loading;
   const error = sync.error;
   const analytics = useMemo(() => sync.analytics ?? [], [sync.analytics]);
+  const hasRevenue = analytics.some((r) => rowRevenue(r) > 0);
 
   // -------------------------------------------------------------------------
   // Compute all revenue data from real analytics rows
@@ -156,7 +144,7 @@ export default function RevenueAnalyticsPage() {
     // Daily
     const daily = analytics.map((row) => ({
       name: formatShortDate(row.day),
-      revenue: estimateRowRevenue(row),
+      revenue: rowRevenue(row),
       views: row.views,
       rawDate: row.day,
     }));
@@ -166,7 +154,7 @@ export default function RevenueAnalyticsPage() {
     for (const row of analytics) {
       const wk = getWeekKey(row.day);
       const existing = weeklyMap.get(wk);
-      const rev = estimateRowRevenue(row);
+      const rev = rowRevenue(row);
       if (existing) {
         existing.revenue += rev;
       } else {
@@ -183,7 +171,7 @@ export default function RevenueAnalyticsPage() {
     for (const row of analytics) {
       const mk = getMonthKey(row.day);
       const existing = monthlyMap.get(mk);
-      const rev = estimateRowRevenue(row);
+      const rev = rowRevenue(row);
       if (existing) {
         existing.revenue += rev;
       } else {
@@ -201,7 +189,7 @@ export default function RevenueAnalyticsPage() {
     for (const row of analytics) {
       const yk = getYearKey(row.day);
       const existing = yearlyMap.get(yk);
-      const rev = estimateRowRevenue(row);
+      const rev = rowRevenue(row);
       if (existing) {
         existing.revenue += rev;
       } else {
@@ -213,20 +201,20 @@ export default function RevenueAnalyticsPage() {
     // Total revenue (last 30 days of available data)
     const sorted = [...analytics].sort((a, b) => a.day.localeCompare(b.day));
     const last30 = sorted.slice(-30);
-    const total30d = last30.reduce((sum, r) => sum + estimateRowRevenue(r), 0);
+    const total30d = last30.reduce((sum, r) => sum + rowRevenue(r), 0);
 
-    // Average RPM & CPM across the dataset
+    // Average RPM derived from real revenue / real views (CPM unavailable)
     const totalViews = analytics.reduce((s, r) => s + r.views, 0);
-    const totalRevenue = analytics.reduce((s, r) => s + estimateRowRevenue(r), 0);
+    const totalRevenue = analytics.reduce((s, r) => s + rowRevenue(r), 0);
     const avgRpm = totalViews > 0 ? (totalRevenue / totalViews) * 1000 : 0;
-    const avgCpm = avgRpm; // For estimated revenue, CPM ≈ RPM (no platform split applied)
+    const avgCpm = 0; // CPM tidak tersedia dari data sync ini; tidak ditampilkan sebagai angka
 
     const revenuePerDay = analytics.length > 0 ? totalRevenue / analytics.length : 0;
 
     // Best performing day
     let bestDay: null | { day: string; revenue: number } = null;
     for (const row of analytics) {
-      const rev = estimateRowRevenue(row);
+      const rev = rowRevenue(row);
       if (!bestDay || rev > bestDay.revenue) {
         bestDay = { day: row.day, revenue: rev };
       }
@@ -263,7 +251,7 @@ export default function RevenueAnalyticsPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Revenue Analytics"
-        description="Estimated earnings based on real views, watch time, and engagement data."
+        description="Revenue asli (estimatedRevenue) dari YouTube Analytics hasil sync. Kalau belum ada datanya, halaman ini bilang belum tersedia — bukan mengarang dari RPM."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={handleRefresh} disabled={loading}>
@@ -298,7 +286,7 @@ export default function RevenueAnalyticsPage() {
         <EmptyState
           icon={Inbox}
           title="No analytics data yet"
-          description="Sync your channel to see estimated revenue across daily, weekly, monthly, and yearly views."
+          description="Sync channel untuk melihat revenue asli (estimatedRevenue) dari YouTube Analytics."
           action={
             <Button size="sm" onClick={handleSync} disabled={sync.syncing}>
               {sync.syncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
@@ -308,13 +296,27 @@ export default function RevenueAnalyticsPage() {
         />
       )}
 
+      {!loading && !error && analytics.length > 0 && !hasRevenue && (
+        <EmptyState
+          icon={Wallet}
+          title="Revenue belum tersedia"
+          description="Data analytics tersync ada, tapi estimatedRevenue semuanya 0/kosong. Kemungkinan channel belum monetisasi atau scope monetisasi YouTube Analytics belum diberikan saat connect. Angka revenue tidak dikarang dari RPM di halaman ini."
+          action={
+            <Button size="sm" onClick={handleSync} disabled={sync.syncing}>
+              {sync.syncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              {sync.syncing ? 'Syncing…' : 'Sync Ulang'}
+            </Button>
+          }
+        />
+      )}
+
       {/* Main content */}
-      {!loading && !error && analytics.length > 0 && (
+      {!loading && !error && analytics.length > 0 && hasRevenue && (
         <>
           {/* Stats grid */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
-              label="Total Revenue (30d)"
+              label="Total Revenue Asli (30d, estimatedRevenue)"
               value={formatCurrency(computed.total30d)}
               icon={Wallet}
               color="text-success"
@@ -322,7 +324,7 @@ export default function RevenueAnalyticsPage() {
               delay={0}
             />
             <StatCard
-              label="Avg RPM"
+              label="Avg RPM (dari revenue asli ÷ views)"
               value={`$${computed.avgRpm.toFixed(2)}`}
               icon={Gauge}
               color="text-primary"
@@ -330,8 +332,8 @@ export default function RevenueAnalyticsPage() {
               delay={0.1}
             />
             <StatCard
-              label="Avg CPM"
-              value={`$${computed.avgCpm.toFixed(2)}`}
+              label="Avg CPM (belum tersedia)"
+              value="—"
               icon={DollarSign}
               color="text-accent"
               bg="bg-accent/10"
@@ -375,7 +377,7 @@ export default function RevenueAnalyticsPage() {
                     <p className="font-display text-2xl font-bold text-success">
                       {formatCurrency(computed.bestDay.revenue)}
                     </p>
-                    <p className="text-xs text-muted-foreground">estimated revenue</p>
+                    <p className="text-xs text-muted-foreground">estimatedRevenue asli dari YouTube Analytics</p>
                   </div>
                 </div>
               </Card>
@@ -563,10 +565,10 @@ export default function RevenueAnalyticsPage() {
               <div className="flex items-start gap-3">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                 <p className="text-xs text-muted-foreground">
-                  Revenue figures are estimates based on real views, watch time, and engagement
-                  metrics using industry-standard RPM rates. Actual earnings may vary based on
-                  niche, audience demographics, ad inventory, and YouTube Partner Program
-                  participation.
+                  Angka di halaman ini adalah estimatedRevenue asli dari YouTube Analytics
+                  hasil sync (nama metriknya memang &quot;estimated&quot; dari Google), bukan hitungan
+                  RPM karangan. RPM diturunkan dari revenue asli dibagi views asli; CPM tidak
+                  tersedia dari data ini.
                 </p>
               </div>
             </Card>

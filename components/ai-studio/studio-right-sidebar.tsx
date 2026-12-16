@@ -381,7 +381,7 @@ export function StudioRightSidebar({
               />
               <Suggestion
                 active={seoScore < 40 && wordCount > 0}
-                text="Improve SEO: add keywords like &quot;how to&quot;, &quot;best&quot;, or &quot;tutorial&quot;."
+                text={'Improve SEO: add keywords like "how to", "best", or "tutorial".'}
               />
               <Suggestion
                 active={readabilityScore < 40 && wordCount > 20}
@@ -495,8 +495,9 @@ function Suggestion({
           'text-[11px] leading-snug',
           active ? 'text-foreground' : 'text-muted-foreground',
         )}
-        dangerouslySetInnerHTML={{ __html: text }}
-      />
+      >
+        {text}
+      </p>
     </div>
   );
 }

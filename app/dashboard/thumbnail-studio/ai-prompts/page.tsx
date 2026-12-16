@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -32,10 +33,9 @@ import {
   insertAIPrompt,
   updateAIPrompt,
   deleteAIPrompt,
-  uploadThumbnailFile,
   type AIPromptRow,
 } from '@/lib/thumbnail-studio';
-import { supabase } from '@/lib/supabase-client';
+import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
 
 const MODELS = [
   { id: 'gpt-image', name: 'GPT Image' },
@@ -46,7 +46,7 @@ const MODELS = [
 ];
 
 const STYLES = ['Photorealistic', 'Anime', '3D Render', 'Digital Art', 'Oil Painting', 'Comic', 'Cinematic', 'Minimalist'];
-const PEXELS_PLACEHOLDER = 'https://images.pexels.com/photos/3861969/pexels-photo-3861969.jpeg?auto=compress&cs=tinysrgb&w=800';
+// P1: placeholder foto stok yang sama untuk semua prompt sudah dihapus.
 
 export default function AIPromptStudioPage() {
   const { toast } = useToast();
@@ -76,6 +76,11 @@ export default function AIPromptStudioPage() {
     load();
   }, [load]);
 
+  // P1 honesty fix: no image provider is connected. Previously every
+  // prompt "generated" the same Pexels stock photo. Now the prompt is
+  // saved for real (result_url stays null) and the generation request
+  // goes to the ai_studio_jobs queue for Muse. Model/style are
+  // preferences only.
   const handleGenerate = async () => {
     if (!prompt.trim()) {
       toast({ title: 'Prompt is required', variant: 'destructive' });
@@ -83,34 +88,28 @@ export default function AIPromptStudioPage() {
     }
     setGenerating(true);
     try {
-      const { data: session } = await supabase.auth.getSession();
-      const userId = session?.session?.user?.id;
-      if (!userId) throw new Error('User not authenticated');
-
-      // Simulate generation: fetch a placeholder image and store it
-      const resp = await fetch(PEXELS_PLACEHOLDER);
-      const blob = await resp.blob();
-      const { url, path } = await uploadThumbnailFile(blob, userId, 'generated');
-
       await insertAIPrompt({
         prompt,
         model,
         style,
-        result_url: url,
-        storage_path: path,
+        result_url: null,
+        storage_path: null,
         is_favorite: false,
-        metadata: { generatedAt: new Date().toISOString() },
+        metadata: { status: 'queued_for_claude', queuedAt: new Date().toISOString() },
       });
-
-      toast({ title: 'Image generated and saved', description: `Model: ${model}, Style: ${style}` });
+      const job = await enqueueAIStudioJob({
+        kind: 'chat',
+        prompt:
+          `Permintaan generate gambar thumbnail. Prompt: ${prompt}\n` +
+          `Preferensi (bukan provider terhubung): model=${model}, gaya=${style}. ` +
+          'Buatkan gambarnya bila alat gambar tersedia; kalau tidak bisa, katakan terus terang. Jangan memakai foto stok sebagai hasil generate.',
+        params: { feature: 'thumbnail-ai-prompt', model_preference: model, style },
+      });
+      toast({ title: 'Prompt tersimpan & masuk antrean Muse', description: `Gambar belum dibuat (job ${job.id.slice(0, 8)}…).` });
       setPrompt('');
       await load();
     } catch (err) {
-      toast({
-        title: 'Generation failed',
-        description: err instanceof Error ? err.message : 'Unknown error',
-        variant: 'destructive',
-      });
+      toast({ title: 'Gagal menyimpan/mengantre', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
     } finally {
       setGenerating(false);
     }
@@ -153,7 +152,7 @@ export default function AIPromptStudioPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="AI Prompt Studio"
-        description="Store and manage prompts for AI thumbnail generation across multiple models."
+        description="Generate gambar belum tersedia di CreatorOS. Prompt disimpan nyata dan permintaannya masuk antrean AI Studio untuk dikerjakan Muse; model/gaya hanya preferensi."
       />
 
       {/* Prompt Composer */}
@@ -170,7 +169,7 @@ export default function AIPromptStudioPage() {
           </div>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
             <div>
-              <Label className="mb-1.5 block">Model</Label>
+              <Label className="mb-1.5 block">Model (preferensi, belum terhubung)</Label>
               <Select value={model} onValueChange={setModel}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -194,9 +193,9 @@ export default function AIPromptStudioPage() {
                 className="w-full bg-gradient-to-r from-primary to-accent text-white"
               >
                 {generating ? (
-                  <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Generating...</>
+                  <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengirim ke antrean...</>
                 ) : (
-                  <><Wand2 className="mr-2 h-4 w-4" /> Generate</>
+                  <><Wand2 className="mr-2 h-4 w-4" /> Simpan & Antrekan ke Muse</>
                 )}
               </Button>
             </div>
@@ -221,7 +220,7 @@ export default function AIPromptStudioPage() {
           <EmptyState
             icon={MessageSquare}
             title="No prompts yet"
-            description="Write a prompt above and generate your first AI thumbnail."
+            description="Tulis prompt di atas; prompt tersimpan dan masuk antrean Muse. Belum ada gambar yang dihasilkan di sini."
           />
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -236,7 +235,8 @@ export default function AIPromptStudioPage() {
                   {row.result_url && (
                     <div className="relative aspect-video">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={row.result_url} alt={row.prompt} className="h-full w-full object-cover" />
+                      <RemoteImage src={row.result_url} alt={row.prompt} className="h-full w-full object-cover" />
+                      <span className="absolute bottom-2 left-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white">Gambar tersimpan lama — bisa jadi foto stok contoh, bukan hasil generate AI</span>
                       {row.is_favorite && (
                         <div className="absolute right-2 top-2">
                           <Heart className="h-4 w-4 fill-destructive text-destructive" />
@@ -276,7 +276,7 @@ export default function AIPromptStudioPage() {
                           setPrompt(row.prompt);
                           setModel(row.model);
                           if (row.style) setStyle(row.style);
-                          toast({ title: 'Loaded for regeneration' });
+                          toast({ title: 'Prompt dimuat', description: 'Edit lalu antrekan lagi bila perlu.' });
                         }}
                       >
                         <RefreshCw className="h-3.5 w-3.5" />

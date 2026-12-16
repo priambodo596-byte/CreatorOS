@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { motion } from 'framer-motion';
 import {
@@ -81,7 +82,7 @@ export default function AnalyticsPage() {
     ? sync.topVideos.map((v) => ({
         title: v.title,
         views: formatNumber(v.view_count),
-        ctr: `${((v.like_count / Math.max(v.view_count, 1)) * 100).toFixed(1)}%`,
+        likeRate: `${((v.like_count / Math.max(v.view_count, 1)) * 100).toFixed(1)}%`,
         likes: formatNumber(v.like_count),
         comments: formatNumber(v.comment_count),
         isShort: v.is_short,
@@ -89,7 +90,7 @@ export default function AnalyticsPage() {
     : yt.videos.slice(0, 5).map((v) => ({
         title: v.title,
         views: formatNumber(v.viewCount),
-        ctr: `${((v.likeCount / Math.max(v.viewCount, 1)) * 100).toFixed(1)}%`,
+        likeRate: `${((v.likeCount / Math.max(v.viewCount, 1)) * 100).toFixed(1)}%`,
         likes: formatNumber(v.likeCount),
         comments: formatNumber(v.commentCount),
         isShort: false,
@@ -97,8 +98,9 @@ export default function AnalyticsPage() {
 
   const totalViews = analytics.reduce((sum, a) => sum + a.views, 0);
   const totalImpressions = analytics.reduce((sum, a) => sum + a.impressions, 0);
+  // Real impressions CTR from sync, impression-weighted (not like/view).
   const avgCTR = totalImpressions > 0
-    ? (analytics.reduce((sum, a) => sum + a.impressionsClickThroughRate, 0) / analytics.length).toFixed(1)
+    ? (analytics.reduce((sum, a) => sum + a.impressionsClickThroughRate * a.impressions, 0) / totalImpressions).toFixed(1)
     : '0';
   const totalWatchMinutes = analytics.reduce((sum, a) => sum + a.estimatedMinutesWatched, 0);
   const totalLikes = analytics.reduce((sum, a) => sum + a.likes, 0);
@@ -135,7 +137,7 @@ export default function AnalyticsPage() {
     {
       label: 'Watch Time (30d)',
       value: `${formatNumber(totalWatchMinutes)} min`,
-      change: '+24.1%',
+      change: 'data sync 30 hari',
       trend: 'up',
       icon: Clock, color: 'text-info', bg: 'bg-info/10',
     },
@@ -162,12 +164,7 @@ export default function AnalyticsPage() {
       ).map(([month, count]) => ({ name: month, uploads: count })).slice(-12)
     : [];
 
-  const retentionData = analytics.length > 0
-    ? analytics.map((a, i) => ({
-        name: `${Math.round((i / analytics.length) * 100)}%`,
-        value: Math.max(100 - i * (100 / analytics.length) * 0.8, 10),
-      }))
-    : [];
+  // P1: kurva retention sintetis lama dihapus; tidak ada data retention per detik di sini.
 
   const countryData = yt.topCountries.slice(0, 6).map((c, i) => ({
     name: c.country,
@@ -490,7 +487,7 @@ export default function AnalyticsPage() {
                       <Card className="glass glass-hover overflow-hidden p-0">
                         {v.thumbnail_url && (
                           <div className="relative aspect-video w-full overflow-hidden">
-                            <img src={v.thumbnail_url} alt={v.title} className="h-full w-full object-cover" />
+                            <RemoteImage src={v.thumbnail_url} alt={v.title} className="h-full w-full object-cover" />
                             <div className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-0.5 text-xs font-medium text-white">
                               {parseDuration(v.duration)}
                             </div>
@@ -530,7 +527,7 @@ export default function AnalyticsPage() {
                           <th className="pb-3 pr-4 font-medium">#</th>
                           <th className="pb-3 pr-4 font-medium">Title</th>
                           <th className="pb-3 pr-4 font-medium">Views</th>
-                          <th className="pb-3 pr-4 font-medium">Engagement</th>
+                          <th className="pb-3 pr-4 font-medium">Like Rate (likes/views, bukan CTR)</th>
                           <th className="pb-3 pr-4 font-medium">Likes</th>
                           <th className="pb-3 font-medium">Comments</th>
                         </tr>
@@ -544,7 +541,7 @@ export default function AnalyticsPage() {
                               {video.isShort && <Badge className="ml-2 bg-destructive/15 text-destructive text-xs">Short</Badge>}
                             </td>
                             <td className="py-3 pr-4 text-sm">{video.views}</td>
-                            <td className="py-3 pr-4 text-sm">{video.ctr}</td>
+                            <td className="py-3 pr-4 text-sm">{video.likeRate}</td>
                             <td className="py-3 pr-4 text-sm">{video.likes}</td>
                             <td className="py-3 text-sm">{video.comments}</td>
                           </tr>
@@ -572,7 +569,7 @@ export default function AnalyticsPage() {
                         <Card className="glass glass-hover overflow-hidden p-0">
                           {v.thumbnail_url && (
                             <div className="relative aspect-[9/16] w-full overflow-hidden">
-                              <img src={v.thumbnail_url} alt={v.title} className="h-full w-full object-cover" />
+                              <RemoteImage src={v.thumbnail_url} alt={v.title} className="h-full w-full object-cover" />
                               <div className="absolute top-2 left-2">
                                 <Badge className="bg-destructive/90 text-white text-xs">
                                   <Zap className="mr-1 h-2.5 w-2.5" />Short
@@ -609,7 +606,7 @@ export default function AnalyticsPage() {
                       <Card className="glass glass-hover overflow-hidden p-0">
                         {p.thumbnail_url && (
                           <div className="relative aspect-video w-full overflow-hidden">
-                            <img src={p.thumbnail_url} alt={p.title} className="h-full w-full object-cover" />
+                            <RemoteImage src={p.thumbnail_url} alt={p.title} className="h-full w-full object-cover" />
                             <div className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-0.5 text-xs font-medium text-white flex items-center gap-1">
                               <ListVideo className="h-3 w-3" />{p.item_count} videos
                             </div>
@@ -645,13 +642,13 @@ export default function AnalyticsPage() {
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-accent">
                   <Sparkles className="h-4 w-4 text-white" />
                 </div>
-                <h2 className="font-display text-lg font-semibold">AI Insights &amp; Recommendations</h2>
+  <h2 className="font-display text-lg font-semibold">Ringkasan Data (bukan AI)</h2>
               </div>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {[
-                  { title: 'Best posting time', detail: 'Your videos perform 34% better when published on Thursday at 3 PM.', icon: Calendar, color: 'text-primary' },
-                  { title: 'Retention drop at 30%', detail: 'Viewers drop off at 30% mark. Add a pattern interrupt or visual change.', icon: TrendingUp, color: 'text-warning' },
-                  { title: 'Engagement opportunity', detail: `You got ${formatNumber(totalLikes)} likes this month. Ask viewers to like in your next video's CTA.`, icon: ThumbsUp, color: 'text-success' },
+                  { title: 'Jam posting terbaik', detail: 'Belum ada data jam posting di CreatorOS; cek tab Audience di YouTube Studio.', icon: Calendar, color: 'text-primary' },
+                  { title: 'Retention', detail: 'Kurva retention per detik belum tersedia di CreatorOS; lihat YouTube Studio per video.', icon: TrendingUp, color: 'text-warning' },
+                  { title: 'Likes (data sync)', detail: `${formatNumber(totalLikes)} likes pada periode data tersync.`, icon: ThumbsUp, color: 'text-success' },
                   { title: 'Top traffic source', detail: yt.trafficSources[0] ? `${yt.trafficSources[0].source} is your top traffic source with ${formatNumber(yt.trafficSources[0].views)} views.` : 'Connect to see traffic data.', icon: Globe, color: 'text-info' },
                 ].map((insight, i) => (
                   <div key={i} className="rounded-xl glass p-4 hover:border-primary/30 transition-colors">

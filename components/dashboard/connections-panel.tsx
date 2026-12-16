@@ -65,7 +65,7 @@ export function ConnectionsPanel({
   initialValues = {},
 }: ConnectionsPanelProps) {
   const { toast } = useToast();
-  const [rows, setRows] = useState<unknown[]>([]);
+  const [rows, setRows] = useState<Record<string, unknown>[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
@@ -77,7 +77,7 @@ export function ConnectionsPanel({
     setLoading(true);
     setError(null);
     try {
-      setRows(await fetchRows());
+      setRows((await fetchRows()) as Record<string, unknown>[]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load data');
     } finally {

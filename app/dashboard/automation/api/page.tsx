@@ -283,7 +283,6 @@ export default function APIIntegrationPage() {
   const [saving, setSaving] = useState(false);
 
   // Per-card action loading
-  const [testingId, setTestingId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   // Logs dialog
@@ -362,8 +361,8 @@ export default function APIIntegrationPage() {
         level: 'success',
       });
       toast({
-        title: 'Connected',
-        description: `${connectTarget.name} is now connected.`,
+        title: 'Credential tersimpan',
+        description: `${connectTarget.name}: credential tersimpan sebagai catatan, belum diverifikasi dan belum dipakai fitur mana pun.`,
       });
       setConnectTarget(null);
       setCredentialValue('');
@@ -407,7 +406,7 @@ export default function APIIntegrationPage() {
         details: { provider: int.provider },
         level: 'info',
       });
-      toast({ title: 'Reconnected', description: `${int.name} has been reconnected.` });
+      toast({ title: 'Status ditandai connected', description: `${int.name} hanya ditandai connected di catatan; koneksinya belum diverifikasi.` });
     } catch (e) {
       toast({
         title: 'Reconnect failed',
@@ -454,59 +453,8 @@ export default function APIIntegrationPage() {
     }
   };
 
-  const handleTestConnection = (int: MergedIntegration) => {
-    if (!int.row) {
-      toast({
-        title: 'Not configured',
-        description: `Connect ${int.name} first before testing.`,
-        variant: 'destructive',
-      });
-      return;
-    }
-    setTestingId(int.provider);
-    // Simulate a connection test
-    setTimeout(async () => {
-      try {
-        // Randomly pick healthy or degraded for the simulation
-        const health: HealthStatus = Math.random() > 0.25 ? 'healthy' : 'degraded';
-        const updated = await updateIntegration(int.row!.id, {
-          health_status: health,
-          last_sync_at: new Date().toISOString(),
-        });
-        setIntegrations((prev) =>
-          mergeIntegrations(
-            prev
-              .map((i) => (i.row?.id === updated.id ? updated : i.row))
-              .filter((r): r is ApiIntegrationRow => r !== null),
-          ),
-        );
-        await insertActivityLog({
-          module: 'automation',
-          action: 'integration.test',
-          entity_type: 'api_integration',
-          entity_id: int.row!.id,
-          details: { provider: int.provider, health_status: health },
-          level: health === 'healthy' ? 'success' : 'warning',
-        });
-        toast({
-          title: health === 'healthy' ? 'Connection healthy' : 'Connection degraded',
-          description:
-            health === 'healthy'
-              ? `${int.name} responded successfully.`
-              : `${int.name} responded with warnings.`,
-          variant: health === 'healthy' ? 'default' : 'destructive',
-        });
-      } catch (e) {
-        toast({
-          title: 'Test failed',
-          description: e instanceof Error ? e.message : 'Could not test connection.',
-          variant: 'destructive',
-        });
-      } finally {
-        setTestingId(null);
-      }
-    }, 1000);
-  };
+  // No provider health checker exists yet: Test is disabled in the UI and
+  // health stays 'unknown'. Nothing here calls the provider APIs.
 
   const handleDelete = async (int: MergedIntegration) => {
     if (!int.row) return;
@@ -548,7 +496,7 @@ export default function APIIntegrationPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="API Integrations"
-        description="Connect and manage external services that power your CreatorOS automation."
+        description="Katalog rancangan integrasi. Credential yang disimpan di sini belum diverifikasi dan belum dipakai fitur mana pun."
         actions={
           <Button variant="outline" size="sm" onClick={load} disabled={loading}>
             <RefreshCw className={cn('mr-2 h-4 w-4', loading && 'animate-spin')} />
@@ -556,6 +504,11 @@ export default function APIIntegrationPage() {
           </Button>
         }
       />
+
+      <Card className="glass border-warning/40 p-4 text-sm text-muted-foreground">
+        <span className="font-medium text-warning">Catatan jujur:</span>{" "}
+        Halaman ini katalog rancangan: menyimpan credential tidak menghubungkan provider apa pun, health selalu &apos;Unknown&apos; sampai ada pemeriksa koneksi nyata, dan angka quota bukan data provider. Untuk YouTube gunakan Integrations Center. Jangan simpan service-role key di sini.
+      </Card>
 
       {/* Loading */}
       {loading && <LoadingState message="Loading integrations…" />}
@@ -620,7 +573,6 @@ export default function APIIntegrationPage() {
               const healthMeta = HEALTH_BADGE[int.health_status];
               const isConnected = int.status === 'connected';
               const isBusy = busyId === int.provider;
-              const isTesting = testingId === int.provider;
               const pct = quotaPct(int.quota_used, int.quota_limit ?? int.defaultQuotaLimit);
 
               return (
@@ -670,9 +622,9 @@ export default function APIIntegrationPage() {
                     {/* Quota usage bar */}
                     <div className="mt-4">
                       <div className="mb-1 flex items-center justify-between text-xs">
-                        <span className="text-muted-foreground">Quota usage</span>
+                        <span className="text-muted-foreground">Quota (catatan lokal, bukan data provider)</span>
                         <span className="font-medium">
-                          {int.quota_used} / {int.quota_limit ?? int.defaultQuotaLimit}
+                          {int.quota_limit != null ? `${int.quota_used} / ${int.quota_limit}` : 'belum diketahui'}
                         </span>
                       </div>
                       <div className="h-2 w-full overflow-hidden rounded-full bg-muted/30">
@@ -720,15 +672,11 @@ export default function APIIntegrationPage() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => handleTestConnection(int)}
-                        disabled={isTesting || !int.row}
+                        disabled
+                        title="Pemeriksa koneksi provider belum tersedia — health tidak diketahui"
                       >
-                        {isTesting ? (
-                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Zap className="mr-1.5 h-3.5 w-3.5" />
-                        )}
-                        Test
+                        <Zap className="mr-1.5 h-3.5 w-3.5" />
+                        Test (belum tersedia)
                       </Button>
                       <Button
                         size="sm"
@@ -785,7 +733,7 @@ export default function APIIntegrationPage() {
                   Connect {connectTarget.name}
                 </DialogTitle>
                 <DialogDescription>
-                  Enter your {connectTarget.credentialLabel} below to connect this integration.
+Simpan {connectTarget.credentialLabel} sebagai catatan rancangan. Ini belum menghubungkan provider-nya.
                 </DialogDescription>
               </DialogHeader>
 
@@ -802,8 +750,9 @@ export default function APIIntegrationPage() {
                   />
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Your credential is stored securely in the integration record. Never share API
-                  keys publicly.
+                  Credential disimpan di record integrasi milikmu dan belum diverifikasi atau
+                  dipakai fitur mana pun. Jangan masukkan service-role key atau secret produksi
+                  di sini.
                 </p>
               </div>
 
@@ -824,7 +773,7 @@ export default function APIIntegrationPage() {
                   ) : (
                     <Plug className="mr-2 h-4 w-4" />
                   )}
-                  Save & Connect
+                  Simpan credential (belum terhubung)
                 </Button>
               </DialogFooter>
             </>

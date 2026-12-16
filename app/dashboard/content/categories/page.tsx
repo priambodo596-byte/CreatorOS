@@ -94,7 +94,7 @@ export default function CategoriesPage() {
                 <span className="h-3 w-3 rounded-full" style={{ backgroundColor: cat.color }} />
                 <span className="text-sm font-medium">{cat.name}</span>
               </div>
-              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setDeleteTarget(cat)}>
+              <Button variant="ghost" size="icon" aria-label="Hapus" className="h-8 w-8 text-destructive" onClick={() => setDeleteTarget(cat)}>
                 <Trash2 className="h-4 w-4" />
               </Button>
             </Card>

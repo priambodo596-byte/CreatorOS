@@ -122,11 +122,10 @@ async function callThumbnailTools<T>(
     apikey: supabaseAnonKey,
   };
 
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  } else {
-    headers.Authorization = `Bearer ${supabaseAnonKey}`;
+  if (!token) {
+    throw new Error('Authentication required: sign in before calling this feature.');
   }
+  headers.Authorization = `Bearer ${token}`;
 
   const res = await fetch(`${supabaseUrl}/functions/v1/thumbnail-tools`, {
     method: 'POST',
@@ -135,12 +134,25 @@ async function callThumbnailTools<T>(
   });
 
   if (!res.ok) {
+    // Surface the function's honest message (e.g. 501 "belum tersedia")
+    // instead of raw JSON, so the UI never shows a fake success.
     const text = await res.text();
-    throw new Error(`thumbnail-tools edge function failed (${res.status}): ${text}`);
+    let message = text;
+    try {
+      const parsed = JSON.parse(text) as { error?: string };
+      if (parsed.error) message = parsed.error;
+    } catch { /* keep raw text */ }
+    throw new Error(message || `thumbnail-tools edge function failed (${res.status})`);
   }
 
   return res.json() as Promise<T>;
 }
+
+// NOTE (P1): generate/analyze/ab-test have no real provider yet; the
+// thumbnail-tools Edge Function returns an honest 501 (previously it
+// returned Pexels stock photos + hash scores). UI routes generation
+// requests to the ai_studio_jobs queue (Muse). CRUD/storage below and
+// the canvas editor are real.
 
 // ─── Generation ──────────────────────────────────────────────────────────────
 

@@ -243,7 +243,7 @@ export function StudioBottomToolbar({
                     </span>
                     <span className="flex min-w-0 flex-col text-left">
                       <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                        Model
+                        Preferensi model
                       </span>
                       <span className="truncate text-xs font-semibold text-foreground">
                         {selectedModel.name}
@@ -254,7 +254,7 @@ export function StudioBottomToolbar({
                 </PopoverTrigger>
               </TooltipTrigger>
               <TooltipContent side="top" className="text-xs">
-                Choose the AI model used for generation
+                Preferensi gaya/model saja — yang mengerjakan antrean adalah Muse, bukan model ini
               </TooltipContent>
             </Tooltip>
             <PopoverContent
@@ -264,7 +264,7 @@ export function StudioBottomToolbar({
               className="w-80 rounded-xl glass-strong p-2"
             >
               <div className="px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                AI Models
+                Preferensi model (dikerjakan Muse)
               </div>
               <div className="flex flex-col gap-1">
                 {AI_MODELS.map((m) => {
@@ -436,7 +436,7 @@ export function StudioBottomToolbar({
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="top" className="text-xs">
-                  Stop the current generation
+                  Tidak ada generasi live; permintaan masuk antrean
                 </TooltipContent>
               </Tooltip>
             )}
@@ -456,7 +456,7 @@ export function StudioBottomToolbar({
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="top" className="text-xs">
-                  Continue generating from where it stopped
+                  Minta Muse melanjutkan lewat antrean
                 </TooltipContent>
               </Tooltip>
             )}
@@ -474,14 +474,14 @@ export function StudioBottomToolbar({
                   )}
                 >
                   <Sparkles className="mr-1.5 h-3.5 w-3.5" />
-                  Generate
+                  Kirim ke antrean
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="top" className="text-xs">
                 {isGenerating
-                  ? 'Generation in progress…'
+                  ? 'Mengirim ke antrean…'
                   : canGenerate
-                    ? 'Generate content with the current settings'
+                    ? 'Kirim permintaan ke antrean AI Studio untuk dikerjakan Muse'
                     : 'Enter a prompt or content first to enable generation'}
               </TooltipContent>
             </Tooltip>

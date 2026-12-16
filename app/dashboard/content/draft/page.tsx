@@ -1,4 +1,5 @@
 "use client";
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
@@ -66,6 +67,7 @@ import {
   ErrorState,
   SkeletonTable,
 } from "@/components/dashboard/shared";
+import { ContentStatusNotice } from '@/components/dashboard/content-status-notice';
 import {
   listContent,
   updateContent,
@@ -175,11 +177,11 @@ export default function DraftContentPage() {
         status: "published",
         published_at: new Date().toISOString(),
       });
-      toast({ title: "Published successfully" });
+      toast({ title: "Marked as published in CreatorOS", description: "Internal status only — nothing was published to YouTube." });
       setPublishTarget(null);
       load();
     } catch {
-      toast({ title: "Publish failed", variant: "destructive" });
+      toast({ title: "Status update failed", variant: "destructive" });
     }
   }
 
@@ -193,12 +195,12 @@ export default function DraftContentPage() {
         status: "scheduled",
         scheduled_at: new Date(scheduleDate).toISOString(),
       });
-      toast({ title: "Content scheduled" });
+      toast({ title: "Marked scheduled in CreatorOS", description: "Internal reminder only — no automatic YouTube publishing will happen at that time." });
       setScheduleTarget(null);
       setScheduleDate("");
       load();
     } catch {
-      toast({ title: "Schedule failed", variant: "destructive" });
+      toast({ title: "Schedule status update failed", variant: "destructive" });
     }
   }
 
@@ -240,11 +242,11 @@ export default function DraftContentPage() {
     setBulkActionLoading(true);
     try {
       await bulkPublish(selectedIds);
-      toast({ title: `${selectedIds.length} drafts published` });
+      toast({ title: `${selectedIds.length} drafts marked published in CreatorOS`, description: "Internal status only — nothing was published to YouTube." });
       setSelectedIds([]);
       load();
     } catch {
-      toast({ title: "Bulk publish failed", variant: "destructive" });
+      toast({ title: "Bulk status update failed", variant: "destructive" });
     } finally {
       setBulkActionLoading(false);
     }
@@ -282,7 +284,7 @@ export default function DraftContentPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Drafts"
-        description="Continue working on your unfinished content."
+        description="Continue working on your unfinished content. Publish/Schedule here only change internal status."
         actions={
           <Link href="/dashboard/content">
             <Button
@@ -294,6 +296,8 @@ export default function DraftContentPage() {
           </Link>
         }
       />
+
+      <ContentStatusNotice />
 
       {/* Status summary */}
       <div className="flex flex-wrap gap-3">
@@ -389,7 +393,7 @@ export default function DraftContentPage() {
               disabled={bulkActionLoading}
             >
               <Send className="mr-1.5 h-3.5 w-3.5" />
-              Publish
+              Mark Published
             </Button>
             <Button
               size="sm"
@@ -467,7 +471,7 @@ export default function DraftContentPage() {
                     >
                       <div className="h-9 w-16 shrink-0 overflow-hidden rounded bg-muted">
                         {item.thumbnail_url ? (
-                          <img
+                          <RemoteImage
                             src={item.thumbnail_url}
                             alt=""
                             className="h-full w-full object-cover"
@@ -556,10 +560,9 @@ export default function DraftContentPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Publish Draft?</AlertDialogTitle>
+            <AlertDialogTitle>Mark Draft as Published (internal)?</AlertDialogTitle>
             <AlertDialogDescription>
-              &quot;{publishTarget?.title}&quot; will be published immediately and made
-              visible according to its visibility settings.
+              &quot;{publishTarget?.title}&quot; will only be marked as published inside CreatorOS. Nothing will be uploaded or published to YouTube.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -568,7 +571,7 @@ export default function DraftContentPage() {
               onClick={() => publishTarget && handlePublish(publishTarget.id)}
             >
               <Send className="mr-2 h-4 w-4" />
-              Publish Now
+              Mark Published (internal)
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -581,9 +584,9 @@ export default function DraftContentPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Schedule Draft</AlertDialogTitle>
+            <AlertDialogTitle>Schedule Draft (internal status)</AlertDialogTitle>
             <AlertDialogDescription>
-              Choose a date and time to publish &quot;{scheduleTarget?.title}&quot;.
+              Choose a date and time to mark &quot;{scheduleTarget?.title}&quot; as scheduled inside CreatorOS. Nothing will auto-publish to YouTube.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="py-4">
@@ -705,7 +708,7 @@ function DraftRowActions({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-8 w-8">
+        <Button variant="ghost" size="icon" aria-label="Menu lainnya" className="h-8 w-8">
           <MoreHorizontal className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
@@ -718,7 +721,7 @@ function DraftRowActions({
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onPublish(item)}>
           <Send className="mr-2 h-3.5 w-3.5" />
-          Publish Now
+          Mark Published (internal)
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onSchedule(item)}>
           <Clock className="mr-2 h-3.5 w-3.5" />
@@ -772,7 +775,7 @@ function DraftCard({
     <Card className="glass glass-hover overflow-hidden">
       <div className="relative aspect-video bg-muted">
         {item.thumbnail_url ? (
-          <img
+          <RemoteImage
             src={item.thumbnail_url}
             alt={item.title}
             className="h-full w-full object-cover"
@@ -825,7 +828,7 @@ function DraftCard({
             onClick={() => onPublish(item)}
           >
             <Send className="mr-1 h-3 w-3" />
-            Publish
+            Mark Published
           </Button>
           <Button
             size="sm"
@@ -870,7 +873,7 @@ function DraftRow({
       <Checkbox checked={selected} onCheckedChange={onToggle} />
       <div className="h-14 w-24 shrink-0 overflow-hidden rounded-lg bg-muted">
         {item.thumbnail_url ? (
-          <img
+          <RemoteImage
             src={item.thumbnail_url}
             alt=""
             className="h-full w-full object-cover"
@@ -908,7 +911,7 @@ function DraftRow({
           onClick={() => onPublish(item)}
         >
           <Send className="mr-1 h-3 w-3" />
-          Publish
+          Mark Published
         </Button>
         <Button
           size="sm"

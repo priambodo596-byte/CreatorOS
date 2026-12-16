@@ -61,10 +61,13 @@ const MUSIC_CATEGORIES = [
   { id: 'epic', label: 'Epic', icon: Zap },
 ];
 
-const AI_RECOMMENDATIONS = [
-  { title: 'Upbeat Corporate', category: 'corporate', matchScore: 92, reason: 'Matches your recent business-focused content' },
-  { title: 'Epic Cinematic Build', category: 'cinematic', matchScore: 87, reason: 'High retention pattern detected in your top videos' },
-  { title: 'Chill Vlog Background', category: 'vlog', matchScore: 84, reason: 'Fits your casual storytelling style' },
+// Contoh kategori statis (bukan rekomendasi AI, tanpa skor match):
+// pintasan filter untuk library musik upload sendiri. Rekomendasi AI /
+// stock music library belum tersedia.
+const EXAMPLE_CATEGORIES = [
+  { title: 'Contoh: Corporate', category: 'corporate', reason: 'Kategori contoh untuk video bisnis/explainer' },
+  { title: 'Contoh: Cinematic', category: 'cinematic', reason: 'Kategori contoh untuk trailer/drama' },
+  { title: 'Contoh: Vlog', category: 'vlog', reason: 'Kategori contoh untuk vlog santai' },
 ];
 
 import { Film, Video, Flame, Briefcase, Cpu, Gamepad2, Mic, Smile, Frown, Zap } from 'lucide-react';
@@ -249,7 +252,7 @@ export default function MusicPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Music Library"
-        description="Browse, upload, and preview your audio assets with AI-powered recommendations"
+        description="Library musik dari upload kamu sendiri. Rekomendasi AI & stock library belum tersedia; kartu di bawah hanya contoh kategori statis."
         actions={
           <Button onClick={() => fileInputRef.current?.click()} disabled={uploading}>
             {uploading ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />Uploading...</>) : (<><Upload className="mr-2 h-4 w-4" />Upload Audio</>)}
@@ -259,14 +262,14 @@ export default function MusicPage() {
 
       <input ref={fileInputRef} type="file" accept="audio/*" multiple className="hidden" onChange={handleUpload} />
 
-      {/* AI Recommendations */}
+      {/* Contoh kategori (statis, bukan AI) */}
       <Card className="glass p-5">
         <div className="mb-4 flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-primary" />
-          <h3 className="font-display text-sm font-semibold">AI Music Recommendations</h3>
+          <h3 className="font-display text-sm font-semibold">Contoh Kategori Musik (bukan rekomendasi AI)</h3>
         </div>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          {AI_RECOMMENDATIONS.map((rec, i) => (
+          {EXAMPLE_CATEGORIES.map((rec, i) => (
             <motion.div
               key={i}
               initial={{ opacity: 0, y: 10 }}
@@ -284,7 +287,6 @@ export default function MusicPage() {
                     <p className="text-xs text-muted-foreground">{rec.category}</p>
                   </div>
                 </div>
-                <Badge className="bg-success/15 text-success">{rec.matchScore}%</Badge>
               </div>
               <p className="mt-2 text-xs text-muted-foreground">{rec.reason}</p>
               <Button
@@ -405,7 +407,7 @@ export default function MusicPage() {
                 <div className="flex items-center gap-3">
                   {/* Play button */}
                   <Button
-                    size="icon"
+                    size="icon" aria-label="Putar atau jeda"
                     onClick={() => togglePlay(asset)}
                     className="h-11 w-11 shrink-0 rounded-full"
                   >
@@ -443,7 +445,7 @@ export default function MusicPage() {
                         className="w-0.5 rounded-full bg-primary/30"
                         animate={{
                           height: playingId === asset.id
-                            ? [4, 12 + Math.random() * 8, 4]
+                            ? [4, 12 + ((j * 7) % 8), 4]
                             : [4, 6, 4],
                         }}
                         transition={{

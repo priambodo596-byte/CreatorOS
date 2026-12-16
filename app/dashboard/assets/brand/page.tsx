@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -439,7 +440,7 @@ export default function BrandAssetsPage() {
                     </div>
                     {kit.logo_url && (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <RemoteImage
                         src={kit.logo_url}
                         alt="logo"
                         className="absolute right-2 top-2 h-8 w-8 rounded object-contain bg-white/10 p-0.5"
@@ -568,7 +569,7 @@ export default function BrandAssetsPage() {
                   <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/20">
                     {formData.logo_url ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={formData.logo_url} alt="logo" className="h-full w-full object-contain" />
+                      <RemoteImage src={formData.logo_url} alt="logo" className="h-full w-full object-contain" />
                     ) : (
                       <ImageIcon className="h-6 w-6 text-muted-foreground/40" />
                     )}
@@ -613,7 +614,7 @@ export default function BrandAssetsPage() {
                   <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/20">
                     {formData.watermark_url ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <RemoteImage
                         src={formData.watermark_url}
                         alt="watermark"
                         className="h-full w-full object-contain opacity-50"
@@ -840,7 +841,7 @@ export default function BrandAssetsPage() {
                 </div>
                 {previewKit.logo_url && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <RemoteImage
                     src={previewKit.logo_url}
                     alt="logo"
                     className="absolute h-10 w-10 rounded bg-white/10 p-1 object-contain"
@@ -852,7 +853,7 @@ export default function BrandAssetsPage() {
                 )}
                 {previewKit.watermark_url && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <RemoteImage
                     src={previewKit.watermark_url}
                     alt="watermark"
                     className="absolute inset-0 m-auto h-20 w-20 object-contain"

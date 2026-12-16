@@ -1,0 +1,50 @@
+# Konfigurasi Supabase CreatorOS.
+#
+# verify_jwt = true eksplisit untuk SEMUA Edge Function: tidak ada function
+# yang memang publik. Termasuk youtube-oauth — callback Google mendarat di
+# frontend, lalu frontend menukar code lewat function ini dengan session JWT
+# user, jadi function-nya sendiri tidak perlu terbuka untuk publik.
+#
+# Catatan: verify_jwt platform hanya memastikan JWT valid; anon key pun JWT
+# valid sehingga lolos gerbang platform. Gerbang sebenarnya ada di kode tiap
+# function: auth.getUser(token) dan userId diambil dari token terverifikasi,
+# tidak pernah dari body request. Keduanya harus tetap ada.
+
+[functions.ai-studio]
+verify_jwt = true
+
+[functions.seo-tools]
+verify_jwt = true
+
+[functions.thumbnail-tools]
+verify_jwt = true
+
+[functions.video-tools]
+verify_jwt = true
+
+[functions.video-upload]
+verify_jwt = true
+
+[functions.youtube-analytics]
+verify_jwt = true
+
+[functions.youtube-competitor]
+verify_jwt = true
+
+[functions.youtube-download]
+verify_jwt = true
+
+[functions.youtube-keywords]
+verify_jwt = true
+
+[functions.youtube-oauth]
+verify_jwt = true
+
+[functions.youtube-publish]
+verify_jwt = true
+
+[functions.youtube-sync]
+verify_jwt = true
+
+[functions.youtube-trending]
+verify_jwt = true

@@ -1,4 +1,5 @@
 "use client";
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -70,14 +71,9 @@ import {
   type ContentCategory,
   type ContentPlaylist,
 } from "@/lib/content";
-import {
-  generateScript,
-  generateStoryboard,
-  generateHooks,
-  generateCTAs,
-} from "@/lib/ai-studio";
+import { queueScriptGeneration, queueStoryboard } from "@/lib/ai-studio";
 import { generateTitles, generateTags } from "@/lib/seo-tools";
-import { generateThumbnails } from "@/lib/thumbnail-studio";
+import { enqueueAIStudioJob } from "@/lib/ai-studio-jobs";
 import { getConnection } from "@/lib/youtube";
 import {
   fetchTrendingVideos,
@@ -171,7 +167,7 @@ export function NewVideoWizard({ onClose }: NewVideoWizardProps) {
           </Button>
           <Button
             variant="ghost"
-            size="icon"
+            size="icon" aria-label="Tutup"
             className="h-8 w-8"
             onClick={wizard.closeWizard}
           >
@@ -312,9 +308,17 @@ export function NewVideoWizard({ onClose }: NewVideoWizardProps) {
                   playlists={playlists}
                   categories={categories}
                   ytConnected={ytConnected}
-                  onNext={() => {
-                    wizard.saveToDatabase();
-                    wizard.closeWizard();
+                  onSaveDraft={async () => {
+                    const saved = await wizard.saveToDatabase();
+                    if (saved) {
+                      toast({
+                        title: "Draft tersimpan",
+                        description:
+                          "Wizard tidak menerbitkan ke YouTube. Draft ada di Content; upload/publish lewat halaman Publishing.",
+                      });
+                      wizard.closeWizard();
+                    }
+                    return saved;
                   }}
                   onBack={wizard.prevStep}
                   uploadFile={wizard.uploadFile}
@@ -641,7 +645,7 @@ function StepResearch({
                         )}
                       >
                         <div className="h-9 w-16 shrink-0 overflow-hidden rounded bg-muted">
-                          {v.thumbnail && <img src={v.thumbnail} alt="" className="h-full w-full object-cover" />}
+                          {v.thumbnail && <RemoteImage src={v.thumbnail} alt="" className="h-full w-full object-cover" />}
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-xs font-medium">{v.title}</p>
@@ -821,23 +825,30 @@ function StepScript({
   const [hookInput, setHookInput] = useState("");
   const [ctaInput, setCtaInput] = useState("");
 
+  const { toast } = useToast();
   const handleGenerateScript = async () => {
     if (!projectName) return;
     setGenerating("script");
     try {
-      const result = await generateScript({
+      // AI Studio is a personal queue worked by Muse, not an instant
+      // provider: this only enqueues the request. The result appears in
+      // AI Studio's queue; paste it back here when done.
+      await queueScriptGeneration({
         keyword: projectName,
         audience: targetAudience || "general",
         durationMinutes: 5,
         language,
       });
-      onChange({
-        script_content: result.content,
-        hook: result.hook,
-        cta: result.cta,
+      toast({
+        title: "Permintaan script masuk antrean",
+        description: "Menunggu dikerjakan Muse. Hasilnya ada di antrean AI Studio.",
       });
-    } catch {
-      // fallback - user can type manually
+    } catch (e) {
+      toast({
+        title: "Gagal masuk antrean",
+        description: e instanceof Error ? e.message : "Tulis script manual dulu.",
+        variant: "destructive",
+      });
     } finally {
       setGenerating(null);
     }
@@ -861,14 +872,14 @@ function StepScript({
             onClick={handleGenerateScript}
             disabled={!projectName}
           >
-            <Sparkles className="mr-1.5 h-4 w-4" /> Generate with AI
+            <Sparkles className="mr-1.5 h-4 w-4" /> Minta konsep thumbnail ke Muse (antrean)
           </Button>
         </div>
         <Textarea
           value={data.script_content}
           onChange={(e) => onChange({ script_content: e.target.value })}
           rows={12}
-          placeholder="Write or generate your script here..."
+          placeholder="Tulis script di sini, atau minta ke Muse lewat antrean lalu tempel hasilnya..."
           className="font-mono text-sm"
         />
 
@@ -923,14 +934,22 @@ function StepStoryboard({
   onBack: () => void;
   setGenerating: (v: string | null) => void;
 }) {
+  const { toast } = useToast();
   const handleGenerate = async () => {
     if (!scriptContent) return;
     setGenerating("storyboard");
     try {
-      const result = await generateStoryboard(scriptContent);
-      onChange({ scenes: result.scenes });
-    } catch {
-      // fallback
+      await queueStoryboard(scriptContent);
+      toast({
+        title: "Permintaan storyboard masuk antrean",
+        description: "Menunggu dikerjakan Muse. Hasilnya ada di antrean AI Studio.",
+      });
+    } catch (e) {
+      toast({
+        title: "Gagal masuk antrean",
+        description: e instanceof Error ? e.message : "Buat scene manual dulu.",
+        variant: "destructive",
+      });
     } finally {
       setGenerating(null);
     }
@@ -1244,21 +1263,26 @@ function StepThumbnail({
     subdir: string
   ) => Promise<{ url: string; path: string } | null>;
 }) {
+  const { toast } = useToast();
   const handleGenerate = async () => {
     if (!projectName) return;
     setGenerating("thumbnail");
     try {
-      const result = await generateThumbnails({ title: projectName });
-      onChange({
-        alt_thumbnails: result.variations.map((v) => ({
-          url: v.imageUrl,
-          score: v.visualScore,
-        })),
-        thumbnail_url: result.variations[0]?.imageUrl || null,
-        thumbnail_score: result.variations[0]?.visualScore || 0,
+      await enqueueAIStudioJob({
+        kind: "chat",
+        prompt: `Buatkan konsep thumbnail YouTube untuk video berjudul "${projectName}". Berikan beberapa konsep visual dan teks thumbnail. Jangan mengarang skor CTR.`,
+        params: { feature: "thumbnail", title: projectName, source: "new-video-wizard" },
       });
-    } catch {
-      // fallback
+      toast({
+        title: "Permintaan thumbnail masuk antrean Muse",
+        description: "Hasilnya muncul di AI Studio; wizard ini tidak menghasilkan thumbnail instan. Upload manual tetap bisa.",
+      });
+    } catch (e) {
+      toast({
+        title: "Gagal mengirim ke antrean",
+        description: e instanceof Error ? e.message : "Coba lagi setelah login.",
+        variant: "destructive",
+      });
     } finally {
       setGenerating(null);
     }
@@ -1297,7 +1321,7 @@ function StepThumbnail({
             onClick={handleGenerate}
             disabled={!projectName}
           >
-            <Sparkles className="mr-1.5 h-4 w-4" /> Generate with AI
+            <Sparkles className="mr-1.5 h-4 w-4" /> Minta konsep thumbnail ke Muse (antrean)
           </Button>
           <label className="cursor-pointer">
             <Button variant="outline" size="sm" asChild>
@@ -1314,14 +1338,11 @@ function StepThumbnail({
 
         {data.thumbnail_url && (
           <div className="relative aspect-video rounded-lg overflow-hidden bg-muted">
-            <img
+            <RemoteImage
               src={data.thumbnail_url}
               alt="Selected thumbnail"
               className="h-full w-full object-cover"
             />
-            <Badge className="absolute left-2 top-2">
-              Score: {data.thumbnail_score}/100
-            </Badge>
           </div>
         )}
 
@@ -1340,7 +1361,7 @@ function StepThumbnail({
                       : "border-transparent hover:border-muted-foreground/30"
                   )}
                 >
-                  <img
+                  <RemoteImage
                     src={t.url}
                     alt=""
                     className="h-full w-full object-cover"
@@ -1622,7 +1643,7 @@ function StepReview({
       <div>
         <h2 className="font-display text-xl font-bold">Review</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Review everything before publishing.
+          Review everything before saving the draft.
         </p>
       </div>
 
@@ -1719,7 +1740,7 @@ function StepReview({
           <ChevronLeft className="mr-2 h-4 w-4" /> Back
         </Button>
         <Button onClick={onNext} disabled={!allChecked}>
-          Next: Publish <ArrowRight className="ml-2 h-4 w-4" />
+          Next: Simpan draft <ArrowRight className="ml-2 h-4 w-4" />
         </Button>
       </div>
     </div>
@@ -1737,7 +1758,7 @@ function StepPublish({
   playlists,
   categories,
   ytConnected,
-  onNext,
+  onSaveDraft,
   onBack,
   uploadFile,
 }: {
@@ -1747,30 +1768,36 @@ function StepPublish({
   playlists: ContentPlaylist[];
   categories: ContentCategory[];
   ytConnected: boolean;
-  onNext: () => void;
+  onSaveDraft: () => Promise<boolean>;
   onBack: () => void;
   uploadFile: (
     file: File,
     subdir: string
   ) => Promise<{ url: string; path: string } | null>;
 }) {
-  const [publishing, setPublishing] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
 
-  const handlePublish = async () => {
-    setPublishing(true);
-    onChange({ published: true });
-    // Simulate publish delay
-    await new Promise((r) => setTimeout(r, 1000));
-    setPublishing(false);
-    onNext();
+  // The wizard cannot publish: it only saves a content draft. Publishing to
+  // YouTube happens from the Publishing page, so nothing here claims the
+  // video went live.
+  const handleSaveDraft = async () => {
+    setSavingDraft(true);
+    onChange({ published: false });
+    try {
+      await onSaveDraft();
+    } finally {
+      setSavingDraft(false);
+    }
   };
 
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-xl font-bold">Publish</h2>
+        <h2 className="font-display text-xl font-bold">Simpan draft</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Set publishing options and go live.
+          Wizard ini tidak menerbitkan video ke YouTube. Pilihan di bawah
+          tersimpan sebagai metadata draft; publish sungguhan lewat halaman
+          Publishing.
         </p>
       </div>
 
@@ -1866,7 +1893,7 @@ function StepPublish({
             </Select>
           </div>
           <div>
-            <Label>Schedule (optional)</Label>
+            <Label>Schedule (catatan draft, belum otomatis terbit)</Label>
             <Input
               type="datetime-local"
               value={data.scheduled_at}
@@ -1877,14 +1904,14 @@ function StepPublish({
 
         <Separator />
 
-        {!ytConnected && (
-          <div className="flex items-center gap-3 rounded-lg bg-warning/10 p-3 text-sm">
-            <AlertTriangle className="h-4 w-4 text-warning" />
-            <span className="text-warning">
-              Connect YouTube in Settings to publish directly.
-            </span>
-          </div>
-        )}
+        <div className="flex items-center gap-3 rounded-lg bg-warning/10 p-3 text-sm">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
+          <span className="text-warning">
+            {ytConnected
+              ? "YouTube terhubung, tapi wizard tetap hanya menyimpan draft — belum terbit."
+              : "YouTube belum terhubung dan wizard hanya menyimpan draft — belum terbit."}
+          </span>
+        </div>
       </Card>
 
       <div className="flex justify-between">
@@ -1892,16 +1919,16 @@ function StepPublish({
           <ChevronLeft className="mr-2 h-4 w-4" /> Back
         </Button>
         <Button
-          onClick={handlePublish}
-          disabled={publishing}
+          onClick={handleSaveDraft}
+          disabled={savingDraft}
           className="bg-gradient-to-r from-primary to-accent text-white"
         >
-          {publishing ? (
+          {savingDraft ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           ) : (
-            <Send className="mr-2 h-4 w-4" />
+            <Save className="mr-2 h-4 w-4" />
           )}
-          {publishing ? "Publishing..." : "Publish Now"}
+          {savingDraft ? "Menyimpan draft..." : "Simpan sebagai draft (belum terbit)"}
         </Button>
       </div>
     </div>

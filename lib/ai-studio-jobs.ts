@@ -1,0 +1,104 @@
+import { supabase } from './supabase-client';
+
+/**
+ * AI Studio personal job queue.
+ *
+ * CreatorOS is personal-first: submitting an AI Studio request does not call
+ * an AI provider. It inserts a `pending` row into `ai_studio_jobs`, and Muse
+ * (Rio's personal agent) works the queue via scripts/ai-studio-jobs.mjs,
+ * writing the result back to the same row. The UI polls the row for status.
+ *
+ * When CreatorOS launches for sale, the worker side can be swapped for a
+ * Composio Platform / provider integration; this enqueue/read shape stays.
+ */
+
+export type AIStudioJobKind =
+  | 'chat'
+  | 'script'
+  | 'storyboard'
+  | 'hook'
+  | 'cta'
+  | 'rewrite'
+  | 'translate';
+
+export type AIStudioJobStatus = 'pending' | 'in_progress' | 'done' | 'failed';
+
+export interface AIStudioJob {
+  id: string;
+  user_id: string;
+  kind: AIStudioJobKind;
+  prompt: string;
+  params: Record<string, unknown>;
+  status: AIStudioJobStatus;
+  result_text: string | null;
+  result: Record<string, unknown> | null;
+  error_message: string | null;
+  created_at: string;
+  updated_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export const AI_STUDIO_JOB_STATUS_LABEL: Record<AIStudioJobStatus, string> = {
+  pending: 'Menunggu dikerjakan Muse',
+  in_progress: 'Sedang dikerjakan Muse',
+  done: 'Selesai',
+  failed: 'Gagal',
+};
+
+/** Map a StudioMode id to the queue kind (mode "hooks" -> kind "hook"). */
+export function jobKindForMode(mode: string): AIStudioJobKind {
+  return mode === 'hooks' ? 'hook' : (mode as AIStudioJobKind);
+}
+
+const JOB_COLUMNS =
+  'id, user_id, kind, prompt, params, status, result_text, result, error_message, created_at, updated_at, started_at, completed_at';
+
+export async function enqueueAIStudioJob(input: {
+  kind: AIStudioJobKind;
+  prompt: string;
+  params?: Record<string, unknown>;
+}): Promise<AIStudioJob> {
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) {
+    throw new Error('Kamu harus login dulu untuk mengirim permintaan AI Studio.');
+  }
+
+  const { data, error } = await supabase
+    .from('ai_studio_jobs')
+    .insert({
+      user_id: userData.user.id,
+      kind: input.kind,
+      prompt: input.prompt,
+      params: input.params ?? {},
+      status: 'pending',
+    })
+    .select(JOB_COLUMNS)
+    .single();
+
+  if (error || !data) {
+    throw new Error(
+      `Gagal memasukkan permintaan ke antrean AI Studio: ${error?.message ?? 'tidak ada data'}. ` +
+        'Pastikan migrasi ai_studio_jobs sudah dijalankan di Supabase.',
+    );
+  }
+  return data as AIStudioJob;
+}
+
+export async function listAIStudioJobs(
+  kind?: AIStudioJobKind,
+  limit = 20,
+): Promise<AIStudioJob[]> {
+  let query = supabase
+    .from('ai_studio_jobs')
+    .select(JOB_COLUMNS)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (kind) query = query.eq('kind', kind);
+
+  const { data, error } = await query;
+  if (error) {
+    throw new Error(`Gagal membaca antrean AI Studio: ${error.message}`);
+  }
+  return (data ?? []) as AIStudioJob[];
+}

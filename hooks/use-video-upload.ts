@@ -64,7 +64,6 @@ export function useVideoUpload(options?: UseVideoUploadOptions) {
     setCurrentFile(file);
     setStatus('uploading');
     setProgress(0);
-    console.log('[VIDEO UPLOAD] Upload started:', file.name, file.size);
 
     try {
       // Get authenticated user
@@ -95,7 +94,6 @@ export function useVideoUpload(options?: UseVideoUploadOptions) {
           if (e.lengthComputable) {
             const pct = Math.round((e.loaded / e.total) * 100);
             setProgress(pct);
-            console.log('[VIDEO UPLOAD] Upload progress:', pct);
           }
         };
 
@@ -119,7 +117,6 @@ export function useVideoUpload(options?: UseVideoUploadOptions) {
         xhr.send(file);
       });
 
-      console.log('[VIDEO UPLOAD] Storage upload complete, notifying edge function');
 
       // Notify edge function to validate and insert metadata
       const response = await fetch(`${supabaseUrl}/functions/v1/video-upload`, {
@@ -157,7 +154,6 @@ export function useVideoUpload(options?: UseVideoUploadOptions) {
       setUploadedVideo(video);
       setStatus('ready');
       setProgress(100);
-      console.log('[VIDEO UPLOAD] Upload success:', video);
       options?.onSuccess?.(video);
       toast({ title: 'Upload complete', description: `${file.name} is ready to publish.` });
 
@@ -166,7 +162,6 @@ export function useVideoUpload(options?: UseVideoUploadOptions) {
       if (err instanceof Error && err.message === 'Upload cancelled') {
         setStatus('idle');
         setProgress(0);
-        console.log('[VIDEO UPLOAD] Upload cancelled by user');
         toast({ title: 'Upload cancelled' });
         return null;
       }

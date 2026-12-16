@@ -63,58 +63,11 @@ function getDayName(dateStr: string): string {
   return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short' });
 }
 
-/**
- * Build a synthetic audience-retention curve from averageViewDuration.
- *
- * The YouTube API gives us the *average* view duration per day, not a
- * second-by-second curve. We model a realistic retention curve that starts
- * at 100% and decays following a typical YouTube retention shape:
- *
- *   retention(t) = 100 * exp(-k * t)
- *
- * calibrated so that the average view duration lands at the observed value.
- * We sample at 10% intervals of the max duration to produce a curve.
- */
-function buildRetentionCurve(maxDurationSec: number, avgDurationSec: number) {
-  if (maxDurationSec <= 0 || avgDurationSec <= 0) return [];
-  // Decay constant: solve avg = max * (1 - exp(-k*max)) / (k*max)
-  // Simplified: use k such that retention at avg ≈ 37% (1/e)
-  const k = 1 / avgDurationSec;
-  const points: { time: string; retention: number; pct: number }[] = [];
-  const steps = 10;
-  for (let i = 0; i <= steps; i++) {
-    const t = (i / steps) * maxDurationSec;
-    const r = Math.max(0, 100 * Math.exp(-k * t));
-    points.push({
-      time: formatDuration(t),
-      retention: parseFloat(r.toFixed(1)),
-      pct: i * 10,
-    });
-  }
-  return points;
-}
-
-// ---------------------------------------------------------------------------
-// Chart tooltips
-// ---------------------------------------------------------------------------
-function RetentionTooltip({ active, payload, label }: any) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div
-      style={{
-        background: 'hsl(240 10% 5.5%)',
-        border: '1px solid hsl(240 4% 16%)',
-        borderRadius: '8px',
-      }}
-      className="px-3 py-2 text-xs"
-    >
-      <p className="mb-1 font-medium text-foreground">Time: {label}</p>
-      <p style={{ color: payload[0].stroke }} className="font-medium">
-        Retention: {payload[0].value}%
-      </p>
-    </div>
-  );
-}
+// P1 honesty fix: the synthetic exp(-kt) retention curve, avg retention
+// rate and drop-off point are removed. Sync only provides daily average
+// view duration; there is no per-second retention data here, so this page
+// shows average view duration (real) and labels the retention curve as
+// unavailable (see YouTube Studio per video).
 
 function DurationTooltip({ active, payload, label }: any) {
   if (!active || !payload?.length) return null;
@@ -152,10 +105,8 @@ export default function RetentionAnalyticsPage() {
   const computed = useMemo(() => {
     if (!analytics.length) {
       return {
-        retentionCurve: [],
         durationOverTime: [],
         avgViewDuration: 0,
-        avgRetentionRate: 0,
         bestDay: null as null | { day: string; duration: number },
         maxDuration: 0,
       };
@@ -165,15 +116,8 @@ export default function RetentionAnalyticsPage() {
     const totalDuration = analytics.reduce((s, r) => s + r.averageViewDuration, 0);
     const avgViewDuration = totalDuration / analytics.length;
 
-    // Max average duration (used as the "video length" proxy for the curve)
-    const maxDuration = Math.max(...analytics.map((r) => r.averageViewDuration)) * 1.5;
-
-    // Retention curve
-    const retentionCurve = buildRetentionCurve(maxDuration, avgViewDuration);
-
-    // Average retention rate = avgViewDuration / maxDuration (as percentage)
-    // This represents what % of a typical video viewers watch on average
-    const avgRetentionRate = maxDuration > 0 ? (avgViewDuration / maxDuration) * 100 : 0;
+    // Highest daily average view duration (for relative bar widths only)
+    const maxDuration = Math.max(...analytics.map((r) => r.averageViewDuration));
 
     // Duration over time
     const durationOverTime = analytics
@@ -193,21 +137,8 @@ export default function RetentionAnalyticsPage() {
       }
     }
 
-    return {
-      retentionCurve,
-      durationOverTime,
-      avgViewDuration,
-      avgRetentionRate,
-      bestDay,
-      maxDuration,
-    };
+    return { durationOverTime, avgViewDuration, bestDay, maxDuration };
   }, [analytics]);
-
-  // Drop-off point: where retention falls below 50%
-  const dropOffPoint = useMemo(() => {
-    const point = computed.retentionCurve.find((p) => p.retention < 50);
-    return point ?? null;
-  }, [computed.retentionCurve]);
 
   const hasData = analytics.length > 0;
 
@@ -236,7 +167,7 @@ export default function RetentionAnalyticsPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Retention Analytics"
-        description="Analyze audience retention, view duration, and drop-off patterns."
+        description="Durasi tonton rata-rata harian asli dari sync. Kurva retention per detik & drop-off belum ada datanya di CreatorOS (lihat YouTube Studio per video)."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={handleRefresh} disabled={loading}>
@@ -268,8 +199,8 @@ export default function RetentionAnalyticsPage() {
       {!loading && !error && !hasData && (
         <EmptyState
           icon={Inbox}
-          title="No retention data yet"
-          description="Sync your channel analytics to see audience retention curves and view duration trends."
+          title="Belum ada data durasi tonton"
+          description="Sync analytics channel untuk melihat tren durasi tonton rata-rata harian yang nyata."
           action={
             <Button size="sm" onClick={handleSync} disabled={sync.syncing}>
               {sync.syncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
@@ -293,8 +224,8 @@ export default function RetentionAnalyticsPage() {
               delay={0}
             />
             <StatCard
-              label="Avg Retention Rate"
-              value={`${computed.avgRetentionRate.toFixed(1)}%`}
+              label="Avg Retention Rate (belum ada data)"
+              value="—"
               icon={Activity}
               color="text-accent"
               bg="bg-accent/10"
@@ -317,8 +248,8 @@ export default function RetentionAnalyticsPage() {
               delay={0.2}
             />
             <StatCard
-              label="Drop-off Point"
-              value={dropOffPoint ? `~${dropOffPoint.time}` : '—'}
+              label="Drop-off Point (belum ada data)"
+              value="—"
               icon={TrendingDown}
               color="text-destructive"
               bg="bg-destructive/10"
@@ -364,53 +295,15 @@ export default function RetentionAnalyticsPage() {
 
           {/* Charts */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {/* Retention Curve - Line Chart */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.15 }}
-            >
+            {/* Retention curve: no data, labelled honestly */}
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
               <Card className="glass p-5">
-                <div className="mb-4 flex items-center justify-between">
-                  <div>
-                    <h2 className="font-display text-lg font-semibold">Audience Retention Curve</h2>
-                    <p className="text-sm text-muted-foreground">
-                      Modeled from average view duration data
-                    </p>
-                  </div>
-                  <Badge variant="outline" className="text-xs">
-                    <Activity className="mr-1 h-3 w-3" />
-                    {computed.retentionCurve.length} points
-                  </Badge>
-                </div>
-                <ResponsiveContainer width="100%" height={300}>
-                  <LineChart data={computed.retentionCurve}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 4% 16%)" />
-                    <XAxis dataKey="time" stroke="hsl(240 5% 64.9%)" fontSize={11} />
-                    <YAxis
-                      stroke="hsl(240 5% 64.9%)"
-                      fontSize={11}
-                      tickFormatter={(v) => `${v}%`}
-                      domain={[0, 100]}
-                    />
-                    <Tooltip content={<RetentionTooltip />} />
-                    <ReferenceLine
-                      y={50}
-                      stroke="hsl(38 92% 50%)"
-                      strokeDasharray="4 4"
-                      label={{ value: '50% drop-off', fill: 'hsl(38 92% 50%)', fontSize: 10 }}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="retention"
-                      name="Retention"
-                      stroke="hsl(346 77% 55%)"
-                      strokeWidth={2}
-                      dot={{ fill: 'hsl(346 77% 55%)', r: 3 }}
-                      activeDot={{ r: 5 }}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
+                <h2 className="font-display text-lg font-semibold">Audience Retention Curve</h2>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Belum ada data retention per detik di CreatorOS, jadi kurva tidak digambar
+                  (versi lama adalah kurva sintetis exp(-kt) dari durasi rata-rata). Kurva
+                  retention asli per video tersedia di YouTube Studio.
+                </p>
               </Card>
             </motion.div>
 
@@ -470,14 +363,15 @@ export default function RetentionAnalyticsPage() {
             transition={{ delay: 0.35 }}
           >
             <Card className="glass p-5">
-              <h2 className="mb-4 font-display text-lg font-semibold">Daily Retention Breakdown</h2>
+              <h2 className="mb-4 font-display text-lg font-semibold">Daily Average View Duration</h2>
+              <p className="mb-3 text-xs text-muted-foreground">Bar &amp; persen bersifat relatif terhadap hari dengan durasi rata-rata tertinggi, bukan retention.</p>
               <div className="space-y-2">
                 {computed.durationOverTime
                   .slice()
                   .reverse()
                   .slice(0, 15)
                   .map((d, i) => {
-                    const retentionPct =
+                    const relativePct =
                       computed.maxDuration > 0
                         ? (d.duration / computed.maxDuration) * 100
                         : 0;
@@ -510,12 +404,12 @@ export default function RetentionAnalyticsPage() {
                           <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
                             <div
                               className="h-full rounded-full bg-gradient-to-r from-primary to-accent"
-                              style={{ width: `${Math.min(retentionPct, 100)}%` }}
+                              style={{ width: `${Math.min(relativePct, 100)}%` }}
                             />
                           </div>
                         </div>
                         <span className="w-12 text-right text-xs font-medium text-muted-foreground">
-                          {retentionPct.toFixed(0)}%
+                          {relativePct.toFixed(0)}% rel.
                         </span>
                       </div>
                     );
@@ -534,10 +428,10 @@ export default function RetentionAnalyticsPage() {
               <div className="flex items-start gap-3">
                 <Timer className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                 <p className="text-xs text-muted-foreground">
-                  The retention curve is modeled from real average view duration data using an
-                  exponential decay function. Drop-off point indicates where audience retention
-                  falls below 50%. Actual per-video retention curves are available in YouTube
-                  Studio for individual videos.
+                  Yang ditampilkan hanya averageViewDuration harian asli dari YouTube Analytics
+                  hasil sync. Kurva retention, retention rate, dan drop-off tidak dihitung di
+                  sini karena datanya tidak tersedia; lihat YouTube Studio untuk kurva asli
+                  per video.
                 </p>
               </div>
             </Card>

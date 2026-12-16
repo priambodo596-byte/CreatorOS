@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { Youtube, Mail, Lock, ArrowRight, Sparkles, Check } from 'lucide-react';
-import { useAuth } from '@/lib/auth-context';
+import { useAuth, MIN_PASSWORD_LENGTH } from '@/lib/auth-context';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
@@ -24,15 +24,20 @@ export default function SignUpPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password.length < 6) {
-      toast.error('Password must be at least 6 characters');
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      toast.error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
       return;
     }
     setLoading(true);
-    const { error } = await signUp(email, password);
+    const { error, needsEmailConfirmation } = await signUp(email, password);
     setLoading(false);
     if (error) {
       toast.error(error);
+    } else if (needsEmailConfirmation) {
+      toast.success(
+        'Account created. Check your email and open the confirmation link, then sign in.',
+      );
+      router.push('/auth/sign-in');
     } else {
       toast.success('Account created! Welcome to CreatorOS AI.');
       router.push('/dashboard');
@@ -98,7 +103,7 @@ export default function SignUpPage() {
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 6 characters"
+                  placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
                   className="pl-10"
                   required
                 />

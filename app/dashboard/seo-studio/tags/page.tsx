@@ -93,7 +93,7 @@ export default function TagsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Tags Generator"
-        description="Generate SEO-optimized YouTube tags from your keyword and title"
+        description="Local template tag variations (not AI) from your keyword and title. Scores are a local heuristic."
       />
 
       {/* Input form */}

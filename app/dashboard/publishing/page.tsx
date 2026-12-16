@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
@@ -93,8 +94,6 @@ export default function PublishingPage() {
   const [currentDraft, setCurrentDraft] = useState<UploadDraft | null>(null);
   const [loadingDrafts, setLoadingDrafts] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [processing, setProcessing] = useState(false);
-  const [processProgress, setProcessProgress] = useState(0);
   const [selectedPlaylistIds, setSelectedPlaylistIds] = useState<string[]>([]);
   const [playlists, setPlaylists] = useState<{ id: string; title: string; item_count: number }[]>([]);
   const [saving, setSaving] = useState(false);
@@ -183,8 +182,8 @@ export default function PublishingPage() {
     { item: 'Description added', done: currentDraft.description.length >= 100 },
     { item: 'Tags added', done: currentDraft.tags.length >= 3 },
     { item: 'Hashtags added', done: currentDraft.hashtags.length >= 2 },
-    { item: 'Subtitles generated', done: false },
-    { item: 'End screen configured', done: false },
+    { item: 'Subtitles (belum tersedia)', done: false },
+    { item: 'End screen (belum tersedia)', done: false },
   ] : [];
 
   const completedCount = checklist.filter((c) => c.done).length;
@@ -261,18 +260,8 @@ export default function PublishingPage() {
     setCurrentDraft(newDraft);
     setStep(1);
 
-    setProcessing(true);
-    setProcessProgress(0);
-    const interval = setInterval(() => {
-      setProcessProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(interval);
-          setProcessing(false);
-          return 100;
-        }
-        return prev + 10;
-      });
-    }, 200);
+    // No processing happens here: the file is stored as-is. Frame extraction,
+    // AI captions, and thumbnail suggestions are not available yet.
   }, [toast]);
 
   const handleThumbnailUpload = async (file: File) => {
@@ -297,12 +286,22 @@ export default function PublishingPage() {
     setDrafts((prev) => prev.map((d) => d.id === updated.id ? updated : d));
   };
 
-  const handleSaveDraft = async () => {
-    if (!currentDraft) return;
-    setSaving(true);
+  // Persist the draft exactly as the youtube-publish Edge Function will read
+  // it. Publish must call this first, otherwise edits/schedule made in the UI
+  // would silently not reach YouTube.
+  const persistDraft = async (): Promise<boolean> => {
+    if (!currentDraft) return false;
     const scheduledAt = currentDraft.scheduled && currentDraft.scheduled_date
       ? new Date(`${currentDraft.scheduled_date}T${currentDraft.scheduled_time}:00`).toISOString()
       : null;
+    if (currentDraft.scheduled && !scheduledAt) {
+      toast({ title: 'Schedule incomplete', description: 'Pick a date and time, or turn scheduling off.', variant: 'destructive' });
+      return false;
+    }
+    if (scheduledAt && new Date(scheduledAt).getTime() <= Date.now()) {
+      toast({ title: 'Schedule must be in the future', description: 'YouTube publishAt must be a future time.', variant: 'destructive' });
+      return false;
+    }
     const { error } = await supabase
       .from('publishing_drafts')
       .update({
@@ -313,18 +312,27 @@ export default function PublishingPage() {
         tags: currentDraft.tags,
         hashtags: currentDraft.hashtags,
         thumbnail_url: currentDraft.thumbnail_url,
-        visibility: currentDraft.visibility,
+        // YouTube requires privacyStatus=private when publishAt is set; the
+        // video goes public automatically at the scheduled time.
+        visibility: scheduledAt ? 'private' : currentDraft.visibility,
         scheduled: currentDraft.scheduled,
         scheduled_at: scheduledAt,
         status: 'ready',
       })
       .eq('id', currentDraft.id);
-    setSaving(false);
     if (error) {
       toast({ title: 'Save failed', description: error.message, variant: 'destructive' });
-    } else {
-      toast({ title: 'Draft saved' });
+      return false;
     }
+    return true;
+  };
+
+  const handleSaveDraft = async () => {
+    if (!currentDraft) return;
+    setSaving(true);
+    const ok = await persistDraft();
+    setSaving(false);
+    if (ok) toast({ title: 'Draft saved' });
   };
 
   const handleDownloadFromYoutube = async () => {
@@ -407,6 +415,9 @@ export default function PublishingPage() {
 
     setPublishing(true);
     try {
+      // Save first so title/description/visibility/schedule in the UI are
+      // what actually gets uploaded.
+      if (!(await persistDraft())) return;
       const { data: sessionData } = await supabase.auth.getSession();
       const accessToken = sessionData.session?.access_token;
       if (!accessToken) throw new Error('Not authenticated');
@@ -430,10 +441,12 @@ export default function PublishingPage() {
       }
 
       toast({
-        title: 'Published to YouTube',
-        description: result.videoId
-          ? `Video ID: ${result.videoId}`
-          : 'Your video has been published.',
+        title: currentDraft.scheduled ? 'Uploaded to YouTube (scheduled)' : 'Published to YouTube',
+        description: currentDraft.scheduled
+          ? `Private until ${currentDraft.scheduled_date} ${currentDraft.scheduled_time}, then public automatically.${result.videoId ? ` Video ID: ${result.videoId}` : ''}`
+          : result.videoId
+            ? `Video ID: ${result.videoId}`
+            : 'Your video has been published.',
       });
 
       await loadDrafts();
@@ -516,7 +529,7 @@ export default function PublishingPage() {
             >
               <div className="flex h-10 w-14 items-center justify-center rounded bg-muted/30 overflow-hidden">
                 {draft.thumbnail_url ? (
-                  <img src={draft.thumbnail_url} alt="" className="h-full w-full object-cover" />
+                  <RemoteImage src={draft.thumbnail_url} alt="" className="h-full w-full object-cover" />
                 ) : (
                   <Video className="h-4 w-4 text-muted-foreground" />
                 )}
@@ -576,42 +589,32 @@ export default function PublishingPage() {
               {step === 1 && (
                 <Card className="glass p-6">
                   <div className="mb-4 flex items-center justify-between">
-                    <h2 className="font-display text-lg font-semibold">Processing Video</h2>
-                    <Badge variant="secondary" className="bg-info/15 text-info">
-                      {processing ? 'Processing' : 'Ready'}
+                    <h2 className="font-display text-lg font-semibold">Video Stored</h2>
+                    <Badge variant="secondary" className="bg-success/15 text-success">
+                      {currentDraft?.video_storage_path ? 'In Storage' : 'No file yet'}
                     </Badge>
                   </div>
                   <div className="relative aspect-video overflow-hidden rounded-xl glass">
                     {currentDraft?.thumbnail_url ? (
-                      <img src={currentDraft.thumbnail_url} alt="Processing" className="h-full w-full object-cover opacity-60" />
+                      <RemoteImage src={currentDraft.thumbnail_url} alt="Video thumbnail" className="h-full w-full object-cover opacity-60" />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center">
                         <Video className="h-12 w-12 text-muted-foreground/30" />
                       </div>
                     )}
                     <div className="absolute inset-0 flex flex-col items-center justify-center">
-                      {processing ? (
-                        <>
-                          <div className="mb-3 h-12 w-12 animate-spin rounded-full border-4 border-primary/20 border-t-primary" />
-                          <p className="text-sm text-muted-foreground">Processing... {processProgress}%</p>
-                        </>
-                      ) : (
-                        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-success/15">
-                          <Check className="h-6 w-6 text-success" />
-                        </div>
-                      )}
+                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-success/15">
+                        <Check className="h-6 w-6 text-success" />
+                      </div>
                     </div>
                   </div>
-                  <Progress value={processProgress} className="mt-4 h-2" />
                   <div className="mt-3 space-y-1 text-sm text-muted-foreground">
-                    <p className={cn(processProgress >= 30 ? 'text-success' : '')}>✓ Video uploaded</p>
-                    <p className={cn(processProgress >= 50 ? 'text-success' : '')}>✓ Extracting frames</p>
-                    <p className={cn(processProgress >= 70 ? 'text-success' : processing ? 'text-primary' : '')}>
-                      {processProgress >= 70 ? '✓' : processing ? '⟳' : '○'} Generating AI captions…
+                    <p className={currentDraft?.video_storage_path ? 'text-success' : ''}>
+                      {currentDraft?.video_storage_path ? '✓ Video file uploaded to Supabase Storage' : '○ No video file in Storage yet'}
                     </p>
-                    <p className={cn(processProgress >= 90 ? 'text-success' : '')}>
-                      {processProgress >= 90 ? '✓' : '○'} Creating thumbnail suggestions
-                    </p>
+                    <p>○ Frame extraction — belum tersedia</p>
+                    <p>○ AI captions — belum tersedia (minta Muse via antrean AI Studio bila perlu)</p>
+                    <p>○ Thumbnail suggestions — belum tersedia, upload thumbnail manual di langkah berikutnya</p>
                   </div>
                 </Card>
               )}
@@ -622,7 +625,7 @@ export default function PublishingPage() {
                   <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
                     {currentDraft?.thumbnail_url ? (
                       <div className="relative aspect-video overflow-hidden rounded-lg border-2 border-primary">
-                        <img src={currentDraft.thumbnail_url} alt="Selected thumbnail" className="h-full w-full object-cover" />
+                        <RemoteImage src={currentDraft.thumbnail_url} alt="Selected thumbnail" className="h-full w-full object-cover" />
                         <div className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary">
                           <Check className="h-3 w-3 text-white" />
                         </div>
@@ -648,10 +651,13 @@ export default function PublishingPage() {
                       />
                     </label>
                   </div>
-                  <Button variant="outline" size="sm" className="mt-4">
-                    <Sparkles className="mr-2 h-4 w-4 text-primary" />
-                    Generate AI Thumbnail
-                  </Button>
+                  <div className="mt-4 flex flex-wrap items-center gap-3">
+                    <Button variant="outline" size="sm" disabled>
+                      <Sparkles className="mr-2 h-4 w-4 text-primary" />
+                      Generate AI Thumbnail (belum tersedia)
+                    </Button>
+                    <span className="text-xs text-muted-foreground">Upload thumbnail manual di atas.</span>
+                  </div>
                 </Card>
               )}
 
@@ -787,6 +793,9 @@ export default function PublishingPage() {
                   <div className="space-y-4">
                     <div>
                       <label className="mb-1.5 block text-sm text-muted-foreground">Add to Playlist</label>
+                      <p className="mb-2 rounded-lg border border-border bg-muted/20 p-2 text-xs text-muted-foreground">
+                        Belum tersedia: pilihan playlist belum dikirim ke YouTube saat publish, jadi dinonaktifkan agar tidak menyesatkan.
+                      </p>
                       {playlists.length === 0 ? (
                         <p className="rounded-lg glass p-3 text-xs text-muted-foreground">
                           No playlists found. Sync your YouTube channel to load playlists.
@@ -799,6 +808,7 @@ export default function PublishingPage() {
                                 type="checkbox"
                                 className="h-4 w-4 rounded border-border"
                                 checked={selectedPlaylistIds.includes(p.id)}
+                                disabled
                                 onChange={(e) => {
                                   if (e.target.checked) setSelectedPlaylistIds((prev) => [...prev, p.id]);
                                   else setSelectedPlaylistIds((prev) => prev.filter((id) => id !== p.id));
@@ -813,9 +823,12 @@ export default function PublishingPage() {
                     </div>
                     <div>
                       <label className="mb-1.5 block text-sm text-muted-foreground">End Screen</label>
+                      <p className="mb-2 rounded-lg border border-border bg-muted/20 p-2 text-xs text-muted-foreground">
+                        Belum tersedia: end screen belum bisa dipasang dari CreatorOS (atur di YouTube Studio setelah upload).
+                      </p>
                       <div className="grid grid-cols-2 gap-3">
                         {['Subscribe Button', 'Best For Viewer', 'Last Video', 'Playlist'].map((es) => (
-                          <button key={es} className="rounded-lg glass p-3 text-sm hover:border-primary/30">{es}</button>
+                          <button key={es} disabled className="rounded-lg glass p-3 text-sm opacity-50">{es}</button>
                         ))}
                       </div>
                     </div>
@@ -857,7 +870,7 @@ export default function PublishingPage() {
                         <Calendar className="h-4 w-4 text-primary" />
                         <div>
                           <p className="text-sm font-medium">Schedule for later</p>
-                          <p className="text-xs text-muted-foreground">Pick a date and time</p>
+                          <p className="text-xs text-muted-foreground">Video diupload ke YouTube sebagai private dan tayang otomatis pada waktu ini (syarat YouTube). Draft disimpan dulu sebelum publish.</p>
                         </div>
                       </div>
                       <Switch
@@ -890,13 +903,13 @@ export default function PublishingPage() {
                       <Check className="h-8 w-8 text-success" />
                     </div>
                     <h2 className="font-display text-xl font-semibold">Ready to Publish!</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">Your video is optimized and ready to go live.</p>
+                    <p className="mt-1 text-sm text-muted-foreground">Review the checklist, then publish. Scores below are a local heuristic, not AI predictions.</p>
                   </div>
                   <div className="grid grid-cols-3 gap-3">
                     {[
-                      { label: 'AI Score', value: String(aiScore), icon: Sparkles, color: 'text-primary' },
-                      { label: 'SEO Score', value: String(seoScore), icon: TrendingUp, color: 'text-success' },
-                      { label: 'Viral Chance', value: viralChance, icon: Flame, color: 'text-warning' },
+                      { label: 'Completeness (local)', value: String(aiScore), icon: Sparkles, color: 'text-primary' },
+                      { label: 'SEO Checklist (local)', value: String(seoScore), icon: TrendingUp, color: 'text-success' },
+                      { label: 'Checklist Level', value: viralChance, icon: Flame, color: 'text-warning' },
                     ].map((score) => (
                       <div key={score.label} className="rounded-xl glass p-4 text-center">
                         <score.icon className={`mx-auto mb-1 h-5 w-5 ${score.color}`} />
@@ -1015,18 +1028,18 @@ export default function PublishingPage() {
             )}
           </Card>
 
-          {/* AI Predictions */}
+          {/* Local checklist scores (heuristic, not AI predictions) */}
           <Card className="glass p-5">
             <div className="mb-4 flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-primary" />
-              <h2 className="font-display text-lg font-semibold">AI Predictions</h2>
+              <h2 className="font-display text-lg font-semibold">Checklist Scores (local heuristic)</h2>
             </div>
             {currentDraft ? (
               <div className="space-y-3">
                 {[
-                  { label: 'AI Score', value: `${aiScore}/100`, icon: Sparkles, color: 'text-primary' },
-                  { label: 'SEO Score', value: `${seoScore}/100`, icon: TrendingUp, color: 'text-success' },
-                  { label: 'Viral Chance', value: viralChance, icon: Flame, color: 'text-warning' },
+                  { label: 'Completeness (local)', value: `${aiScore}/100`, icon: Sparkles, color: 'text-primary' },
+                  { label: 'SEO Checklist (local)', value: `${seoScore}/100`, icon: TrendingUp, color: 'text-success' },
+                  { label: 'Checklist Level', value: viralChance, icon: Flame, color: 'text-warning' },
                   { label: 'Checklist', value: `${completedCount}/${checklist.length}`, icon: Check, color: 'text-info' },
                 ].map((pred) => (
                   <div key={pred.label} className="flex items-center justify-between rounded-lg glass p-3">
@@ -1039,7 +1052,7 @@ export default function PublishingPage() {
                 ))}
               </div>
             ) : (
-              <p className="py-4 text-center text-sm text-muted-foreground">Upload a video to see predictions.</p>
+              <p className="py-4 text-center text-sm text-muted-foreground">Upload a video to see checklist scores.</p>
             )}
           </Card>
 
@@ -1048,7 +1061,7 @@ export default function PublishingPage() {
             <Card className="glass overflow-hidden">
               <div className="relative aspect-video">
                 {currentDraft.thumbnail_url ? (
-                  <img src={currentDraft.thumbnail_url} alt="Preview" className="h-full w-full object-cover" />
+                  <RemoteImage src={currentDraft.thumbnail_url} alt="Preview" className="h-full w-full object-cover" />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center bg-muted/30">
                     <Video className="h-10 w-10 text-muted-foreground/40" />

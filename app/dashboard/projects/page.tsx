@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useCallback, useEffect } from 'react';
 import { motion } from 'framer-motion';
@@ -306,7 +307,7 @@ export default function ProjectsPage() {
               <Card className="glass glass-hover overflow-hidden p-0">
                 {p.thumbnail_url ? (
                   <div className="relative aspect-video w-full overflow-hidden">
-                    <img src={p.thumbnail_url} alt={p.name} className="h-full w-full object-cover" />
+                    <RemoteImage src={p.thumbnail_url} alt={p.name} className="h-full w-full object-cover" />
                   </div>
                 ) : (
                   <div className="flex aspect-video w-full items-center justify-center bg-gradient-to-br from-muted/30 to-muted/10">
@@ -318,7 +319,7 @@ export default function ProjectsPage() {
                     <h3 className="font-medium text-sm line-clamp-1">{p.name}</h3>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0">
+                        <Button variant="ghost" size="icon" aria-label="Menu lainnya" className="h-7 w-7 shrink-0">
                           <MoreHorizontal className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>

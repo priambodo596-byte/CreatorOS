@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -680,93 +681,101 @@ export default function ThumbnailEditorPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dragInfo]);
 
+  // ─── Render canvas (shared by export + draft preview) ────────────────────
+  // Draws background + every visible layer, including image layers.
+  // Previously export skipped image layers and the saved draft preview was
+  // only the empty background.
+  const renderCanvas = async (): Promise<HTMLCanvasElement> => {
+    const canvas = document.createElement('canvas');
+    canvas.width = CANVAS_W;
+    canvas.height = CANVAS_H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas context unavailable');
+
+    const loadImage = (src: string) => new Promise<HTMLImageElement>((res, rej) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => res(img);
+      img.onerror = rej;
+      img.src = src;
+    });
+
+    if (bgImage) {
+      const img = await loadImage(bgImage);
+      ctx.drawImage(img, 0, 0, CANVAS_W, CANVAS_H);
+    } else {
+      ctx.fillStyle = bgColor;
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    }
+
+    for (const layer of layers) {
+      if (!layer.visible) continue;
+      ctx.save();
+      ctx.globalAlpha = layer.opacity;
+      ctx.translate(layer.x + layer.width / 2, layer.y + layer.height / 2);
+      ctx.rotate((layer.rotation * Math.PI) / 180);
+      ctx.translate(-layer.width / 2, -layer.height / 2);
+
+      if (layer.type === 'text') {
+        ctx.font = `${layer.fontWeight} ${layer.fontSize}px ${layer.fontFamily}`;
+        ctx.fillStyle = layer.color;
+        ctx.textAlign = layer.align;
+        ctx.textBaseline = 'middle';
+        if (layer.shadow) {
+          ctx.shadowColor = layer.shadowColor;
+          ctx.shadowBlur = layer.shadowBlur;
+        }
+        if (layer.stroke) {
+          ctx.strokeStyle = layer.strokeColor;
+          ctx.lineWidth = layer.strokeWidth;
+          ctx.strokeText(layer.text, layer.width / 2, layer.height / 2);
+        }
+        ctx.fillText(layer.text, layer.width / 2, layer.height / 2);
+      } else if (layer.type === 'image') {
+        const img = await loadImage(layer.src);
+        ctx.drawImage(img, 0, 0, layer.width, layer.height);
+      } else if (layer.type === 'shape') {
+        ctx.fillStyle = layer.fill;
+        ctx.strokeStyle = layer.stroke;
+        ctx.lineWidth = layer.strokeWidth;
+        if (layer.shape === 'rectangle') {
+          ctx.fillRect(0, 0, layer.width, layer.height);
+          ctx.strokeRect(0, 0, layer.width, layer.height);
+        } else if (layer.shape === 'circle') {
+          ctx.beginPath();
+          ctx.ellipse(layer.width / 2, layer.height / 2, layer.width / 2, layer.height / 2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else if (layer.shape === 'arrow') {
+          ctx.beginPath();
+          ctx.moveTo(0, layer.height / 2);
+          ctx.lineTo(layer.width - 30, layer.height / 2);
+          ctx.lineTo(layer.width - 30, layer.height / 2 - 20);
+          ctx.lineTo(layer.width, layer.height / 2);
+          ctx.lineTo(layer.width - 30, layer.height / 2 + 20);
+          ctx.lineTo(layer.width - 30, layer.height / 2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+    return canvas;
+  };
+
   // ─── Export ─────────────────────────────────────────────────────────────────
   const exportThumbnail = async (format: 'png' | 'jpg') => {
     setExporting(true);
     try {
-      // Use the canvas API to capture the DOM-based canvas
-      // For production, you'd use html2canvas or a server-side renderer
-      // Here we generate a data URL from the current state as a simplified export
-      const canvas = document.createElement('canvas');
-      canvas.width = CANVAS_W;
-      canvas.height = CANVAS_H;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Canvas context unavailable');
-
-      // Background
-      if (bgImage) {
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.src = bgImage;
-        await new Promise((res, rej) => {
-          img.onload = res;
-          img.onerror = rej;
-        });
-        ctx.drawImage(img, 0, 0, CANVAS_W, CANVAS_H);
-      } else {
-        ctx.fillStyle = bgColor;
-        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-      }
-
-      // Draw layers
-      for (const layer of layers) {
-        if (!layer.visible) continue;
-        ctx.save();
-        ctx.globalAlpha = layer.opacity;
-        ctx.translate(layer.x + layer.width / 2, layer.y + layer.height / 2);
-        ctx.rotate((layer.rotation * Math.PI) / 180);
-        ctx.translate(-layer.width / 2, -layer.height / 2);
-
-        if (layer.type === 'text') {
-          ctx.font = `${layer.fontWeight} ${layer.fontSize}px ${layer.fontFamily}`;
-          ctx.fillStyle = layer.color;
-          ctx.textAlign = layer.align;
-          ctx.textBaseline = 'middle';
-          if (layer.shadow) {
-            ctx.shadowColor = layer.shadowColor;
-            ctx.shadowBlur = layer.shadowBlur;
-          }
-          if (layer.stroke) {
-            ctx.strokeStyle = layer.strokeColor;
-            ctx.lineWidth = layer.strokeWidth;
-            ctx.strokeText(layer.text, layer.width / 2, layer.height / 2);
-          }
-          ctx.fillText(layer.text, layer.width / 2, layer.height / 2);
-        } else if (layer.type === 'shape') {
-          ctx.fillStyle = layer.fill;
-          ctx.strokeStyle = layer.stroke;
-          ctx.lineWidth = layer.strokeWidth;
-          if (layer.shape === 'rectangle') {
-            ctx.fillRect(0, 0, layer.width, layer.height);
-            ctx.strokeRect(0, 0, layer.width, layer.height);
-          } else if (layer.shape === 'circle') {
-            ctx.beginPath();
-            ctx.ellipse(layer.width / 2, layer.height / 2, layer.width / 2, layer.height / 2, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-          } else if (layer.shape === 'arrow') {
-            ctx.beginPath();
-            ctx.moveTo(0, layer.height / 2);
-            ctx.lineTo(layer.width - 30, layer.height / 2);
-            ctx.lineTo(layer.width - 30, layer.height / 2 - 20);
-            ctx.lineTo(layer.width, layer.height / 2);
-            ctx.lineTo(layer.width - 30, layer.height / 2 + 20);
-            ctx.lineTo(layer.width - 30, layer.height / 2);
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
-          }
-        }
-        ctx.restore();
-      }
-
+      const canvas = await renderCanvas();
       const mime = format === 'png' ? 'image/png' : 'image/jpeg';
       const dataUrl = canvas.toDataURL(mime, 0.92);
       const link = document.createElement('a');
       link.download = `thumbnail-${Date.now()}.${format}`;
       link.href = dataUrl;
       link.click();
-      toast({ title: 'Exported', description: `Thumbnail exported as ${format.toUpperCase()}` });
+      toast({ title: 'Exported', description: `Thumbnail exported as ${format.toUpperCase()} (background + semua layer terlihat)` });
     } catch (err) {
       toast({
         title: 'Export failed',
@@ -786,14 +795,8 @@ export default function ThumbnailEditorPage() {
       if (userErr || !userData.user) throw new Error('Not authenticated');
       const userId = userData.user.id;
 
-      // Export canvas as data URL for storage
-      const canvas = document.createElement('canvas');
-      canvas.width = CANVAS_W;
-      canvas.height = CANVAS_H;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Canvas context unavailable');
-      ctx.fillStyle = bgColor;
-      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      // Draft preview = full render (background + layers), not empty bg.
+      const canvas = await renderCanvas();
       const previewBlob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'));
 
       let previewPath: string | null = null;
@@ -891,7 +894,7 @@ export default function ThumbnailEditorPage() {
     if (layer.type === 'image') {
       return (
         <div key={layer.id} style={baseStyle} onMouseDown={(e) => handleLayerMouseDown(e, layer)} className="overflow-hidden">
-          <img
+          <RemoteImage
             src={layer.src}
             alt={layer.name}
             className="h-full w-full object-cover"
@@ -1339,7 +1342,7 @@ export default function ThumbnailEditorPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Thumbnail Editor"
-        description="Design click-worthy YouTube thumbnails with layers, shapes, and filters"
+        description="Editor canvas manual: layers, shapes, dan filters. Export menggambar background + semua layer terlihat."
         actions={
           <>
             <Button variant="outline" size="sm" onClick={undo} disabled={historyIndex <= 0}>

@@ -13,6 +13,9 @@ export interface GeneratedTitle {
 export interface TitleGenerationResult {
   titles: GeneratedTitle[];
   keyword: string;
+  /** 'template' = local template variations, not AI. */
+  source?: string;
+  note?: string;
   generatedAt: string;
 }
 
@@ -25,8 +28,56 @@ export interface GeneratedTag {
 export interface TagGenerationResult {
   tags: GeneratedTag[];
   keyword: string;
+  source?: string;
+  note?: string;
   generatedAt: string;
 }
+
+export interface DescriptionGenerationResult {
+  description: string;
+  /** Local checklist score (structure only), not an AI/ranking prediction. */
+  seoScore: number;
+  scoreType?: string;
+  hasTimestamps: boolean;
+  hasLinks: boolean;
+  hasHashtags: boolean;
+  suggestions: string[];
+  source?: string;
+  note?: string;
+  generatedAt: string;
+}
+
+export interface GeneratedHashtag {
+  tag: string;
+  relevance: 'High' | 'Medium' | 'Low';
+  /** Where the tag came from: niche / topic / title word / generic. */
+  source: string;
+}
+
+export interface HashtagGenerationResult {
+  hashtags: GeneratedHashtag[];
+  source?: string;
+  note?: string;
+  generatedAt: string;
+}
+
+export interface ParsedChapter {
+  timestamp: string;
+  label: string;
+  seconds: number;
+}
+
+export interface ChaptersResult {
+  chapters: ParsedChapter[];
+  /** 'video-description' = parsed from the synced description; 'none' = not found. */
+  source?: string;
+  note?: string;
+  generatedAt: string;
+}
+
+/** Honest label shared by SEO template tools. */
+export const SEO_TEMPLATE_NOTE =
+  'Local template, not AI: results are assembled from the words you enter. For AI-written copy, ask Muse via the AI Studio queue.';
 
 // ─── Edge Function Helper ────────────────────────────────────────────────────
 
@@ -39,11 +90,10 @@ async function callSeoTools<T>(action: string, payload: Record<string, unknown>)
     apikey: supabaseAnonKey,
   };
 
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  } else {
-    headers.Authorization = `Bearer ${supabaseAnonKey}`;
+  if (!token) {
+    throw new Error('Authentication required: sign in before calling this feature.');
   }
+  headers.Authorization = `Bearer ${token}`;
 
   const res = await fetch(`${supabaseUrl}/functions/v1/seo-tools`, {
     method: 'POST',
@@ -84,6 +134,44 @@ export async function generateTags(params: {
     keyword: params.keyword,
     videoTitle: params.videoTitle,
     count: params.count ?? 20,
+  });
+}
+
+// ─── Description / Hashtags / Chapters (local template / parsed, not AI) ─────
+
+export async function generateDescription(params: {
+  title: string;
+  topic: string;
+  keywords?: string;
+  tone?: string;
+}): Promise<DescriptionGenerationResult> {
+  return callSeoTools<DescriptionGenerationResult>('description', {
+    title: params.title,
+    topic: params.topic,
+    keywords: params.keywords ?? '',
+    tone: params.tone ?? 'professional',
+  });
+}
+
+export async function generateHashtags(params: {
+  title: string;
+  topic: string;
+  niche?: string;
+}): Promise<HashtagGenerationResult> {
+  return callSeoTools<HashtagGenerationResult>('hashtags', {
+    title: params.title,
+    topic: params.topic,
+    niche: params.niche ?? '',
+  });
+}
+
+export async function fetchChapters(params: {
+  videoId: string;
+  title?: string;
+}): Promise<ChaptersResult> {
+  return callSeoTools<ChaptersResult>('chapters', {
+    videoId: params.videoId,
+    title: params.title ?? '',
   });
 }
 

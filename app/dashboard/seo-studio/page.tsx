@@ -142,13 +142,9 @@ export default function SEOStudioPage() {
       toast({ title: 'Enter a topic first', variant: 'destructive' });
       return;
     }
-    setGenDesc(true);
-    setTimeout(() => {
-      const desc = buildDescription(topic, keyword, timestamps, hashtags);
-      setDescription(desc);
-      setGenDesc(false);
-      toast({ title: 'Description generated' });
-    }, 600);
+    const desc = buildDescription(topic, keyword, timestamps, hashtags);
+    setDescription(desc);
+    toast({ title: 'Description built from template', description: 'Local template, not AI — edit before publishing' });
   }, [topic, keyword, timestamps, hashtags, toast]);
 
   const handleGenerateHashtags = useCallback(() => {
@@ -156,28 +152,26 @@ export default function SEOStudioPage() {
       toast({ title: 'Enter a keyword first', variant: 'destructive' });
       return;
     }
-    setGenHashtags(true);
-    setTimeout(() => {
-      const tags = buildHashtags(keyword, topic);
-      setHashtags(tags);
-      setGenHashtags(false);
-      toast({ title: 'Hashtags generated', description: `${tags.length} hashtags` });
-    }, 500);
+    const tags = buildHashtags(keyword, topic);
+    setHashtags(tags);
+    toast({ title: 'Hashtags built from your words', description: `${tags.length} hashtags (local template, not AI)` });
   }, [keyword, topic, toast]);
 
   const handleGenerateTimestamps = useCallback(() => {
-    if (!topic.trim()) {
-      toast({ title: 'Enter a topic first', variant: 'destructive' });
-      return;
+    const found = selectedVideo ? extractTimestamps(selectedVideo.description || '') : [];
+    setTimestamps(found);
+    if (found.length > 0) {
+      toast({ title: 'Timestamps found in description', description: `${found.length} chapters` });
+    } else {
+      toast({
+        title: 'No timestamps found',
+        description: selectedVideo
+          ? 'This video description has no timestamps. Automatic chapter detection is not available yet — add chapters manually in SEO Studio > Chapters.'
+          : 'Select a synced video first. Chapter times are never invented.',
+        variant: 'destructive',
+      });
     }
-    setGenTimestamps(true);
-    setTimeout(() => {
-      const ts = buildTimestamps(topic);
-      setTimestamps(ts);
-      setGenTimestamps(false);
-      toast({ title: 'Timestamps generated', description: `${ts.length} chapters` });
-    }, 500);
-  }, [topic, toast]);
+  }, [selectedVideo, toast]);
 
   // Compute SEO scores from real data
   const titleScore = titleResult?.titles?.[0]?.seoScore ?? 0;
@@ -197,7 +191,7 @@ export default function SEOStudioPage() {
             SEO Studio
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Optimize your videos for YouTube search and discovery with AI.
+            Local template tools (not AI) to draft titles, descriptions, tags, and hashtags from your own words. For AI-written copy, ask Muse via the AI Studio queue.
           </p>
         </div>
       </motion.div>
@@ -269,7 +263,7 @@ export default function SEOStudioPage() {
                   </div>
                 </div>
               </div>
-              <p className="mt-2 text-sm font-medium">Overall SEO Score</p>
+              <p className="mt-2 text-sm font-medium">Checklist Score (local heuristic)</p>
             </div>
             {[
               { label: 'Title', score: titleScore, icon: Type },
@@ -304,7 +298,7 @@ export default function SEOStudioPage() {
         <TabsContent value="titles" className="space-y-4">
           <Card className="glass p-5">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-display text-lg font-semibold">AI-Generated Titles</h2>
+              <h2 className="font-display text-lg font-semibold">Template Titles (local, not AI)</h2>
               <Button variant="outline" size="sm" onClick={handleGenerateTitles} disabled={genTitles}>
                 {genTitles ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
                 Regenerate
@@ -349,7 +343,7 @@ export default function SEOStudioPage() {
         <TabsContent value="description" className="space-y-4">
           <Card className="glass p-5">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-display text-lg font-semibold">AI-Generated Description</h2>
+              <h2 className="font-display text-lg font-semibold">Template Description (local, not AI)</h2>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={handleGenerateDescription} disabled={genDesc}>
                   {genDesc ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
@@ -384,7 +378,7 @@ export default function SEOStudioPage() {
         <TabsContent value="tags" className="space-y-4">
           <Card className="glass p-5">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-display text-lg font-semibold">AI-Generated Tags</h2>
+              <h2 className="font-display text-lg font-semibold">Template Tags (local, not AI)</h2>
               <Button variant="outline" size="sm" onClick={handleGenerateTags} disabled={genTags}>
                 {genTags ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
                 Regenerate
@@ -413,7 +407,7 @@ export default function SEOStudioPage() {
                   <div className="mt-4 rounded-xl glass p-3 text-sm">
                     <div className="flex items-center gap-2">
                       <TrendingUp className="h-4 w-4 text-primary" />
-                      <span className="font-medium">AI Tip:</span>
+                      <span className="font-medium">Tip:</span>
                     </div>
                     <p className="mt-1 text-muted-foreground">Use a mix of broad and specific tags. Your top 3 tags should match your title keywords for best search visibility.</p>
                   </div>
@@ -434,7 +428,7 @@ export default function SEOStudioPage() {
         <TabsContent value="hashtags" className="space-y-4">
           <Card className="glass p-5">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-display text-lg font-semibold">AI-Generated Hashtags</h2>
+              <h2 className="font-display text-lg font-semibold">Template Hashtags (local, not AI)</h2>
               <Button variant="outline" size="sm" onClick={handleGenerateHashtags} disabled={genHashtags}>
                 {genHashtags ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
                 Regenerate
@@ -477,7 +471,7 @@ export default function SEOStudioPage() {
         <TabsContent value="timestamps" className="space-y-4">
           <Card className="glass p-5">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-display text-lg font-semibold">AI-Generated Timestamps</h2>
+              <h2 className="font-display text-lg font-semibold">Timestamps from Video Description</h2>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={handleGenerateTimestamps} disabled={genTimestamps}>
                   {genTimestamps ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
@@ -512,7 +506,7 @@ export default function SEOStudioPage() {
                 <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                   <div className="flex flex-col items-center py-8 text-center">
                     <Clock className="h-10 w-10 text-muted-foreground/40" />
-                    <p className="mt-3 text-sm text-muted-foreground">Click Regenerate to create chapter timestamps, or select a synced video to load existing chapters.</p>
+                    <p className="mt-3 text-sm text-muted-foreground">Select a synced video to load timestamps already written in its description. Chapter times are never invented; automatic detection is not available yet.</p>
                   </div>
                 </motion.div>
               )}
@@ -578,17 +572,3 @@ function buildHashtags(keyword: string, topic: string): string[] {
   return Array.from(tags).slice(0, 15);
 }
 
-function buildTimestamps(topic: string): TimestampEntry[] {
-  const labels = [
-    'Intro',
-    `What is ${topic.split(/\s+/).slice(0, 3).join(' ')}`,
-    'Getting Started',
-    'Step-by-Step Walkthrough',
-    'Pro Tips & Tricks',
-    'Common Mistakes to Avoid',
-    'Real-World Examples',
-    'Final Thoughts & Next Steps',
-  ];
-  const times = ['0:00', '0:45', '2:00', '5:30', '10:00', '14:30', '18:00', '22:00'];
-  return labels.map((label, i) => ({ time: times[i] || `${i * 3}:00`, label }));
-}

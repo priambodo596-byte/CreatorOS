@@ -1,22 +1,17 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers":
-    "Content-Type, Authorization, X-Client-Info, Apikey, x-user-token, apikey",
-  "Access-Control-Max-Age": "86400",
-};
+import { getCorsHeaders } from "../_shared/cors.ts";
 
-function json(body: unknown, status = 200): Response {
+function json(req: Request, body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
   });
 }
 
-function errorResponse(code: string, message: string, status: number, extra?: Record<string, unknown>): Response {
-  return json({ success: false, code, message, ...extra }, status);
+function errorResponse(req: Request, code: string, message: string, status: number, extra?: Record<string, unknown>): Response {
+  return json(req, { success: false, code, message, ...extra }, status);
 }
 
 function getOAuthCredentials() {
@@ -48,7 +43,6 @@ async function getConnection(userId: string): Promise<ConnectionRow | null> {
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-  console.log("[youtube-analytics] Looking up connection for user:", userId);
 
   const res = await fetch(
     `${supabaseUrl}/rest/v1/youtube_connections?user_id=eq.${userId}&select=access_token,refresh_token,token_expires_at,scope,channel_id`,
@@ -66,14 +60,8 @@ async function getConnection(userId: string): Promise<ConnectionRow | null> {
   }
   const rows = await res.json();
   if (!Array.isArray(rows) || rows.length === 0) {
-    console.log("[youtube-analytics] No connection found for user");
     return null;
   }
-  console.log("[youtube-analytics] Connection found. Channel ID:", rows[0].channel_id);
-  console.log("[youtube-analytics] Token exists:", Boolean(rows[0].access_token));
-  console.log("[youtube-analytics] Refresh token exists:", Boolean(rows[0].refresh_token));
-  console.log("[youtube-analytics] Token expires at:", rows[0].token_expires_at);
-  console.log("[youtube-analytics] Scope:", rows[0].scope);
   return rows[0] as ConnectionRow;
 }
 
@@ -101,17 +89,11 @@ async function updateTokens(userId: string, accessToken: string, expiresInSecond
   if (!res.ok) {
     console.error("[youtube-analytics] Failed to update token in DB:", res.status);
   } else {
-    console.log("[youtube-analytics] Token updated in DB successfully");
   }
 }
 
 async function refreshAccessToken(refreshToken: string): Promise<{ access_token: string; expires_in: number }> {
   const creds = getOAuthCredentials();
-  console.log("[youtube-analytics] Refreshing access token...", {
-    client_id_prefix: creds.clientId.slice(0, 8) + "...",
-    client_secret_length: creds.clientSecret.length,
-    has_refresh_token: !!refreshToken,
-  });
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -128,7 +110,6 @@ async function refreshAccessToken(refreshToken: string): Promise<{ access_token:
     console.error("[youtube-analytics] Token refresh failed:", {
       httpStatus: res.status,
       responseBody: errText,
-      client_id_prefix: creds.clientId.slice(0, 8) + "...",
     });
     if (res.status === 401 && errText.includes("invalid_client")) {
       throw new Error("Google rejected the OAuth credentials (invalid_client). Verify YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET match a single Google OAuth Client, then re-connect your YouTube account.");
@@ -137,16 +118,15 @@ async function refreshAccessToken(refreshToken: string): Promise<{ access_token:
   }
 
   const tokens = await res.json();
-  console.log("[youtube-analytics] Token refreshed successfully, expires in", tokens.expires_in, "seconds");
   return { access_token: tokens.access_token, expires_in: tokens.expires_in };
 }
 
-async function getValidToken(userId: string): Promise<{ token: string; error: Response | null }> {
+async function getValidToken(req: Request, userId: string): Promise<{ token: string; error: Response | null }> {
   const conn = await getConnection(userId);
   if (!conn) {
     return {
       token: "",
-      error: errorResponse("YOUTUBE_CONNECTION_NOT_FOUND", "YouTube account is not connected. Please connect your YouTube account first.", 404),
+      error: errorResponse(req, "YOUTUBE_CONNECTION_NOT_FOUND", "YouTube account is not connected. Please connect your YouTube account first.", 404),
     };
   }
 
@@ -154,7 +134,7 @@ async function getValidToken(userId: string): Promise<{ token: string; error: Re
   if (!hasAnalyticsScope) {
     return {
       token: "",
-      error: errorResponse("ANALYTICS_PERMISSION_MISSING", "YouTube Analytics permission is required. Please reconnect your YouTube account to grant analytics access.", 403),
+      error: errorResponse(req, "ANALYTICS_PERMISSION_MISSING", "YouTube Analytics permission is required. Please reconnect your YouTube account to grant analytics access.", 403),
     };
   }
 
@@ -163,16 +143,14 @@ async function getValidToken(userId: string): Promise<{ token: string; error: Re
     : true;
 
   if (!isExpired) {
-    console.log("[youtube-analytics] Using existing access token (not expired)");
     return { token: conn.access_token, error: null };
   }
 
-  console.log("[youtube-analytics] Access token is expired, attempting refresh");
 
   if (!conn.refresh_token) {
     return {
       token: "",
-      error: errorResponse("YOUTUBE_REAUTH_REQUIRED", "YouTube authorization has expired and no refresh token is available. Please reconnect your account.", 401),
+      error: errorResponse(req, "YOUTUBE_REAUTH_REQUIRED", "YouTube authorization has expired and no refresh token is available. Please reconnect your account.", 401),
     };
   }
 
@@ -183,35 +161,30 @@ async function getValidToken(userId: string): Promise<{ token: string; error: Re
   } catch (err) {
     return {
       token: "",
-      error: errorResponse("YOUTUBE_REAUTH_REQUIRED", `Failed to refresh YouTube token: ${err.message}. Please reconnect your account.`, 401),
+      error: errorResponse(req, "YOUTUBE_REAUTH_REQUIRED", `Failed to refresh YouTube token: ${err.message}. Please reconnect your account.`, 401),
     };
   }
 }
 
-async function extractUserId(req: Request): Promise<string | null> {
-  const authHeader = req.headers.get("Authorization") || "";
-  const token = authHeader.replace("Bearer ", "");
-  if (!token) {
-    console.log("[youtube-analytics] No Authorization header");
-    return null;
-  }
-
-  try {
-    const parts = token.split(".");
-    if (parts.length !== 3) {
-      console.log("[youtube-analytics] Invalid JWT format (parts:", parts.length, ")");
-      return null;
-    }
-    const payload = JSON.parse(atob(parts[1]));
-    const userId = payload.sub || null;
-    if (userId) {
-      console.log("[youtube-analytics] User authenticated:", userId);
-    }
-    return userId;
-  } catch (err) {
-    console.error("[youtube-analytics] JWT decode failed:", err.message);
-    return null;
-  }
+// Verifikasi JWT user dari Authorization header. userId HANYA diambil dari
+// token yang terverifikasi auth server (auth.getUser), tidak pernah dari body
+// request. Anon key bukan JWT user, jadi ditolak -> pemanggil balas 401.
+async function requireUserId(req: Request): Promise<string | null> {
+  const authHeader = req.headers.get("Authorization") ?? "";
+  if (!authHeader.startsWith("Bearer ")) return null;
+  const token = authHeader.slice("Bearer ".length).trim();
+  if (!token) return null;
+  const userClient = createClient(
+    Deno.env.get("SUPABASE_URL") ?? "",
+    Deno.env.get("SUPABASE_ANON_KEY") ?? "",
+    {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { persistSession: false },
+    },
+  );
+  const { data, error } = await userClient.auth.getUser(token);
+  if (error || !data.user) return null;
+  return data.user.id;
 }
 
 function buildAnalyticsUrl(params: {
@@ -243,7 +216,6 @@ function getDateRange(params: { startDate?: string; endDate?: string }): { start
 }
 
 async function fetchYouTubeAnalytics(url: string, token: string): Promise<Response> {
-  console.log("[youtube-analytics] Fetching:", url.replace(/access_token=[^&]+/, 'access_token=REDACTED'));
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -259,32 +231,30 @@ async function fetchYouTubeAnalytics(url: string, token: string): Promise<Respon
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
-    return new Response(null, { status: 200, headers: corsHeaders });
+    return new Response(null, { status: 200, headers: getCorsHeaders(req) });
   }
 
-  console.log("[youtube-analytics] Request received");
 
   try {
-    const userId = await extractUserId(req);
+    const userId = await requireUserId(req);
     if (!userId) {
-      return errorResponse("AUTHORIZATION_HEADER_MISSING", "Authentication required. Please sign in.", 401);
+      return errorResponse(req, "AUTHORIZATION_HEADER_MISSING", "Authentication required. Please sign in.", 401);
     }
 
     let payload: { action?: string; params?: Record<string, unknown> };
     try {
       payload = await req.json();
     } catch {
-      return errorResponse("INVALID_REQUEST_BODY", "Request body must be valid JSON.", 400);
+      return errorResponse(req, "INVALID_REQUEST_BODY", "Request body must be valid JSON.", 400);
     }
 
     const action: string = payload.action || "";
     if (!action) {
-      return errorResponse("MISSING_ACTION", "Request body must include an 'action' field.", 400);
+      return errorResponse(req, "MISSING_ACTION", "Request body must include an 'action' field.", 400);
     }
 
-    console.log("[youtube-analytics] Action:", action);
 
-    const { token, error } = await getValidToken(userId);
+    const { token, error } = await getValidToken(req, userId);
     if (error) return error;
 
     const params = payload.params || {};
@@ -298,9 +268,9 @@ Deno.serve(async (req: Request) => {
       const data = await res.json();
       if (!res.ok) {
         console.error("[youtube-analytics] channel-stats error:", res.status, JSON.stringify(data));
-        return errorResponse("YOUTUBE_API_ERROR", data.error?.message || "YouTube API error", res.status, { youtubeError: data.error });
+        return errorResponse(req, "YOUTUBE_API_ERROR", data.error?.message || "YouTube API error", res.status, { youtubeError: data.error });
       }
-      return json(data);
+      return json(req, data);
     }
 
     // ─── analytics (Views & Subscribers chart) ────────────────────────────
@@ -312,10 +282,9 @@ Deno.serve(async (req: Request) => {
       const metricsStr = (params.metrics as string) ||
         "views,estimatedMinutesWatched,averageViewDuration,impressions,impressionsClickThroughRate,subscribersGained,subscribersLost,likes,comments,shares";
 
-      console.log("[youtube-analytics] Date range:", { startDate, endDate });
 
       if (new Date(startDate) > new Date(endDate)) {
-        return errorResponse("INVALID_DATE_RANGE", `Start date (${startDate}) cannot be after end date (${endDate}).`, 400);
+        return errorResponse(req, "INVALID_DATE_RANGE", `Start date (${startDate}) cannot be after end date (${endDate}).`, 400);
       }
 
       const url = buildAnalyticsUrl({
@@ -329,9 +298,9 @@ Deno.serve(async (req: Request) => {
       const res = await fetchYouTubeAnalytics(url, token);
       const data = await res.json();
       if (!res.ok) {
-        return errorResponse("YOUTUBE_ANALYTICS_ERROR", data.error?.message || "YouTube Analytics API error", res.status, { youtubeError: data.error });
+        return errorResponse(req, "YOUTUBE_ANALYTICS_ERROR", data.error?.message || "YouTube Analytics API error", res.status, { youtubeError: data.error });
       }
-      return json(data);
+      return json(req, data);
     }
 
     // ─── videos ────────────────────────────────────────────────────────────
@@ -344,13 +313,13 @@ Deno.serve(async (req: Request) => {
       const searchData = await searchRes.json();
       if (!searchRes.ok) {
         console.error("[youtube-analytics] videos search error:", searchRes.status, JSON.stringify(searchData));
-        return errorResponse("YOUTUBE_API_ERROR", searchData.error?.message || "YouTube API error", searchRes.status, { youtubeError: searchData.error });
+        return errorResponse(req, "YOUTUBE_API_ERROR", searchData.error?.message || "YouTube API error", searchRes.status, { youtubeError: searchData.error });
       }
       const videoIds = searchData.items
         ?.map((i: { id?: { videoId?: string } }) => i.id?.videoId)
         .filter(Boolean).join(",");
 
-      if (!videoIds) return json({ items: [] });
+      if (!videoIds) return json(req, { items: [] });
 
       const detailsRes = await fetch(
         `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${videoIds}`,
@@ -359,9 +328,9 @@ Deno.serve(async (req: Request) => {
       const detailsData = await detailsRes.json();
       if (!detailsRes.ok) {
         console.error("[youtube-analytics] videos details error:", detailsRes.status, JSON.stringify(detailsData));
-        return errorResponse("YOUTUBE_API_ERROR", detailsData.error?.message || "YouTube API error", detailsRes.status, { youtubeError: detailsData.error });
+        return errorResponse(req, "YOUTUBE_API_ERROR", detailsData.error?.message || "YouTube API error", detailsRes.status, { youtubeError: detailsData.error });
       }
-      return json(detailsData);
+      return json(req, detailsData);
     }
 
     // ─── traffic-sources ──────────────────────────────────────────────────
@@ -378,9 +347,9 @@ Deno.serve(async (req: Request) => {
       const res = await fetchYouTubeAnalytics(url, token);
       const data = await res.json();
       if (!res.ok) {
-        return errorResponse("YOUTUBE_ANALYTICS_ERROR", data.error?.message || "YouTube Analytics API error", res.status, { youtubeError: data.error });
+        return errorResponse(req, "YOUTUBE_ANALYTICS_ERROR", data.error?.message || "YouTube Analytics API error", res.status, { youtubeError: data.error });
       }
-      return json(data);
+      return json(req, data);
     }
 
     // ─── top-countries ─────────────────────────────────────────────────────
@@ -398,9 +367,9 @@ Deno.serve(async (req: Request) => {
       const res = await fetchYouTubeAnalytics(url, token);
       const data = await res.json();
       if (!res.ok) {
-        return errorResponse("YOUTUBE_ANALYTICS_ERROR", data.error?.message || "YouTube Analytics API error", res.status, { youtubeError: data.error });
+        return errorResponse(req, "YOUTUBE_ANALYTICS_ERROR", data.error?.message || "YouTube Analytics API error", res.status, { youtubeError: data.error });
       }
-      return json(data);
+      return json(req, data);
     }
 
     // ─── demographics ──────────────────────────────────────────────────────
@@ -415,14 +384,14 @@ Deno.serve(async (req: Request) => {
       const res = await fetchYouTubeAnalytics(url, token);
       const data = await res.json();
       if (!res.ok) {
-        return errorResponse("YOUTUBE_ANALYTICS_ERROR", data.error?.message || "YouTube Analytics API error", res.status, { youtubeError: data.error });
+        return errorResponse(req, "YOUTUBE_ANALYTICS_ERROR", data.error?.message || "YouTube Analytics API error", res.status, { youtubeError: data.error });
       }
-      return json(data);
+      return json(req, data);
     }
 
-    return errorResponse("UNKNOWN_ACTION", `Unknown action: "${action}". Supported: channel-stats, analytics, videos, traffic-sources, top-countries, demographics`, 400);
+    return errorResponse(req, "UNKNOWN_ACTION", `Unknown action: "${action}". Supported: channel-stats, analytics, videos, traffic-sources, top-countries, demographics`, 400);
   } catch (err) {
     console.error("[youtube-analytics] Unhandled error:", err.message);
-    return errorResponse("INTERNAL_ERROR", err.message, 500);
+    return errorResponse(req, "INTERNAL_ERROR", err.message, 500);
   }
 });

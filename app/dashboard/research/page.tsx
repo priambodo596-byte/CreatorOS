@@ -1,4 +1,5 @@
 "use client";
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { motion } from "framer-motion";
@@ -334,7 +335,7 @@ export default function TrendingTopicsPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Trending Topics"
-        description="Discover what's trending on YouTube right now with real data from the YouTube Data API."
+        description="Video trending asli dari YouTube Data API. Viral Score adalah estimasi heuristik lokal dari views/engagement/kecepatan views, bukan metrik resmi YouTube."
         actions={
           <Button
             variant="outline"
@@ -390,7 +391,7 @@ export default function TrendingTopicsPage() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="viralScore">Viral Score</SelectItem>
+            <SelectItem value="viralScore">Viral Score (estimasi heuristik)</SelectItem>
             <SelectItem value="viewCount">Views</SelectItem>
             <SelectItem value="likeCount">Likes</SelectItem>
             <SelectItem value="commentCount">Comments</SelectItem>
@@ -455,7 +456,7 @@ export default function TrendingTopicsPage() {
                       rel="noopener noreferrer"
                       className="relative block aspect-video w-full overflow-hidden"
                     >
-                      <img
+                      <RemoteImage
                         src={video.thumbnail}
                         alt={video.title}
                         className="h-full w-full object-cover transition-transform hover:scale-105"
@@ -465,9 +466,9 @@ export default function TrendingTopicsPage() {
                         {parseDuration(video.duration)}
                       </div>
                       <div className="absolute top-2 left-2">
-                        <Badge className="bg-warning/90 text-white">
+                        <Badge className="bg-warning/90 text-white" title="Viral score: estimasi heuristik lokal dari views/engagement/kecepatan views, bukan metrik resmi YouTube">
                           <Flame className="mr-1 h-3 w-3" />
-                          {video.viralScore}
+                          {video.viralScore} est.
                         </Badge>
                       </div>
                     </a>

@@ -102,8 +102,8 @@ export default function ViralScorePage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Viral Score"
-        description="Your channel's viral potential calculated from real YouTube Analytics data — CTR, engagement, watch time, and view velocity."
+        title="Viral Score (Estimasi Heuristik)"
+        description="Skor turunan rumus lokal (bobot CTR/engagement/watch time/velocity/sub conversion) dari data YouTube Analytics asli hasil sync. Bukan metrik resmi YouTube dan bukan jaminan viral."
         actions={
           <div className="flex gap-2">
             {sync.lastSyncAt && (
@@ -157,7 +157,7 @@ export default function ViralScorePage() {
         <EmptyState
           icon={Zap}
           title="No analytics data yet"
-          description="Sync your YouTube channel to calculate your viral score from real CTR, engagement, watch time, and view velocity metrics."
+          description="Sync channel untuk menghitung skor heuristik lokal dari CTR, engagement, watch time, dan view velocity asli."
           action={
             <Button onClick={() => sync.triggerSync()} disabled={sync.syncing}>
               {sync.syncing ? (
@@ -368,7 +368,7 @@ export default function ViralScorePage() {
                   <div className="flex-1">
                     <h3 className="font-medium">{viralScore.topVideo.title}</h3>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      Video score: {viralScore.topVideo.score}/100
+                      Video score (heuristik lokal): {viralScore.topVideo.score}/100
                     </p>
                   </div>
                   <a

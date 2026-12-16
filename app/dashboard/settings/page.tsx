@@ -56,11 +56,12 @@ interface ApiKey {
   created_at: string;
 }
 
+// Providers that could be connected later; none is connected today.
 const AI_MODELS = [
-  { name: 'GPT-4o', provider: 'OpenAI', status: 'active', usage: '68%' },
-  { name: 'Claude 3.5 Sonnet', provider: 'Anthropic', status: 'active', usage: '22%' },
-  { name: 'DALL-E 3', provider: 'OpenAI', status: 'active', usage: '8%' },
-  { name: 'ElevenLabs v2', provider: 'ElevenLabs', status: 'inactive', usage: '0%' },
+  { name: 'GPT-4o', provider: 'OpenAI' },
+  { name: 'Claude 3.5 Sonnet', provider: 'Anthropic' },
+  { name: 'DALL-E 3', provider: 'OpenAI' },
+  { name: 'ElevenLabs v2', provider: 'ElevenLabs' },
 ];
 
 export default function SettingsPage() {
@@ -195,7 +196,7 @@ export default function SettingsPage() {
       toast({ title: 'Invite failed', description: error.message, variant: 'destructive' });
       return;
     }
-    toast({ title: 'Invitation sent', description: `Invited ${inviteEmail} as ${inviteRole}.` });
+    toast({ title: 'Member saved as pending', description: `No invitation email was sent — email invites and workspace access sharing are not available yet. ${inviteEmail} is only recorded here as ${inviteRole}.` });
     setInviteEmail('');
     setShowInviteDialog(false);
     loadTeam();
@@ -216,9 +217,14 @@ export default function SettingsPage() {
       toast({ title: 'Name required', variant: 'destructive' });
       return;
     }
-    const rawKey = `cos_${Math.random().toString(36).slice(2, 10)}${Math.random().toString(36).slice(2, 10)}`;
+    // Same scheme as the dedicated API Keys page (lib/automation insertApiKey):
+    // CSPRNG bytes for the key, only its SHA-256 hash is stored.
+    const randomBytes = new Uint8Array(16);
+    crypto.getRandomValues(randomBytes);
+    const rawKey = `cko_${Array.from(randomBytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
     const keyPrefix = rawKey.slice(0, 12);
-    const keyHash = btoa(rawKey);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawKey));
+    const keyHash = Array.from(new Uint8Array(hashBuffer), (b) => b.toString(16).padStart(2, '0')).join('');
     const { data, error } = await supabase
       .from('api_keys')
       .insert({ name: newKeyName.trim(), key_prefix: keyPrefix, key_hash: keyHash })
@@ -231,7 +237,7 @@ export default function SettingsPage() {
     setApiKeys((prev) => [data, ...prev]);
     setGeneratedKey(rawKey);
     setNewKeyName('');
-    toast({ title: 'API key generated', description: 'Copy it now - you won\'t see it again.' });
+    toast({ title: 'API key generated', description: 'Copy it now - you won\'t see it again. Note: the Developer API is not available yet, so this key cannot be used yet.' });
   };
 
   const handleDeleteKey = async (id: string) => {
@@ -351,15 +357,18 @@ export default function SettingsPage() {
         {/* Workspace */}
         <TabsContent value="workspace">
           <Card className="glass p-6">
-            <h2 className="mb-6 font-display text-lg font-semibold">Workspace Settings</h2>
+            <h2 className="mb-2 font-display text-lg font-semibold">Workspace Settings</h2>
+            <p className="mb-6 rounded-xl border border-border bg-muted/20 p-3 text-xs text-muted-foreground">
+              Belum tersedia: pengaturan workspace belum disimpan ke mana pun, jadi kontrol di bawah dinonaktifkan.
+            </p>
             <div className="space-y-4">
               <div>
                 <label className="mb-1.5 block text-sm text-muted-foreground">Workspace Name</label>
-                <Input defaultValue="My Studio" />
+                <Input defaultValue="My Studio" disabled />
               </div>
               <div>
                 <label className="mb-1.5 block text-sm text-muted-foreground">Default Language</label>
-                <Input defaultValue="English" />
+                <Input defaultValue="English" disabled />
               </div>
               <Separator className="my-4" />
               <div className="space-y-3">
@@ -374,7 +383,7 @@ export default function SettingsPage() {
                       <p className="text-sm font-medium">{setting.label}</p>
                       <p className="text-xs text-muted-foreground">{setting.desc}</p>
                     </div>
-                    <Switch defaultChecked={setting.on} />
+                    <Switch defaultChecked={setting.on} disabled />
                   </div>
                 ))}
               </div>
@@ -399,7 +408,7 @@ export default function SettingsPage() {
             ) : teamMembers.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-center">
                 <Users className="mb-2 h-8 w-8 text-muted-foreground/40" />
-                <p className="text-sm text-muted-foreground">No team members yet. Invite collaborators to join your workspace.</p>
+                <p className="text-sm text-muted-foreground">No team members yet. Note: team sharing is not available yet — adding a member only records them here; no email is sent and they get no workspace access.</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -441,10 +450,10 @@ export default function SettingsPage() {
               </div>
               <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">
                 {[
-                  { label: 'AI Scripts', used: '0', total: '10' },
-                  { label: 'Thumbnails', used: '0', total: '5' },
+                  { label: 'AI Scripts', used: '—', total: 'not tracked' },
+                  { label: 'Thumbnails', used: '—', total: 'not tracked' },
                   { label: 'Team Members', used: String(teamMembers.length), total: '3' },
-                  { label: 'Storage', used: '0 GB', total: '1 GB' },
+                  { label: 'Storage', used: '—', total: 'see Storage page' },
                 ].map((usage) => (
                   <div key={usage.label} className="rounded-xl glass p-4">
                     <p className="text-xs text-muted-foreground">{usage.label}</p>
@@ -452,8 +461,9 @@ export default function SettingsPage() {
                   </div>
                 ))}
               </div>
-              <div className="mt-6 flex gap-2">
-                <Button variant="outline">Upgrade Plan</Button>
+              <div className="mt-6 flex items-center gap-3">
+                <Button variant="outline" disabled>Upgrade Plan</Button>
+                <span className="text-xs text-muted-foreground">Billing belum tersedia — CreatorOS saat ini untuk pemakaian pribadi Rio, tanpa langganan berbayar.</span>
               </div>
             </Card>
           </div>
@@ -468,6 +478,10 @@ export default function SettingsPage() {
                 <Plus className="mr-1.5 h-4 w-4" />Generate Key
               </Button>
             </div>
+            <p className="mb-4 rounded-xl border border-border bg-muted/20 p-3 text-xs text-muted-foreground">
+              Developer API belum tersedia: belum ada REST/GraphQL API yang memvalidasi key ini, jadi key yang dibuat
+              di sini belum bisa dipakai untuk apa pun. Key disimpan hanya sebagai hash SHA-256.
+            </p>
             {loadingKeys ? (
               <div className="flex items-center gap-3 py-8">
                 <Loader2 className="h-5 w-5 animate-spin text-primary" />
@@ -476,7 +490,7 @@ export default function SettingsPage() {
             ) : apiKeys.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-center">
                 <KeyRound className="mb-2 h-8 w-8 text-muted-foreground/40" />
-                <p className="text-sm text-muted-foreground">No API keys yet. Generate one to access the API.</p>
+                <p className="text-sm text-muted-foreground">No API keys yet. The Developer API is not available yet, so a key cannot be used yet.</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -515,10 +529,15 @@ export default function SettingsPage() {
         {/* AI Models */}
         <TabsContent value="models">
           <Card className="glass p-6">
-            <h2 className="mb-6 font-display text-lg font-semibold">AI Model Configuration</h2>
+            <h2 className="mb-2 font-display text-lg font-semibold">AI Model Configuration</h2>
+            <p className="mb-6 rounded-xl border border-border bg-muted/20 p-3 text-xs text-muted-foreground">
+              Belum ada provider AI yang terhubung. Untuk pemakaian pribadi, permintaan AI Studio masuk antrean
+              ai_studio_jobs dan dikerjakan Muse. Pilihan model/provider untuk launching adalah keputusan nanti
+              (jalur Composio Platform), jadi tidak ada model yang bisa diaktifkan di sini.
+            </p>
             <div className="space-y-3">
               {AI_MODELS.map((model) => (
-                <div key={model.name} className="flex items-center justify-between rounded-xl glass p-4">
+                <div key={model.name} className="flex items-center justify-between rounded-xl glass p-4 opacity-60">
                   <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-primary/20 to-accent/20">
                       <Sparkles className="h-5 w-5 text-primary" />
@@ -529,11 +548,8 @@ export default function SettingsPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-4">
-                    <span className="text-sm text-muted-foreground">Usage: {model.usage}</span>
-                    <Badge variant="secondary" className={model.status === 'active' ? 'bg-success/15 text-success' : ''}>
-                      {model.status}
-                    </Badge>
-                    <Switch defaultChecked={model.status === 'active'} />
+                    <Badge variant="secondary">Not connected</Badge>
+                    <Switch checked={false} disabled />
                   </div>
                 </div>
               ))}
@@ -544,7 +560,10 @@ export default function SettingsPage() {
         {/* Notifications */}
         <TabsContent value="notifications">
           <Card className="glass p-6">
-            <h2 className="mb-6 font-display text-lg font-semibold">Notification Preferences</h2>
+            <h2 className="mb-2 font-display text-lg font-semibold">Notification Preferences</h2>
+            <p className="mb-6 rounded-xl border border-border bg-muted/20 p-3 text-xs text-muted-foreground">
+              Belum tersedia: preferensi notifikasi belum disimpan dan belum ada pengiriman notifikasi, jadi kontrol di bawah dinonaktifkan.
+            </p>
             <div className="space-y-3">
               {[
                 { label: 'Video published', desc: 'When a video is successfully published', on: true },
@@ -559,7 +578,7 @@ export default function SettingsPage() {
                     <p className="text-sm font-medium">{notif.label}</p>
                     <p className="text-xs text-muted-foreground">{notif.desc}</p>
                   </div>
-                  <Switch defaultChecked={notif.on} />
+                  <Switch defaultChecked={notif.on} disabled />
                 </div>
               ))}
             </div>
@@ -609,8 +628,9 @@ export default function SettingsPage() {
                       </Badge>
                     </div>
                     <p className="text-sm font-medium">{int.name}</p>
-                    <Button variant={int.connected ? 'outline' : 'default'} size="sm" className="mt-3 w-full" disabled>
-                      {int.connected ? 'Disconnect' : 'Connect'}
+                    <p className="mt-1 text-xs text-muted-foreground">Belum tersedia — integrasi ini belum dibangun.</p>
+                    <Button variant="outline" size="sm" className="mt-3 w-full" disabled>
+                      Connect (belum tersedia)
                     </Button>
                   </div>
                 ))}
@@ -660,7 +680,7 @@ export default function SettingsPage() {
           {generatedKey ? (
             <div className="space-y-4 py-2">
               <div className="rounded-lg bg-warning/10 p-3">
-                <p className="text-xs text-warning">Copy your API key now. You won&apos;t be able to see it again.</p>
+                <p className="text-xs text-warning">Copy your API key now. You won&apos;t be able to see it again. The Developer API is not available yet, so this key cannot be used yet.</p>
               </div>
               <div className="flex items-center gap-2">
                 <code className="flex-1 rounded-lg glass px-3 py-2 text-xs font-mono break-all">{generatedKey}</code>

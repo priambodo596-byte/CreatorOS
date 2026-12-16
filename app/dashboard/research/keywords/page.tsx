@@ -128,7 +128,7 @@ export default function KeywordResearchPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Keyword Research"
-        description="Discover real keyword opportunities with search volume, competition, and difficulty scores from the YouTube Data API."
+        description="Saran keyword dari data YouTube asli. Search volume = total views video terkait (estimasi heuristik, bukan volume pencarian resmi); difficulty & trend juga rumus lokal dari kompetisi/views video terkait."
       />
 
       {/* Search Bar */}
@@ -171,7 +171,7 @@ export default function KeywordResearchPage() {
         <EmptyState
           icon={Hash}
           title="Start your keyword research"
-          description="Enter a keyword above to discover related search terms with real search volume, competition data, and difficulty scores."
+          description="Masukkan keyword untuk melihat istilah terkait. Volume/difficulty/trend adalah estimasi heuristik dari data video YouTube terkait, bukan metrik resmi."
         />
       )}
 
@@ -196,14 +196,14 @@ export default function KeywordResearchPage() {
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             {[
               {
-                label: 'Total Search Volume',
+                label: 'Total Views Video Terkait (estimasi volume)',
                 value: formatNumber(summaryStats.totalVolume),
                 icon: Eye,
                 color: 'text-primary',
                 bg: 'bg-primary/10',
               },
               {
-                label: 'Avg Difficulty',
+                label: 'Avg Difficulty (heuristik lokal)',
                 value: `${summaryStats.avgDifficulty}/100`,
                 icon: Gauge,
                 color: 'text-warning',
@@ -253,9 +253,9 @@ export default function KeywordResearchPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="searchVolume">Search Volume</SelectItem>
+                <SelectItem value="searchVolume">Est. Volume (views terkait)</SelectItem>
                 <SelectItem value="competition">Competition</SelectItem>
-                <SelectItem value="difficulty">Difficulty</SelectItem>
+                <SelectItem value="difficulty">Difficulty (heuristik)</SelectItem>
                 <SelectItem value="avgViews">Avg Views</SelectItem>
               </SelectContent>
             </Select>
@@ -268,11 +268,11 @@ export default function KeywordResearchPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead className="min-w-[200px]">Keyword</TableHead>
-                    <TableHead className="text-right">Search Volume</TableHead>
+                    <TableHead className="text-right">Est. Volume (views terkait)</TableHead>
                     <TableHead className="text-right">Competition</TableHead>
-                    <TableHead className="text-right">Difficulty</TableHead>
+                    <TableHead className="text-right">Difficulty (heuristik)</TableHead>
                     <TableHead className="text-right">Avg Views</TableHead>
-                    <TableHead className="text-center">Trend</TableHead>
+                    <TableHead className="text-center">Trend (heuristik)</TableHead>
                     <TableHead className="min-w-[200px]">Top Video</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -377,7 +377,7 @@ export default function KeywordResearchPage() {
                     color: 'text-success',
                   },
                   {
-                    title: 'Trending keywords',
+                    title: 'Keyword trending (estimasi heuristik)',
                     detail: summaryStats.trendingUp > 0
                       ? `${summaryStats.trendingUp} keywords are trending up. Create content around these topics while momentum is building.`
                       : 'No keywords are currently trending up. Monitor for seasonal changes.',

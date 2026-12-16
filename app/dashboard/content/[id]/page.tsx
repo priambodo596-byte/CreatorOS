@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -133,7 +134,7 @@ export default function ContentDetailPage() {
             <Card className="glass overflow-hidden p-0">
               <div className="relative aspect-video bg-muted">
                 {item.thumbnail_url ? (
-                  <img src={item.thumbnail_url} alt={item.title} className="h-full w-full object-cover" />
+                  <RemoteImage src={item.thumbnail_url} alt={item.title} className="h-full w-full object-cover" />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center"><Video className="h-10 w-10 text-muted-foreground" /></div>
                 )}
@@ -193,10 +194,10 @@ export default function ContentDetailPage() {
                 <div className="flex items-center justify-between"><span className="flex items-center gap-2 text-muted-foreground"><Calendar className="h-4 w-4" />Created</span><span>{new Date(item.created_at).toLocaleDateString()}</span></div>
                 <div className="flex items-center justify-between"><span className="flex items-center gap-2 text-muted-foreground"><Calendar className="h-4 w-4" />Updated</span><span>{new Date(item.updated_at).toLocaleDateString()}</span></div>
                 {item.scheduled_at && (
-                  <div className="flex items-center justify-between"><span className="flex items-center gap-2 text-muted-foreground"><Clock className="h-4 w-4" />Scheduled</span><span>{new Date(item.scheduled_at).toLocaleString()}</span></div>
+                  <div className="flex items-center justify-between"><span className="flex items-center gap-2 text-muted-foreground"><Clock className="h-4 w-4" />Scheduled (internal)</span><span>{new Date(item.scheduled_at).toLocaleString()}</span></div>
                 )}
                 {item.published_at && (
-                  <div className="flex items-center justify-between"><span className="flex items-center gap-2 text-muted-foreground"><Clock className="h-4 w-4" />Published</span><span>{new Date(item.published_at).toLocaleString()}</span></div>
+                  <div className="flex items-center justify-between"><span className="flex items-center gap-2 text-muted-foreground"><Clock className="h-4 w-4" />Marked published (internal)</span><span>{new Date(item.published_at).toLocaleString()}</span></div>
                 )}
               </div>
             </Card>

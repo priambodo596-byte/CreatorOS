@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -146,39 +147,74 @@ export default function SEOAnalyticsPage() {
       const daysAgo = parseInt(dateRange, 10);
       const startDate = new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000).toISOString();
 
+      // seo_analytics_cache stores one row per video (cached_at, not
+      // created_at). Nothing writes this table yet, so an empty result is
+      // the honest state — aggregates below are computed only from real
+      // cached rows when they exist.
       const { data, error: fetchError } = await supabase
         .from('seo_analytics_cache')
-        .select('*')
+        .select(
+          'video_id, video_title, seo_score, title_score, description_score, tags_score, thumbnail_score, keyword_rankings, search_impressions, search_clicks, avg_position, ctr, traffic_sources, suggestions, cached_at'
+        )
         .eq('user_id', userId)
-        .gte('created_at', startDate)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+        .gte('cached_at', startDate)
+        .order('cached_at', { ascending: false });
 
       if (fetchError) throw fetchError;
 
-      if (!data) {
+      if (!data || data.length === 0) {
         setAnalytics(null);
         setLoading(false);
         return;
       }
 
-      // Parse cached analytics data
+      const avg = (nums: number[]) =>
+        nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 0;
+
+      const keywordRankings: KeywordRanking[] = data.flatMap((row) =>
+        Array.isArray(row.keyword_rankings) ? (row.keyword_rankings as KeywordRanking[]) : []
+      );
+      const trafficMap = new Map<string, number>();
+      data.forEach((row) => {
+        const ts = row.traffic_sources;
+        if (ts && typeof ts === 'object' && !Array.isArray(ts)) {
+          Object.entries(ts as Record<string, unknown>).forEach(([source, views]) => {
+            trafficMap.set(source, (trafficMap.get(source) ?? 0) + (Number(views) || 0));
+          });
+        }
+      });
+      const totalTraffic = Array.from(trafficMap.values()).reduce((a, b) => a + b, 0);
+      const trafficSources: TrafficSource[] = Array.from(trafficMap.entries())
+        .map(([source, views]) => ({
+          source,
+          views,
+          percentage: totalTraffic > 0 ? (views / totalTraffic) * 100 : 0,
+        }))
+        .sort((a, b) => b.views - a.views);
+
       const parsed: SEOAnalytics = {
-        averageSeoScore: data.average_seo_score ?? 0,
-        totalImpressions: data.total_impressions ?? 0,
-        totalClicks: data.total_clicks ?? 0,
-        averageCtr: data.average_ctr ?? 0,
-        averagePosition: data.average_position ?? 0,
-        topKeyword: data.top_keyword ?? '--',
-        videos: data.videos ?? [],
-        trafficSources: data.traffic_sources ?? [],
-        keywordRankings: data.keyword_rankings ?? [],
-        suggestions: data.suggestions ?? [],
-        dateRange: {
-          start: data.date_range_start ?? startDate,
-          end: data.date_range_end ?? new Date().toISOString(),
-        },
+        averageSeoScore: Math.round(avg(data.map((r) => r.seo_score ?? 0))),
+        totalImpressions: data.reduce((a, r) => a + (r.search_impressions ?? 0), 0),
+        totalClicks: data.reduce((a, r) => a + (r.search_clicks ?? 0), 0),
+        averageCtr: avg(data.map((r) => Number(r.ctr ?? 0))),
+        averagePosition: avg(data.map((r) => Number(r.avg_position ?? 0))),
+        topKeyword: keywordRankings[0]?.keyword ?? '--',
+        videos: data.map((r) => ({
+          videoId: r.video_id ?? '',
+          title: r.video_title ?? '(untitled)',
+          thumbnailUrl: '',
+          seoScore: r.seo_score ?? 0,
+          titleScore: r.title_score ?? 0,
+          descriptionScore: r.description_score ?? 0,
+          tagsScore: r.tags_score ?? 0,
+          thumbnailScore: r.thumbnail_score ?? 0,
+        })),
+        trafficSources,
+        keywordRankings,
+        suggestions: data.flatMap((r) =>
+          Array.isArray(r.suggestions) ? (r.suggestions as string[]) : []
+        ),
+        dateRange: { start: startDate, end: new Date().toISOString() },
       };
 
       setAnalytics(parsed);
@@ -256,7 +292,7 @@ export default function SEOAnalyticsPage() {
     <div className="space-y-6">
       <PageHeader
         title="SEO Analytics"
-        description="Track your SEO performance, traffic sources, and keyword rankings"
+        description="SEO cache per video (seo_analytics_cache). No process writes this cache yet, so it stays empty until a writer is built — no data is invented here."
         actions={
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-2">
@@ -305,7 +341,7 @@ export default function SEOAnalyticsPage() {
             <EmptyState
               icon={BarChart3}
               title="No SEO analytics data yet"
-              description="Connect your YouTube account and run an SEO audit to see your analytics dashboard. Data will appear here once cached."
+              description="Belum tersedia: belum ada proses yang menulis seo_analytics_cache, jadi halaman ini kosong secara jujur. Data akan tampil di sini setelah penulis cache dibangun (keputusan Rio: dibangun atau halaman dihapus)."
             />
           </motion.div>
         ) : (
@@ -391,7 +427,7 @@ export default function SEOAnalyticsPage() {
                             <TableCell>
                               <div className="flex items-center gap-3">
                                 {video.thumbnailUrl ? (
-                                  <img
+                                  <RemoteImage
                                     src={video.thumbnailUrl}
                                     alt={video.title}
                                     className="h-10 w-16 shrink-0 rounded object-cover"

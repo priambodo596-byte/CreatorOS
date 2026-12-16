@@ -130,11 +130,10 @@ async function callResearchFunction(name: string, body: Record<string, unknown>)
     apikey: supabaseAnonKey,
   };
 
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  } else {
-    headers.Authorization = `Bearer ${supabaseAnonKey}`;
+  if (!token) {
+    throw new Error('Authentication required: sign in before calling this feature.');
   }
+  headers.Authorization = `Bearer ${token}`;
 
   const res = await fetch(`${supabaseUrl}/functions/v1/${name}`, {
     method: 'POST',
@@ -292,7 +291,8 @@ export async function fetchCompetitorData(
 // ─── Viral Score Calculation (client-side from synced analytics) ─────────────
 
 /**
- * Calculate a viral score from real synced analytics and video data.
+ * Calculate a viral score: a LOCAL HEURISTIC (weighted formula) over real
+ * synced analytics/video data. Not an official YouTube metric.
  * This is computed entirely client-side from data already fetched via
  * useYouTubeSync — no edge function needed.
  *

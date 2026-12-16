@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -562,7 +563,7 @@ export default function AssetsPage() {
                     <div className="relative flex h-36 items-center justify-center overflow-hidden bg-muted/20">
                       {asset.type === 'image' ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img
+                        <RemoteImage
                           src={asset.url}
                           alt={asset.name}
                           className="h-full w-full object-cover transition-transform group-hover:scale-105"

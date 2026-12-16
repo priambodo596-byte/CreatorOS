@@ -232,6 +232,11 @@ export async function bulkPermanentDelete(ids: string[]): Promise<void> {
   if (error) throw error;
 }
 
+/**
+ * Internal status only: marks items 'published' inside CreatorOS.
+ * This does NOT upload or publish anything to YouTube — the real upload
+ * path is Publishing (Upload Center) via the youtube-publish Edge Function.
+ */
 export async function bulkPublish(ids: string[]): Promise<void> {
   const { error } = await supabase
     .from('content_items')
@@ -240,6 +245,10 @@ export async function bulkPublish(ids: string[]): Promise<void> {
   if (error) throw error;
 }
 
+/**
+ * Internal status only: marks items 'scheduled' inside CreatorOS.
+ * No automatic publisher runs at scheduledAt.
+ */
 export async function bulkSchedule(ids: string[], scheduledAt: string): Promise<void> {
   const { error } = await supabase
     .from('content_items')

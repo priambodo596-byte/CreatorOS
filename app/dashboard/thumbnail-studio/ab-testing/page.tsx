@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -32,14 +33,12 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
 import {
-  abTestThumbnails,
   uploadThumbnailFile,
   fetchABTests,
-  insertABTest,
   deleteABTest,
-  type ABTestMultiResult,
   type ABTestRow,
 } from '@/lib/thumbnail-studio';
+import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
 import { supabase } from '@/lib/supabase-client';
 
 const MAX_VARIANTS = 4;
@@ -58,7 +57,7 @@ export default function ABTestingPage() {
   const [videoTitle, setVideoTitle] = useState('');
   const [targetAudience, setTargetAudience] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
-  const [result, setResult] = useState<ABTestMultiResult | null>(null);
+  const [queuedJobId, setQueuedJobId] = useState<string | null>(null);
   const [history, setHistory] = useState<ABTestRow[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [historyError, setHistoryError] = useState<string | null>(null);
@@ -94,7 +93,7 @@ export default function ABTestingPage() {
       next[index] = { file, url };
       return next;
     });
-    setResult(null);
+    setQueuedJobId(null);
   };
 
   const clearVariant = (index: number) => {
@@ -104,7 +103,7 @@ export default function ABTestingPage() {
       next[index] = { file: null, url: '' };
       return next;
     });
-    setResult(null);
+    setQueuedJobId(null);
   };
 
   const addVariant = () => {
@@ -120,9 +119,14 @@ export default function ABTestingPage() {
       next.splice(index, 1);
       return next;
     });
-    setResult(null);
+    setQueuedJobId(null);
   };
 
+  // P1 honesty fix: no image analysis exists. The old backend scored
+  // thumbnails from a URL hash (CTR/face/eye detection without looking at
+  // the image), declared a winner, and saved it. Now variants are uploaded
+  // for real and the comparison request goes to the ai_studio_jobs queue;
+  // no winner/CTR is produced or saved here.
   const handleAnalyze = async () => {
     const filled = variants.filter((v) => v.file);
     if (filled.length < 2 || !videoTitle.trim()) {
@@ -130,66 +134,41 @@ export default function ABTestingPage() {
       return;
     }
     setAnalyzing(true);
-    setResult(null);
+    setQueuedJobId(null);
     try {
       const { data: session } = await supabase.auth.getSession();
       const userId = session?.session?.user?.id;
       if (!userId) throw new Error('User not authenticated');
-
-      // Upload all variants to Storage
       const uploadedUrls: string[] = [];
       for (const v of filled) {
         if (!v.file) continue;
         const { url } = await uploadThumbnailFile(v.file, userId, 'draft');
         uploadedUrls.push(url);
       }
-
-      const res = await abTestThumbnails({
-        thumbnails: uploadedUrls,
-        videoTitle,
-        targetAudience,
+      const job = await enqueueAIStudioJob({
+        kind: 'chat',
+        prompt:
+          `Permintaan perbandingan thumbnail A/B untuk video "${videoTitle}"` +
+          (targetAudience ? `, audiens: ${targetAudience}` : '') +
+          `. Varian:\n${uploadedUrls.map((u, i) => `${String.fromCharCode(65 + i)}: ${u}`).join('\n')}` +
+          '\nNilai mana yang lebih kuat dan kenapa, berdasarkan gambarnya. Jangan mengarang angka CTR/kepercayaan; kalau gambar tidak bisa dibuka, katakan terus terang.',
+        params: { feature: 'thumbnail-ab-test', video_title: videoTitle, target_audience: targetAudience, variant_urls: uploadedUrls },
       });
-      setResult(res);
-
-      // Persist to DB
-      const variantsData = uploadedUrls.map((url, i) => ({
-        thumbnail_id: '',
-        image_url: url,
-        scores: {
-          predictedCtr: res.variants[i]?.predictedCtr ?? 0,
-          visualAttention: res.variants[i]?.visualAttentionScore ?? 0,
-          emotion: res.variants[i]?.emotionScore ?? 0,
-          textReadability: res.variants[i]?.textReadability ?? 0,
-          colorContrast: res.variants[i]?.colorContrast ?? 0,
-        },
-      }));
-
-      await insertABTest({
-        video_title: videoTitle,
-        target_audience: targetAudience,
-        variants: variantsData,
-        winner_index: res.winnerIndex,
-        confidence_score: res.confidenceScore,
-        ai_recommendation: res.recommendation,
-        published: false,
-      });
-
-      toast({ title: 'Analysis complete', description: `Winner: Thumbnail ${String.fromCharCode(65 + res.winnerIndex)}` });
-      await loadHistory();
+      setQueuedJobId(job.id);
+      toast({ title: 'Masuk antrean Muse', description: 'Belum ada pemenang/CTR yang dihitung; perbandingan menunggu dikerjakan Muse.' });
     } catch (err) {
-      toast({
-        title: 'Analysis failed',
-        description: err instanceof Error ? err.message : 'Unknown error',
-        variant: 'destructive',
-      });
+      toast({ title: 'Gagal masuk antrean', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
     } finally {
       setAnalyzing(false);
     }
   };
 
   const handlePublishWinner = async () => {
-    if (!result) return;
-    toast({ title: 'Winner published', description: 'Your winning thumbnail is ready to go live.' });
+    toast({
+      title: 'Publish pemenang belum tersedia',
+      description: 'Belum ada hasil A/B nyata dan CreatorOS tidak menerbitkan thumbnail ke YouTube dari halaman ini.',
+      variant: 'destructive',
+    });
   };
 
   const handleDeleteHistory = async (id: string) => {
@@ -210,7 +189,7 @@ export default function ABTestingPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="A/B Thumbnail Testing"
-        description="Compare up to 4 thumbnails with AI-powered CTR predictions, attention heatmaps, and winner analysis."
+        description="Analisis A/B & prediksi CTR belum tersedia di CreatorOS (versi lama memakai hash URL, bukan melihat gambar). Upload varian lalu kirim perbandingan ke antrean AI Studio untuk dinilai Muse."
       />
 
       {/* Upload + Form */}
@@ -238,26 +217,18 @@ export default function ABTestingPage() {
                 {variant.url ? (
                   <div className="relative overflow-hidden rounded-lg border border-border">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={variant.url} alt={`Thumbnail ${String.fromCharCode(65 + index)}`} className="aspect-video w-full object-cover" />
+                    <RemoteImage src={variant.url} alt={`Thumbnail ${String.fromCharCode(65 + index)}`} className="aspect-video w-full object-cover" />
                     <Button
-                      size="icon"
+                      size="icon" aria-label="Tutup"
                       variant="destructive"
                       className="absolute right-2 top-2 h-7 w-7"
                       onClick={() => clearVariant(index)}
                     >
                       <X className="h-3.5 w-3.5" />
                     </Button>
-                    {result && (
-                      <div className="absolute left-2 top-2">
-                        {result.winnerIndex === index ? (
-                          <Badge className="bg-green-500 text-white">
-                            <Trophy className="mr-1 h-3 w-3" /> Winner
-                          </Badge>
-                        ) : (
-                          <Badge variant="secondary">{String.fromCharCode(65 + index)}</Badge>
-                        )}
-                      </div>
-                    )}
+                    <div className="absolute left-2 top-2">
+                      <Badge variant="secondary">{String.fromCharCode(65 + index)}</Badge>
+                    </div>
                   </div>
                 ) : (
                   <button
@@ -309,157 +280,26 @@ export default function ABTestingPage() {
             className="w-full bg-gradient-to-r from-primary to-accent text-white"
           >
             {analyzing ? (
-              <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Analyzing thumbnails...</>
+              <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengupload & mengirim ke antrean...</>
             ) : (
-              <><Sparkles className="mr-2 h-4 w-4" /> Analyze & Predict</>
+              <><Sparkles className="mr-2 h-4 w-4" /> Minta Perbandingan via Antrean AI Studio</>
             )}
           </Button>
         </div>
       </Card>
 
-      {/* Results */}
-      <AnimatePresence mode="wait">
-        {analyzing ? (
-          <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <Card className="glass p-8">
-              <div className="flex flex-col items-center justify-center text-center">
-                <Loader2 className="h-10 w-10 animate-spin text-primary" />
-                <p className="mt-4 text-sm font-medium">Running AI analysis...</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Comparing visual elements, text placement, face detection, and color theory
-                </p>
-              </div>
-            </Card>
-          </motion.div>
-        ) : result ? (
-          <motion.div key="result" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <div className="space-y-4">
-              {/* Winner banner */}
-              <Card className="glass p-5">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-green-500/10">
-                    <Trophy className="h-6 w-6 text-green-500" />
-                  </div>
-                  <div className="flex-1">
-                    <h3 className="font-display text-lg font-semibold">
-                      Thumbnail {String.fromCharCode(65 + result.winnerIndex)} is predicted to win
-                    </h3>
-                    <p className="text-sm text-muted-foreground">{result.recommendation}</p>
-                  </div>
-                  <Badge variant="outline" className="text-sm">
-                    {result.confidenceScore}% confidence
-                  </Badge>
-                </div>
-                <div className="mt-4 flex justify-end">
-                  <Button onClick={handlePublishWinner} className="bg-green-600 text-white hover:bg-green-700">
-                    <Send className="mr-2 h-4 w-4" /> Publish Winner
-                  </Button>
-                </div>
-              </Card>
-
-              {/* Variant comparison grid */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {result.variants.map((analysis, i) => (
-                  <Card key={i} className="glass p-4">
-                    <div className="mb-3 flex items-center gap-2">
-                      <span className="font-display text-sm font-semibold">
-                        Thumbnail {String.fromCharCode(65 + i)}
-                      </span>
-                      {result.winnerIndex === i && (
-                        <Badge className="bg-green-500 text-white text-xs">
-                          <Trophy className="mr-1 h-3 w-3" /> Winner
-                        </Badge>
-                      )}
-                    </div>
-
-                    {/* Heatmap visualization */}
-                    <div className="relative mb-3 aspect-video overflow-hidden rounded-lg">
-                      {variants[i]?.url && (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img src={variants[i].url} alt="" className="h-full w-full object-cover opacity-70" />
-                      )}
-                      <div className="absolute inset-0 bg-gradient-radial from-red-500/40 via-yellow-500/20 to-transparent" style={{
-                        background: `radial-gradient(circle at ${analysis.focusPoint.includes('right') ? '70%' : '30%'} ${analysis.focusPoint.includes('Upper') ? '30%' : '50%'}, rgba(239,68,68,0.4), transparent 60%)`,
-                      }} />
-                      <div className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 py-0.5">
-                        <span className="flex items-center gap-1 text-xs text-white">
-                          <Flame className="h-3 w-3" /> {analysis.focusPoint}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2.5">
-                      <ScoreRow label="Predicted CTR" value={analysis.predictedCtr} suffix="%" max={10} />
-                      <ScoreRow label="Click Probability" value={analysis.clickProbability * 100} suffix="%" max={100} />
-                      <ScoreRow label="Visual Attention" value={analysis.visualAttentionScore} max={100} />
-                      <ScoreRow label="Emotion" value={analysis.emotionScore} max={100} />
-                      <ScoreRow label="Text Readability" value={analysis.textReadability} max={100} />
-                      <ScoreRow label="Color Contrast" value={analysis.colorContrast} max={100} />
-
-                      <div className="flex gap-2 pt-1">
-                        <div className={`flex items-center gap-1 text-xs ${analysis.faceDetection ? 'text-success' : 'text-muted-foreground'}`}>
-                          <CheckCircle2 className="h-3 w-3" /> Face
-                        </div>
-                        <div className={`flex items-center gap-1 text-xs ${analysis.eyeContact ? 'text-success' : 'text-muted-foreground'}`}>
-                          <CheckCircle2 className="h-3 w-3" /> Eye Contact
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Strengths / Weaknesses */}
-                    <div className="mt-3 space-y-2 border-t border-border pt-3">
-                      {analysis.strengths.slice(0, 2).map((s, idx) => (
-                        <div key={idx} className="flex items-start gap-1.5 text-xs text-muted-foreground">
-                          <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-success" />
-                          {s}
-                        </div>
-                      ))}
-                      {analysis.weaknesses.slice(0, 2).map((w, idx) => (
-                        <div key={idx} className="flex items-start gap-1.5 text-xs text-muted-foreground">
-                          <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-warning" />
-                          {w}
-                        </div>
-                      ))}
-                    </div>
-                  </Card>
-                ))}
-              </div>
-
-              {/* Improvement tips */}
-              <Card className="glass p-5">
-                <div className="mb-3 flex items-center gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-yellow-500/10">
-                    <Lightbulb className="h-4 w-4 text-yellow-500" />
-                  </div>
-                  <h3 className="font-display text-base font-semibold">Improvement Tips</h3>
-                </div>
-                <ul className="space-y-2">
-                  {result.improvementTips.map((tip, i) => (
-                    <motion.li
-                      key={i}
-                      initial={{ opacity: 0, x: -10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: i * 0.05 }}
-                      className="flex items-start gap-2 text-sm text-muted-foreground"
-                    >
-                      <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
-                      {tip}
-                    </motion.li>
-                  ))}
-                </ul>
-              </Card>
-            </div>
-          </motion.div>
-        ) : variants.every((v) => !v.file) ? (
-          <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <EmptyState
-              icon={ImageIcon}
-              title="No analysis yet"
-              description="Upload at least 2 thumbnails above and click Analyze to get AI-powered CTR predictions."
-            />
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+      {queuedJobId && (
+        <Card className="glass border-warning/30 p-4 text-sm text-muted-foreground">
+          Status: menunggu dikerjakan Muse (job {queuedJobId.slice(0, 8)}…). Belum ada pemenang,
+          prediksi CTR, atau deteksi wajah yang dihitung di sini. Hasil perbandingan muncul di
+          antrean AI Studio saat selesai.
+          <div className="mt-3">
+            <Button variant="outline" size="sm" onClick={handlePublishWinner}>
+              <Send className="mr-2 h-4 w-4" /> Publish Pemenang (belum tersedia)
+            </Button>
+          </div>
+        </Card>
+      )}
 
       {/* History */}
       <div className="space-y-4">
@@ -472,7 +312,7 @@ export default function ABTestingPage() {
           <EmptyState
             icon={TrendingUp}
             title="No tests yet"
-            description="Your A/B test results will be saved here for comparison."
+            description="Riwayat lama di bawah adalah hasil simulasi hash dan tidak ditampilkan skornya. Perbandingan baru masuk antrean AI Studio."
           />
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -490,20 +330,13 @@ export default function ABTestingPage() {
                   </Button>
                 </div>
                 <div className="mb-2 flex flex-wrap gap-1.5">
-                  <Badge variant="secondary" className="text-xs">
-                    Winner: {test.winner_index !== null ? String.fromCharCode(65 + test.winner_index) : '—'}
-                  </Badge>
-                  <Badge variant="outline" className="text-xs">{test.confidence_score}% confidence</Badge>
-                  {test.published && <Badge className="bg-green-500 text-white text-xs">Published</Badge>}
+                  <Badge variant="outline" className="text-xs">Riwayat lama (simulasi) — skor/pemenang tidak ditampilkan</Badge>
                 </div>
                 <div className="flex gap-1.5">
                   {Array.isArray(test.variants) && test.variants.slice(0, 4).map((v, i) => (
                     <div key={i} className="relative h-12 flex-1 overflow-hidden rounded">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={v.image_url} alt="" className="h-full w-full object-cover" />
-                      {test.winner_index === i && (
-                        <div className="absolute inset-0 ring-2 ring-green-500 rounded" />
-                      )}
+                      <RemoteImage src={v.image_url} alt="" className="h-full w-full object-cover" />
                     </div>
                   ))}
                 </div>
@@ -519,16 +352,3 @@ export default function ABTestingPage() {
   );
 }
 
-function ScoreRow({ label, value, suffix = '', max = 100 }: { label: string; value: number; suffix?: string; max?: number }) {
-  const pct = Math.min(100, (value / max) * 100);
-  const color = pct >= 75 ? 'text-success' : pct >= 60 ? 'text-warning' : 'text-destructive';
-  return (
-    <div>
-      <div className="mb-1 flex items-center justify-between text-xs">
-        <span className="text-muted-foreground">{label}</span>
-        <span className={`font-semibold ${color}`}>{value.toFixed(1)}{suffix}</span>
-      </div>
-      <Progress value={pct} className="h-1.5" />
-    </div>
-  );
-}

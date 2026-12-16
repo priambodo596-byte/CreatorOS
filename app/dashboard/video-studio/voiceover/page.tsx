@@ -38,7 +38,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { generateVoiceover, type VoiceoverResult } from '@/lib/video-tools';
+import { type VoiceoverResult } from '@/lib/video-tools';
+import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -247,6 +248,10 @@ export default function VoiceoverPage() {
   };
 
   // ─── Generate ──────────────────────────────────────────────────────────────
+  // P1 honesty fix: no TTS provider is connected (the old backend returned
+  // a sine-wave WAV). The script + voice preferences go to the personal
+  // ai_studio_jobs queue for Muse; provider/voice below are preferences
+  // only, not a connected service. No audio is produced here.
   const handleGenerate = async () => {
     if (!text.trim()) {
       toast({ title: 'Please enter script text', variant: 'destructive' });
@@ -256,47 +261,25 @@ export default function VoiceoverPage() {
       toast({ title: `Script exceeds ${maxChars} character limit`, variant: 'destructive' });
       return;
     }
-
     setGenerating(true);
     setError(null);
-    stopAudio();
-
     try {
-      const res = await generateVoiceover({
-        text,
-        voiceModel,
-        speed,
-        pitch,
+      const job = await enqueueAIStudioJob({
+        kind: 'chat',
+        prompt:
+          'Permintaan voiceover. Buatkan audio voiceover dari naskah berikut bila alat TTS tersedia; ' +
+          'kalau tidak bisa, katakan terus terang dan beri saran alternatif. Jangan mengklaim audio sudah dibuat kalau belum.\n\n' +
+          `Preferensi (bukan provider terhubung): provider=${getProviderName(provider)}, suara=${getVoiceLabel(provider, voiceModel)}, bahasa=${language}, emosi=${emotion}, speed=${speed}, pitch=${pitch}.\n\nNaskah:\n${text}`,
+        params: { feature: 'voiceover', provider_preference: provider, voice_preference: voiceModel, language, emotion, speed, pitch },
       });
-      setResult(res);
-      setProgress(0);
-
-      const historyItem: HistoryItem = {
-        id: `${Date.now()}`,
-        text,
-        provider,
-        voiceModel,
-        language,
-        emotion,
-        speed,
-        pitch,
-        result: res,
-        createdAt: Date.now(),
-      };
-      setHistory((prev) => [historyItem, ...prev].slice(0, 20));
-
       toast({
-        title: 'Voiceover generated',
-        description: `${res.durationSeconds}s · ${getVoiceLabel(provider, voiceModel)}`,
+        title: 'Masuk antrean Muse',
+        description: `Voiceover belum dibuat; permintaan menunggu dikerjakan Muse (job ${job.id.slice(0, 8)}…).`,
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unknown error occurred';
       setError(message);
-      toast({
-        title: 'Generation failed',
-        description: message,
-        variant: 'destructive',
-      });
+      toast({ title: 'Gagal masuk antrean', description: message, variant: 'destructive' });
     } finally {
       setGenerating(false);
     }
@@ -375,20 +358,14 @@ export default function VoiceoverPage() {
   };
 
   const handleCloneVoice = async () => {
-    if (!cloneFile) {
-      toast({ title: 'Upload an audio sample first', variant: 'destructive' });
-      return;
-    }
-    setCloning(true);
-    // Simulated clone — in production this would upload to the provider API
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-    setCloning(false);
+    // P1 honesty fix: voice cloning is not connected. Previously this
+    // waited 2 seconds and toasted "Voice cloned successfully" without
+    // doing anything. Now it says so plainly.
     toast({
-      title: 'Voice cloned successfully',
-      description: `${cloneFile.name} is ready to use`,
+      title: 'Voice clone belum tersedia',
+      description: 'Belum ada provider voice cloning yang terhubung, jadi sampel audio tidak diproses dan tidak ada suara yang dibuat.',
+      variant: 'destructive',
     });
-    setCloneFile(null);
-    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   // ─── History actions ───────────────────────────────────────────────────────
@@ -424,11 +401,11 @@ export default function VoiceoverPage() {
     <div className="space-y-6">
       <PageHeader
         title="Voice Over Studio"
-        description="Generate lifelike AI voiceovers with multi-provider support, emotion control, and voice cloning."
+        description="Voiceover belum tersedia di CreatorOS (belum ada provider TTS terhubung). Tulis naskah + preferensi suara, lalu kirim ke antrean AI Studio untuk dikerjakan Muse."
         actions={
           <Badge variant="secondary" className="gap-1.5">
             <AudioLines className="h-3.5 w-3.5" />
-            {history.length} generated
+            {history.length} riwayat lokal
           </Badge>
         }
       />
@@ -502,7 +479,7 @@ export default function VoiceoverPage() {
                   <AudioLines className="h-4 w-4 text-primary" />
                 </div>
                 <div>
-                  <h3 className="font-display text-sm font-semibold">TTS Provider</h3>
+                  <h3 className="font-display text-sm font-semibold">Preferensi Provider (belum terhubung)</h3>
                   <p className="text-xs text-muted-foreground">Choose your text-to-speech engine</p>
                 </div>
               </div>
@@ -700,7 +677,7 @@ export default function VoiceoverPage() {
                 </div>
                 <div>
                   <h3 className="font-display text-sm font-semibold">Voice Clone</h3>
-                  <p className="text-xs text-muted-foreground">Upload an audio sample to clone a voice</p>
+                  <p className="text-xs text-muted-foreground">Belum tersedia: belum ada provider voice cloning terhubung; sampel tidak akan diproses</p>
                 </div>
               </div>
 
@@ -737,7 +714,7 @@ export default function VoiceoverPage() {
                     </div>
                     <Button
                       variant="ghost"
-                      size="icon"
+                      size="icon" aria-label="Hapus"
                       className="h-8 w-8 shrink-0"
                       onClick={() => {
                         setCloneFile(null);
@@ -759,12 +736,12 @@ export default function VoiceoverPage() {
                 {cloning ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Cloning voice...
+                    Memeriksa...
                   </>
                 ) : (
                   <>
                     <Sparkles className="h-4 w-4" />
-                    Clone Voice
+                    Clone Voice (belum tersedia)
                   </>
                 )}
               </Button>
@@ -781,12 +758,12 @@ export default function VoiceoverPage() {
             {generating ? (
               <>
                 <Loader2 className="h-5 w-5 animate-spin" />
-                Generating voiceover...
+                Mengirim ke antrean...
               </>
             ) : (
               <>
                 <Sparkles className="h-5 w-5" />
-                Generate Voiceover
+                Minta Voiceover via Antrean AI Studio
               </>
             )}
           </Button>
@@ -804,7 +781,7 @@ export default function VoiceoverPage() {
               </div>
               <div>
                 <h3 className="font-display text-sm font-semibold">Preview</h3>
-                <p className="text-xs text-muted-foreground">Listen to your generated voiceover</p>
+                <p className="text-xs text-muted-foreground">Belum ada audio yang dihasilkan di halaman ini; hasil antrean muncul di AI Studio</p>
               </div>
             </div>
 
@@ -882,7 +859,7 @@ export default function VoiceoverPage() {
                   <div className="rounded-xl border border-border bg-muted/10 p-4">
                     <div className="flex items-center gap-4">
                       <Button
-                        size="icon"
+                        size="icon" aria-label="Putar atau jeda"
                         onClick={togglePlay}
                         className="h-12 w-12 shrink-0 rounded-full"
                       >
@@ -917,7 +894,7 @@ export default function VoiceoverPage() {
                     <div className="mt-4 flex h-10 items-center justify-center gap-0.5">
                       {Array.from({ length: 40 }).map((_, i) => {
                         const height = isPlaying
-                          ? 20 + Math.sin(i * 0.5 + progress * 0.1) * 15 + Math.random() * 10
+                          ? 20 + Math.sin(i * 0.5 + progress * 0.1) * 15
                           : 4;
                         return (
                           <div
@@ -946,7 +923,7 @@ export default function VoiceoverPage() {
                   <EmptyState
                     icon={Mic}
                     title="No voiceover yet"
-                    description="Enter your script, choose a provider and voice model, then click generate to create your first AI voiceover."
+                    description="Tulis naskah, pilih preferensi suara, lalu kirim ke antrean AI Studio. Belum ada TTS yang terhubung, jadi tidak ada audio yang dibuat di sini."
                   />
                 </motion.div>
               )}
@@ -1035,7 +1012,7 @@ export default function VoiceoverPage() {
                         <div className="flex shrink-0 flex-col gap-1">
                           <Button
                             variant="ghost"
-                            size="icon"
+                            size="icon" aria-label="Unduh"
                             className="h-7 w-7 opacity-0 transition-opacity group-hover:opacity-100"
                             onClick={() => handleHistoryDownload(item)}
                           >
@@ -1043,7 +1020,7 @@ export default function VoiceoverPage() {
                           </Button>
                           <Button
                             variant="ghost"
-                            size="icon"
+                            size="icon" aria-label="Hapus"
                             className="h-7 w-7 opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
                             onClick={() => handleHistoryDelete(item.id)}
                           >

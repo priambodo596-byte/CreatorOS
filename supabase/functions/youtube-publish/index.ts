@@ -1,13 +1,27 @@
 import { createClient } from "npm:@supabase/supabase-js@2.39.0";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
-};
+import { getCorsHeaders } from "../_shared/cors.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+
+// Verifikasi JWT user dari Authorization header. userId HANYA diambil dari
+// token yang terverifikasi auth server (auth.getUser), tidak pernah dari body
+// request. Anon key bukan JWT user, jadi ditolak -> pemanggil balas 401.
+async function requireUserId(req: Request): Promise<string | null> {
+  const authHeader = req.headers.get("Authorization") ?? "";
+  if (!authHeader.startsWith("Bearer ")) return null;
+  const token = authHeader.slice("Bearer ".length).trim();
+  if (!token) return null;
+  const userClient = createClient(SUPABASE_URL, ANON_KEY, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false },
+  });
+  const { data, error } = await userClient.auth.getUser(token);
+  if (error || !data.user) return null;
+  return data.user.id;
+}
 
 interface DraftRow {
   id: string;
@@ -62,24 +76,10 @@ function getOAuthCredentials(): OAuthCredentials {
   );
 }
 
-function maskId(id: string): string {
-  if (id.length <= 12) return `${id.slice(0, 4)}...`;
-  return `${id.slice(0, 8)}...${id.slice(-4)}`;
-}
 
 async function refreshAccessToken(connection: ConnectionRow): Promise<string> {
   const creds = getOAuthCredentials();
 
-  console.log("[youtube-publish] Token refresh diagnostics:", {
-    client_id: maskId(creds.clientId),
-    credential_source: creds.source,
-    client_secret_length: creds.clientSecret.length,
-    has_refresh_token: !!connection.refresh_token,
-    refresh_token_length: connection.refresh_token?.length ?? 0,
-    channel_id: connection.channel_id,
-    token_expires_at: connection.token_expires_at || "null",
-    now: new Date().toISOString(),
-  });
 
   if (!connection.refresh_token) {
     throw new Error(
@@ -103,9 +103,7 @@ async function refreshAccessToken(connection: ConnectionRow): Promise<string> {
     console.error("[youtube-publish] Google token refresh failed:", {
       httpStatus: tokenRes.status,
       responseBody: errBody,
-      client_id: maskId(creds.clientId),
       credential_source: creds.source,
-      channel_id: connection.channel_id,
     });
 
     let userMessage: string;
@@ -148,13 +146,6 @@ async function fetchVideoFile(supabase: ReturnType<typeof createClient>, draft: 
   // Try the `videos` bucket first (new Upload Center), fall back to `clips` (legacy)
   const buckets = ["videos", "clips"];
 
-  console.log("[youtube-publish] fetchVideoFile diagnostics:", {
-    draft_id: draft.id,
-    video_storage_path: draft.video_storage_path || "null",
-    video_url: draft.video_url ? draft.video_url.slice(0, 80) + "..." : "null",
-    buckets,
-    file_source: draft.video_storage_path ? "supabase_storage" : "none",
-  });
 
   if (!draft.video_storage_path) {
     if (draft.video_url && isYouTubeUrl(draft.video_url)) {
@@ -204,15 +195,6 @@ async function fetchVideoFile(supabase: ReturnType<typeof createClient>, draft: 
 
   const fileSize = videoData.byteLength;
 
-  console.log("[youtube-publish] Video file retrieved:", {
-    bucket: usedBucket,
-    path: draft.video_storage_path,
-    mime_type: mimeType,
-    file_size_bytes: fileSize,
-    file_size_mb: (fileSize / (1024 * 1024)).toFixed(2),
-    source: "supabase_storage",
-    download_url: `${SUPABASE_URL}/storage/v1/object/public/${usedBucket}/${draft.video_storage_path}`,
-  });
 
   if (fileSize === 0) {
     throw new Error("The video file in Supabase Storage is empty (0 bytes). Re-upload the video file.");
@@ -332,45 +314,71 @@ async function setThumbnail(
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
-    return new Response(null, { status: 200, headers: corsHeaders });
+    return new Response(null, { status: 200, headers: getCorsHeaders(req) });
   }
 
+  // Diisi hanya setelah JWT terverifikasi DAN kepemilikan draft terbukti;
+  // catch handler memakai ini agar tidak pernah menyentuh draft orang lain.
+  let verifiedUserId: string | null = null;
+  let verifiedDraftId: string | null = null;
+
   try {
+    const userId = await requireUserId(req);
+    if (!userId) {
+      return new Response(
+        JSON.stringify({ error: "Unauthorized" }),
+        { status: 401, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } },
+      );
+    }
+    verifiedUserId = userId;
+
     const { draftId } = await req.json();
-    if (!draftId) throw new Error("draftId is required");
+    if (!draftId) {
+      return new Response(
+        JSON.stringify({ error: "draftId is required" }),
+        { status: 400, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } },
+      );
+    }
 
     const supabase = createClient(SUPABASE_URL, SERVICE_KEY);
 
-    // 1. Load the draft
+    // 1. Load the draft dan cek kepemilikan sebelum aksi apa pun.
+    // Draft milik user lain dibalas sama seperti tidak ada (404).
     const { data: draft, error: draftErr } = await supabase
       .from("publishing_drafts")
       .select("*")
       .eq("id", draftId)
       .single();
 
-    if (draftErr || !draft) {
-      throw new Error("Draft not found");
+    if (draftErr || !draft || draft.user_id !== userId) {
+      return new Response(
+        JSON.stringify({ error: "Draft not found" }),
+        { status: 404, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } },
+      );
     }
+    verifiedDraftId = draftId;
 
     // 2. Mark as publishing
     await supabase
       .from("publishing_drafts")
       .update({ status: "publishing", publish_error: null })
-      .eq("id", draftId);
+      .eq("id", draftId)
+      .eq("user_id", userId);
 
     // 2a. Sync uploaded_videos status to PUBLISHING if linked
     if (draft.video_storage_path) {
       await supabase
         .from("uploaded_videos")
         .update({ status: "PUBLISHING", error_message: null })
-        .eq("storage_path", draft.video_storage_path);
+        .eq("storage_path", draft.video_storage_path)
+        .eq("user_id", userId);
     }
 
     // 3. Get the user's YouTube connection
     const { data: connection, error: connErr } = await supabase
       .from("youtube_connections")
       .select("channel_id, access_token, refresh_token, token_expires_at")
-      .eq("user_id", draft.user_id)
+      .eq("user_id", userId)
       .maybeSingle();
 
     if (connErr || !connection) {
@@ -393,7 +401,7 @@ Deno.serve(async (req: Request) => {
           token_expires_at: new Date(Date.now() + 3600_000).toISOString(),
           updated_at: new Date().toISOString(),
         })
-        .eq("user_id", draft.user_id)
+        .eq("user_id", userId)
         .eq("channel_id", connection.channel_id);
     }
 
@@ -416,19 +424,21 @@ Deno.serve(async (req: Request) => {
         youtube_video_id: youtubeVideoId,
         publish_error: null,
       })
-      .eq("id", draftId);
+      .eq("id", draftId)
+      .eq("user_id", userId);
 
     // 8a. Sync uploaded_videos status to PUBLISHED if linked
     if (draft.video_storage_path) {
       await supabase
         .from("uploaded_videos")
         .update({ status: "PUBLISHED", error_message: null })
-        .eq("storage_path", draft.video_storage_path);
+        .eq("storage_path", draft.video_storage_path)
+        .eq("user_id", userId);
     }
 
     return new Response(
       JSON.stringify({ success: true, videoId: youtubeVideoId }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      { status: 200, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } },
     );
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
@@ -437,27 +447,31 @@ Deno.serve(async (req: Request) => {
       stack: err instanceof Error ? err.stack : undefined,
     });
 
-    // Try to mark the draft as failed
+    // Tandai draft gagal HANYA bila JWT + kepemilikan draft sudah
+    // terverifikasi di jalur utama. draftId dari body tidak pernah
+    // dipercaya di sini.
     try {
-      const { draftId } = await req.clone().json();
-      if (draftId) {
+      if (verifiedUserId && verifiedDraftId) {
         const supabase = createClient(SUPABASE_URL, SERVICE_KEY);
         await supabase
           .from("publishing_drafts")
           .update({ status: "failed", publish_error: message })
-          .eq("id", draftId);
+          .eq("id", verifiedDraftId)
+          .eq("user_id", verifiedUserId);
 
         // Sync uploaded_videos status to FAILED if linked
         const { data: failedDraft } = await supabase
           .from("publishing_drafts")
           .select("video_storage_path")
-          .eq("id", draftId)
+          .eq("id", verifiedDraftId)
+          .eq("user_id", verifiedUserId)
           .maybeSingle();
         if (failedDraft?.video_storage_path) {
           await supabase
             .from("uploaded_videos")
             .update({ status: "FAILED", error_message: message })
-            .eq("storage_path", failedDraft.video_storage_path);
+            .eq("storage_path", failedDraft.video_storage_path)
+            .eq("user_id", verifiedUserId);
         }
       }
     } catch {
@@ -466,7 +480,7 @@ Deno.serve(async (req: Request) => {
 
     return new Response(
       JSON.stringify({ error: message }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      { status: 500, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } },
     );
   }
 });

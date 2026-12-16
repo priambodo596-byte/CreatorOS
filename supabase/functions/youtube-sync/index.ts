@@ -1,17 +1,12 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers":
-    "Content-Type, Authorization, X-Client-Info, Apikey, x-user-token, apikey",
-  "Access-Control-Max-Age": "86400",
-};
+import { getCorsHeaders } from "../_shared/cors.ts";
 
-function json(body: unknown, status = 200): Response {
+function json(req: Request, body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
   });
 }
 
@@ -34,6 +29,24 @@ function getOAuthCredentials() {
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+
+// Verifikasi JWT user dari Authorization header. userId HANYA diambil dari
+// token yang terverifikasi auth server (auth.getUser), tidak pernah dari body
+// request. Anon key bukan JWT user, jadi ditolak -> pemanggil balas 401.
+async function requireUserId(req: Request): Promise<string | null> {
+  const authHeader = req.headers.get("Authorization") ?? "";
+  if (!authHeader.startsWith("Bearer ")) return null;
+  const token = authHeader.slice("Bearer ".length).trim();
+  if (!token) return null;
+  const userClient = createClient(SUPABASE_URL, ANON_KEY, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false },
+  });
+  const { data, error } = await userClient.auth.getUser(token);
+  if (error || !data.user) return null;
+  return data.user.id;
+}
 
 async function fetchWithRetry(
   url: string,
@@ -48,7 +61,6 @@ async function fetchWithRetry(
         if (body.error?.errors?.[0]?.reason === "quotaExceeded" || res.status === 429) {
           if (attempt < retries - 1) {
             const delay = Math.pow(2, attempt + 1) * 1000;
-            console.log(`[sync] Rate limited, retrying in ${delay}ms (attempt ${attempt + 1}/${retries})`);
             await new Promise((r) => setTimeout(r, delay));
             continue;
           }
@@ -58,7 +70,6 @@ async function fetchWithRetry(
     } catch (err) {
       if (attempt < retries - 1) {
         const delay = Math.pow(2, attempt + 1) * 1000;
-        console.log(`[sync] Network error, retrying in ${delay}ms: ${err.message}`);
         await new Promise((r) => setTimeout(r, delay));
         continue;
       }
@@ -70,11 +81,6 @@ async function fetchWithRetry(
 
 async function refreshAccessToken(refreshToken: string): Promise<string> {
   const creds = getOAuthCredentials();
-  console.log("[youtube-sync] Refresh diagnostics:", {
-    client_id_prefix: creds.clientId.slice(0, 8) + "...",
-    client_secret_length: creds.clientSecret.length,
-    has_refresh_token: !!refreshToken,
-  });
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -90,7 +96,6 @@ async function refreshAccessToken(refreshToken: string): Promise<string> {
     console.error("[youtube-sync] Token refresh failed:", {
       httpStatus: res.status,
       responseBody: err,
-      client_id_prefix: creds.clientId.slice(0, 8) + "...",
     });
     if (res.status === 401 && err.includes("invalid_client")) {
       throw new Error("Google rejected the OAuth credentials (invalid_client). Verify YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET match a single Google OAuth Client, then re-connect your YouTube account.");
@@ -127,7 +132,6 @@ async function supabaseUpsert(table: string, rows: unknown[], onConflict: string
     console.error(`[sync] Upsert to ${table} failed (${res.status}): ${err}`);
     throw new Error(`Upsert to ${table} failed (${res.status}): ${err}`);
   }
-  console.log(`[sync] Upserted ${rows.length} rows to ${table}`);
 }
 
 async function supabaseRpc(fn: string, params: unknown) {
@@ -211,7 +215,6 @@ async function syncAllVideos(
     pageToken = data.nextPageToken;
   } while (pageToken);
 
-  console.log(`[sync] Found ${allVideoIds.length} videos, fetching details...`);
 
   const videoRows: unknown[] = [];
   for (let i = 0; i < allVideoIds.length; i += 50) {
@@ -264,7 +267,6 @@ async function syncAllVideos(
   }
 
   await supabaseUpsert("youtube_videos", videoRows, "user_id,video_id");
-  console.log(`[sync] Upserted ${videoRows.length} video records`);
   return allVideoIds;
 }
 
@@ -305,7 +307,6 @@ async function syncPlaylists(
   } while (pageToken);
 
   await supabaseUpsert("youtube_playlists", allPlaylists, "user_id,playlist_id");
-  console.log(`[sync] Upserted ${allPlaylists.length} playlists`);
   return allPlaylists.length;
 }
 
@@ -375,7 +376,6 @@ async function syncComments(
     }
   }
 
-  console.log(`[sync] Synced ${totalComments} comments`);
   return totalComments;
 }
 
@@ -406,7 +406,6 @@ async function syncAnalytics(
     }
 
     if (!data.rows || data.rows.length === 0) {
-      console.log("[sync] No analytics rows returned");
       return;
     }
 
@@ -434,7 +433,6 @@ async function syncAnalytics(
     });
 
     await supabaseUpsert("youtube_analytics_daily", analyticsRows, "user_id,channel_id,date");
-    console.log(`[sync] Upserted ${analyticsRows.length} daily analytics rows`);
   } catch (err) {
     console.error(`[sync] Analytics sync failed: ${err.message}`);
   }
@@ -482,21 +480,24 @@ async function updateConnectionToken(userId: string, newToken: string, expiresIn
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
-    return new Response(null, { status: 200, headers: corsHeaders });
+    return new Response(null, { status: 200, headers: getCorsHeaders(req) });
   }
 
   let syncLogId: string | undefined;
+  let verifiedUserId: string | null = null;
   try {
-    const payload = await req.json();
-    const userId: string = payload.userId;
+    // userId hanya dari JWT terverifikasi; userId di body diabaikan.
+    const userId = await requireUserId(req);
+    if (!userId) {
+      return json(req, { error: "Unauthorized" }, 401);
+    }
+    verifiedUserId = userId;
+
+    const payload = await req.json().catch(() => ({}));
     const shouldSyncComments: boolean = payload.syncComments !== false;
     const shouldSyncAnalytics: boolean = payload.syncAnalytics !== false;
     const analyticsStartDate: string = payload.analyticsStartDate || "2000-01-01";
     const analyticsEndDate: string = payload.analyticsEndDate || new Date().toISOString().split("T")[0];
-
-    if (!userId) {
-      return json({ error: "Missing userId" }, 400);
-    }
 
     const conn = await getConnection(userId);
     let token = conn.accessToken;
@@ -506,7 +507,6 @@ Deno.serve(async (req: Request) => {
       { headers: { Authorization: `Bearer ${token}` } },
     );
     if (testRes.status === 401 && conn.refreshToken) {
-      console.log("[sync] Access token expired, refreshing...");
       const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -520,12 +520,11 @@ Deno.serve(async (req: Request) => {
       if (!tokenRes.ok) {
         const errText = await tokenRes.text();
         console.error(`[sync] Token refresh failed: ${errText}`);
-        return json({ error: `Token refresh failed: ${errText}` }, 401);
+        return json(req, { error: `Token refresh failed: ${errText}` }, 401);
       }
       const tokens = await tokenRes.json();
       token = tokens.access_token;
       await updateConnectionToken(userId, tokens.access_token, tokens.expires_in);
-      console.log("[sync] Token refreshed successfully");
     }
 
     const syncLogRes = await fetch(`${SUPABASE_URL}/rest/v1/youtube_sync_logs`, {
@@ -559,7 +558,7 @@ Deno.serve(async (req: Request) => {
       await syncAnalytics(token, userId, conn.channelId, analyticsStartDate, analyticsEndDate);
     }
 
-    await fetch(`${SUPABASE_URL}/rest/v1/youtube_sync_logs?id=eq.${syncLogId}`, {
+    await fetch(`${SUPABASE_URL}/rest/v1/youtube_sync_logs?id=eq.${syncLogId}&user_id=eq.${userId}`, {
       method: "PATCH",
       headers: {
         apikey: SERVICE_KEY,
@@ -576,7 +575,7 @@ Deno.serve(async (req: Request) => {
       }),
     });
 
-    return json({
+    return json(req, {
       success: true,
       channel: {
         title: channelData.title,
@@ -593,8 +592,8 @@ Deno.serve(async (req: Request) => {
     });
   } catch (err) {
     console.error("[sync] Fatal error:", err instanceof Error ? { message: err.message, stack: err.stack } : err);
-    if (syncLogId) {
-      await fetch(`${SUPABASE_URL}/rest/v1/youtube_sync_logs?id=eq.${syncLogId}`, {
+    if (syncLogId && verifiedUserId) {
+      await fetch(`${SUPABASE_URL}/rest/v1/youtube_sync_logs?id=eq.${syncLogId}&user_id=eq.${verifiedUserId}`, {
         method: "PATCH",
         headers: {
           apikey: SERVICE_KEY,
@@ -609,6 +608,6 @@ Deno.serve(async (req: Request) => {
         }),
       });
     }
-    return json({ error: err.message }, 500);
+    return json(req, { error: err.message }, 500);
   }
 });

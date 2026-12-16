@@ -211,13 +211,13 @@ export default function CalendarPage() {
       {/* View Controls */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" onClick={() => navigateMonth(-1)}>
+          <Button variant="ghost" size="icon" aria-label="Sebelumnya" onClick={() => navigateMonth(-1)}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <h2 className="font-display text-lg font-semibold min-w-[140px] text-center">
             {monthNames[currentDate.getMonth()]} {currentDate.getFullYear()}
           </h2>
-          <Button variant="ghost" size="icon" onClick={() => navigateMonth(1)}>
+          <Button variant="ghost" size="icon" aria-label="Berikutnya" onClick={() => navigateMonth(1)}>
             <ChevronRight className="h-4 w-4" />
           </Button>
           <Button variant="outline" size="sm" onClick={() => setCurrentDate(new Date())}>

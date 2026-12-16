@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -39,7 +40,8 @@ import {
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { getSyncedVideos, type SyncedVideo } from '@/lib/youtube';
-import { generateSubtitles, type SubtitleResult } from '@/lib/video-tools';
+import { type SubtitleResult } from '@/lib/video-tools';
+import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -253,26 +255,31 @@ export default function SubtitlesPage() {
 
   // ─── Actions ───────────────────────────────────────────────────────────────
 
+  // P1 honesty fix: no transcription provider is connected (the old
+  // backend returned 8 template sentences as "subtitles"). Requests go to
+  // the personal ai_studio_jobs queue for Muse; styling options below are
+  // preferences for that request. No subtitle file is produced here.
   const handleGenerate = async () => {
     if (!selectedVideoId) return;
     setGenerating(true);
     setResult(null);
     try {
-      const res = await generateSubtitles({
-        videoId: selectedVideoId,
-        language,
+      const job = await enqueueAIStudioJob({
+        kind: 'chat',
+        prompt:
+          `Permintaan subtitle/transkripsi untuk video YouTube ${selectedVideoId}` +
+          (selectedVideo ? ` ("${selectedVideo.title}")` : '') +
+          `, bahasa ${LANGUAGES.find((l) => l.code === language)?.label ?? language}. ` +
+          'Buatkan subtitle SRT/VTT dari transkripsi nyata bila bisa; kalau isi video tidak bisa diakses, katakan terus terang. Jangan mengarang isi ucapan.' +
+          ` Preferensi gaya: font=${fontFamily}, ukuran=${fontSize}, posisi=${position}, animasi=${animationStyle}, speakerDetection=${speakerDetection}, autoTiming=${autoTiming}.`,
+        params: { feature: 'subtitles', video_id: selectedVideoId, language, fontFamily, fontSize, fontColor, bgColor, animationStyle, position, speakerDetection, autoTiming },
       });
-      setResult(res);
       toast({
-        title: 'Subtitles generated',
-        description: `${res.segmentCount} segments in ${LANGUAGES.find((l) => l.code === res.language)?.label ?? res.language}`,
+        title: 'Masuk antrean Muse',
+        description: `Subtitle belum dibuat; permintaan menunggu dikerjakan Muse (job ${job.id.slice(0, 8)}…).`,
       });
     } catch (err) {
-      toast({
-        title: 'Generation failed',
-        description: err instanceof Error ? err.message : 'Unknown error',
-        variant: 'destructive',
-      });
+      toast({ title: 'Gagal masuk antrean', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
     } finally {
       setGenerating(false);
     }
@@ -341,7 +348,7 @@ export default function SubtitlesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Subtitles"
-        description="Generate AI-powered subtitles for your synced YouTube videos"
+        description="Transkripsi/subtitle belum tersedia di CreatorOS (belum ada provider transkripsi). Pilih video + gaya, lalu kirim permintaan ke antrean AI Studio untuk dikerjakan Muse."
       />
 
       {/* Top-level states */}
@@ -353,7 +360,7 @@ export default function SubtitlesPage() {
         <EmptyState
           icon={Youtube}
           title="No synced videos"
-          description="Sync your YouTube channel to generate subtitles for your videos."
+          description="Sync channel YouTube kamu agar videonya bisa dipilih untuk permintaan subtitle via antrean."
         />
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -410,7 +417,7 @@ export default function SubtitlesPage() {
                     <div className="relative aspect-video w-full overflow-hidden bg-muted">
                       {video.thumbnail_url ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img
+                        <RemoteImage
                           src={video.thumbnail_url}
                           alt={video.title}
                           className="h-full w-full object-cover"
@@ -472,15 +479,15 @@ export default function SubtitlesPage() {
                 <ToggleSwitch
                   checked={speakerDetection}
                   onChange={setSpeakerDetection}
-                  label="Speaker Detection"
-                  description="Identify & label different speakers"
+                  label="Speaker Detection (preferensi permintaan)"
+                  description="Belum berjalan otomatis; diteruskan sebagai preferensi ke Muse"
                   icon={User}
                 />
                 <ToggleSwitch
                   checked={autoTiming}
                   onChange={setAutoTiming}
-                  label="Auto Timing"
-                  description="Automatically align subtitle timing"
+                  label="Auto Timing (preferensi permintaan)"
+                  description="Belum berjalan otomatis; diteruskan sebagai preferensi ke Muse"
                   icon={Clock}
                 />
               </div>
@@ -527,7 +534,7 @@ export default function SubtitlesPage() {
                       ) : (
                         <>
                           <Captions className="mr-2 h-4 w-4" />
-                          Generate Subtitles
+                          Minta Subtitle via Antrean AI Studio
                         </>
                       )}
                     </Button>
@@ -545,7 +552,7 @@ export default function SubtitlesPage() {
                           <div className="flex flex-col items-center justify-center gap-3 text-center">
                             <Loader2 className="h-8 w-8 animate-spin text-primary" />
                             <div>
-                              <p className="text-sm font-medium">AI is transcribing your video</p>
+                              <p className="text-sm font-medium">Mengirim permintaan ke antrean Muse (belum ada transkripsi berjalan)</p>
                               <p className="mt-1 text-xs text-muted-foreground">
                                 Detecting speech, segmenting, and aligning timing...
                               </p>
@@ -785,7 +792,7 @@ export default function SubtitlesPage() {
                       </div>
                       <h3 className="mt-4 font-display text-lg font-semibold">Select a video to begin</h3>
                       <p className="mt-2 max-w-xs text-sm text-muted-foreground">
-                        Choose a synced YouTube video from the grid to generate AI-powered subtitles with customizable styling.
+                        Pilih video YouTube yang sudah ter-sync, atur preferensi gaya, lalu kirim permintaan subtitle ke antrean AI Studio.
                       </p>
                     </div>
                   </Card>

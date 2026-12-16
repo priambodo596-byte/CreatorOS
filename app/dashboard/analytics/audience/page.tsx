@@ -181,7 +181,7 @@ export default function AudienceAnalyticsPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Audience Analytics"
-        description="Understand where your viewers are and how they find your content."
+        description="Negara & sumber traffic asli dari YouTube Analytics. Demografi umur/gender belum ditampilkan di CreatorOS."
         actions={
           <Button variant="outline" size="sm" onClick={handleRefresh} disabled={loading}>
             <RefreshCw className="mr-2 h-4 w-4" />

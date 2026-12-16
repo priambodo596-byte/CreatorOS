@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -84,7 +85,7 @@ export default function SchedulePage() {
     setSyncing(true);
     try {
       await triggerFullSync(user.id, { syncComments: false, syncAnalytics: false });
-      toast({ title: 'Sync complete', description: 'Your scheduled videos are up to date' });
+      toast({ title: 'Sync complete', description: 'Synced video list refreshed (read-only view)' });
       await loadData();
     } catch (err) {
       toast({
@@ -153,7 +154,7 @@ export default function SchedulePage() {
     <div className="space-y-6">
       <PageHeader
         title="Schedule"
-        description="View and manage your scheduled YouTube videos and calendar events"
+        description="Read-only list of synced private/upcoming YouTube videos and calendar events. Scheduling is set in Publishing (Upload Center); nothing can be edited or published from this page."
         actions={
           <Button onClick={handleSync} disabled={syncing || !user}>
             {syncing ? (
@@ -171,6 +172,11 @@ export default function SchedulePage() {
         }
       />
 
+      <p className="rounded-xl border border-border bg-muted/20 p-3 text-xs text-muted-foreground">
+        Halaman ini hanya menampilkan (read-only). Video private di daftar ini belum tentu terjadwal —
+        bisa juga private biasa. Untuk menjadwalkan upload, pakai Publishing (Upload Center).
+      </p>
+
       {/* Search */}
       <SearchInput value={search} onChange={setSearch} placeholder="Search scheduled content..." />
 
@@ -187,7 +193,7 @@ export default function SchedulePage() {
         <EmptyState
           icon={CalendarClock}
           title="No scheduled content"
-          description="Your scheduled YouTube videos and calendar events will appear here."
+          description="Synced private/upcoming YouTube videos and calendar events will appear here (read-only). Schedule an upload from Publishing (Upload Center)."
           action={
             <Button onClick={handleSync} disabled={syncing}>
               <Youtube className="mr-2 h-4 w-4" />
@@ -237,7 +243,7 @@ export default function SchedulePage() {
                           <div className="relative h-16 w-28 shrink-0 overflow-hidden rounded-lg bg-muted">
                             {video.thumbnail_url ? (
                               // eslint-disable-next-line @next/next/no-img-element
-                              <img
+                              <RemoteImage
                                 src={video.thumbnail_url}
                                 alt={video.title}
                                 className="h-full w-full object-cover"

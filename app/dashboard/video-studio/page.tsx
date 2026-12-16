@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -68,6 +69,7 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase-client';
 import { useYouTubeSync } from '@/hooks/use-youtube-sync';
+import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
 import {
   EmptyState,
   ErrorState,
@@ -79,11 +81,13 @@ import {
 
 interface VideoImportRow {
   id: string;
-  title: string;
+  name: string;
   url?: string;
   thumbnail_url?: string;
-  duration?: number;
+  duration_seconds?: number;
+  size_bytes?: number;
   source?: string;
+  video_id?: string;
   favorite?: boolean;
   created_at?: string;
   metadata?: Record<string, unknown>;
@@ -93,7 +97,7 @@ interface VideoProjectRow {
   id: string;
   title: string;
   thumbnail_url?: string;
-  duration?: number;
+  duration_seconds?: number;
   status?: string;
   created_at?: string;
 }
@@ -124,32 +128,7 @@ interface TimelineTrack {
   clips: TimelineClip[];
 }
 
-interface VideoAnalysis {
-  sceneCount: number;
-  averageSceneDuration: number;
-  speakingSegments: number;
-  silenceSegments: number;
-  hookQualityScore: number;
-  ctaDetected: boolean;
-  estimatedRetention: number;
-  bestShortsMoments: { time: number; score: number; label: string }[];
-  highlightMoments: { time: number; score: number; label: string }[];
-  viralMoments: { time: number; score: number; label: string }[];
-  keywords: string[];
-  emotions: { label: string; intensity: number }[];
-  pacingScore: number;
-}
-
-interface GeneratedShort {
-  id: string;
-  startTime: number;
-  endTime: number;
-  duration: number;
-  engagementScore: number;
-  viralScore: number;
-  category: string;
-  platform: string;
-}
+// P1: tipe analisis/shorts karangan lama dihapus; analisis isi video belum tersedia.
 
 interface EditorVideo {
   id: string;
@@ -208,173 +187,12 @@ function getSourceBadge(source: string): { label: string; color: string } {
   return { label: source || 'Video', color: 'bg-muted/30 text-muted-foreground' };
 }
 
-// ─── AI Analysis Engine ──────────────────────────────────────────────────────
-
-function analyzeVideo(video: EditorVideo | null): VideoAnalysis | null {
-  if (!video) return null;
-  const duration = video.duration || 60;
-  const views = video.viewCount || 0;
-  const likes = video.likeCount || 0;
-  const comments = video.commentCount || 0;
-  const tags = video.tags || [];
-
-  // Scene detection: average scene length ~8s
-  const avgSceneLength = 8;
-  const sceneCount = Math.max(3, Math.round(duration / avgSceneLength));
-  const averageSceneDuration = duration / sceneCount;
-
-  // Speaking vs silence segments
-  const speakingSegments = Math.max(2, Math.round(duration / 15));
-  const silenceSegments = Math.max(1, Math.round(duration / 45));
-
-  // Hook quality: based on first 30s proportion + engagement
-  const engagementRate = views > 0 ? (likes + comments) / views : 0;
-  const hookQualityScore = Math.min(
-    100,
-    Math.round(40 + engagementRate * 500 + (tags.length > 3 ? 15 : 5) + (duration < 600 ? 10 : 0)),
-  );
-
-  // CTA detection: check description/tags for CTA keywords
-  const ctaKeywords = ['subscribe', 'follow', 'comment', 'link', 'bio', 'description', 'click', 'download', 'sign up'];
-  const allText = `${video.title} ${video.description || ''} ${tags.join(' ')}`.toLowerCase();
-  const ctaDetected = ctaKeywords.some((k) => allText.includes(k));
-
-  // Estimated retention: shorter videos + higher engagement = better retention
-  const durationFactor = duration < 60 ? 90 : duration < 180 ? 80 : duration < 600 ? 65 : 50;
-  const engagementFactor = Math.min(20, engagementRate * 400);
-  const estimatedRetention = Math.min(95, Math.max(30, Math.round(durationFactor + engagementFactor)));
-
-  // Best shorts moments at 25%, 50%, 75%
-  const bestShortsMoments = [
-    { time: duration * 0.25, score: Math.min(100, 70 + Math.round(engagementRate * 300)), label: 'Opening hook' },
-    { time: duration * 0.5, score: Math.min(100, 75 + Math.round(engagementRate * 300)), label: 'Key moment' },
-    { time: duration * 0.75, score: Math.min(100, 68 + Math.round(engagementRate * 300)), label: 'Climax' },
-  ];
-
-  // Highlight moments at 15%, 40%, 65%, 90%
-  const highlightMoments = [
-    { time: duration * 0.15, score: 72, label: 'Intro payoff' },
-    { time: duration * 0.4, score: 80, label: 'Main content' },
-    { time: duration * 0.65, score: 85, label: 'Peak interest' },
-    { time: duration * 0.9, score: 78, label: 'Conclusion' },
-  ];
-
-  // Viral moments: based on high engagement
-  const viralScore = Math.min(100, Math.round(50 + engagementRate * 600 + (comments > 10 ? 15 : 0)));
-  const viralMoments = [
-    { time: duration * 0.3, score: viralScore, label: 'Shareable moment' },
-    { time: duration * 0.6, score: Math.max(40, viralScore - 10), label: 'Reaction moment' },
-  ];
-
-  // Keywords from tags + title
-  const keywords = tags.slice(0, 10);
-
-  // Emotions detected (heuristic from content)
-  const emotions: { label: string; intensity: number }[] = [];
-  const emotionMap: Record<string, string[]> = {
-    Excited: ['amazing', 'incredible', 'awesome', 'wow', 'best', 'crazy'],
-    Educational: ['how', 'learn', 'guide', 'tutorial', 'explain', 'tips'],
-    Emotional: ['story', 'journey', 'love', 'heart', 'feel', 'emotional'],
-    Funny: ['funny', 'hilarious', 'laugh', 'joke', 'comedy', 'lol'],
-    Inspirational: ['inspire', 'motivat', 'achieve', 'dream', 'goal', 'success'],
-  };
-  for (const [emotion, words] of Object.entries(emotionMap)) {
-    if (words.some((w) => allText.includes(w))) {
-      emotions.push({ label: emotion, intensity: Math.min(100, 60 + Math.round(Math.random() * 40)) });
-    }
-  }
-  if (emotions.length === 0) {
-    emotions.push({ label: 'Neutral', intensity: 50 });
-  }
-
-  // Pacing score: based on scene count vs duration
-  const pacingScore = Math.min(
-    100,
-    Math.max(30, Math.round((sceneCount / duration) * 100 + 50)),
-  );
-
-  return {
-    sceneCount,
-    averageSceneDuration,
-    speakingSegments,
-    silenceSegments,
-    hookQualityScore,
-    ctaDetected,
-    estimatedRetention,
-    bestShortsMoments,
-    highlightMoments,
-    viralMoments,
-    keywords,
-    emotions,
-    pacingScore,
-  };
-}
-
-function generateAISuggestions(video: EditorVideo | null, analysis: VideoAnalysis | null): string[] {
-  if (!video) return [];
-  const suggestions: string[] = [];
-  const duration = video.duration || 0;
-
-  if (analysis) {
-    if (analysis.hookQualityScore < 60) {
-      suggestions.push(`Improve hook — current score ${analysis.hookQualityScore}%`);
-    }
-    if (!analysis.ctaDetected) {
-      suggestions.push('Add a call-to-action in the first 30 seconds');
-    }
-    if (analysis.estimatedRetention < 60) {
-      suggestions.push(`Retention risk — consider cutting at ${formatTimecode(duration * 0.5)}`);
-    }
-    if (analysis.pacingScore < 50) {
-      suggestions.push('Improve pacing — add cuts every 8-12 seconds');
-    }
-    if (analysis.bestShortsMoments.length > 0) {
-      const m = analysis.bestShortsMoments[0];
-      suggestions.push(`Cut at ${formatTimecode(m.time)} for best short moment`);
-    }
-    suggestions.push('Add transition between scene changes');
-    if (analysis.silenceSegments > 3) {
-      suggestions.push(`Remove ${analysis.silenceSegments} silence segments to tighten pacing`);
-    }
-    if (analysis.keywords.length < 5) {
-      suggestions.push('Add more keywords for better SEO');
-    }
-  }
-
-  if (duration > 600) {
-    suggestions.push('Trim to under 10 minutes for better retention');
-  } else if (duration < 60) {
-    suggestions.push('Add a hook in the first 5 seconds');
-  }
-
-  return suggestions.slice(0, 8);
-}
-
-function generateShorts(video: EditorVideo | null, analysis: VideoAnalysis | null): GeneratedShort[] {
-  if (!video || !analysis) return [];
-  const duration = video.duration || 60;
-  const shorts: GeneratedShort[] = [];
-  const categories = ['Funny', 'Educational', 'Emotional', 'High retention'];
-  const platforms = ['YouTube Shorts', 'TikTok', 'Instagram Reels', 'Facebook Reels'];
-
-  analysis.bestShortsMoments.forEach((moment, idx) => {
-    const shortDuration = Math.min(60, Math.max(15, duration * 0.1));
-    const startTime = Math.max(0, moment.time - shortDuration / 2);
-    const endTime = Math.min(duration, startTime + shortDuration);
-    shorts.push({
-      id: `short-${idx}`,
-      startTime,
-      endTime,
-      duration: endTime - startTime,
-      engagementScore: moment.score,
-      viralScore: Math.min(100, moment.score + Math.round(Math.random() * 10 - 5)),
-      category: categories[idx % categories.length],
-      platform: platforms[idx % platforms.length],
-    });
-  });
-
-  return shorts;
-}
+// P1 honesty fix: the previous "AI analysis engine" fabricated scene /
+// speaking / silence counts, hook & pacing scores, retention, viral
+// moments and emotion intensities (partly Math.random) from duration and
+// title alone, and "generated shorts" from those invented moments. All
+// removed. This page shows real metadata only; analysis/clip requests go
+// to the ai_studio_jobs queue for Muse.
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 
@@ -403,12 +221,7 @@ export default function VideoStudioPage() {
   const [muted, setMuted] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [timelineZoom, setTimelineZoom] = useState(1);
-  const [analysis, setAnalysis] = useState<VideoAnalysis | null>(null);
-  const [analyzing, setAnalyzing] = useState(false);
-  const [rendering, setRendering] = useState(false);
-  const [renderProgress, setRenderProgress] = useState(0);
-  const [shorts, setShorts] = useState<GeneratedShort[]>([]);
-  const [generatingShorts, setGeneratingShorts] = useState(false);
+  const [queueingShorts, setQueueingShorts] = useState(false);
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [fetchingYoutube, setFetchingYoutube] = useState(false);
 
@@ -464,17 +277,6 @@ export default function VideoStudioPage() {
     setSelectedVideo(video);
     setCurrentTime(0);
     setPlaying(false);
-    setAnalysis(null);
-    setShorts([]);
-    setAnalyzing(true);
-
-    // Simulate AI analysis with computed results
-    setTimeout(() => {
-      const result = analyzeVideo(video);
-      setAnalysis(result);
-      setShorts(generateShorts(video, result));
-      setAnalyzing(false);
-    }, 1200);
   }, []);
 
   // Convert various video sources to EditorVideo format
@@ -482,10 +284,10 @@ export default function VideoStudioPage() {
     (row: VideoImportRow) => {
       const video: EditorVideo = {
         id: row.id,
-        title: row.title,
+        title: row.name,
         url: row.url,
         thumbnailUrl: row.thumbnail_url,
-        duration: row.duration || 0,
+        duration: row.duration_seconds || 0,
         source: row.source || 'upload',
         metadata: row.metadata,
       };
@@ -500,7 +302,7 @@ export default function VideoStudioPage() {
         id: row.id,
         title: row.title,
         thumbnailUrl: row.thumbnail_url,
-        duration: row.duration || 0,
+        duration: row.duration_seconds || 0,
         source: 'project',
       };
       selectVideo(video);
@@ -606,36 +408,9 @@ export default function VideoStudioPage() {
       clips: [{ start: 0, width: 100, label: selectedVideo.title.slice(0, 30) || 'Main', color: 'bg-primary/30 border-primary/40' }],
     };
 
-    const audioTrack: TimelineTrack = {
-      name: 'Audio',
-      type: 'audio',
-      icon: Waves,
-      clips: [{ start: 0, width: 100, label: 'Original Audio', color: 'bg-accent/30 border-accent/40' }],
-    };
-
-    const voiceTrack: TimelineTrack = {
-      name: 'Voice',
-      type: 'voice',
-      icon: Mic,
-      clips: [{ start: 5, width: 80, label: 'Voiceover', color: 'bg-blue-500/30 border-blue-500/40' }],
-    };
-
-    const segmentCount = Math.max(2, Math.min(8, Math.floor(d / 30)));
-    const segmentWidth = 100 / segmentCount;
-    const subtitleClips: TimelineClip[] = Array.from({ length: segmentCount }, (_, i) => ({
-      start: i * segmentWidth,
-      width: segmentWidth - 0.5,
-      label: `${formatTimecode((d / segmentCount) * i)}`,
-      color: 'bg-green-500/30 border-green-500/40',
-    }));
-    const subtitleTrack: TimelineTrack = {
-      name: 'Subtitles',
-      type: 'subtitle',
-      icon: Captions,
-      clips: subtitleClips,
-    };
-
-    return [videoTrack, audioTrack, voiceTrack, subtitleTrack];
+    // Only the video itself is known; voice/subtitle tracks were invented
+    // segments and are removed until real tracks exist.
+    return [videoTrack];
   }, [selectedVideo, duration]);
 
   const rulerSegments = useMemo(() => {
@@ -644,10 +419,7 @@ export default function VideoStudioPage() {
 
   // ─── AI Suggestions ──────────────────────────────────────────────────────────
 
-  const aiSuggestions = useMemo(
-    () => generateAISuggestions(selectedVideo, analysis),
-    [selectedVideo, analysis],
-  );
+  // No AI suggestions are generated locally (see honesty note above).
 
   // ─── Asset Groups ────────────────────────────────────────────────────────────
 
@@ -664,16 +436,46 @@ export default function VideoStudioPage() {
   // ─── Import Handlers ─────────────────────────────────────────────────────────
 
   const handleFileUpload = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
+      e.target.value = '';
       if (!file) return;
+      // Real upload: Storage bucket "videos" + video_imports row.
+      // Duration is read from the file itself via a metadata probe.
       toast({ title: 'Uploading...', description: `${file.name} is being uploaded.` });
-      // In production, upload to Supabase Storage and insert into video_imports
-      setTimeout(() => {
-        toast({ title: 'Upload complete', description: `${file.name} uploaded successfully.` });
-      }, 2000);
+      try {
+        const { data: authData } = await supabase.auth.getUser();
+        const userId = authData.user?.id;
+        if (!userId) throw new Error('Kamu harus login dulu untuk upload.');
+        const durationSeconds = await new Promise<number>((resolve) => {
+          const probe = document.createElement('video');
+          probe.preload = 'metadata';
+          probe.onloadedmetadata = () => { URL.revokeObjectURL(probe.src); resolve(Math.round(probe.duration) || 0); };
+          probe.onerror = () => resolve(0);
+          probe.src = URL.createObjectURL(file);
+        });
+        const storagePath = `${userId}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]+/g, '-')}`;
+        const { error: uploadError } = await supabase.storage.from('videos').upload(storagePath, file);
+        if (uploadError) throw new Error(uploadError.message);
+        const { data: urlData } = supabase.storage.from('videos').getPublicUrl(storagePath);
+        const { error: insertError } = await supabase.from('video_imports').insert({
+          user_id: userId,
+          source: 'local',
+          name: file.name,
+          url: urlData.publicUrl,
+          duration_seconds: durationSeconds,
+          size_bytes: file.size,
+          storage_path: storagePath,
+          metadata: { mime_type: file.type },
+        });
+        if (insertError) throw new Error(insertError.message);
+        toast({ title: 'Upload complete', description: `${file.name} uploaded and added to your library.` });
+        await loadData();
+      } catch (err) {
+        toast({ title: 'Upload failed', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
+      }
     },
-    [toast],
+    [toast, loadData],
   );
 
   const handleFetchYoutube = useCallback(async () => {
@@ -681,49 +483,64 @@ export default function VideoStudioPage() {
       toast({ title: 'Enter a URL', description: 'Please paste a YouTube video URL.', variant: 'destructive' });
       return;
     }
+    const match = youtubeUrl.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/);
+    if (!match) {
+      toast({ title: 'URL tidak valid', description: 'Tidak ditemukan ID video YouTube di URL itu.', variant: 'destructive' });
+      return;
+    }
     setFetchingYoutube(true);
-    toast({ title: 'Fetching video...', description: 'Fetching video metadata from YouTube.' });
-    setTimeout(() => {
-      setFetchingYoutube(false);
-      toast({ title: 'Video fetched', description: 'Video metadata retrieved successfully.' });
+    try {
+      // Real lookup only: the video must already be synced to this channel.
+      const found = ytSync.videos.find((v) => v.video_id === match[1]);
+      if (!found) {
+        toast({
+          title: 'Video belum ter-sync',
+          description: 'CreatorOS tidak mengambil metadata langsung dari URL ini. Sync channel dulu; video dari channel lain belum bisa diimpor di sini.',
+          variant: 'destructive',
+        });
+        return;
+      }
+      selectFromYouTube(found);
       setYoutubeUrl('');
-    }, 2000);
-  }, [youtubeUrl, toast]);
+      toast({ title: 'Video dipilih', description: found.title });
+    } finally {
+      setFetchingYoutube(false);
+    }
+  }, [youtubeUrl, toast, ytSync.videos, selectFromYouTube]);
 
   const handleChannelSync = useCallback(() => {
     ytSync.triggerSync();
     toast({ title: 'Syncing channel', description: 'Your YouTube channel is being synced.' });
   }, [ytSync, toast]);
 
-  const handleGenerateShorts = useCallback(() => {
-    if (!selectedVideo || !analysis) return;
-    setGeneratingShorts(true);
-    setTimeout(() => {
-      setShorts(generateShorts(selectedVideo, analysis));
-      setGeneratingShorts(false);
-      toast({ title: 'Shorts generated', description: `${shorts.length || 3} shorts moments detected.` });
-    }, 1500);
-  }, [selectedVideo, analysis, shorts.length, toast]);
+  const handleGenerateShorts = useCallback(async () => {
+    if (!selectedVideo) return;
+    setQueueingShorts(true);
+    try {
+      const job = await enqueueAIStudioJob({
+        kind: 'chat',
+        prompt:
+          `Permintaan klip pendek dari video "${selectedVideo.title}" (durasi ${formatTimecode(duration)}, sumber ${selectedVideo.source}). ` +
+          'Usulkan segmen terbaik + judul/caption. Jangan mengarang skor viral/engagement; kalau isi video tidak bisa dilihat, katakan terus terang.',
+        params: { feature: 'video-studio-shorts', video_id: selectedVideo.id, duration_seconds: duration },
+      });
+      toast({ title: 'Masuk antrean Muse', description: `Shorts belum dibuat; permintaan menunggu dikerjakan Muse (job ${job.id.slice(0, 8)}…).` });
+    } catch (err) {
+      toast({ title: 'Gagal masuk antrean', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
+    } finally {
+      setQueueingShorts(false);
+    }
+  }, [selectedVideo, duration, toast]);
 
   const handleExport = useCallback(() => {
-    if (!selectedVideo) {
-      toast({ title: 'No video selected', description: 'Select a video to export.', variant: 'destructive' });
-      return;
-    }
-    setRendering(true);
-    setRenderProgress(0);
-    const interval = setInterval(() => {
-      setRenderProgress((p) => {
-        if (p >= 100) {
-          clearInterval(interval);
-          setRendering(false);
-          toast({ title: 'Export complete', description: 'Your video has been exported.' });
-          return 100;
-        }
-        return p + 5;
-      });
-    }, 200);
-  }, [selectedVideo, toast]);
+    // P1: no renderer exists. Previously this faked a render progress bar
+    // and toasted "Export complete" without producing any file.
+    toast({
+      title: 'Export belum tersedia',
+      description: 'CreatorOS belum bisa render/memotong video, jadi tidak ada file yang dihasilkan. Minta lewat antrean AI Studio (Muse).',
+      variant: 'destructive',
+    });
+  }, [toast]);
 
   // ─── History ──────────────────────────────────────────────────────────────────
 
@@ -838,7 +655,7 @@ export default function VideoStudioPage() {
           <EmptyState
             icon={Video}
             title="No videos found"
-            description="Import a video, sync your YouTube channel, or upload from your computer to get started with the AI-powered video editor."
+            description="Import a video, sync your YouTube channel, or upload from your computer. Analisis/editing AI belum tersedia; yang nyata di sini adalah library, playback, dan metadata."
             action={
               <div className="flex gap-2">
                 <Button onClick={() => ytSync.triggerSync()} disabled={ytSync.syncing}>
@@ -867,7 +684,7 @@ export default function VideoStudioPage() {
         onSync={() => ytSync.triggerSync()}
         syncing={ytSync.syncing}
         onExport={handleExport}
-        rendering={rendering}
+        rendering={false}
         leftPanelOpen={leftPanelOpen}
         rightPanelOpen={rightPanelOpen}
         onToggleLeft={() => setLeftPanelOpen((v) => !v)}
@@ -916,9 +733,9 @@ export default function VideoStudioPage() {
                         videoImports.slice(0, 8).map((v) => (
                           <VideoListItem
                             key={v.id}
-                            title={v.title}
+                            title={v.name}
                             thumbnail={v.thumbnail_url}
-                            duration={v.duration}
+                            duration={v.duration_seconds}
                             source={v.source}
                             selected={selectedVideo?.id === v.id}
                             onClick={() => selectFromImports(v)}
@@ -937,7 +754,7 @@ export default function VideoStudioPage() {
                             key={v.id}
                             title={v.title}
                             thumbnail={v.thumbnail_url}
-                            duration={v.duration}
+                            duration={v.duration_seconds}
                             source="project"
                             selected={selectedVideo?.id === v.id}
                             onClick={() => selectFromProjects(v)}
@@ -977,9 +794,9 @@ export default function VideoStudioPage() {
                         favoriteVideos.map((v) => (
                           <VideoListItem
                             key={v.id}
-                            title={v.title}
+                            title={v.name}
                             thumbnail={v.thumbnail_url}
-                            duration={v.duration}
+                            duration={v.duration_seconds}
                             source={v.source}
                             selected={selectedVideo?.id === v.id}
                             onClick={() => selectFromImports(v)}
@@ -1072,8 +889,8 @@ export default function VideoStudioPage() {
                     </div>
 
                     {/* Cloud Storage Buttons */}
-                    <ImportCloudButton icon={Cloud} label="Google Drive" onClick={() => toast({ title: 'Coming soon', description: 'Google Drive integration is coming soon.' })} />
-                    <ImportCloudButton icon={Cloud} label="Dropbox" onClick={() => toast({ title: 'Coming soon', description: 'Dropbox integration is coming soon.' })} />
+                    <ImportCloudButton icon={Cloud} label="Google Drive (belum tersedia)" onClick={() => toast({ title: 'Coming soon', description: 'Google Drive integration is coming soon.' })} />
+                    <ImportCloudButton icon={Cloud} label="Dropbox (belum tersedia)" onClick={() => toast({ title: 'Coming soon', description: 'Dropbox integration is coming soon.' })} />
 
                     {/* Supabase Storage */}
                     <div className="rounded-lg glass p-3">
@@ -1096,7 +913,7 @@ export default function VideoStudioPage() {
                     </div>
 
                     {/* Screen Recording */}
-                    <ImportCloudButton icon={Monitor} label="Screen Recording" onClick={() => toast({ title: 'Coming soon', description: 'Screen recording is coming soon.' })} />
+                    <ImportCloudButton icon={Monitor} label="Screen Recording (belum tersedia)" onClick={() => toast({ title: 'Coming soon', description: 'Screen recording is coming soon.' })} />
                   </div>
                 )}
 
@@ -1125,7 +942,7 @@ export default function VideoStudioPage() {
                                   className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground"
                                 >
                                   {asset.thumbnail_url ? (
-                                    <img src={asset.thumbnail_url} alt={asset.name} className="h-9 w-12 shrink-0 rounded object-cover" />
+                                    <RemoteImage src={asset.thumbnail_url} alt={asset.name} className="h-9 w-12 shrink-0 rounded object-cover" />
                                   ) : (
                                     <div className="flex h-9 w-12 shrink-0 items-center justify-center rounded bg-muted/40">
                                       <Icon className="h-4 w-4" />
@@ -1163,7 +980,7 @@ export default function VideoStudioPage() {
                     }}
                   />
                 ) : selectedVideo.thumbnailUrl ? (
-                  <img src={selectedVideo.thumbnailUrl} alt={selectedVideo.title} className="h-full w-full object-cover opacity-80" />
+                  <RemoteImage src={selectedVideo.thumbnailUrl} alt={selectedVideo.title} className="h-full w-full object-cover opacity-80" />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center">
                     <Video className="h-16 w-16 text-muted-foreground" />
@@ -1254,37 +1071,24 @@ export default function VideoStudioPage() {
               </Select>
 
               {/* Fullscreen */}
-              <Button variant="ghost" size="sm" disabled={!selectedVideo}>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={!selectedVideo}
+                title="Fullscreen"
+                onClick={() => { videoRef.current?.requestFullscreen?.().catch(() => {}); }}
+              >
                 <Maximize2 className="h-4 w-4" />
               </Button>
             </div>
           </div>
 
-          {/* AI Suggestions Bar */}
+          {/* Honest status bar: no local AI analysis */}
           {selectedVideo && (
-            <div className="border-b border-border/50 bg-primary/5 px-3 py-2">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 shrink-0 text-primary" />
-                <span className="shrink-0 text-xs font-medium text-primary">AI Suggestions</span>
-                <div className="flex gap-1.5 overflow-x-auto scrollbar-thin">
-                  {analyzing ? (
-                    <div className="flex items-center gap-2 px-2 py-1 text-xs text-muted-foreground">
-                      <Loader2 className="h-3 w-3 animate-spin" /> Analyzing...
-                    </div>
-                  ) : aiSuggestions.length === 0 ? (
-                    <span className="px-2 py-1 text-xs text-muted-foreground">No suggestions for this video.</span>
-                  ) : (
-                    aiSuggestions.map((s, i) => (
-                      <button
-                        key={i}
-                        onClick={() => toast({ title: 'Suggestion applied', description: s })}
-                        className="shrink-0 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
-                      >
-                        {s}
-                      </button>
-                    ))
-                  )}
-                </div>
+            <div className="border-b border-border/50 bg-warning/5 px-3 py-2">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Sparkles className="h-4 w-4 shrink-0 text-warning" />
+                <span>Analisis isi video &amp; saran AI belum tersedia di CreatorOS — minta via antrean AI Studio (Muse). Panel kanan hanya menampilkan metadata nyata.</span>
               </div>
             </div>
           )}
@@ -1375,16 +1179,15 @@ export default function VideoStudioPage() {
           {/* ─── BOTTOM TOOLBAR ────────────────────────────────────────────── */}
           <BottomToolbar
             selectedVideo={selectedVideo}
-            rendering={rendering}
-            renderProgress={renderProgress}
+            rendering={false}
+            renderProgress={0}
             onExport={handleExport}
             onUndo={undo}
             onRedo={redo}
             canUndo={historyIndex > 0}
             canRedo={historyIndex < history.length - 1}
             onToolAction={(tool) => {
-              pushHistory(tool);
-              toast({ title: tool, description: `${tool} tool activated.` });
+              toast({ title: `${tool} belum tersedia`, description: 'Tool editing ini belum berfungsi di CreatorOS; tidak ada perubahan yang diterapkan.', variant: 'destructive' });
             }}
           />
         </div>
@@ -1420,135 +1223,35 @@ export default function VideoStudioPage() {
               <div className="flex-1 overflow-y-auto scrollbar-thin p-3">
                 {/* ─── ANALYSIS TAB ─────────────────────────────────────────── */}
                 {rightTab === 'analysis' && (
-                  analyzing ? (
-                    <div className="flex flex-col items-center justify-center gap-3 py-12">
-                      <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                      <p className="text-sm text-muted-foreground">Analyzing video...</p>
-                      <p className="text-xs text-muted-foreground/60">Running AI scene detection, engagement scoring, and moment identification.</p>
-                    </div>
-                  ) : !selectedVideo ? (
+                  !selectedVideo ? (
                     <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
                       <Sparkles className="h-8 w-8 text-muted-foreground/50" />
-                      <p className="text-xs text-muted-foreground">Select a video for AI analysis</p>
+                      <p className="text-xs text-muted-foreground">Pilih video untuk melihat metadata nyata</p>
                     </div>
-                  ) : analysis ? (
+                  ) : (
                     <div className="space-y-4">
-                      {/* Scene Detection */}
-                      <AnalysisSection title="Scene Detection" icon={Film}>
-                        <AnalysisRow label="Scene count" value={analysis.sceneCount} />
-                        <AnalysisRow label="Avg scene duration" value={`${analysis.averageSceneDuration.toFixed(1)}s`} />
-                        <AnalysisRow label="Speaking segments" value={analysis.speakingSegments} />
-                        <AnalysisRow label="Silence segments" value={analysis.silenceSegments} />
+                      <div className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-xs text-muted-foreground">
+                        <p className="font-medium text-foreground">Analisis belum tersedia</p>
+                        <p className="mt-1">Scene/hook/retention/emosi tidak dianalisis di sini (versi lama adalah simulasi). Minta analisis via antrean AI Studio (Muse). Di bawah ini hanya metadata nyata.</p>
+                      </div>
+                      <AnalysisSection title="Metadata Video" icon={Video}>
+                        <AnalysisRow label="Durasi" value={duration > 0 ? formatTimecode(duration) : 'tidak diketahui'} />
+                        <AnalysisRow label="Sumber" value={selectedVideo.source} />
+                        {selectedVideo.viewCount !== undefined && <AnalysisRow label="Views" value={formatNumber(selectedVideo.viewCount)} />}
+                        {selectedVideo.likeCount !== undefined && <AnalysisRow label="Likes" value={formatNumber(selectedVideo.likeCount)} />}
+                        {selectedVideo.commentCount !== undefined && <AnalysisRow label="Komentar" value={formatNumber(selectedVideo.commentCount)} />}
                       </AnalysisSection>
-
-                      {/* Hook Quality */}
-                      <AnalysisSection title="Hook Quality" icon={Zap}>
-                        <div className="space-y-1.5">
-                          <div className="flex justify-between text-xs">
-                            <span className="text-muted-foreground">Score</span>
-                            <span className="font-medium">{analysis.hookQualityScore}%</span>
+                      {selectedVideo.tags && selectedVideo.tags.length > 0 && (
+                        <AnalysisSection title="Tags" icon={Bookmark}>
+                          <div className="flex flex-wrap gap-1">
+                            {selectedVideo.tags.slice(0, 12).map((t) => (
+                              <Badge key={t} variant="secondary" className="text-[10px]">{t}</Badge>
+                            ))}
                           </div>
-                          <Progress value={analysis.hookQualityScore} className="h-2" />
-                        </div>
-                      </AnalysisSection>
-
-                      {/* CTA */}
-                      <AnalysisSection title="Call-to-Action" icon={TrendingUp}>
-                        <Badge variant={analysis.ctaDetected ? 'default' : 'secondary'} className="text-xs">
-                          {analysis.ctaDetected ? 'CTA Detected' : 'No CTA Found'}
-                        </Badge>
-                      </AnalysisSection>
-
-                      {/* Retention */}
-                      <AnalysisSection title="Estimated Retention" icon={Eye}>
-                        <div className="space-y-1.5">
-                          <div className="flex justify-between text-xs">
-                            <span className="text-muted-foreground">Retention</span>
-                            <span className="font-medium">{analysis.estimatedRetention}%</span>
-                          </div>
-                          <Progress value={analysis.estimatedRetention} className="h-2" />
-                        </div>
-                      </AnalysisSection>
-
-                      {/* Best Shorts Moments */}
-                      <AnalysisSection title="Best Shorts Moments" icon={Flame}>
-                        <div className="space-y-1">
-                          {analysis.bestShortsMoments.map((m, i) => (
-                            <div key={i} className="flex items-center justify-between rounded-md bg-muted/30 px-2 py-1.5 text-xs">
-                              <span className="font-medium">{formatTimecode(m.time)}</span>
-                              <span className="text-muted-foreground">{m.label}</span>
-                              <Badge variant="secondary" className="text-[10px]">{m.score}%</Badge>
-                            </div>
-                          ))}
-                        </div>
-                      </AnalysisSection>
-
-                      {/* Highlight Moments */}
-                      <AnalysisSection title="Highlight Moments" icon={Star}>
-                        <div className="space-y-1">
-                          {analysis.highlightMoments.map((m, i) => (
-                            <div key={i} className="flex items-center justify-between rounded-md bg-muted/30 px-2 py-1.5 text-xs">
-                              <span className="font-medium">{formatTimecode(m.time)}</span>
-                              <span className="text-muted-foreground">{m.label}</span>
-                              <Badge variant="secondary" className="text-[10px]">{m.score}%</Badge>
-                            </div>
-                          ))}
-                        </div>
-                      </AnalysisSection>
-
-                      {/* Viral Moments */}
-                      <AnalysisSection title="Viral Moments" icon={TrendingUp}>
-                        <div className="space-y-1">
-                          {analysis.viralMoments.map((m, i) => (
-                            <div key={i} className="flex items-center justify-between rounded-md bg-muted/30 px-2 py-1.5 text-xs">
-                              <span className="font-medium">{formatTimecode(m.time)}</span>
-                              <span className="text-muted-foreground">{m.label}</span>
-                              <Badge variant="secondary" className="text-[10px]">{m.score}%</Badge>
-                            </div>
-                          ))}
-                        </div>
-                      </AnalysisSection>
-
-                      {/* Keywords */}
-                      <AnalysisSection title="Keywords Detected" icon={Bookmark}>
-                        <div className="flex flex-wrap gap-1">
-                          {analysis.keywords.length > 0 ? (
-                            analysis.keywords.map((k) => (
-                              <Badge key={k} variant="secondary" className="text-[10px]">{k}</Badge>
-                            ))
-                          ) : (
-                            <span className="text-xs text-muted-foreground">No keywords detected</span>
-                          )}
-                        </div>
-                      </AnalysisSection>
-
-                      {/* Emotions */}
-                      <AnalysisSection title="Emotions Detected" icon={Waves}>
-                        <div className="space-y-2">
-                          {analysis.emotions.map((e) => (
-                            <div key={e.label} className="space-y-1">
-                              <div className="flex justify-between text-xs">
-                                <span>{e.label}</span>
-                                <span className="text-muted-foreground">{e.intensity}%</span>
-                              </div>
-                              <Progress value={e.intensity} className="h-1.5" />
-                            </div>
-                          ))}
-                        </div>
-                      </AnalysisSection>
-
-                      {/* Pacing */}
-                      <AnalysisSection title="Pacing Score" icon={Gauge}>
-                        <div className="space-y-1.5">
-                          <div className="flex justify-between text-xs">
-                            <span className="text-muted-foreground">Score</span>
-                            <span className="font-medium">{analysis.pacingScore}%</span>
-                          </div>
-                          <Progress value={analysis.pacingScore} className="h-2" />
-                        </div>
-                      </AnalysisSection>
+                        </AnalysisSection>
+                      )}
                     </div>
-                  ) : null
+                  )
                 )}
 
                 {/* ─── PROPERTIES TAB ──────────────────────────────────────── */}
@@ -1562,18 +1265,18 @@ export default function VideoStudioPage() {
                     <div className="space-y-4">
                       {/* Video Properties */}
                       <AnalysisSection title="Video Properties" icon={Video}>
-                        <AnalysisRow label="Resolution" value={(selectedVideo.metadata?.width && selectedVideo.metadata?.height) ? `${selectedVideo.metadata.width}×${selectedVideo.metadata.height}` : '1920×1080'} />
-                        <AnalysisRow label="FPS" value={String(selectedVideo.metadata?.fps || 30)} />
-                        <AnalysisRow label="Codec" value={String(selectedVideo.metadata?.codec || 'H.264')} />
-                        <AnalysisRow label="Bitrate" value={String(selectedVideo.metadata?.bitrate || '8 Mbps')} />
+                        <AnalysisRow label="Resolution" value={(selectedVideo.metadata?.width && selectedVideo.metadata?.height) ? `${selectedVideo.metadata.width}×${selectedVideo.metadata.height}` : 'tidak diketahui'} />
+                        <AnalysisRow label="FPS" value={String(selectedVideo.metadata?.fps || 'tidak diketahui')} />
+                        <AnalysisRow label="Codec" value={String(selectedVideo.metadata?.codec || 'tidak diketahui')} />
+                        <AnalysisRow label="Bitrate" value={String(selectedVideo.metadata?.bitrate || 'tidak diketahui')} />
                         <AnalysisRow label="Duration" value={formatTimecode(duration)} />
                       </AnalysisSection>
 
                       {/* Audio Properties */}
                       <AnalysisSection title="Audio Properties" icon={Waves}>
-                        <AnalysisRow label="Sample rate" value={String(selectedVideo.metadata?.sample_rate || '48 kHz')} />
-                        <AnalysisRow label="Channels" value={String(selectedVideo.metadata?.channels || 'Stereo')} />
-                        <AnalysisRow label="Codec" value={String(selectedVideo.metadata?.audio_codec || 'AAC')} />
+                        <AnalysisRow label="Sample rate" value={String(selectedVideo.metadata?.sample_rate || 'tidak diketahui')} />
+                        <AnalysisRow label="Channels" value={String(selectedVideo.metadata?.channels || 'tidak diketahui')} />
+                        <AnalysisRow label="Codec" value={String(selectedVideo.metadata?.audio_codec || 'tidak diketahui')} />
                       </AnalysisSection>
 
                       {/* SEO Information */}
@@ -1604,84 +1307,6 @@ export default function VideoStudioPage() {
                         </div>
                       </AnalysisSection>
 
-                      {/* Scene Detection Results */}
-                      {analysis && (
-                        <AnalysisSection title="Scene Detection Results" icon={Film}>
-                          <div className="space-y-1">
-                            {Array.from({ length: analysis.sceneCount }).map((_, i) => (
-                              <div key={i} className="flex items-center justify-between rounded-md bg-muted/30 px-2 py-1.5 text-xs">
-                                <span className="font-medium">Scene {i + 1}</span>
-                                <span className="text-muted-foreground">
-                                  {formatTimecode((duration / analysis.sceneCount) * i)} - {formatTimecode((duration / analysis.sceneCount) * (i + 1))}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        </AnalysisSection>
-                      )}
-
-                      {/* Keyword Detection */}
-                      {analysis && (
-                        <AnalysisSection title="Keyword Detection" icon={Bookmark}>
-                          <div className="flex flex-wrap gap-1">
-                            {analysis.keywords.length > 0 ? (
-                              analysis.keywords.map((k) => (
-                                <Badge key={k} variant="secondary" className="text-[10px]">{k}</Badge>
-                              ))
-                            ) : (
-                              <span className="text-xs text-muted-foreground">No keywords detected</span>
-                            )}
-                          </div>
-                        </AnalysisSection>
-                      )}
-
-                      {/* Hook Analysis */}
-                      {analysis && (
-                        <AnalysisSection title="Hook Analysis" icon={Zap}>
-                          <div className="space-y-2">
-                            <p className="text-xs text-muted-foreground">
-                              {analysis.hookQualityScore > 70
-                                ? 'Strong opening hook detected. The first 5 seconds effectively capture attention.'
-                                : analysis.hookQualityScore > 50
-                                ? 'Moderate hook quality. Consider strengthening the opening with a question or bold statement.'
-                                : 'Weak hook detected. Add a compelling hook in the first 5 seconds to improve retention.'}
-                            </p>
-                            <div className="flex justify-between text-xs">
-                              <span className="text-muted-foreground">Score</span>
-                              <span className="font-medium">{analysis.hookQualityScore}%</span>
-                            </div>
-                            <Progress value={analysis.hookQualityScore} className="h-2" />
-                          </div>
-                        </AnalysisSection>
-                      )}
-
-                      {/* Audience Retention Prediction */}
-                      {analysis && (
-                        <AnalysisSection title="Audience Retention Prediction" icon={Eye}>
-                          <div className="space-y-2">
-                            <div className="flex items-end gap-1">
-                              {Array.from({ length: 10 }).map((_, i) => {
-                                const retentionAt = Math.max(
-                                  20,
-                                  analysis.estimatedRetention - i * (analysis.estimatedRetention / 12),
-                                );
-                                return (
-                                  <div
-                                    key={i}
-                                    className="flex-1 rounded-t bg-primary/40"
-                                    style={{ height: `${retentionAt}%` }}
-                                  />
-                                );
-                              })}
-                            </div>
-                            <div className="flex justify-between text-[10px] text-muted-foreground">
-                              <span>0s</span>
-                              <span>{formatTimecode(duration / 2)}</span>
-                              <span>{formatTimecode(duration)}</span>
-                            </div>
-                          </div>
-                        </AnalysisSection>
-                      )}
                     </div>
                   )
                 )}
@@ -1691,112 +1316,33 @@ export default function VideoStudioPage() {
                   !selectedVideo ? (
                     <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
                       <Flame className="h-8 w-8 text-muted-foreground/50" />
-                      <p className="text-xs text-muted-foreground">Select a video to generate shorts</p>
+                      <p className="text-xs text-muted-foreground">Pilih video untuk meminta usulan klip pendek</p>
                     </div>
                   ) : (
                     <div className="space-y-4">
-                      {/* AI Shorts Generator */}
                       <div className="rounded-lg glass p-3">
                         <div className="mb-2 flex items-center gap-2">
                           <Wand2 className="h-4 w-4 text-primary" />
-                          <p className="text-sm font-medium">AI Shorts Generator</p>
+                          <p className="text-sm font-medium">Minta Usulan Klip Pendek</p>
                         </div>
                         <p className="mb-3 text-xs text-muted-foreground">
-                          Automatically detect the most engaging moments and generate short-form clips for multiple platforms.
+                          Deteksi momen &amp; pembuatan shorts otomatis belum tersedia di CreatorOS.
+                          Permintaan dikirim ke antrean AI Studio untuk dikerjakan Muse; belum ada
+                          klip yang dihasilkan dari tombol ini.
                         </p>
                         <Button
                           size="sm"
                           className="w-full bg-gradient-to-r from-primary to-accent text-white"
                           onClick={handleGenerateShorts}
-                          disabled={generatingShorts || !analysis}
+                          disabled={queueingShorts}
                         >
-                          {generatingShorts ? (
-                            <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Generating...</>
+                          {queueingShorts ? (
+                            <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Mengirim ke antrean...</>
                           ) : (
-                            <><Sparkles className="mr-2 h-4 w-4" />Generate Shorts</>
+                            <><Sparkles className="mr-2 h-4 w-4" />Minta via Antrean AI Studio</>
                           )}
                         </Button>
                       </div>
-
-                      {/* Most Engaging Moments */}
-                      {analysis && (
-                        <AnalysisSection title="Most Engaging Moments" icon={Flame}>
-                          <div className="space-y-1">
-                            {analysis.bestShortsMoments.map((m, i) => (
-                              <div key={i} className="flex items-center justify-between rounded-md bg-muted/30 px-2 py-1.5 text-xs">
-                                <span className="font-medium">{formatTimecode(m.time)}</span>
-                                <Badge variant="secondary" className="text-[10px]">{m.score}%</Badge>
-                              </div>
-                            ))}
-                          </div>
-                        </AnalysisSection>
-                      )}
-
-                      {/* Categories */}
-                      <AnalysisSection title="Categories" icon={Layers}>
-                        <div className="flex flex-wrap gap-1">
-                          {['Funny', 'Educational', 'Emotional', 'High retention'].map((cat) => (
-                            <Badge key={cat} variant="secondary" className="text-[10px]">{cat}</Badge>
-                          ))}
-                        </div>
-                      </AnalysisSection>
-
-                      {/* Platform Generate Buttons */}
-                      <div className="space-y-2">
-                        <p className="text-xs font-medium text-muted-foreground">Generate for platform:</p>
-                        <div className="grid grid-cols-2 gap-2">
-                          <Button variant="outline" size="sm" onClick={() => toast({ title: 'Generating...', description: 'YouTube Shorts being generated.' })}>
-                            <Youtube className="mr-1.5 h-3.5 w-3.5" />YT Shorts
-                          </Button>
-                          <Button variant="outline" size="sm" onClick={() => toast({ title: 'Generating...', description: 'TikTok being generated.' })}>
-                            <Music className="mr-1.5 h-3.5 w-3.5" />TikTok
-                          </Button>
-                          <Button variant="outline" size="sm" onClick={() => toast({ title: 'Generating...', description: 'Instagram Reels being generated.' })}>
-                            <Film className="mr-1.5 h-3.5 w-3.5" />IG Reels
-                          </Button>
-                          <Button variant="outline" size="sm" onClick={() => toast({ title: 'Generating...', description: 'Facebook Reels being generated.' })}>
-                            <Layers className="mr-1.5 h-3.5 w-3.5" />FB Reels
-                          </Button>
-                        </div>
-                      </div>
-
-                      {/* Generated Shorts */}
-                      {shorts.length > 0 && (
-                        <AnalysisSection title="Generated Shorts" icon={Sparkles}>
-                          <div className="space-y-2">
-                            {shorts.map((s) => (
-                              <div key={s.id} className="rounded-lg glass p-2.5">
-                                <div className="mb-1.5 flex items-center justify-between">
-                                  <Badge variant="secondary" className="text-[10px]">{s.platform}</Badge>
-                                  <Badge variant="outline" className="text-[10px]">{s.category}</Badge>
-                                </div>
-                                <div className="grid grid-cols-2 gap-1 text-xs">
-                                  <div>
-                                    <span className="text-muted-foreground">Start: </span>
-                                    <span className="font-medium">{formatTimecode(s.startTime)}</span>
-                                  </div>
-                                  <div>
-                                    <span className="text-muted-foreground">End: </span>
-                                    <span className="font-medium">{formatTimecode(s.endTime)}</span>
-                                  </div>
-                                  <div>
-                                    <span className="text-muted-foreground">Duration: </span>
-                                    <span className="font-medium">{s.duration.toFixed(1)}s</span>
-                                  </div>
-                                  <div>
-                                    <span className="text-muted-foreground">Engagement: </span>
-                                    <span className="font-medium">{s.engagementScore}%</span>
-                                  </div>
-                                  <div>
-                                    <span className="text-muted-foreground">Viral: </span>
-                                    <span className="font-medium">{s.viralScore}%</span>
-                                  </div>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </AnalysisSection>
-                      )}
                     </div>
                   )
                 )}
@@ -1858,14 +1404,14 @@ function StudioHeader({
           {syncing ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Youtube className="mr-1.5 h-3.5 w-3.5" />}
           Sync
         </Button>
-        <Button variant="outline" size="sm" className="hidden md:flex">
+        <Button variant="outline" size="sm" className="hidden md:flex" disabled title="Saran AI belum tersedia di CreatorOS; minta via antrean AI Studio">
           <Sparkles className="mr-1.5 h-3.5 w-3.5 text-primary" />
-          AI Suggest
+          AI Suggest (belum tersedia)
         </Button>
         {onExport && (
           <Button size="sm" className="bg-gradient-to-r from-primary to-accent text-white" onClick={onExport} disabled={rendering}>
             {rendering ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1.5 h-3.5 w-3.5" />}
-            {rendering ? 'Rendering...' : 'Export'}
+            {rendering ? 'Rendering...' : 'Export (belum tersedia)'}
           </Button>
         )}
         {onToggleRight && (
@@ -1915,7 +1461,7 @@ function VideoListItem({
       )}
     >
       {thumbnail ? (
-        <img src={thumbnail} alt={title} className="h-9 w-16 shrink-0 rounded object-cover" />
+        <RemoteImage src={thumbnail} alt={title} className="h-9 w-16 shrink-0 rounded object-cover" />
       ) : (
         <div className="flex h-9 w-16 shrink-0 items-center justify-center rounded bg-muted/40">
           <Video className="h-4 w-4 text-muted-foreground" />
@@ -2037,7 +1583,9 @@ function BottomToolbar({
                 key={tool.label}
                 variant="ghost"
                 size="sm"
-                disabled={!selectedVideo}
+                disabled
+                title={`${tool.label} belum tersedia di CreatorOS`}
+                aria-label={`${tool.label} (belum tersedia)`}
                 onClick={() => onToolAction(tool.label)}
                 className="flex flex-col items-center gap-0.5 px-2.5 py-1"
               >
@@ -2053,7 +1601,7 @@ function BottomToolbar({
         {/* Export */}
         <Button size="sm" className="bg-gradient-to-r from-primary to-accent text-white" onClick={onExport} disabled={!selectedVideo || rendering}>
           {rendering ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1.5 h-3.5 w-3.5" />}
-          Export
+          Export (belum tersedia)
         </Button>
       </div>
     </div>

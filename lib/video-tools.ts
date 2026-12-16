@@ -60,11 +60,10 @@ async function callVideoTools<T>(action: string, payload: Record<string, unknown
     apikey: supabaseAnonKey,
   };
 
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  } else {
-    headers.Authorization = `Bearer ${supabaseAnonKey}`;
+  if (!token) {
+    throw new Error('Authentication required: sign in before calling this feature.');
   }
+  headers.Authorization = `Bearer ${token}`;
 
   const res = await fetch(`${supabaseUrl}/functions/v1/video-tools`, {
     method: 'POST',
@@ -73,12 +72,25 @@ async function callVideoTools<T>(action: string, payload: Record<string, unknown
   });
 
   if (!res.ok) {
+    // Surface the function's honest message (e.g. 501 "belum tersedia")
+    // instead of raw JSON, so the UI never shows a fake success.
     const text = await res.text();
-    throw new Error(`video-tools edge function failed (${res.status}): ${text}`);
+    let message = text;
+    try {
+      const parsed = JSON.parse(text) as { error?: string };
+      if (parsed.error) message = parsed.error;
+    } catch { /* keep raw text */ }
+    throw new Error(message || `video-tools edge function failed (${res.status})`);
   }
 
   return res.json() as Promise<T>;
 }
+
+// NOTE (P1): subtitles/voiceover/ab-testing have no real provider yet;
+// the video-tools Edge Function returns an honest 501 for these actions.
+// UI should route requests to the ai_studio_jobs queue (Muse) instead
+// of presenting placeholder output. Types below describe the future
+// provider response shape only.
 
 // ─── Subtitles ────────────────────────────────────────────────────────────────
 

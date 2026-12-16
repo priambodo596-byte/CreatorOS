@@ -93,12 +93,10 @@ const EVENT_BADGE_COLORS: Record<string, string> = {
 // Helpers
 // ---------------------------------------------------------------------------
 function generateSecret(): string {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-  let result = 'whsec_';
-  for (let i = 0; i < 32; i++) {
-    result += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return result;
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  const body = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `whsec_${body}`;
 }
 
 function formatLastTriggered(iso: string | null): string {
@@ -424,45 +422,96 @@ export default function WebhooksPage() {
     }
   };
 
-  const handleTest = (webhook: WebhookRow) => {
+  const handleTest = async (webhook: WebhookRow) => {
+    let url: URL;
+    try {
+      url = new URL(webhook.url);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('protocol');
+    } catch {
+      toast({
+        title: 'URL webhook tidak valid',
+        description: 'URL harus diawali http:// atau https://.',
+        variant: 'destructive',
+      });
+      return;
+    }
     setTesting(webhook.id, true);
-    // Simulate sending a test payload with setTimeout 1s
-    setTimeout(async () => {
+    const attemptedAt = new Date().toISOString();
+    let responseCode: number | null = null;
+    let failureReason: string | null = null;
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10_000);
       try {
-        const updated = await updateWebhook(webhook.id, {
-          last_triggered_at: new Date().toISOString(),
-          last_status: 'success',
-          last_response_code: 200,
-          delivery_count: webhook.delivery_count + 1,
-        });
-        patchWebhook(webhook.id, updated);
-        await insertActivityLog({
-          module: 'automation',
-          action: 'webhook.test',
-          entity_type: 'webhook',
-          entity_id: webhook.id,
-          details: {
-            name: webhook.name,
-            url: webhook.url,
-            response_code: 200,
-            status: 'success',
+        const res = await fetch(url.toString(), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CreatorOS-Event': 'webhook.test',
           },
-          level: 'success',
+          body: JSON.stringify({
+            event: 'webhook.test',
+            webhook_id: webhook.id,
+            sent_at: attemptedAt,
+          }),
+          signal: controller.signal,
         });
-        toast({
-          title: 'Test delivery sent',
-          description: `"${webhook.name}" responded with 200 OK.`,
-        });
-      } catch (e) {
-        toast({
-          title: 'Test failed',
-          description: e instanceof Error ? e.message : 'Could not test webhook.',
-          variant: 'destructive',
-        });
+        responseCode = res.status;
+        if (!res.ok) failureReason = `Endpoint membalas HTTP ${res.status}.`;
       } finally {
-        setTesting(webhook.id, false);
+        clearTimeout(timer);
       }
-    }, 1000);
+    } catch (e) {
+      failureReason =
+        e instanceof Error && e.name === 'AbortError'
+          ? 'Timeout 10 detik — endpoint tidak membalas.'
+          : 'Request gagal dari browser (jaringan/CORS). Endpoint tanpa header CORS akan selalu gagal dibaca dari sini.';
+    }
+    const succeeded = failureReason === null;
+    try {
+      const updated = await updateWebhook(webhook.id, {
+        last_triggered_at: attemptedAt,
+        last_status: succeeded ? 'success' : 'failed',
+        last_response_code: responseCode,
+        delivery_count: webhook.delivery_count + 1,
+        failure_count: webhook.failure_count + (succeeded ? 0 : 1),
+      });
+      patchWebhook(webhook.id, updated);
+      await insertActivityLog({
+        module: 'automation',
+        action: 'webhook.test',
+        entity_type: 'webhook',
+        entity_id: webhook.id,
+        details: {
+          name: webhook.name,
+          url: webhook.url,
+          response_code: responseCode,
+          status: succeeded ? 'success' : 'failed',
+          ...(failureReason ? { error: failureReason } : {}),
+        },
+        level: succeeded ? 'success' : 'warning',
+      });
+      toast(
+        succeeded
+          ? {
+              title: 'Test terkirim',
+              description: `"${webhook.name}" membalas HTTP ${responseCode}.`,
+            }
+          : {
+              title: 'Test gagal',
+              description: failureReason ?? 'Endpoint tidak membalas sukses.',
+              variant: 'destructive',
+            },
+      );
+    } catch (e) {
+      toast({
+        title: 'Hasil test gagal dicatat',
+        description: e instanceof Error ? e.message : 'Tidak bisa menyimpan hasil test.',
+        variant: 'destructive',
+      });
+    } finally {
+      setTesting(webhook.id, false);
+    }
   };
 
   const handleCopySecret = (secret: string) => {
@@ -519,7 +568,7 @@ export default function WebhooksPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Webhooks"
-        description="Manage webhook endpoints that receive event notifications for your automation workflows."
+        description="Endpoint webhook tersimpan. Event otomatis belum dikirim (belum ada executor); tombol Test mengirim POST sungguhan dari browser."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={load} disabled={loading}>
@@ -533,6 +582,11 @@ export default function WebhooksPage() {
           </div>
         }
       />
+
+      <Card className="glass border-warning/40 p-4 text-sm text-muted-foreground">
+        <span className="font-medium text-warning">Catatan jujur:</span>{" "}
+        Tidak ada pengiriman webhook otomatis untuk event workflow/agent/job karena executor belum ada. Tombol Test benar-benar mengirim POST event webhook.test dari browser kamu ke URL tujuan (timeout 10 detik) dan mencatat status HTTP asli; endpoint tanpa CORS akan tercatat gagal dari browser meski mungkin menerima request-nya. Status lama sebelum perbaikan ini mungkin hasil simulasi.
+      </Card>
 
       {/* Stats grid */}
       {!loading && !error && webhooks.length > 0 && (
@@ -836,7 +890,7 @@ export default function WebhooksPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  size="icon"
+                  size="icon" aria-label="Tampilkan atau sembunyikan"
                   onClick={() => setShowSecret((prev) => !prev)}
                   title={showSecret ? 'Hide secret' : 'Show secret'}
                 >
@@ -845,7 +899,7 @@ export default function WebhooksPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  size="icon"
+                  size="icon" aria-label="Muat ulang"
                   onClick={handleRegenerateSecret}
                   title="Regenerate secret"
                 >
@@ -854,7 +908,7 @@ export default function WebhooksPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  size="icon"
+                  size="icon" aria-label="Salin"
                   onClick={() => handleCopySecret(createForm.secret)}
                   title="Copy secret"
                 >
@@ -949,7 +1003,7 @@ export default function WebhooksPage() {
                     <Button
                       type="button"
                       variant="outline"
-                      size="icon"
+                      size="icon" aria-label="Tampilkan atau sembunyikan"
                       onClick={() => setShowSecret((prev) => !prev)}
                       title={showSecret ? 'Hide secret' : 'Show secret'}
                     >
@@ -958,7 +1012,7 @@ export default function WebhooksPage() {
                     <Button
                       type="button"
                       variant="outline"
-                      size="icon"
+                      size="icon" aria-label="Muat ulang"
                       onClick={handleEditRegenerateSecret}
                       title="Regenerate secret"
                     >
@@ -967,7 +1021,7 @@ export default function WebhooksPage() {
                     <Button
                       type="button"
                       variant="outline"
-                      size="icon"
+                      size="icon" aria-label="Salin"
                       onClick={() => handleCopySecret(editForm.secret)}
                       title="Copy secret"
                     >
@@ -975,7 +1029,7 @@ export default function WebhooksPage() {
                     </Button>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Regenerating the secret will invalidate the previous signing key.
+                    Secret lama tidak bisa dibaca balik dari server. Kosongkan untuk mempertahankan secret lama; regenerate hanya bila ingin menggantinya (secret lama langsung tidak berlaku).
                   </p>
                 </div>
               </div>

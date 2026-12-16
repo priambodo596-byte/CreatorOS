@@ -1,4 +1,5 @@
 "use client";
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
@@ -380,7 +381,7 @@ export default function PlaylistsPage() {
                     </div>
                     <Button
                       variant="ghost"
-                      size="icon"
+                      size="icon" aria-label="Hapus"
                       className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
                       onClick={() => setDeleteTarget(pl)}
                     >
@@ -457,7 +458,7 @@ export default function PlaylistsPage() {
                     {/* Thumbnail */}
                     <div className="h-20 w-36 shrink-0 overflow-hidden rounded-lg bg-muted">
                       {pl.thumbnail_url ? (
-                        <img
+                        <RemoteImage
                           src={pl.thumbnail_url}
                           alt={pl.title}
                           className="h-full w-full object-cover"

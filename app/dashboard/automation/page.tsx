@@ -72,9 +72,6 @@ import {
   updateWorkflow,
   deleteWorkflow,
   duplicateWorkflow,
-  fetchExecutions,
-  insertExecution,
-  updateExecution,
   fetchVersions,
   insertVersion,
   deleteVersion,
@@ -509,7 +506,7 @@ function NodeCard({
               </div>
               <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
                 <Button
-                  size="icon"
+                  size="icon" aria-label="Pengaturan"
                   variant="ghost"
                   className="h-7 w-7"
                   onClick={onEdit}
@@ -517,7 +514,7 @@ function NodeCard({
                   <Settings2 className="h-3.5 w-3.5" />
                 </Button>
                 <Button
-                  size="icon"
+                  size="icon" aria-label="Hapus"
                   variant="ghost"
                   className="h-7 w-7 text-destructive"
                   onClick={onRemove}
@@ -639,7 +636,6 @@ export default function WorkflowBuilderPage() {
   const [editorOpen, setEditorOpen] = useState(false);
 
   const [saving, setSaving] = useState(false);
-  const [running, setRunning] = useState<string | null>(null);
 
   const [versionDialogOpen, setVersionDialogOpen] = useState(false);
   const [versions, setVersions] = useState<WorkflowVersionRow[]>([]);
@@ -650,7 +646,6 @@ export default function WorkflowBuilderPage() {
   const [executionsLoading, setExecutionsLoading] = useState(false);
 
   const dropZoneRef = useRef<HTMLDivElement>(null);
-  const importRef = useRef<HTMLInputElement>(null);
 
   const selected = workflows.find((w) => w.id === selectedId) ?? null;
 
@@ -816,8 +811,8 @@ export default function WorkflowBuilderPage() {
     try {
       await updateWorkflow(id, { enabled: newActive });
       toast({
-        title: newActive ? "Workflow activated" : "Workflow paused",
-        description: `"${wf.name}" is now ${newActive ? "active" : "paused"}.`,
+        title: newActive ? "Workflow ditandai aktif" : "Workflow ditandai paused",
+        description: `Flag enabled "${wf.name}" tersimpan. Belum ada executor/cron yang menjalankannya.`,
       });
     } catch (e) {
       setWorkflows((prev) =>
@@ -831,74 +826,8 @@ export default function WorkflowBuilderPage() {
     }
   };
 
-  const handleRunNow = async (wf: WorkflowDef) => {
-    setRunning(wf.id);
-    try {
-      const startedAt = new Date().toISOString();
-      const execution = await insertExecution({
-        workflow_id: wf.id,
-        status: "running",
-        trigger_data: { source: "manual", workflow_name: wf.name },
-        started_at: startedAt,
-      });
-
-      toast({
-        title: "Workflow running",
-        description: `"${wf.name}" execution started.`,
-      });
-
-      const delay = (ms: number) =>
-        new Promise((resolve) => setTimeout(resolve, ms));
-      await delay(2000 + Math.random() * 1000);
-
-      const nodeResults = wf.nodes.map((n, i) => ({
-        node: n.label,
-        type: n.type,
-        step: i + 1,
-        result: "success",
-        duration_ms: Math.round(200 + Math.random() * 800),
-      }));
-
-      const completedAt = new Date().toISOString();
-      const durationMs =
-        new Date(completedAt).getTime() - new Date(startedAt).getTime();
-
-      await updateExecution(execution.id, {
-        status: "completed",
-        node_results: nodeResults,
-        completed_at: completedAt,
-        duration_ms: durationMs,
-      });
-
-      await insertActivityLog({
-        module: "automation",
-        action: "workflow_executed",
-        entity_type: "workflow",
-        entity_id: wf.id,
-        details: {
-          execution_id: execution.id,
-          status: "completed",
-          duration_ms: durationMs,
-        },
-        level: "success",
-      });
-
-      toast({
-        title: "Workflow completed",
-        description: `"${wf.name}" ran ${wf.nodes.length} steps in ${(
-          durationMs / 1000
-        ).toFixed(1)}s.`,
-      });
-    } catch (e) {
-      toast({
-        title: "Run failed",
-        description: e instanceof Error ? e.message : "Unknown error",
-        variant: "destructive",
-      });
-    } finally {
-      setRunning(null);
-    }
-  };
+  // No workflow executor exists yet: Run is disabled in the UI and no
+  // execution row is written. CRUD below only stores the design.
 
   const handleEditNode = (node: WorkflowNode, workflow: WorkflowDef) => {
     setEditingNode({ ...workflow, nodes: [node] });
@@ -969,26 +898,17 @@ export default function WorkflowBuilderPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Workflow Builder"
-        description="Design automated content pipelines with drag-and-drop nodes."
+        description="Rancangan pipeline konten. Node di katalog adalah desain — belum ada executor yang menjalankannya."
         actions={
           <div className="flex flex-wrap gap-2">
-            <input
-              ref={importRef}
-              type="file"
-              accept="application/json,.json"
-              className="hidden"
-              onChange={() => {
-                /* keep placeholder */
-              }}
-            />
             <Button
               size="sm"
               variant="outline"
-              onClick={() => importRef.current?.click()}
-              disabled={saving}
+              disabled
+              title="Import workflow belum tersedia"
             >
               <Upload className="mr-2 h-4 w-4" />
-              Import
+              Import (belum tersedia)
             </Button>
             <Button
               size="sm"
@@ -1001,6 +921,11 @@ export default function WorkflowBuilderPage() {
           </div>
         }
       />
+
+      <Card className="glass border-warning/40 p-4 text-sm text-muted-foreground">
+        <span className="font-medium text-warning">Executor belum tersedia.</span>{" "}
+        Workflow dan katalog node di halaman ini adalah rancangan yang tersimpan di database; tidak ada yang dijalankan, dan riwayat eksekusi lama (sebelum perbaikan ini) mungkin hasil simulasi versi sebelumnya.
+      </Card>
 
       {workflows.length === 0 ? (
         <EmptyState
@@ -1061,7 +986,7 @@ export default function WorkflowBuilderPage() {
                       </div>
                     </div>
                     <Button
-                      size="icon"
+                      size="icon" aria-label="Hapus"
                       variant="ghost"
                       className="h-7 w-7 shrink-0"
                       onClick={(e) => {
@@ -1133,17 +1058,11 @@ export default function WorkflowBuilderPage() {
                   <div className="mt-4 flex flex-wrap gap-2">
                     <Button
                       size="sm"
-                      onClick={() => handleRunNow(selected)}
-                      disabled={
-                        running === selected.id || selected.nodes.length === 0
-                      }
+                      disabled
+                      title="Executor workflow belum tersedia — workflow hanya tersimpan sebagai rancangan"
                     >
-                      {running === selected.id ? (
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      ) : (
-                        <Play className="mr-2 h-4 w-4" />
-                      )}
-                      Run Now
+                      <Play className="mr-2 h-4 w-4" />
+                      Run (executor belum tersedia)
                     </Button>
                     <Button
                       size="sm"

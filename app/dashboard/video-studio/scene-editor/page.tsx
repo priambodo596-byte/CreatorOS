@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -44,22 +45,14 @@ import { EmptyState, ErrorState, LoadingState, formatNumber } from '@/components
 
 interface VideoImportRow {
   id: string;
-  title: string;
+  name: string;
   url?: string;
   thumbnail_url?: string;
-  duration?: number;
+  duration_seconds?: number;
+  video_id?: string;
   source?: string;
   created_at?: string;
   metadata?: Record<string, unknown>;
-}
-
-interface VideoAnalysisRow {
-  id: string;
-  video_id?: string;
-  scenes?: unknown;
-  scene_count?: number;
-  metadata?: Record<string, unknown>;
-  created_at?: string;
 }
 
 type SceneType = 'Intro' | 'Main' | 'B-Roll' | 'Outro' | 'Transition';
@@ -148,16 +141,7 @@ const EMOTION_STYLES: Record<EmotionType, string> = {
   Dramatic: 'bg-fuchsia-500/20 text-fuchsia-400',
 };
 
-const AI_SUGGESTION_TEMPLATES = [
-  'Trim 2 seconds from the start to improve pacing',
-  'Add a transition here',
-  'This scene is too long, consider splitting',
-  'Increase engagement by adding B-roll',
-  'Consider adding a zoom effect for emphasis',
-  'This scene has low engagement — try shortening it',
-  'Add a text overlay to highlight key information',
-  'Consider a jump cut to tighten the pacing',
-];
+// (P1) Template saran "AI" lama dihapus; tips sekarang aturan lokal dari durasi segmen.
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -179,125 +163,52 @@ function formatDuration(seconds: number): string {
   return `${m}m ${s}s`;
 }
 
-// ─── Scene Detection Logic ──────────────────────────────────────────────────
-
+// ─── Manual equal segments ───────────────────────────────────────────────────
+// P1 honesty fix: CreatorOS cannot detect scenes/emotions/engagement in a
+// video. This only splits the known duration into equal planning segments
+// the user can rename/reorder/split manually. Emotion defaults to Neutral
+// (a user-editable label, not a detection) and engagementScore stays 0 and
+// is not displayed.
 function detectScenes(video: EditorVideo): Scene[] {
-  const duration = video.duration || 60;
-
-  // Scene count: shorter videos = fewer, longer scenes; longer videos = more scenes
-  // Target average scene length between 8s and 20s depending on duration
+  const duration = video.duration || 0;
+  if (duration <= 0) return [];
   let sceneCount: number;
-  if (duration < 30) {
-    sceneCount = 2;
-  } else if (duration < 120) {
-    sceneCount = Math.max(3, Math.round(duration / 15));
-  } else if (duration < 600) {
-    sceneCount = Math.max(5, Math.round(duration / 20));
-  } else {
-    sceneCount = Math.max(8, Math.round(duration / 25));
-  }
+  if (duration < 30) sceneCount = 2;
+  else if (duration < 120) sceneCount = Math.max(3, Math.round(duration / 15));
+  else if (duration < 600) sceneCount = Math.max(5, Math.round(duration / 20));
+  else sceneCount = Math.max(8, Math.round(duration / 25));
   sceneCount = Math.min(sceneCount, 30);
-
   const avgSceneLength = duration / sceneCount;
-  const scenes: Scene[] = [];
-
-  for (let i = 0; i < sceneCount; i++) {
-    const startTime = i * avgSceneLength;
-    const endTime = i === sceneCount - 1 ? duration : (i + 1) * avgSceneLength;
-    const sceneDuration = endTime - startTime;
-
-    // Assign scene type
-    let type: SceneType;
-    if (i === 0) {
-      type = 'Intro';
-    } else if (i === sceneCount - 1) {
-      type = 'Outro';
-    } else {
-      const middleTypes: SceneType[] = ['Main', 'B-Roll', 'Transition'];
-      // Distribute types: mostly Main, some B-Roll, occasional Transition
-      if (i % 5 === 0 && i !== 0) {
-        type = 'Transition';
-      } else if (i % 3 === 0) {
-        type = 'B-Roll';
-      } else {
-        type = 'Main';
-      }
-      type = middleTypes.includes(type) ? type : 'Main';
-    }
-
-    // Engagement score: intro and outro tend to score differently than middle
-    const baseScore = 60 + Math.round(Math.sin(i * 0.8) * 15 + Math.cos(i * 1.3) * 10);
-    const engagementScore = Math.max(30, Math.min(100, baseScore + (type === 'Intro' ? 10 : 0)));
-
-    // Emotion: deterministic based on scene position and type
-    const emotionIndex = (i + sceneCount) % EMOTIONS.length;
-    const emotion: EmotionType =
-      type === 'Intro'
-        ? 'Excited'
-        : type === 'Outro'
-          ? 'Inspiring'
-          : type === 'Transition'
-            ? 'Tense'
-            : EMOTIONS[emotionIndex];
-
-    scenes.push({
-      id: `scene-${i + 1}`,
-      number: i + 1,
-      label: `${type} ${i + 1}`,
-      startTime: Math.round(startTime * 10) / 10,
-      endTime: Math.round(endTime * 10) / 10,
-      type,
-      emotion,
-      engagementScore,
-      thumbnailUrl: video.thumbnailUrl,
-      transitionIn: i === 0 ? 'Cut' : 'Fade',
-      transitionOut: i === sceneCount - 1 ? 'Fade' : 'Dissolve',
-      speed: 1,
-      volume: 1,
-      zoom: 1,
-      crop: { top: 0, bottom: 0, left: 0, right: 0 },
-      rotate: 0,
-      effects: [],
-      filtersEnabled: false,
-    });
-  }
-
-  return scenes;
+  return Array.from({ length: sceneCount }, (_, i) => ({
+    id: `scene-${i + 1}`,
+    number: i + 1,
+    label: `Segmen ${i + 1}`,
+    startTime: Math.round(i * avgSceneLength * 10) / 10,
+    endTime: Math.round((i === sceneCount - 1 ? duration : (i + 1) * avgSceneLength) * 10) / 10,
+    type: 'Main' as SceneType,
+    emotion: 'Neutral' as EmotionType,
+    engagementScore: 0,
+    thumbnailUrl: video.thumbnailUrl,
+    transitionIn: 'Cut' as TransitionType,
+    transitionOut: 'Cut' as TransitionType,
+    speed: 1, volume: 1, zoom: 1,
+    crop: { top: 0, bottom: 0, left: 0, right: 0 },
+    rotate: 0, effects: [], filtersEnabled: false,
+  }));
 }
 
 function generateAISuggestions(scenes: Scene[]): string[] {
+  // Local rules from segment durations only — not AI, no engagement data.
   const suggestions: string[] = [];
-
   for (const scene of scenes) {
-    if (scene.endTime - scene.startTime > 30) {
-      suggestions.push(`Scene ${scene.number}: This scene is too long, consider splitting`);
-    }
-    if (scene.engagementScore < 50) {
-      suggestions.push(
-        `Scene ${scene.number}: Increase engagement by adding B-roll`,
-      );
-    }
-    if (scene.type === 'Main' && scene.transitionIn === 'Cut' && scene.number > 1) {
-      suggestions.push(`Scene ${scene.number}: Add a transition here`);
-    }
-    if (scene.type === 'Intro' && scene.endTime - scene.startTime > 10) {
-      suggestions.push(`Scene ${scene.number}: Trim 2 seconds from the start to improve pacing`);
-    }
+    const len = scene.endTime - scene.startTime;
+    if (len > 30) suggestions.push(`Segmen ${scene.number} berdurasi ${Math.round(len)} detik — pertimbangkan split manual agar lebih mudah diedit.`);
+    if (len < 2) suggestions.push(`Segmen ${scene.number} sangat pendek (${len.toFixed(1)} detik) — cek apakah batasnya memang disengaja.`);
   }
-
-  // Always include some baseline suggestions
-  if (suggestions.length === 0) {
-    suggestions.push(...AI_SUGGESTION_TEMPLATES.slice(0, 4));
+  if (scenes.length > 0 && suggestions.length === 0) {
+    suggestions.push('Durasi segmen terlihat wajar menurut aturan lokal. Ini bukan penilaian isi video.');
   }
-
-  // Deduplicate and limit
-  const seen = new Set<string>();
-  const unique = suggestions.filter((s) => {
-    if (seen.has(s)) return false;
-    seen.add(s);
-    return true;
-  });
-  return unique.slice(0, 8);
+  return suggestions.slice(0, 8);
 }
 
 function computeStats(scenes: Scene[]) {
@@ -353,8 +264,6 @@ export default function SceneEditorPage() {
   // Scene state
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [selectedSceneId, setSelectedSceneId] = useState<string | null>(null);
-  const [detecting, setDetecting] = useState(false);
-  const [detectProgress, setDetectProgress] = useState(0);
 
   // Playback state
   const [playing, setPlaying] = useState(false);
@@ -365,7 +274,7 @@ export default function SceneEditorPage() {
   const [dragOverSceneId, setDragOverSceneId] = useState<string | null>(null);
 
   // Export state
-  const [exporting, setExporting] = useState(false);
+  const [exporting] = useState(false);
 
   // Refs
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -407,10 +316,10 @@ export default function SceneEditorPage() {
     (row: VideoImportRow) => {
       const video: EditorVideo = {
         id: row.id,
-        title: row.title,
+        title: row.name,
         url: row.url,
         thumbnailUrl: row.thumbnail_url,
-        duration: row.duration || 60,
+        duration: row.duration_seconds || 0,
         source: row.source || 'import',
       };
       setSelectedVideo(video);
@@ -424,66 +333,21 @@ export default function SceneEditorPage() {
 
   // ─── Scene Detection ────────────────────────────────────────────────────────
 
-  const handleDetectScenes = useCallback(async () => {
+  const handleDetectScenes = useCallback(() => {
     if (!selectedVideo) {
-      toast({
-        title: 'No video selected',
-        description: 'Please select a video first.',
-        variant: 'destructive',
-      });
+      toast({ title: 'No video selected', description: 'Please select a video first.', variant: 'destructive' });
       return;
     }
-
-    setDetecting(true);
-    setDetectProgress(0);
-    setScenes([]);
-    setSelectedSceneId(null);
-
-    // Simulate AI progress
-    const progressInterval = setInterval(() => {
-      setDetectProgress((p) => Math.min(90, p + Math.random() * 15));
-    }, 200);
-
-    // Check for existing analysis in Supabase
-    let existingScenes: Scene[] | null = null;
-    try {
-      const { data: analysisData } = await supabase
-        .from('video_analyses')
-        .select('*')
-        .eq('video_id', selectedVideo.id)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      if (analysisData && analysisData.scenes && Array.isArray(analysisData.scenes)) {
-        // Try to use stored scenes if they match our Scene structure
-        const stored = analysisData.scenes as Scene[];
-        if (stored.length > 0 && stored[0].startTime !== undefined) {
-          existingScenes = stored;
-        }
-      }
-    } catch {
-      // Fall through to detection
+    if (!selectedVideo.duration || selectedVideo.duration <= 0) {
+      toast({ title: 'Durasi tidak diketahui', description: 'Metadata durasi video ini kosong, jadi segmen merata tidak bisa dibuat.', variant: 'destructive' });
+      return;
     }
-
-    // Simulate processing time for AI detection
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-
-    clearInterval(progressInterval);
-    setDetectProgress(100);
-
-    const detectedScenes = existingScenes || detectScenes(selectedVideo);
-    setScenes(detectedScenes);
-    setSelectedSceneId(detectedScenes[0]?.id || null);
-
-    setTimeout(() => {
-      setDetecting(false);
-      setDetectProgress(0);
-    }, 500);
-
+    const segments = detectScenes(selectedVideo);
+    setScenes(segments);
+    setSelectedSceneId(segments[0]?.id || null);
     toast({
-      title: 'Scenes detected',
-      description: `${detectedScenes.length} scenes found in "${selectedVideo.title}".`,
+      title: 'Segmen merata dibuat (manual)',
+      description: `${segments.length} segmen perencanaan dari durasi ${formatDuration(selectedVideo.duration)}. Ini bukan deteksi scene AI; sesuaikan batasnya manual.`,
     });
   }, [selectedVideo, toast]);
 
@@ -679,51 +543,64 @@ export default function SceneEditorPage() {
   const handleExport = useCallback(
     (type: 'single' | 'all' | 'edl' | 'xml') => {
       if (scenes.length === 0) {
+        toast({ title: 'No scenes to export', description: 'Buat segmen dulu.', variant: 'destructive' });
+        return;
+      }
+      if (type === 'single' || type === 'all') {
+        // P1: no renderer/cutter exists. Previously this waited 1.5s and
+        // toasted "Export complete" without producing any file.
         toast({
-          title: 'No scenes to export',
-          description: 'Detect scenes first.',
+          title: 'Export video belum tersedia',
+          description: 'CreatorOS belum bisa memotong/render video, jadi tidak ada file video yang dihasilkan. Export EDL/XML (daftar segmen) bisa dipakai di editor lain.',
           variant: 'destructive',
         });
         return;
       }
-
-      setExporting(true);
-
-      const labels: Record<typeof type, string> = {
-        single: 'individual scene',
-        all: 'all scenes',
-        edl: 'EDL (Edit Decision List)',
-        xml: 'XML format',
-      };
-
-      setTimeout(() => {
-        setExporting(false);
-        toast({
-          title: 'Export complete',
-          description: `Exported ${labels[type]} successfully.`,
-        });
-      }, 1500);
+      const title = selectedVideo?.title || 'scenes';
+      const content = type === 'edl'
+        ? [`TITLE: ${title}`, 'FCM: NON-DROP FRAME', '',
+            ...scenes.map((sc, i) => `${String(i + 1).padStart(3, '0')}  AX       V     C        ${formatTimecode(sc.startTime)}:00 ${formatTimecode(sc.endTime)}:00 ${formatTimecode(sc.startTime)}:00 ${formatTimecode(sc.endTime)}:00\n* ${sc.label}`),
+          ].join('\n')
+        : `<?xml version="1.0" encoding="UTF-8"?>\n<scenes title="${title.replace(/"/g, '&quot;')}">\n` +
+          scenes.map((sc) => `  <scene number="${sc.number}" label="${sc.label.replace(/"/g, '&quot;')}" start="${sc.startTime}" end="${sc.endTime}" type="${sc.type}" />`).join('\n') +
+          '\n</scenes>\n';
+      const blob = new Blob([content], { type: type === 'edl' ? 'text/plain' : 'application/xml' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${title.replace(/[^a-z0-9]+/gi, '-').slice(0, 60) || 'scenes'}.${type}`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast({ title: `Export ${type.toUpperCase()} selesai`, description: `File daftar ${scenes.length} segmen diunduh (bukan file video).` });
     },
-    [scenes.length, toast],
+    [scenes, selectedVideo, toast],
   );
 
   // ─── YouTube URL ──────────────────────────────────────────────────────────────
 
   const handleFetchYoutube = useCallback(() => {
     if (!youtubeUrl.trim()) {
+      toast({ title: 'Enter a URL', description: 'Please paste a YouTube video URL.', variant: 'destructive' });
+      return;
+    }
+    const match = youtubeUrl.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/);
+    if (!match) {
+      toast({ title: 'URL tidak valid', description: 'Tidak ditemukan ID video YouTube di URL itu.', variant: 'destructive' });
+      return;
+    }
+    const row = videoImports.find((v) => v.video_id === match[1]);
+    if (!row) {
       toast({
-        title: 'Enter a URL',
-        description: 'Please paste a YouTube video URL.',
+        title: 'Video belum ada di library',
+        description: 'CreatorOS tidak mengambil metadata langsung dari URL ini. Sync channel / import videonya dulu, lalu pilih dari daftar.',
         variant: 'destructive',
       });
       return;
     }
-    toast({
-      title: 'Fetching video...',
-      description: 'Video metadata will appear in the list once fetched.',
-    });
+    selectVideo(row);
     setYoutubeUrl('');
-  }, [youtubeUrl, toast]);
+    toast({ title: 'Video dipilih', description: row.name });
+  }, [youtubeUrl, toast, videoImports, selectVideo]);
 
   // ─── Loading State ─────────────────────────────────────────────────────────────
 
@@ -753,7 +630,7 @@ export default function SceneEditorPage() {
         <EmptyState
           icon={Clapperboard}
           title="No videos available"
-          description="Import videos into your library to start editing scenes with AI-powered detection."
+          description="Import videos into your library to plan manual equal segments from duration (bukan deteksi scene AI)."
           action={
             <Button variant="outline" onClick={loadData}>
               <RefreshCw className="mr-2 h-4 w-4" /> Refresh
@@ -778,7 +655,7 @@ export default function SceneEditorPage() {
             <div>
               <h1 className="font-display text-lg font-semibold">Scene Editor</h1>
               <p className="text-xs text-muted-foreground">
-                AI-powered scene detection and editing
+                Segmen perencanaan manual dari durasi video (bukan deteksi scene AI)
               </p>
             </div>
           </div>
@@ -798,7 +675,7 @@ export default function SceneEditorPage() {
               <SelectContent>
                 {videoImports.map((v) => (
                   <SelectItem key={v.id} value={v.id}>
-                    <span className="truncate">{v.title}</span>
+                    <span className="truncate">{v.name}</span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -817,55 +694,18 @@ export default function SceneEditorPage() {
               </Button>
             </div>
 
-            {/* Detect Scenes button */}
             <Button
               size="sm"
               className="bg-gradient-to-r from-primary to-accent text-white"
               onClick={handleDetectScenes}
-              disabled={!selectedVideo || detecting}
+              disabled={!selectedVideo}
             >
-              {detecting ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Detecting... {Math.round(detectProgress)}%
-                </>
-              ) : (
-                <>
-                  <Sparkles className="mr-2 h-4 w-4" />
-                  Detect Scenes
-                </>
-              )}
+              <Sparkles className="mr-2 h-4 w-4" />
+              Buat Segmen Merata
             </Button>
           </div>
         </div>
 
-        {/* AI progress indicator */}
-        <AnimatePresence>
-          {detecting && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="mt-3 overflow-hidden"
-            >
-              <div className="flex items-center gap-3">
-                <Sparkles className="h-4 w-4 shrink-0 text-primary" />
-                <div className="flex-1">
-                  <Progress value={detectProgress} className="h-1.5" />
-                </div>
-                <span className="text-xs font-medium text-primary">
-                  {detectProgress < 30
-                    ? 'Analyzing video frames...'
-                    : detectProgress < 60
-                      ? 'Detecting scene boundaries...'
-                      : detectProgress < 90
-                        ? 'Classifying scene types...'
-                        : 'Finalizing...'}
-                </span>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
 
       {/* ─── Main Editor Area ─────────────────────────────────────────────────── */}
@@ -894,7 +734,7 @@ export default function SceneEditorPage() {
                 <Film className="h-8 w-8 text-muted-foreground/50" />
                 <p className="text-xs text-muted-foreground">
                   {selectedVideo
-                    ? 'Click "Detect Scenes" to analyze this video'
+                    ? 'Klik "Buat Segmen Merata" untuk membagi durasi jadi segmen perencanaan'
                     : 'Select a video to begin'}
                 </p>
               </div>
@@ -940,7 +780,7 @@ export default function SceneEditorPage() {
                       }}
                     />
                   ) : selectedVideo?.thumbnailUrl ? (
-                    <img
+                    <RemoteImage
                       src={selectedVideo.thumbnailUrl}
                       alt={selectedVideo.title}
                       className="h-full w-full object-cover opacity-80"
@@ -987,10 +827,9 @@ export default function SceneEditorPage() {
                     {formatTimecode(selectedScene.endTime - selectedScene.startTime)}
                   </div>
 
-                  {/* Engagement score */}
                   <div className="absolute bottom-3 right-3 rounded-lg glass-strong px-3 py-1 text-xs">
-                    <span className="text-muted-foreground">Engagement: </span>
-                    <span className="font-medium">{selectedScene.engagementScore}%</span>
+                    <span className="text-muted-foreground">Durasi segmen: </span>
+                    <span className="font-medium">{formatDuration(selectedScene.endTime - selectedScene.startTime)}</span>
                   </div>
                 </div>
               </div>
@@ -1400,7 +1239,7 @@ export default function SceneEditorPage() {
                 <p className="mt-3 text-sm text-muted-foreground">
                   {scenes.length > 0
                     ? 'Select a scene from the left to edit'
-                    : 'Detect scenes to start editing'}
+                    : 'Buat segmen merata untuk mulai mengedit manual'}
                 </p>
               </div>
             </div>
@@ -1415,7 +1254,7 @@ export default function SceneEditorPage() {
         >
           <div className="flex items-center gap-2 border-b border-border/50 px-3 py-2.5">
             <Lightbulb className="h-4 w-4 text-primary" />
-            <h2 className="text-sm font-semibold">AI Assistant</h2>
+            <h2 className="text-sm font-semibold">Tips Lokal</h2>
           </div>
 
           <div className="flex-1 overflow-y-auto scrollbar-thin p-3">
@@ -1424,13 +1263,13 @@ export default function SceneEditorPage() {
               <div className="mb-2 flex items-center gap-1.5">
                 <Sparkles className="h-3.5 w-3.5 text-primary" />
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  AI Suggests
+                  Tips durasi segmen (aturan lokal, bukan AI)
                 </h3>
               </div>
               <div className="space-y-1.5">
                 {aiSuggestions.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
-                    No suggestions available. Detect scenes to get AI recommendations.
+                    Belum ada tips. Buat segmen merata dulu.
                   </p>
                 ) : (
                   aiSuggestions.map((s, i) => (
@@ -1444,17 +1283,6 @@ export default function SceneEditorPage() {
                       <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
                       <div className="flex-1">
                         <p className="text-xs text-foreground">{s}</p>
-                        <button
-                          onClick={() =>
-                            toast({
-                              title: 'Suggestion applied',
-                              description: s,
-                            })
-                          }
-                          className="mt-1 text-[10px] font-medium text-primary hover:underline"
-                        >
-                          Apply →
-                        </button>
                       </div>
                     </motion.div>
                   ))
@@ -1491,7 +1319,7 @@ export default function SceneEditorPage() {
                   />
                   <div className="pt-1">
                     <div className="mb-1 flex items-center justify-between text-xs">
-                      <span className="text-muted-foreground">Pacing Score</span>
+                      <span className="text-muted-foreground">Pacing (heuristik durasi segmen lokal)</span>
                       <span className="font-medium">{stats.pacingScore}%</span>
                     </div>
                     <Progress value={stats.pacingScore} className="h-1.5" />
@@ -1511,25 +1339,25 @@ export default function SceneEditorPage() {
               <div className="space-y-1.5">
                 <ExportButton
                   icon={Film}
-                  label="Export Individual Scene"
+                  label="Export Video Segmen (belum tersedia)"
                   disabled={!selectedScene || exporting}
                   onClick={() => handleExport('single')}
                 />
                 <ExportButton
                   icon={Clapperboard}
-                  label="Export All Scenes"
+                  label="Export Semua Video (belum tersedia)"
                   disabled={scenes.length === 0 || exporting}
                   onClick={() => handleExport('all')}
                 />
                 <ExportButton
                   icon={Settings}
-                  label="Export as EDL"
+                  label="Export Daftar Segmen (EDL)"
                   disabled={scenes.length === 0 || exporting}
                   onClick={() => handleExport('edl')}
                 />
                 <ExportButton
                   icon={Download}
-                  label="Export as XML"
+                  label="Export Daftar Segmen (XML)"
                   disabled={scenes.length === 0 || exporting}
                   onClick={() => handleExport('xml')}
                 />
@@ -1613,7 +1441,7 @@ function SceneListItem({
       {/* Thumbnail */}
       <div className="relative h-12 w-20 shrink-0 overflow-hidden rounded-md bg-muted/40">
         {scene.thumbnailUrl ? (
-          <img
+          <RemoteImage
             src={scene.thumbnailUrl}
             alt={scene.label}
             className="h-full w-full object-cover"
@@ -1645,25 +1473,6 @@ function SceneListItem({
           {formatTimecode(scene.startTime)} — {formatTimecode(scene.endTime)} ·{' '}
           {formatDuration(scene.endTime - scene.startTime)}
         </p>
-        {/* Engagement score bar */}
-        <div className="mt-1.5 flex items-center gap-1.5">
-          <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted/40">
-            <div
-              className={cn(
-                'h-full rounded-full transition-all',
-                scene.engagementScore >= 75
-                  ? 'bg-green-500'
-                  : scene.engagementScore >= 50
-                    ? 'bg-yellow-500'
-                    : 'bg-red-500',
-              )}
-              style={{ width: `${scene.engagementScore}%` }}
-            />
-          </div>
-          <span className="text-[9px] font-medium text-muted-foreground">
-            {scene.engagementScore}%
-          </span>
-        </div>
       </div>
 
       {/* Actions */}

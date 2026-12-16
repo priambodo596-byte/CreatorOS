@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -35,15 +36,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import {
-  generateThumbnails,
-  insertThumbnail,
-  fetchThumbnails,
-  uploadThumbnailFile,
-  type ThumbnailVariation,
-  type ThumbnailRow,
-} from '@/lib/thumbnail-studio';
-import { supabase } from '@/lib/supabase-client';
+import { fetchThumbnails, type ThumbnailRow } from '@/lib/thumbnail-studio';
+import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
 
 const CATEGORIES = [
   'General', 'Gaming', 'Education', 'Tech', 'Vlog', 'Finance', 'Podcast', 'Review', 'Music', 'Sports',
@@ -63,11 +57,10 @@ export default function ThumbnailStudioPage() {
   const [brandStyle, setBrandStyle] = useState('Bold');
 
   const [generating, setGenerating] = useState(false);
-  const [variations, setVariations] = useState<ThumbnailVariation[]>([]);
+  const [queuedJobId, setQueuedJobId] = useState<string | null>(null);
   const [savedThumbnails, setSavedThumbnails] = useState<ThumbnailRow[]>([]);
   const [loadingSaved, setLoadingSaved] = useState(true);
   const [savedError, setSavedError] = useState<string | null>(null);
-  const [savingId, setSavingId] = useState<string | null>(null);
 
   const loadSaved = useCallback(async () => {
     setLoadingSaved(true);
@@ -86,76 +79,37 @@ export default function ThumbnailStudioPage() {
     loadSaved();
   }, [loadSaved]);
 
+  // P1 honesty fix: no image-generation provider is connected. The old
+  // backend returned Pexels stock photos with hash-derived CTR/visual/SEO
+  // scores. Requests now go to the ai_studio_jobs queue for Muse; the
+  // canvas editor remains the real manual path. Nothing is generated or
+  // scored here.
   const handleGenerate = async () => {
     if (!title.trim()) {
       toast({ title: 'Video title is required', variant: 'destructive' });
       return;
     }
     setGenerating(true);
-    setVariations([]);
+    setQueuedJobId(null);
     try {
-      const { variations: vars } = await generateThumbnails({
-        title,
-        script,
-        description,
-        keywords,
-        audience,
-        category,
-        emotion,
-        brandStyle,
+      const job = await enqueueAIStudioJob({
+        kind: 'chat',
+        prompt:
+          `Permintaan thumbnail YouTube untuk video berjudul "${title}". ` +
+          `Kategori=${category}, emosi=${emotion}, gaya=${brandStyle}` +
+          (audience ? `, audiens=${audience}` : '') +
+          (keywords ? `, kata kunci=${keywords}` : '') +
+          (description ? `\nDeskripsi: ${description}` : '') +
+          (script ? `\nKonteks naskah: ${script.slice(0, 1000)}` : '') +
+          '\nBuatkan thumbnailnya bila alat gambar tersedia, atau beri konsep + teks thumbnail yang siap dibuat di editor. Jangan mengarang skor CTR/visual/SEO.',
+        params: { feature: 'thumbnail-generate', title, category, emotion, brandStyle, audience, keywords },
       });
-      setVariations(vars);
-      toast({ title: 'Generated 4 thumbnail concepts', description: 'Review scores and save your favorites.' });
+      setQueuedJobId(job.id);
+      toast({ title: 'Masuk antrean Muse', description: 'Thumbnail belum dibuat; permintaan menunggu dikerjakan Muse di antrean AI Studio.' });
     } catch (err) {
-      toast({
-        title: 'Generation failed',
-        description: err instanceof Error ? err.message : 'Unknown error',
-        variant: 'destructive',
-      });
+      toast({ title: 'Gagal masuk antrean', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
     } finally {
       setGenerating(false);
-    }
-  };
-
-  const handleSave = async (variation: ThumbnailVariation) => {
-    setSavingId(variation.id);
-    try {
-      const { data: session } = await supabase.auth.getSession();
-      const userId = session?.session?.user?.id;
-      if (!userId) throw new Error('User not authenticated');
-
-      // Download the image and re-upload to Supabase Storage
-      const resp = await fetch(variation.imageUrl);
-      const blob = await resp.blob();
-      const { url, path } = await uploadThumbnailFile(blob, userId, 'generated');
-
-      await insertThumbnail({
-        project_id: null,
-        title,
-        status: 'generated',
-        image_url: url,
-        storage_path: path,
-        ctr_prediction: variation.ctrPrediction,
-        visual_score: variation.visualScore,
-        seo_score: variation.seoScore,
-        readability_score: variation.readabilityScore,
-        emotion_score: variation.emotionScore,
-        mobile_visibility: variation.mobileVisibility,
-        desktop_visibility: variation.desktopVisibility,
-        is_favorite: false,
-        metadata: { concept: variation.concept, category, emotion, brandStyle, audience, keywords },
-      });
-
-      toast({ title: 'Thumbnail saved', description: 'Find it in your saved thumbnails below.' });
-      await loadSaved();
-    } catch (err) {
-      toast({
-        title: 'Save failed',
-        description: err instanceof Error ? err.message : 'Unknown error',
-        variant: 'destructive',
-      });
-    } finally {
-      setSavingId(null);
     }
   };
 
@@ -163,7 +117,7 @@ export default function ThumbnailStudioPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Thumbnail Generator"
-        description="Generate AI-powered thumbnail concepts with CTR predictions and visual scoring."
+        description="Generate thumbnail AI belum tersedia di CreatorOS (belum ada provider gambar). Kirim permintaan ke antrean AI Studio untuk dikerjakan Muse, atau buat manual di editor canvas. Tidak ada skor CTR/visual yang dikarang di sini."
       />
 
       {/* Generation Form */}
@@ -254,125 +208,21 @@ export default function ThumbnailStudioPage() {
             className="bg-gradient-to-r from-primary to-accent text-white"
           >
             {generating ? (
-              <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Generating...</>
+              <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengirim ke antrean...</>
             ) : (
-              <><Wand2 className="mr-2 h-4 w-4" /> Generate 4 Variations</>
+              <><Wand2 className="mr-2 h-4 w-4" /> Minta Thumbnail via Antrean AI Studio</>
             )}
           </Button>
         </div>
       </Card>
 
-      {/* Generated Variations */}
-      <AnimatePresence mode="wait">
-        {generating ? (
-          <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <Card key={i} className="glass overflow-hidden">
-                  <div className="aspect-video w-full animate-pulse bg-muted/40" />
-                  <div className="space-y-3 p-4">
-                    <div className="h-4 w-3/4 animate-pulse rounded bg-muted/40" />
-                    <div className="h-3 w-1/2 animate-pulse rounded bg-muted/30" />
-                    <div className="h-3 w-2/3 animate-pulse rounded bg-muted/30" />
-                  </div>
-                </Card>
-              ))}
-            </div>
-          </motion.div>
-        ) : variations.length > 0 ? (
-          <motion.div key="results" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <h2 className="mb-4 font-display text-lg font-semibold">Generated Concepts</h2>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {variations.map((variation, i) => (
-                <motion.div
-                  key={variation.id}
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: i * 0.1 }}
-                >
-                  <Card className="glass glass-hover overflow-hidden">
-                    <div className="relative aspect-video">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={variation.imageUrl} alt={variation.concept} className="h-full w-full object-cover" />
-                      <div className="absolute right-2 top-2 rounded-lg glass-strong px-2.5 py-1">
-                        <div className="flex items-center gap-1.5">
-                          <Sparkles className="h-3.5 w-3.5 text-primary" />
-                          <span className="text-sm font-bold text-primary">{variation.ctrPrediction}%</span>
-                          <span className="text-xs text-muted-foreground">CTR</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="p-4">
-                      <p className="mb-3 text-sm text-muted-foreground">{variation.concept}</p>
-
-                      {/* Score Grid */}
-                      <div className="mb-4 grid grid-cols-2 gap-3">
-                        <ScoreBar label="Visual" value={variation.visualScore} icon={<Eye className="h-3 w-3" />} />
-                        <ScoreBar label="SEO" value={variation.seoScore} icon={<TrendingUp className="h-3 w-3" />} />
-                        <ScoreBar label="Readability" value={variation.readabilityScore} icon={<CheckCircle2 className="h-3 w-3" />} />
-                        <ScoreBar label="Emotion" value={variation.emotionScore} icon={<Heart className="h-3 w-3" />} />
-                        <ScoreBar label="Mobile" value={variation.mobileVisibility} icon={<Smartphone className="h-3 w-3" />} />
-                        <ScoreBar label="Desktop" value={variation.desktopVisibility} icon={<Monitor className="h-3 w-3" />} />
-                      </div>
-
-                      {/* Suggestions */}
-                      {variation.suggestions.length > 0 && (
-                        <div className="mb-4 rounded-lg bg-muted/30 p-3">
-                          <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium">
-                            <Lightbulb className="h-3.5 w-3.5 text-warning" />
-                            AI Suggestions
-                          </div>
-                          <ul className="space-y-1">
-                            {variation.suggestions.map((s, idx) => (
-                              <li key={idx} className="text-xs text-muted-foreground">• {s}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-
-                      {/* Actions */}
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          size="sm"
-                          onClick={() => handleSave(variation)}
-                          disabled={savingId === variation.id}
-                          className="flex-1"
-                        >
-                          {savingId === variation.id ? (
-                            <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Saving...</>
-                          ) : (
-                            <><Heart className="mr-1.5 h-3.5 w-3.5" /> Save</>
-                          )}
-                        </Button>
-                        <Button size="sm" variant="outline" asChild>
-                          <a href={variation.imageUrl} target="_blank" rel="noopener noreferrer">
-                            <Eye className="h-3.5 w-3.5" />
-                          </a>
-                        </Button>
-                        <Button size="sm" variant="outline" asChild>
-                          <a href={variation.imageUrl} download={`thumbnail-${i + 1}.png`}>
-                            <Download className="h-3.5 w-3.5" />
-                          </a>
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            navigator.clipboard.writeText(variation.concept);
-                            toast({ title: 'Concept copied' });
-                          }}
-                        >
-                          <Copy className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </div>
-                  </Card>
-                </motion.div>
-              ))}
-            </div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+      {queuedJobId && (
+        <Card className="glass border-warning/30 p-4 text-sm text-muted-foreground">
+          Status: menunggu dikerjakan Muse (job {queuedJobId.slice(0, 8)}…). Belum ada gambar
+          thumbnail yang dihasilkan dan tidak ada skor yang dihitung. Hasilnya muncul di antrean
+          AI Studio saat selesai.
+        </Card>
+      )}
 
       {/* Saved Thumbnails */}
       <div className="space-y-4">
@@ -385,7 +235,7 @@ export default function ThumbnailStudioPage() {
           <EmptyState
             icon={ImageIcon}
             title="No saved thumbnails yet"
-            description="Generate concepts above and save your favorites to see them here."
+            description="Thumbnail yang benar-benar tersimpan akan muncul di sini. Skor CTR lama tidak ditampilkan karena dulu hasil hash/simulasi."
           />
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -394,11 +244,8 @@ export default function ThumbnailStudioPage() {
                 <div className="relative aspect-video">
                   {thumb.image_url && (
                     /* eslint-disable-next-line @next/next/no-img-element */
-                    <img src={thumb.image_url} alt={thumb.title} className="h-full w-full object-cover" />
+                    <RemoteImage src={thumb.image_url} alt={thumb.title} className="h-full w-full object-cover" />
                   )}
-                  <div className="absolute right-2 top-2 rounded-lg glass-strong px-2 py-1">
-                    <span className="text-xs font-bold text-primary">{Number(thumb.ctr_prediction).toFixed(1)}% CTR</span>
-                  </div>
                   {thumb.is_favorite && (
                     <div className="absolute left-2 top-2">
                       <Heart className="h-4 w-4 fill-destructive text-destructive" />
@@ -423,15 +270,3 @@ export default function ThumbnailStudioPage() {
   );
 }
 
-function ScoreBar({ label, value, icon }: { label: string; value: number; icon: React.ReactNode }) {
-  const color = value >= 75 ? 'text-success' : value >= 60 ? 'text-warning' : 'text-destructive';
-  return (
-    <div>
-      <div className="mb-1 flex items-center justify-between text-xs">
-        <span className="flex items-center gap-1 text-muted-foreground">{icon} {label}</span>
-        <span className={`font-semibold ${color}`}>{Math.round(value)}</span>
-      </div>
-      <Progress value={value} className="h-1.5" />
-    </div>
-  );
-}

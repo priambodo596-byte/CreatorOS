@@ -257,7 +257,7 @@ export default function ScheduledJobsPage() {
         details: { name: job.name, retry_count: job.retry_count + 1 },
         level: 'info',
       });
-      toast({ title: 'Job re-queued', description: `"${job.name}" has been queued for retry.` });
+      toast({ title: 'Job ditandai queued', description: `"${job.name}" kembali berstatus queued. Belum ada cron runner yang menjalankannya.` });
     } catch (e: any) {
       toast({
         title: 'Retry failed',
@@ -294,72 +294,8 @@ export default function ScheduledJobsPage() {
     }
   };
 
-  const handleRunNow = async (job: ScheduledJobRow) => {
-    setBusy(job.id, true);
-    const startedAt = new Date().toISOString();
-    try {
-      // Step 1: set to running with started_at
-      const running = await updateJob(job.id, {
-        status: 'running',
-        started_at: startedAt,
-        finished_at: null,
-        duration_ms: null,
-        error_message: null,
-      });
-      patchJob(job.id, running);
-
-      toast({ title: 'Job started', description: `"${job.name}" is now running…` });
-
-      // Step 2: simulate completion after 2s
-      setTimeout(async () => {
-        const finishedAt = new Date().toISOString();
-        const durationMs = new Date(finishedAt).getTime() - new Date(startedAt).getTime();
-        try {
-          const completed = await updateJob(job.id, {
-            status: 'completed',
-            finished_at: finishedAt,
-            duration_ms: durationMs,
-          });
-          patchJob(job.id, completed);
-          await insertActivityLog({
-            module: 'automation',
-            action: 'job.run_now',
-            entity_type: 'scheduled_job',
-            entity_id: job.id,
-            details: { name: job.name, duration_ms: durationMs },
-            level: 'success',
-          });
-          toast({
-            title: 'Job completed',
-            description: `"${job.name}" finished in ${formatDurationMs(durationMs)}.`,
-          });
-        } catch (e: any) {
-          // Mark failed locally if completion update fails
-          const failed = await updateJob(job.id, {
-            status: 'failed',
-            finished_at: finishedAt,
-            duration_ms: durationMs,
-            error_message: e?.message ?? 'Completion update failed',
-          }).catch(() => null);
-          if (failed) patchJob(job.id, failed);
-          toast({
-            title: 'Job failed',
-            description: e?.message ?? 'Could not complete job.',
-            variant: 'destructive',
-          });
-        } finally {
-          setBusy(job.id, false);
-        }
-      }, 2000);
-    } catch (e: any) {
-      setBusy(job.id, false);
-      toast({
-        title: 'Run failed',
-        description: e?.message ?? 'Could not start job.',
-        variant: 'destructive',
-      });
-    }
-  };
+  // No cron runner / executor exists yet: Run Now is disabled in the UI and
+  // no job is marked completed. Jobs below are stored records only.
 
   const handleDuplicate = async (job: ScheduledJobRow) => {
     setBusy(job.id, true);
@@ -443,7 +379,7 @@ export default function ScheduledJobsPage() {
         details: { name: created.name, scheduled_for: scheduledFor },
         level: 'success',
       });
-      toast({ title: 'Job scheduled', description: `"${created.name}" has been scheduled.` });
+      toast({ title: 'Job tersimpan', description: `"${created.name}" tersimpan berstatus queued. Belum ada cron runner, jadi job tidak akan berjalan sendiri pada waktunya.` });
       // Reset form
       setNewName('');
       setNewWorkflowId('');
@@ -500,17 +436,16 @@ export default function ScheduledJobsPage() {
           </Button>
         )}
 
-        {/* Run Now — for queued or failed jobs (not already running) */}
+        {/* Run Now — disabled: no executor/cron runner exists yet */}
         {!isRunning && (
           <Button
             variant="ghost"
             size="sm"
-            disabled={busy}
-            onClick={() => handleRunNow(job)}
-            title="Run Now"
+            disabled
+            title="Run Now belum tersedia — belum ada executor/cron runner"
           >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-            <span className="sr-only">Run Now</span>
+            <Play className="h-4 w-4" />
+            <span className="sr-only">Run Now (executor belum tersedia)</span>
           </Button>
         )}
 
@@ -549,7 +484,7 @@ export default function ScheduledJobsPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Scheduled Jobs"
-        description="Monitor and manage scheduled automation jobs, retries, and execution history."
+        description="Catatan job terjadwal. Belum ada cron runner — job tidak berjalan sendiri."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={loadJobs} disabled={loading}>
@@ -567,7 +502,7 @@ export default function ScheduledJobsPage() {
                 <DialogHeader>
                   <DialogTitle>Schedule New Job</DialogTitle>
                   <DialogDescription>
-                    Create a new scheduled job linked to a workflow. It will be queued and executed at the scheduled time.
+                    Simpan catatan job yang terhubung ke workflow. Belum ada cron runner, jadi job hanya tersimpan berstatus queued dan tidak dieksekusi pada waktunya.
                   </DialogDescription>
                 </DialogHeader>
 
@@ -650,6 +585,11 @@ export default function ScheduledJobsPage() {
         }
       />
 
+      <Card className="glass border-warning/40 p-4 text-sm text-muted-foreground">
+        <span className="font-medium text-warning">Executor belum tersedia.</span>{" "}
+        Job di halaman ini hanya catatan tersimpan; tidak ada cron yang menjalankannya. Status completed/running lama (sebelum perbaikan ini) mungkin hasil simulasi versi sebelumnya.
+      </Card>
+
       {/* Stats cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
@@ -697,7 +637,7 @@ export default function ScheduledJobsPage() {
         <EmptyState
           icon={Inbox}
           title="No scheduled jobs yet"
-          description="Schedule your first automation job to run a workflow on a recurring or one-time basis. Job history and execution details will appear here."
+          description="Simpan catatan job pertama. Eksekusi/cron belum tersedia."
           action={
             <Button size="sm" onClick={() => setDialogOpen(true)}>
               <Plus className="mr-2 h-4 w-4" />

@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
@@ -109,7 +110,7 @@ export default function TrashPage() {
             <Card key={item.id} className="glass flex items-center gap-4 p-3">
               <Checkbox checked={selectedIds.includes(item.id)} onCheckedChange={() => toggle(item.id)} />
               <div className="h-14 w-24 shrink-0 overflow-hidden rounded-lg bg-muted">
-                {item.thumbnail_url ? <img src={item.thumbnail_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center"><Video className="h-5 w-5 text-muted-foreground" /></div>}
+                {item.thumbnail_url ? <RemoteImage src={item.thumbnail_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center"><Video className="h-5 w-5 text-muted-foreground" /></div>}
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{item.title}</p>

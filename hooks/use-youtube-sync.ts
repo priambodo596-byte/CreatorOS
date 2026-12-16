@@ -97,7 +97,6 @@ export function useYouTubeSync(): YouTubeSyncState {
       setLastSyncAt(new Date());
       sessionStorage.setItem(SYNC_STORAGE_KEY, Date.now().toString());
       await loadSyncedData();
-      console.log('[useYouTubeSync] Sync completed:', result);
     } catch (err) {
       console.error('[useYouTubeSync] Sync failed:', err);
       setError(err instanceof Error ? err.message : 'Sync failed');

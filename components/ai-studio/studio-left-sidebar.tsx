@@ -399,7 +399,7 @@ export function StudioLeftSidebar({
               {/* Action buttons */}
               <div className="flex flex-shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
                 <Button
-                  size="icon"
+                  size="icon" aria-label="Sematkan atau lepas sematan"
                   variant="ghost"
                   className="h-7 w-7"
                   onClick={(e) => {
@@ -416,7 +416,7 @@ export function StudioLeftSidebar({
                   )}
                 </Button>
                 <Button
-                  size="icon"
+                  size="icon" aria-label="Hapus"
                   variant="ghost"
                   className="h-7 w-7 hover:text-destructive"
                   onClick={(e) => {
@@ -475,7 +475,7 @@ export function StudioLeftSidebar({
         </div>
         {onFavorite && (
           <Button
-            size="icon"
+            size="icon" aria-label="Favorit"
             variant="ghost"
             className={cn(
               'h-7 w-7 flex-shrink-0 opacity-0 transition-opacity group-hover:opacity-100',

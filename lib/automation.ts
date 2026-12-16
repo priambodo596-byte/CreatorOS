@@ -107,7 +107,13 @@ export interface WebhookRow {
   name: string;
   url: string;
   event_types: string[];
-  secret: string | null;
+  /**
+   * Write-only: never selected back from the database (column privileges,
+   * migration 20261216100000). Only present on the object returned by
+   * insertWebhook, echoing the value the caller just supplied so the UI can
+   * show it once.
+   */
+  secret?: string | null;
   is_active: boolean;
   last_triggered_at: string | null;
   last_status: string | null;
@@ -136,7 +142,11 @@ export interface ApiIntegrationRow {
   provider: string;
   name: string;
   status: 'connected' | 'not_configured' | 'error' | 'disconnected';
-  credentials: Record<string, unknown>;
+  /**
+   * Write-only: never selected back from the database (column privileges,
+   * migration 20261216100000). Absent on rows read from the API.
+   */
+  credentials?: Record<string, unknown>;
   quota_used: number;
   quota_limit: number | null;
   rate_limit_remaining: number | null;
@@ -174,7 +184,8 @@ export interface ApiKeyRow {
   user_id: string;
   name: string;
   key_prefix: string;
-  key_hash: string;
+  /** Write-only: the SHA-256 hash is never selected back (migration 20261216100000). */
+  key_hash?: string;
   last_used_at: string | null;
   created_at: string;
 }
@@ -524,10 +535,18 @@ export async function deleteJob(id: string): Promise<void> {
 
 // ─── Webhooks ─────────────────────────────────────────────────────────────────
 
+// Explicit column lists: secret/credentials/key_hash are write-only and are
+// never selected back into the browser (see migration 20261216100000).
+const WEBHOOK_COLUMNS =
+  'id, user_id, name, url, event_types, is_active, last_triggered_at, last_status, last_response_code, delivery_count, failure_count, created_at, updated_at';
+const INTEGRATION_COLUMNS =
+  'id, user_id, provider, name, status, quota_used, quota_limit, rate_limit_remaining, last_sync_at, health_status, metadata, created_at, updated_at';
+const API_KEY_COLUMNS = 'id, user_id, name, key_prefix, last_used_at, created_at';
+
 export async function fetchWebhooks(): Promise<WebhookRow[]> {
   const { data, error } = await supabase
     .from('webhooks')
-    .select('*')
+    .select(WEBHOOK_COLUMNS)
     .order('created_at', { ascending: false });
   if (error) throw new Error(error.message);
   return (data ?? []) as WebhookRow[];
@@ -547,21 +566,28 @@ export async function insertWebhook(row: {
       event_types: row.event_types ?? [],
       secret: row.secret ?? null,
     })
-    .select('*')
+    .select(WEBHOOK_COLUMNS)
     .single();
   if (error) throw new Error(error.message);
-  return data as WebhookRow;
+  // Echo back only the secret the caller just supplied (show-once in the UI);
+  // it is not read from the database.
+  return { ...(data as WebhookRow), secret: row.secret ?? null };
 }
 
 export async function updateWebhook(
   id: string,
   updates: Partial<WebhookRow>,
 ): Promise<WebhookRow> {
+  const { secret, ...rest } = updates;
+  const payload: Record<string, unknown> = { ...rest, updated_at: new Date().toISOString() };
+  // An empty/absent secret means "keep the stored one" (the edit form can no
+  // longer read it back); only a non-empty value rotates it.
+  if (secret) payload.secret = secret;
   const { data, error } = await supabase
     .from('webhooks')
-    .update({ ...updates, updated_at: new Date().toISOString() })
+    .update(payload)
     .eq('id', id)
-    .select('*')
+    .select(WEBHOOK_COLUMNS)
     .single();
   if (error) throw new Error(error.message);
   return data as WebhookRow;
@@ -618,7 +644,7 @@ export async function deleteActivityLog(id: string): Promise<void> {
 export async function fetchIntegrations(): Promise<ApiIntegrationRow[]> {
   const { data, error } = await supabase
     .from('api_integrations')
-    .select('*')
+    .select(INTEGRATION_COLUMNS)
     .order('created_at', { ascending: false });
   if (error) throw new Error(error.message);
   return (data ?? []) as ApiIntegrationRow[];
@@ -633,22 +659,25 @@ export async function upsertIntegration(row: {
 }): Promise<ApiIntegrationRow> {
   const { data: existing } = await supabase
     .from('api_integrations')
-    .select('*')
+    .select(INTEGRATION_COLUMNS)
     .eq('provider', row.provider)
     .maybeSingle();
 
   if (existing) {
+    const payload: Record<string, unknown> = {
+      name: row.name,
+      status: row.status ?? existing.status,
+      metadata: row.metadata ?? existing.metadata,
+      updated_at: new Date().toISOString(),
+    };
+    // Credentials are write-only: only overwrite when the caller supplies new
+    // ones; otherwise the stored value stays untouched.
+    if (row.credentials !== undefined) payload.credentials = row.credentials;
     const { data, error } = await supabase
       .from('api_integrations')
-      .update({
-        name: row.name,
-        status: row.status ?? existing.status,
-        credentials: row.credentials ?? existing.credentials,
-        metadata: row.metadata ?? existing.metadata,
-        updated_at: new Date().toISOString(),
-      })
+      .update(payload)
       .eq('id', existing.id)
-      .select('*')
+      .select(INTEGRATION_COLUMNS)
       .single();
     if (error) throw new Error(error.message);
     return data as ApiIntegrationRow;
@@ -663,7 +692,7 @@ export async function upsertIntegration(row: {
       credentials: row.credentials ?? {},
       metadata: row.metadata ?? {},
     })
-    .select('*')
+    .select(INTEGRATION_COLUMNS)
     .single();
   if (error) throw new Error(error.message);
   return data as ApiIntegrationRow;
@@ -673,11 +702,13 @@ export async function updateIntegration(
   id: string,
   updates: Partial<ApiIntegrationRow>,
 ): Promise<ApiIntegrationRow> {
+  const payload: Record<string, unknown> = { ...updates, updated_at: new Date().toISOString() };
+  if (payload.credentials === undefined) delete payload.credentials;
   const { data, error } = await supabase
     .from('api_integrations')
-    .update({ ...updates, updated_at: new Date().toISOString() })
+    .update(payload)
     .eq('id', id)
-    .select('*')
+    .select(INTEGRATION_COLUMNS)
     .single();
   if (error) throw new Error(error.message);
   return data as ApiIntegrationRow;
@@ -769,7 +800,7 @@ export async function deleteTeamMember(id: string): Promise<void> {
 export async function fetchApiKeys(): Promise<ApiKeyRow[]> {
   const { data, error } = await supabase
     .from('api_keys')
-    .select('*')
+    .select(API_KEY_COLUMNS)
     .order('created_at', { ascending: false });
   if (error) throw new Error(error.message);
   return (data ?? []) as ApiKeyRow[];
@@ -783,7 +814,7 @@ export async function insertApiKey(name: string): Promise<{ key: string; row: Ap
   const { data, error } = await supabase
     .from('api_keys')
     .insert({ name, key_prefix: keyPrefix, key_hash: keyHash })
-    .select('*')
+    .select(API_KEY_COLUMNS)
     .single();
   if (error) throw new Error(error.message);
   return { key: rawKey, row: data as ApiKeyRow };

@@ -37,7 +37,8 @@ import {
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
-import { supabase, supabaseUrl, supabaseAnonKey } from '@/lib/supabase-client';
+import { supabase } from '@/lib/supabase-client';
+import { generateDescription, SEO_TEMPLATE_NOTE } from '@/lib/seo-tools';
 
 const YOUTUBE_CHAR_LIMIT = 5000;
 
@@ -113,31 +114,12 @@ export default function DescriptionGeneratorPage() {
     setError(null);
     setResult(null);
     try {
-      const { data: session } = await supabase.auth.getSession();
-      const token = session?.session?.access_token;
-
-      const res = await fetch(`${supabaseUrl}/functions/v1/seo-tools`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          apikey: supabaseAnonKey,
-          Authorization: `Bearer ${token || supabaseAnonKey}`,
-        },
-        body: JSON.stringify({
-          action: 'description',
-          title: title.trim(),
-          topic: topic.trim(),
-          keywords: keywords.trim(),
-          tone,
-        }),
+      const data = await generateDescription({
+        title: title.trim(),
+        topic: topic.trim(),
+        keywords: keywords.trim(),
+        tone,
       });
-
-      if (!res.ok) {
-        const text = await res.text();
-        throw new Error(`Failed (${res.status}): ${text}`);
-      }
-
-      const data = await res.json();
       const description: string = data.description || '';
       const seoScore: number = data.seoScore ?? 0;
 
@@ -154,8 +136,8 @@ export default function DescriptionGeneratorPage() {
 
       setResult(newResult);
       toast({
-        title: 'Description generated',
-        description: `SEO Score: ${seoScore}/100 · ${newResult.characterCount} chars`,
+        title: 'Description built from template',
+        description: `Checklist score: ${seoScore}/100 · ${newResult.characterCount} chars · edit placeholders before publishing`,
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unknown error';
@@ -226,9 +208,10 @@ export default function DescriptionGeneratorPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Description Generator"
-        description="Generate SEO-optimized YouTube descriptions with timestamps, links, and hashtags"
+        title="Description Generator (Template)"
+        description="Build a YouTube description from a local template using your title, topic, and keywords"
       />
+      <p className="rounded-xl border border-border bg-muted/20 p-3 text-xs text-muted-foreground">{SEO_TEMPLATE_NOTE}</p>
 
       {/* Input form */}
       <Card className="glass p-5">
@@ -289,7 +272,7 @@ export default function DescriptionGeneratorPage() {
             ) : (
               <>
                 <Sparkles className="mr-2 h-4 w-4" />
-                Generate Description
+                Build from Template
               </>
             )}
           </Button>
@@ -303,9 +286,9 @@ export default function DescriptionGeneratorPage() {
             <Card className="glass p-8">
               <div className="flex flex-col items-center justify-center text-center">
                 <Loader2 className="h-10 w-10 animate-spin text-primary" />
-                <p className="mt-4 text-sm font-medium">Generating SEO-optimized description...</p>
+                <p className="mt-4 text-sm font-medium">Building description from template...</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Crafting timestamps, links, and hashtags for maximum discoverability
+                  Assembling your inputs into a description structure you can edit
                 </p>
               </div>
             </Card>
@@ -327,7 +310,7 @@ export default function DescriptionGeneratorPage() {
                       </span>
                     </div>
                     <div>
-                      <p className="text-sm font-medium">SEO Score</p>
+                      <p className="text-sm font-medium">Checklist Score (local heuristic)</p>
                       <p className="text-xs text-muted-foreground">{getScoreLabel(result.seoScore)}</p>
                     </div>
                   </div>
@@ -352,7 +335,7 @@ export default function DescriptionGeneratorPage() {
               {/* Editable description */}
               <Card className="glass p-5">
                 <div className="mb-3 flex items-center justify-between">
-                  <h3 className="font-display text-lg font-semibold">Generated Description</h3>
+                  <h3 className="font-display text-lg font-semibold">Template Description — edit before publishing</h3>
                   <div className="flex flex-wrap gap-2">
                     <Button variant="outline" size="sm" onClick={handleCopy} disabled={!editedDescription}>
                       {copied ? (
@@ -446,7 +429,7 @@ export default function DescriptionGeneratorPage() {
             <EmptyState
               icon={FileText}
               title="No description generated yet"
-              description="Enter your video title, topic, and target keywords above, then click Generate to create an SEO-optimized description."
+              description="Enter your video title, topic, and target keywords above, then click Build from Template. The result is a local template, not AI writing."
             />
           </motion.div>
         )}

@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -46,6 +47,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { useDebounce } from '@/hooks/use-supabase-query';
 import { PageHeader, EmptyState, ErrorState, SkeletonTable } from '@/components/dashboard/shared';
+import { ContentStatusNotice } from '@/components/dashboard/content-status-notice';
 import {
   listContent, createContent, updateContent, deleteContent, duplicateContent,
   archiveContent, bulkDelete, bulkPublish, bulkArchive, listCategories, listPlaylists,
@@ -250,10 +252,10 @@ function ContentPageInner() {
   async function handleBulkPublish() {
     try {
       await bulkPublish(selectedIds);
-      toast({ title: `${selectedIds.length} items published` });
+      toast({ title: `${selectedIds.length} items marked published in CreatorOS`, description: "Internal status only — nothing was published to YouTube." });
       setSelectedIds([]);
       load();
-    } catch { toast({ title: 'Bulk publish failed', variant: 'destructive' }); }
+    } catch { toast({ title: 'Bulk status update failed', variant: 'destructive' }); }
   }
 
   async function handleBulkArchive() {
@@ -279,13 +281,15 @@ function ContentPageInner() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Content"
-        description="Manage every piece of content across your channels."
+        description="Manage content items and their internal CreatorOS status (not YouTube publishing)."
         actions={
           <Button size="sm" onClick={openCreate} className="bg-gradient-to-r from-primary to-accent text-white">
             <Plus className="mr-2 h-4 w-4" /> New Content
           </Button>
         }
       />
+
+      <ContentStatusNotice />
 
       {/* Filters */}
       <Card className="glass p-4">
@@ -388,7 +392,7 @@ function ContentPageInner() {
                   <TableCell className="max-w-[280px]">
                     <Link href={`/dashboard/content/${item.id}`} className="flex items-center gap-3 hover:underline">
                       <div className="h-9 w-16 shrink-0 overflow-hidden rounded bg-muted">
-                        {item.thumbnail_url ? <img src={item.thumbnail_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center"><Video className="h-4 w-4 text-muted-foreground" /></div>}
+                        {item.thumbnail_url ? <RemoteImage src={item.thumbnail_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center"><Video className="h-4 w-4 text-muted-foreground" /></div>}
                       </div>
                       <span className="truncate text-sm font-medium">{item.title}</span>
                     </Link>
@@ -592,7 +596,7 @@ function RowActions({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-8 w-8"><MoreHorizontal className="h-4 w-4" /></Button>
+        <Button variant="ghost" size="icon" aria-label="Menu lainnya" className="h-8 w-8"><MoreHorizontal className="h-4 w-4" /></Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem asChild>
@@ -626,7 +630,7 @@ function ContentCard({
     <Card className="glass glass-hover overflow-hidden">
       <div className="relative aspect-video bg-muted">
         {item.thumbnail_url ? (
-          <img src={item.thumbnail_url} alt={item.title} className="h-full w-full object-cover" />
+          <RemoteImage src={item.thumbnail_url} alt={item.title} className="h-full w-full object-cover" />
         ) : (
           <div className="flex h-full w-full items-center justify-center"><Video className="h-8 w-8 text-muted-foreground" /></div>
         )}
@@ -662,7 +666,7 @@ function ContentRow({
     <Card className="glass glass-hover flex items-center gap-4 p-3">
       <Checkbox checked={selected} onCheckedChange={onToggle} />
       <div className="h-14 w-24 shrink-0 overflow-hidden rounded-lg bg-muted">
-        {item.thumbnail_url ? <img src={item.thumbnail_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center"><Video className="h-5 w-5 text-muted-foreground" /></div>}
+        {item.thumbnail_url ? <RemoteImage src={item.thumbnail_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center"><Video className="h-5 w-5 text-muted-foreground" /></div>}
       </div>
       <div className="min-w-0 flex-1">
         <Link href={`/dashboard/content/${item.id}`} className="truncate text-sm font-medium hover:underline">{item.title}</Link>

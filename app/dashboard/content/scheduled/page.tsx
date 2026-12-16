@@ -1,4 +1,5 @@
 "use client";
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
@@ -66,6 +67,7 @@ import {
   ErrorState,
   SkeletonTable,
 } from "@/components/dashboard/shared";
+import { ContentStatusNotice } from '@/components/dashboard/content-status-notice';
 import {
   listContent,
   updateContent,
@@ -184,11 +186,11 @@ export default function ScheduledContentPage() {
         published_at: new Date().toISOString(),
         scheduled_at: null,
       });
-      toast({ title: "Published successfully" });
+      toast({ title: "Marked as published in CreatorOS", description: "Internal status only — nothing was published to YouTube." });
       setPublishTarget(null);
       load();
     } catch {
-      toast({ title: "Publish failed", variant: "destructive" });
+      toast({ title: "Status update failed", variant: "destructive" });
     }
   }
 
@@ -248,11 +250,11 @@ export default function ScheduledContentPage() {
     setBulkActionLoading(true);
     try {
       await bulkPublish(selectedIds);
-      toast({ title: `${selectedIds.length} items published` });
+      toast({ title: `${selectedIds.length} items marked published in CreatorOS`, description: "Internal status only — nothing was published to YouTube." });
       setSelectedIds([]);
       load();
     } catch {
-      toast({ title: "Bulk publish failed", variant: "destructive" });
+      toast({ title: "Bulk status update failed", variant: "destructive" });
     } finally {
       setBulkActionLoading(false);
     }
@@ -305,7 +307,7 @@ export default function ScheduledContentPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Scheduled"
-        description="Content scheduled for future publication."
+        description="Items marked scheduled inside CreatorOS. No automatic publisher runs at that time — upload via Publishing (Upload Center)."
         actions={
           <Link href="/dashboard/content">
             <Button
@@ -317,6 +319,8 @@ export default function ScheduledContentPage() {
           </Link>
         }
       />
+
+      <ContentStatusNotice />
 
       {/* Status summary */}
       <div className="flex flex-wrap gap-3">
@@ -365,7 +369,7 @@ export default function ScheduledContentPage() {
                 {overdueCount} scheduled item(s) past their scheduled time
               </p>
               <p className="text-xs text-muted-foreground">
-                Publish now or reschedule to a new date.
+                Mark as published (internal) or reschedule to a new date.
               </p>
             </div>
             <Button size="sm" variant="outline" onClick={() => setPage(1)}>
@@ -446,7 +450,7 @@ export default function ScheduledContentPage() {
               disabled={bulkActionLoading}
             >
               <Send className="mr-1.5 h-3.5 w-3.5" />
-              Publish Now
+              Mark Published (internal)
             </Button>
             <Button
               size="sm"
@@ -480,7 +484,7 @@ export default function ScheduledContentPage() {
         <EmptyState
           icon={Calendar}
           title="No scheduled content"
-          description="Schedule your content to publish at a specific date and time."
+          description="Mark content as scheduled inside CreatorOS (internal reminder only; nothing auto-publishes to YouTube)."
           action={
             <Link href="/dashboard/content">
               <Button size="sm">
@@ -530,7 +534,7 @@ export default function ScheduledContentPage() {
                     >
                       <div className="h-9 w-16 shrink-0 overflow-hidden rounded bg-muted">
                         {item.thumbnail_url ? (
-                          <img
+                          <RemoteImage
                             src={item.thumbnail_url}
                             alt=""
                             className="h-full w-full object-cover"
@@ -647,10 +651,9 @@ export default function ScheduledContentPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Publish Now?</AlertDialogTitle>
+            <AlertDialogTitle>Mark as Published Now (internal)?</AlertDialogTitle>
             <AlertDialogDescription>
-              &quot;{publishTarget?.title}&quot; will be published immediately instead of
-              its scheduled time.
+              &quot;{publishTarget?.title}&quot; will only be marked as published inside CreatorOS now. Nothing will be uploaded or published to YouTube.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -661,7 +664,7 @@ export default function ScheduledContentPage() {
               }
             >
               <Send className="mr-2 h-4 w-4" />
-              Publish Now
+              Mark Published (internal)
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -798,7 +801,7 @@ function ScheduledRowActions({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-8 w-8">
+        <Button variant="ghost" size="icon" aria-label="Menu lainnya" className="h-8 w-8">
           <MoreHorizontal className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
@@ -808,7 +811,7 @@ function ScheduledRowActions({
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onPublishNow(item)}>
           <Send className="mr-2 h-3.5 w-3.5" />
-          Publish Now
+          Mark Published (internal)
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onReschedule(item)}>
           <Clock className="mr-2 h-3.5 w-3.5" />
@@ -865,7 +868,7 @@ function ScheduledCard({
     >
       <div className="relative aspect-video bg-muted">
         {item.thumbnail_url ? (
-          <img
+          <RemoteImage
             src={item.thumbnail_url}
             alt={item.title}
             className="h-full w-full object-cover"
@@ -931,7 +934,7 @@ function ScheduledCard({
             onClick={() => onPublishNow(item)}
           >
             <Send className="mr-1 h-3 w-3" />
-            Publish Now
+            Mark Published (internal)
           </Button>
           <Button
             size="sm"
@@ -979,7 +982,7 @@ function ScheduledRow({
       <Checkbox checked={selected} onCheckedChange={onToggle} />
       <div className="h-14 w-24 shrink-0 overflow-hidden rounded-lg bg-muted">
         {item.thumbnail_url ? (
-          <img
+          <RemoteImage
             src={item.thumbnail_url}
             alt=""
             className="h-full w-full object-cover"
@@ -1022,7 +1025,7 @@ function ScheduledRow({
           onClick={() => onPublishNow(item)}
         >
           <Send className="mr-1 h-3 w-3" />
-          Publish
+          Mark Published
         </Button>
         <Button
           size="sm"

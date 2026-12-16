@@ -33,6 +33,7 @@ import { StudioLeftSidebar } from '@/components/ai-studio/studio-left-sidebar';
 import { StudioRightSidebar } from '@/components/ai-studio/studio-right-sidebar';
 import { StudioBottomToolbar } from '@/components/ai-studio/studio-bottom-toolbar';
 import { ModePanel } from '@/components/ai-studio/studio-mode-panels';
+import { enqueueAIStudioJob, jobKindForMode } from '@/lib/ai-studio-jobs';
 
 export default function AIStudioPage() {
   const searchParams = useSearchParams();
@@ -58,6 +59,7 @@ export default function AIStudioPage() {
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const [showCommandPalette, setShowCommandPalette] = useState(false);
+  const [jobsRefreshSignal, setJobsRefreshSignal] = useState(0);
   const [showVersionHistory, setShowVersionHistory] = useState(false);
 
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -135,83 +137,120 @@ export default function AIStudioPage() {
     setMessages((prev) => [...prev, userMsg]);
     setIsGenerating(true);
 
-    if (activeConversationId) {
-      await supabase.from('ai_messages').insert({
-        conversation_id: activeConversationId,
-        role: 'user',
-        content: text,
-      });
-    }
-
-    // Simulate AI streaming response
-    const aiResponse = generateSimulatedResponse(text, mode);
-    const aiMsgId = (Date.now() + 1).toString();
-    let streamedContent = '';
-
-    const streamInterval = setInterval(() => {
-      const words = aiResponse.split(' ');
-      const targetLength = Math.min(streamedContent.split(' ').length + 3, words.length);
-      streamedContent = words.slice(0, targetLength).join(' ');
-
-      setMessages((prev) => {
-        const existing = prev.find((m) => m.id === aiMsgId);
-        if (existing) {
-          return prev.map((m) => (m.id === aiMsgId ? { ...m, content: streamedContent } : m));
-        }
-        return [
-          ...prev,
-          {
-            id: aiMsgId,
-            role: 'assistant' as const,
-            content: streamedContent,
-            timestamp: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
-          },
-        ];
-      });
-
-      if (targetLength >= words.length) {
-        clearInterval(streamInterval);
-        setIsGenerating(false);
-        setCanContinue(true);
-        if (activeConversationId) {
-          supabase.from('ai_messages').insert({
-            conversation_id: activeConversationId,
-            role: 'assistant',
-            content: aiResponse,
-          });
-        }
+    try {
+      if (activeConversationId) {
+        await supabase.from('ai_messages').insert({
+          conversation_id: activeConversationId,
+          role: 'user',
+          content: text,
+        });
       }
-    }, 50);
-  }, [activeConversationId, isGenerating, mode]);
+      await enqueueAIStudioJob({
+        kind: 'chat',
+        prompt: text,
+        params: {
+          conversation_id: activeConversationId,
+          modelPreference: model,
+          language,
+          tone,
+          audience,
+          temperature,
+          creativity,
+        },
+      });
+      setJobsRefreshSignal((n) => n + 1);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `${Date.now()}-queued`,
+          role: 'assistant' as const,
+          content:
+            'Permintaanmu masuk antrean AI Studio dan menunggu dikerjakan Muse. ' +
+            'Hasilnya akan muncul di daftar antrean di bawah, bukan jawaban instan.',
+          timestamp: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+        },
+      ]);
+      toast({ title: 'Masuk antrean', description: 'Menunggu dikerjakan Muse.' });
+    } catch (e) {
+      toast({
+        title: 'Gagal masuk antrean',
+        description: e instanceof Error ? e.message : 'Coba lagi.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsGenerating(false);
+    }
+  }, [activeConversationId, isGenerating, model, language, tone, audience, temperature, creativity, toast]);
 
-  const handleGenerate = useCallback(() => {
+  const handleGenerate = useCallback(async () => {
     if (mode === 'chat') {
       handleSendMessage(content);
-    } else {
-      setIsGenerating(true);
-      setCanContinue(false);
-      setTimeout(() => {
-        setIsGenerating(false);
-        setCanContinue(true);
-      }, 2000);
+      return;
     }
-  }, [mode, content, handleSendMessage]);
+    if (!content.trim()) {
+      toast({
+        title: 'Isi dulu permintaannya',
+        description: 'Tulis topik/script di panel, atau pakai tombol kirim di panel mode ini.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    setIsGenerating(true);
+    try {
+      await enqueueAIStudioJob({
+        kind: jobKindForMode(mode),
+        prompt: content,
+        params: {
+          title,
+          modelPreference: model,
+          language,
+          tone,
+          audience,
+          temperature,
+          creativity,
+        },
+      });
+      setJobsRefreshSignal((n) => n + 1);
+      toast({ title: 'Masuk antrean', description: 'Menunggu dikerjakan Muse.' });
+    } catch (e) {
+      toast({
+        title: 'Gagal masuk antrean',
+        description: e instanceof Error ? e.message : 'Coba lagi.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsGenerating(false);
+    }
+  }, [mode, content, title, model, language, tone, audience, temperature, creativity, handleSendMessage, toast]);
 
   const handleStop = useCallback(() => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
+    // Queue jobs are worked by Muse personally; there is no live generation
+    // to stop. Pending jobs can be deleted from the queue list data if needed.
     setIsGenerating(false);
-    toast({ title: 'Generation stopped' });
+    toast({ title: 'Tidak ada generasi live', description: 'Permintaan AI Studio masuk antrean untuk Muse.' });
   }, [toast]);
 
-  const handleContinue = useCallback(() => {
+  const handleContinue = useCallback(async () => {
+    if (!content.trim()) return;
     setIsGenerating(true);
-    setTimeout(() => {
+    try {
+      await enqueueAIStudioJob({
+        kind: jobKindForMode(mode),
+        prompt: `Lanjutkan hasil/konten berikut:\n\n${content}`,
+        params: { continue: true, modelPreference: model, language, tone, audience },
+      });
+      setJobsRefreshSignal((n) => n + 1);
+      toast({ title: 'Permintaan lanjutan masuk antrean', description: 'Menunggu dikerjakan Muse.' });
+    } catch (e) {
+      toast({
+        title: 'Gagal masuk antrean',
+        description: e instanceof Error ? e.message : 'Coba lagi.',
+        variant: 'destructive',
+      });
+    } finally {
       setIsGenerating(false);
-      toast({ title: 'Continuing generation...' });
-    }, 1500);
-  }, [toast]);
+    }
+  }, [mode, content, model, language, tone, audience, toast]);
 
   const handleSave = useCallback(async () => {
     if (!content.trim()) {
@@ -339,7 +378,7 @@ export default function AIStudioPage() {
               {currentModel && (
                 <>
                   <span className={cn('h-1.5 w-1.5 rounded-full', currentModel.bg)} />
-                  {currentModel.name}
+                  Preferensi: {currentModel.name} · dikerjakan Muse
                 </>
               )}
             </Badge>
@@ -406,6 +445,7 @@ export default function AIStudioPage() {
               tone={tone}
               audience={audience}
               temperature={temperature}
+              jobsRefreshSignal={jobsRefreshSignal}
             />
           </div>
 
@@ -571,19 +611,4 @@ function CommandPalette({
       </motion.div>
     </>
   );
-}
-
-// ─── Simulated AI Response ────────────────────────────────────────────────────
-
-function generateSimulatedResponse(prompt: string, mode: StudioMode): string {
-  const responses: Record<StudioMode, string> = {
-    chat: `Here's my response to "${prompt}":\n\nBased on your request, I'd recommend the following approach:\n\n1. **Start with research** - Understanding your audience is key\n2. **Create a hook** - The first 15 seconds matter most\n3. **Structure your content** - Use clear sections and transitions\n4. **End with a strong CTA** - Tell viewers exactly what to do next\n\nWould you like me to elaborate on any of these points?`,
-    script: `**HOOK (0:00-0:15)**\n"What if I told you that everything you know about ${prompt} is wrong? In the next 10 minutes, I'll show you exactly why..."\n\n**INTRODUCTION (0:15-0:30)**\nHey everyone, welcome back to the channel. Today we're diving deep into ${prompt}, and by the end of this video, you'll have a completely new perspective.\n\n**MAIN CONTENT (0:30-8:00)**\nLet's break this down into 5 key points:\n\n1. **The Foundation** - Understanding the basics\n2. **The Problem** - Why most people get this wrong\n3. **The Solution** - A step-by-step framework\n4. **Real Examples** - Case studies and proof\n5. **The Results** - What happens when you apply this\n\n**CTA (8:00-8:30)**\nIf this video helped you, hit that subscribe button and drop a comment with your biggest takeaway. I'll see you in the next one!`,
-    storyboard: `**Scene 1** (0:00-0:05)\nVisual: Close-up of speaker looking directly at camera\nCamera: Medium shot, eye level\nAudio: Hook delivery with dramatic pause\n\n**Scene 2** (0:05-0:15)\nVisual: B-roll of topic-related footage\nCamera: Wide establishing shot\nAudio: Voiceover introducing the topic\n\n**Scene 3** (0:15-0:30)\nVisual: Text overlay with key points\nCamera: Static with text animation\nAudio: Main content delivery`,
-    hooks: `1. "What if everything you know about ${prompt} is wrong?"\n   - Emotional Trigger: Curiosity\n   - Click Probability: 87%\n   - Estimated Retention: 92%\n\n2. "I tried ${prompt} for 30 days. Here's what happened."\n   - Emotional Trigger: FOMO\n   - Click Probability: 84%\n   - Estimated Retention: 88%\n\n3. "The truth about ${prompt} nobody tells you"\n   - Emotional Trigger: Mystery\n   - Click Probability: 82%\n   - Estimated Retention: 85%\n\n4. "Stop doing ${prompt} like this immediately"\n   - Emotional Trigger: Urgency\n   - Click Probability: 79%\n   - Estimated Retention: 81%\n\n5. "How ${prompt} changed my life in 30 days"\n   - Emotional Trigger: Inspiration\n   - Click Probability: 76%\n   - Estimated Retention: 78%`,
-    cta: `1. **Subscribe CTA**: "If you found this helpful, hit subscribe and the bell icon so you never miss an upload!"\n   - Placement: End of video\n   - Engagement Score: 85%\n\n2. **Comment CTA**: "Drop a comment below with your biggest takeaway from this video!"\n   - Placement: Mid-video + end\n   - Engagement Score: 78%\n\n3. **Link CTA**: "Check the description for all the resources I mentioned in this video."\n   - Placement: Throughout video\n   - Engagement Score: 72%\n\n4. **Like CTA**: "If this video helped you, smash that like button. It really helps the channel!"\n   - Placement: End of video\n   - Engagement Score: 80%`,
-    rewrite: `Here's the rewritten version:\n\nThe original content has been transformed with a more engaging, viral-oriented style. Key changes include:\n\n- Stronger opening hook with curiosity gap\n- Shorter, punchier sentences for better pacing\n- More emotional language and personal anecdotes\n- Clearer call-to-action with urgency\n- Improved readability and flow\n\nThe rewritten content maintains your core message while optimizing for engagement and retention.`,
-    translate: `Here's the translation:\n\nThe content has been translated while preserving:\n- Original tone and voice\n- SEO keywords and structure\n- Formatting (headings, lists, bold)\n- Emotional resonance and impact\n\nTranslation notes: Some cultural references have been adapted for the target audience while maintaining the original meaning.`,
-  };
-  return responses[mode] || responses.chat;
 }

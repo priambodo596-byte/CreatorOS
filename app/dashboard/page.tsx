@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { motion } from 'framer-motion';
 import Link from 'next/link';
@@ -131,12 +132,19 @@ export default function DashboardPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm">
+          <span
+            className="inline-flex h-9 items-center rounded-md border border-border/50 px-3 text-sm text-muted-foreground"
+            title="Rentang analytics tetap 30 hari terakhir; pemilih rentang belum tersedia"
+          >
             <Calendar className="mr-2 h-4 w-4" />
-            Last 30 days
-          </Button>
+            Last 30 days (tetap)
+          </span>
           <Link href="/dashboard/ai-studio?mode=chat">
-            <Button size="sm" className="bg-gradient-to-r from-primary to-accent text-white">
+            <Button
+              size="sm"
+              className="bg-gradient-to-r from-primary to-accent text-white"
+              title="Buka AI Studio — permintaan masuk antrean Muse"
+            >
               <Zap className="mr-2 h-4 w-4" />
               Quick Generate
             </Button>
@@ -286,7 +294,9 @@ export default function DashboardPage() {
                 <h2 className="font-display text-lg font-semibold">Views &amp; Subscribers</h2>
                 <p className="text-sm text-muted-foreground">Last 30 days from YouTube Analytics</p>
               </div>
-              <Button variant="ghost" size="sm"><MoreHorizontal className="h-4 w-4" /></Button>
+              <Link href="/dashboard/analytics" title="Buka Analytics">
+                <Button variant="ghost" size="sm"><MoreHorizontal className="h-4 w-4" /></Button>
+              </Link>
             </div>
             {chartData.length > 0 ? (
               <ResponsiveContainer width="100%" height={260}>
@@ -402,7 +412,7 @@ export default function DashboardPage() {
                   >
                     <div className="relative h-16 w-28 shrink-0 overflow-hidden rounded-lg">
                       {item.thumbnail_url ? (
-                        <img src={item.thumbnail_url} alt={item.title} className="h-full w-full object-cover" />
+                        <RemoteImage src={item.thumbnail_url} alt={item.title} className="h-full w-full object-cover" />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center bg-muted">
                           <Video className="h-5 w-5 text-muted-foreground" />

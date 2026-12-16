@@ -83,7 +83,7 @@ export default function TitlesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Title Generator"
-        description="Generate SEO-optimized YouTube titles with AI scoring"
+        description="Local template title variations (not AI). Scores are a local checklist heuristic, not a ranking prediction."
       />
 
       {/* Input form */}
@@ -196,7 +196,7 @@ export default function TitlesPage() {
                         )}
                       </div>
                       <Button
-                        size="icon"
+                        size="icon" aria-label="Salin"
                         variant="ghost"
                         className="h-8 w-8 shrink-0"
                         onClick={() => handleCopy(item.title, i)}

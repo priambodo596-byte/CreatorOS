@@ -1,192 +1,102 @@
-import { supabase, supabaseUrl, supabaseAnonKey } from './supabase-client';
+import { enqueueAIStudioJob, type AIStudioJob } from './ai-studio-jobs';
 
-// ─── Types ───────────────────────────────────────────────────────────────────
+/**
+ * AI Studio requests are queued, not generated inline.
+ *
+ * CreatorOS is personal-first: every "generate" action below inserts a
+ * pending job into `ai_studio_jobs` and Muse (Rio's personal agent) works
+ * the queue via scripts/ai-studio-jobs.mjs, writing the result back to the
+ * job row. There is no AI provider behind this yet; at launch the worker
+ * side can be swapped for Composio Platform without changing these calls.
+ */
+
+export type { AIStudioJob };
 
 export interface ScriptGenerationRequest {
   keyword: string;
   audience: string;
   durationMinutes: number;
   language: string;
-}
-
-export interface ScriptGeneration {
-  title: string;
-  content: string;
-  hook: string;
-  sections: { heading: string; body: string }[];
-  cta: string;
-  estimatedWordCount: number;
-  estimatedReadTime: string;
-  metadata: {
-    keyword: string;
-    audience: string;
-    durationMinutes: number;
-    language: string;
-    model: string;
-    generatedAt: string;
-  };
-}
-
-export interface StoryboardScene {
-  sceneNumber: number;
-  description: string;
-  visualSuggestion: string;
-  dialogue: string;
-  duration: string;
-  cameraAngle?: string;
-  notes?: string;
-}
-
-export interface StoryboardResult {
-  scenes: StoryboardScene[];
-  totalDuration: string;
-  metadata: {
-    scriptLength: number;
-    sceneCount: number;
-    model: string;
-    generatedAt: string;
-  };
-}
-
-export interface HookVariation {
-  id: string;
-  text: string;
-  type: string;
-  engagementScore: number;
-  reasoning: string;
-}
-
-export interface HookResult {
-  hooks: HookVariation[];
-  metadata: {
-    topic: string;
-    count: number;
-    model: string;
-    generatedAt: string;
-  };
+  tone?: string;
+  modelPreference?: string;
 }
 
 export type CTAType = 'subscribe' | 'like' | 'comment' | 'link' | 'custom';
 
-export interface CTAVariation {
-  id: string;
-  text: string;
-  type: CTAType;
-  placement: string;
-  engagementScore: number;
-  reasoning: string;
-}
-
-export interface CTAResult {
-  ctas: CTAVariation[];
-  metadata: {
-    topic: string;
-    ctaType: CTAType;
-    count: number;
-    model: string;
-    generatedAt: string;
-  };
-}
-
-export interface RewriteResult {
-  content: string;
-  changes: string[];
-  metadata: {
-    tone: string;
-    style: string;
-    originalLength: number;
-    rewrittenLength: number;
-    model: string;
-    generatedAt: string;
-  };
-}
-
-export interface TranslationResult {
-  content: string;
-  targetLanguage: string;
-  sourceLanguage: string;
-  notes: string[];
-  metadata: {
-    originalLength: number;
-    translatedLength: number;
-    model: string;
-    generatedAt: string;
-  };
-}
-
-// ─── Edge Function Helper ────────────────────────────────────────────────────
-
-async function callAIStudio<T>(action: string, params: Record<string, unknown>): Promise<T> {
-  const { data: session } = await supabase.auth.getSession();
-  const token = session?.session?.access_token;
-
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    apikey: supabaseAnonKey,
-  };
-
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  } else {
-    headers.Authorization = `Bearer ${supabaseAnonKey}`;
-  }
-
-  const res = await fetch(`${supabaseUrl}/functions/v1/ai-studio`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ action, ...params }),
-  });
-
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`AI Studio edge function failed (${res.status}): ${text}`);
-  }
-
-  return res.json();
-}
-
-// ─── API Functions ───────────────────────────────────────────────────────────
-
-export async function generateScript(req: ScriptGenerationRequest): Promise<ScriptGeneration> {
-  return callAIStudio<ScriptGeneration>('generate-script', {
-    keyword: req.keyword,
-    audience: req.audience,
-    durationMinutes: req.durationMinutes,
-    language: req.language,
+export async function queueScriptGeneration(
+  req: ScriptGenerationRequest,
+): Promise<AIStudioJob> {
+  return enqueueAIStudioJob({
+    kind: 'script',
+    prompt: req.keyword,
+    params: {
+      audience: req.audience,
+      durationMinutes: req.durationMinutes,
+      language: req.language,
+      tone: req.tone,
+      modelPreference: req.modelPreference,
+    },
   });
 }
 
-export async function generateStoryboard(script: string): Promise<StoryboardResult> {
-  return callAIStudio<StoryboardResult>('generate-storyboard', { script });
+export async function queueStoryboard(
+  script: string,
+  modelPreference?: string,
+): Promise<AIStudioJob> {
+  return enqueueAIStudioJob({
+    kind: 'storyboard',
+    prompt: script,
+    params: { modelPreference },
+  });
 }
 
-export async function generateHooks(topic: string, count: number): Promise<HookResult> {
-  return callAIStudio<HookResult>('generate-hooks', { topic, count });
+export async function queueHooks(
+  topic: string,
+  count: number,
+  modelPreference?: string,
+): Promise<AIStudioJob> {
+  return enqueueAIStudioJob({
+    kind: 'hook',
+    prompt: topic,
+    params: { count, modelPreference },
+  });
 }
 
-export async function generateCTAs(topic: string, ctaType: CTAType, customText?: string): Promise<CTAResult> {
-  return callAIStudio<CTAResult>('generate-cta', { topic, ctaType, customText });
+export async function queueCTAs(
+  topic: string,
+  ctaType: CTAType,
+  customText?: string,
+  modelPreference?: string,
+): Promise<AIStudioJob> {
+  return enqueueAIStudioJob({
+    kind: 'cta',
+    prompt: topic,
+    params: { ctaType, customText, modelPreference },
+  });
 }
 
-export async function rewriteScript(
+export async function queueRewrite(
   originalScript: string,
   tone: string,
   style: string,
-): Promise<RewriteResult> {
-  return callAIStudio<RewriteResult>('rewrite-script', {
-    originalScript,
-    tone,
-    style,
+  modelPreference?: string,
+): Promise<AIStudioJob> {
+  return enqueueAIStudioJob({
+    kind: 'rewrite',
+    prompt: originalScript,
+    params: { tone, style, modelPreference },
   });
 }
 
-export async function translateScript(
+export async function queueTranslation(
   script: string,
   targetLanguage: string,
-): Promise<TranslationResult> {
-  return callAIStudio<TranslationResult>('translate-script', {
-    script,
-    targetLanguage,
+  modelPreference?: string,
+): Promise<AIStudioJob> {
+  return enqueueAIStudioJob({
+    kind: 'translate',
+    prompt: script,
+    params: { targetLanguage, modelPreference },
   });
 }
 

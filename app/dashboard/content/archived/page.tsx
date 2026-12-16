@@ -1,4 +1,5 @@
 "use client";
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
@@ -66,6 +67,7 @@ import {
   ErrorState,
   SkeletonTable,
 } from "@/components/dashboard/shared";
+import { ContentStatusNotice } from '@/components/dashboard/content-status-notice';
 import {
   listContent,
   updateContent,
@@ -179,11 +181,11 @@ export default function ArchivedContentPage() {
         status: "published",
         published_at: new Date().toISOString(),
       });
-      toast({ title: "Published successfully" });
+      toast({ title: "Marked as published in CreatorOS", description: "Internal status only — nothing was published to YouTube." });
       setPublishTarget(null);
       load();
     } catch {
-      toast({ title: "Publish failed", variant: "destructive" });
+      toast({ title: "Status update failed", variant: "destructive" });
     }
   }
 
@@ -229,11 +231,11 @@ export default function ArchivedContentPage() {
     setBulkActionLoading(true);
     try {
       await bulkPublish(selectedIds);
-      toast({ title: `${selectedIds.length} items published` });
+      toast({ title: `${selectedIds.length} items marked published in CreatorOS`, description: "Internal status only — nothing was published to YouTube." });
       setSelectedIds([]);
       load();
     } catch {
-      toast({ title: "Bulk publish failed", variant: "destructive" });
+      toast({ title: "Bulk status update failed", variant: "destructive" });
     } finally {
       setBulkActionLoading(false);
     }
@@ -270,6 +272,8 @@ export default function ArchivedContentPage() {
         }
       />
 
+      <ContentStatusNotice />
+
       {/* Status summary */}
       <div className="flex flex-wrap gap-3">
         <Card className="glass flex items-center gap-3 px-4 py-3">
@@ -301,7 +305,7 @@ export default function ArchivedContentPage() {
             <Archive className="h-5 w-5 text-muted-foreground" />
             <p className="text-sm text-muted-foreground">
               Archived items are hidden from active views. Restore them to
-              Drafts to continue working, or Publish them directly.
+              Drafts to continue working, or mark them published (internal status only).
             </p>
           </div>
         </Card>
@@ -386,7 +390,7 @@ export default function ArchivedContentPage() {
               disabled={bulkActionLoading}
             >
               <Send className="mr-1.5 h-3.5 w-3.5" />
-              Publish
+              Mark Published
             </Button>
             <Button
               size="sm"
@@ -455,7 +459,7 @@ export default function ArchivedContentPage() {
                     >
                       <div className="h-9 w-16 shrink-0 overflow-hidden rounded bg-muted">
                         {item.thumbnail_url ? (
-                          <img
+                          <RemoteImage
                             src={item.thumbnail_url}
                             alt=""
                             className="h-full w-full object-cover"
@@ -566,10 +570,9 @@ export default function ArchivedContentPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Publish Archived Content?</AlertDialogTitle>
+            <AlertDialogTitle>Mark Archived Content as Published (internal)?</AlertDialogTitle>
             <AlertDialogDescription>
-              &quot;{publishTarget?.title}&quot; will be published immediately and made
-              visible to your audience.
+              &quot;{publishTarget?.title}&quot; will only be marked as published inside CreatorOS. Nothing will be uploaded or published to YouTube.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -578,7 +581,7 @@ export default function ArchivedContentPage() {
               onClick={() => publishTarget && handlePublish(publishTarget.id)}
             >
               <Send className="mr-2 h-4 w-4" />
-              Publish
+              Mark Published
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -661,7 +664,7 @@ function ArchivedRowActions({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-8 w-8">
+        <Button variant="ghost" size="icon" aria-label="Menu lainnya" className="h-8 w-8">
           <MoreHorizontal className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
@@ -675,7 +678,7 @@ function ArchivedRowActions({
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onPublish(item)}>
           <Send className="mr-2 h-3.5 w-3.5" />
-          Publish
+          Mark Published
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => onDuplicate(item)}>
@@ -717,7 +720,7 @@ function ArchivedCard({
     <Card className="glass glass-hover overflow-hidden opacity-80 hover:opacity-100 transition-opacity">
       <div className="relative aspect-video bg-muted">
         {item.thumbnail_url ? (
-          <img
+          <RemoteImage
             src={item.thumbnail_url}
             alt={item.title}
             className="h-full w-full object-cover"
@@ -778,7 +781,7 @@ function ArchivedCard({
             onClick={() => onPublish(item)}
           >
             <Send className="mr-1 h-3 w-3" />
-            Publish
+            Mark Published
           </Button>
         </div>
       </div>
@@ -810,7 +813,7 @@ function ArchivedRow({
       <Checkbox checked={selected} onCheckedChange={onToggle} />
       <div className="h-14 w-24 shrink-0 overflow-hidden rounded-lg bg-muted">
         {item.thumbnail_url ? (
-          <img
+          <RemoteImage
             src={item.thumbnail_url}
             alt=""
             className="h-full w-full object-cover"
@@ -852,7 +855,7 @@ function ArchivedRow({
           onClick={() => onPublish(item)}
         >
           <Send className="mr-1 h-3 w-3" />
-          Publish
+          Mark Published
         </Button>
         <ArchivedRowActions
           {...{ item, onRestore, onPublish, onDuplicate, onDelete }}

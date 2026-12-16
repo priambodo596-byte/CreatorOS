@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
@@ -43,6 +44,7 @@ import {
 import { supabase } from '@/lib/supabase-client';
 
 const NICHES = ['All', 'Gaming', 'Education', 'Podcast', 'Review', 'Vlog', 'Finance', 'Music', 'Tech', 'Sports', 'News'];
+// Foto stok Pexels sebagai preview contoh template (bukan hasil generate AI).
 const TEMPLATE_PREVIEWS = [
   'https://images.pexels.com/photos/3861969/pexels-photo-3861969.jpeg?auto=compress&cs=tinysrgb&w=800',
   'https://images.pexels.com/photos/8386440/pexels-photo-8386440.jpeg?auto=compress&cs=tinysrgb&w=800',
@@ -138,7 +140,7 @@ export default function TemplateMarketplacePage() {
         user_id: userId,
         name: newName,
         niche: newNiche,
-        preview_url: TEMPLATE_PREVIEWS[Math.floor(Math.random() * TEMPLATE_PREVIEWS.length)],
+        preview_url: TEMPLATE_PREVIEWS[newName.length % TEMPLATE_PREVIEWS.length], // foto stok contoh, bukan preview hasil render template
         layers: layersObj,
         brand_style: newStyle,
         is_public: false,
@@ -184,7 +186,7 @@ export default function TemplateMarketplacePage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Template Marketplace"
-        description="Browse templates by niche. Save to your account, modify, and make them your own brand."
+        description="Template tersimpan nyata di database. Gambar preview adalah foto stok contoh (Pexels), bukan hasil render/generate AI dari template-nya."
         actions={
           <Dialog>
             <DialogTrigger asChild>
@@ -289,7 +291,7 @@ export default function TemplateMarketplacePage() {
                 <div className="relative aspect-video">
                   {template.preview_url && (
                     /* eslint-disable-next-line @next/next/no-img-element */
-                    <img src={template.preview_url} alt={template.name} className="h-full w-full object-cover" />
+                    <RemoteImage src={template.preview_url} alt={template.name} className="h-full w-full object-cover" />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                   <div className="absolute bottom-2 left-2 right-2">
@@ -349,7 +351,7 @@ export default function TemplateMarketplacePage() {
           {previewTemplate?.preview_url && (
             <div className="aspect-video overflow-hidden rounded-lg">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={previewTemplate.preview_url} alt={previewTemplate.name} className="h-full w-full object-cover" />
+              <RemoteImage src={previewTemplate.preview_url} alt={previewTemplate.name} className="h-full w-full object-cover" />
             </div>
           )}
           <div className="flex gap-2">

@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -330,20 +331,20 @@ export default function TrendingVideosPage() {
   ): Promise<TrendingVideo[]> => {
     // Get current user ID for OAuth token lookup
     const { data: session } = await supabase.auth.getSession();
-    const userId = session?.session?.user?.id;
+    const accessToken = session?.session?.access_token;
+    if (!accessToken) throw new Error('Silakan login dulu untuk mengambil video trending.');
 
     const response = await fetch(`${supabaseUrl}/functions/v1/youtube-trending`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'apikey': supabaseAnonKey,
-        'Authorization': `Bearer ${supabaseAnonKey}`,
+        'Authorization': `Bearer ${accessToken}`,
       },
       body: JSON.stringify({
         country: ctry,
         category: cat === 'All' ? '0' : cat,
         language: lang,
-        userId,
       }),
     });
 
@@ -362,39 +363,9 @@ export default function TrendingVideosPage() {
     const fetched: TrendingVideo[] = result.videos || result.data || [];
     if (!Array.isArray(fetched)) return [];
 
-    // Upsert into cache (only columns that exist in trending_videos_cache)
-    if (fetched.length > 0) {
-      const rows = fetched.map((v) => ({
-        id: v.video_id,
-        video_id: v.video_id,
-        title: v.title,
-        channel_title: v.channel_title,
-        channel_id: v.channel_id || null,
-        thumbnail_url: v.thumbnail_url,
-        published_at: v.published_at,
-        view_count: v.view_count,
-        like_count: v.like_count,
-        comment_count: v.comment_count,
-        duration: v.duration,
-        category_id: v.category_id || null,
-        country: v.country || ctry,
-        language: v.language || lang,
-        growth_rate: v.growth_rate || 0,
-        trend_score: v.trend_score || 0,
-        virality_score: v.virality_score || 0,
-        estimated_audience: v.estimated_audience || null,
-        view_velocity: v.view_velocity || 0,
-        cached_at: new Date().toISOString(),
-      }));
-
-      const { error: upsertError } = await supabase
-        .from('trending_videos_cache')
-        .upsert(rows, { onConflict: 'id' });
-
-      if (upsertError) {
-        console.warn('Cache upsert failed:', upsertError.message);
-      }
-    }
+    // Cache ditulis server-side oleh Edge Function youtube-trending
+    // (service-role); frontend hanya membaca trending_videos_cache.
+    // Insert dari sini ditolak RLS (tidak ada policy INSERT/UPDATE).
 
     return fetched;
   }, []);
@@ -516,11 +487,8 @@ export default function TrendingVideosPage() {
   const loadMore = useCallback(() => {
     if (loadingMore || !hasMore) return;
     setLoadingMore(true);
-    // Simulate slight delay for UX
-    setTimeout(() => {
-      setVisibleCount((prev) => prev + PAGE_SIZE);
-      setLoadingMore(false);
-    }, 300);
+    setVisibleCount((prev) => prev + PAGE_SIZE);
+    setLoadingMore(false);
   }, [loadingMore, hasMore]);
 
   useEffect(() => {
@@ -1124,7 +1092,7 @@ function VideoCardGrid({
         <div className="relative aspect-video w-full overflow-hidden">
           {video.thumbnail_url ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <RemoteImage
               src={video.thumbnail_url}
               alt={video.title}
               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
@@ -1318,7 +1286,7 @@ function VideoCardList({
           <div className="relative aspect-video w-40 shrink-0 overflow-hidden rounded-lg sm:w-48">
             {video.thumbnail_url ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <RemoteImage
                 src={video.thumbnail_url}
                 alt={video.title}
                 className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"

@@ -1,0 +1,186 @@
+'use client';
+
+import * as React from 'react';
+import { AlertCircle, CheckCircle2, Clock, Copy, Check, Loader2, RefreshCw } from 'lucide-react';
+
+import {
+  AI_STUDIO_JOB_STATUS_LABEL,
+  listAIStudioJobs,
+  type AIStudioJob,
+  type AIStudioJobKind,
+} from '@/lib/ai-studio-jobs';
+import { copyToClipboard } from '@/lib/ai-studio';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
+
+/**
+ * Honest queue view for AI Studio: requests are pending jobs worked by Muse
+ * personally, not instant AI-provider generations. Polls while any job is
+ * still pending/in_progress so results appear without a manual refresh.
+ */
+export function JobQueue({
+  kind,
+  refreshSignal = 0,
+  onUseResult,
+}: {
+  kind: AIStudioJobKind;
+  refreshSignal?: number;
+  onUseResult?: (job: AIStudioJob) => void;
+}) {
+  const [jobs, setJobs] = React.useState<AIStudioJob[]>([]);
+  const [error, setError] = React.useState<string | null>(null);
+  const [loading, setLoading] = React.useState(true);
+
+  const load = React.useCallback(async () => {
+    try {
+      const rows = await listAIStudioJobs(kind, 20);
+      setJobs(rows);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal membaca antrean.');
+    } finally {
+      setLoading(false);
+    }
+  }, [kind]);
+
+  React.useEffect(() => {
+    void load();
+  }, [load, refreshSignal]);
+
+  const hasActive = jobs.some((j) => j.status === 'pending' || j.status === 'in_progress');
+  React.useEffect(() => {
+    if (!hasActive) return;
+    const t = setInterval(() => void load(), 10000);
+    return () => clearInterval(t);
+  }, [hasActive, load]);
+
+  return (
+    <Card className="glass space-y-3 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-semibold">Antrean AI Studio</h3>
+          <p className="text-xs text-muted-foreground">
+            Permintaan dikerjakan Muse secara pribadi, bukan AI provider instan.
+          </p>
+        </div>
+        <Button variant="ghost" size="sm" onClick={() => void load()} title="Muat ulang antrean">
+          <RefreshCw className="mr-1 h-3.5 w-3.5" /> Refresh
+        </Button>
+      </div>
+
+      {loading && (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" /> Memuat antrean…
+        </p>
+      )}
+      {error && (
+        <p className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> {error}
+        </p>
+      )}
+      {!loading && !error && jobs.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          Belum ada permintaan. Kirim permintaan di atas, lalu Muse akan mengerjakannya dari antrean ini.
+        </p>
+      )}
+
+      <div className="space-y-3">
+        {jobs.map((job) => (
+          <JobCard key={job.id} job={job} onUseResult={onUseResult} />
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function JobCard({
+  job,
+  onUseResult,
+}: {
+  job: AIStudioJob;
+  onUseResult?: (job: AIStudioJob) => void;
+}) {
+  const [copied, setCopied] = React.useState(false);
+  const statusIcon =
+    job.status === 'done' ? (
+      <CheckCircle2 className="h-3.5 w-3.5 text-success" />
+    ) : job.status === 'failed' ? (
+      <AlertCircle className="h-3.5 w-3.5 text-destructive" />
+    ) : job.status === 'in_progress' ? (
+      <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+    ) : (
+      <Clock className="h-3.5 w-3.5 text-muted-foreground" />
+    );
+
+  return (
+    <div className="rounded-lg border border-border/50 bg-muted/20 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge
+          variant={job.status === 'failed' ? 'destructive' : job.status === 'done' ? 'default' : 'secondary'}
+          className="gap-1"
+        >
+          {statusIcon}
+          {AI_STUDIO_JOB_STATUS_LABEL[job.status]}
+        </Badge>
+        <span className="text-xs text-muted-foreground">
+          {new Date(job.created_at).toLocaleString('id-ID')}
+        </span>
+      </div>
+
+      <p className={cn('mt-2 whitespace-pre-wrap text-sm', job.status !== 'done' && 'line-clamp-3')}>
+        {job.prompt}
+      </p>
+
+      {job.status === 'failed' && job.error_message && (
+        <p className="mt-2 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-sm text-destructive">
+          {job.error_message}
+        </p>
+      )}
+
+      {job.status === 'done' && (job.result_text || job.result) && (
+        <div className="mt-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Hasil dari Muse
+            </span>
+            <div className="flex gap-1">
+              {job.result_text && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-2 text-xs"
+                  onClick={async () => {
+                    if (await copyToClipboard(job.result_text ?? '')) {
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 1500);
+                    }
+                  }}
+                >
+                  {copied ? <Check className="mr-1 h-3 w-3" /> : <Copy className="mr-1 h-3 w-3" />}
+                  {copied ? 'Tersalin' : 'Copy'}
+                </Button>
+              )}
+              {onUseResult && job.result_text && (
+                <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => onUseResult(job)}>
+                  Pakai hasil ini
+                </Button>
+              )}
+            </div>
+          </div>
+          {job.result_text && (
+            <div className="whitespace-pre-wrap rounded-md border border-border/50 bg-background/50 p-3 text-sm leading-relaxed">
+              {job.result_text}
+            </div>
+          )}
+          {job.result && (
+            <pre className="overflow-x-auto rounded-md border border-border/50 bg-background/50 p-3 text-xs">
+              {JSON.stringify(job.result, null, 2)}
+            </pre>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

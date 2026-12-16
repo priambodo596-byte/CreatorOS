@@ -1,12 +1,11 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Bot,
   Plus,
   Play,
-  Pause,
   Square,
   Trash2,
   History,
@@ -61,11 +60,8 @@ import { cn } from '@/lib/utils';
 import {
   fetchAgents,
   insertAgent,
-  updateAgent,
   deleteAgent,
   fetchAgentRuns,
-  insertAgentRun,
-  updateAgentRun,
   deleteAgentRun,
   insertActivityLog,
   type AIAgentRow,
@@ -191,9 +187,6 @@ export default function AutomationAgentPage() {
   const [historyRuns, setHistoryRuns] = useState<AgentRunRow[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
 
-  // Active simulation intervals — keyed by agent id
-  const intervalsRef = useRef<Record<string, ReturnType<typeof setInterval>>>({});
-
   // ── Load agents ──────────────────────────────────────────────────────────
   const loadAgents = useCallback(async () => {
     setLoading(true);
@@ -210,11 +203,6 @@ export default function AutomationAgentPage() {
 
   useEffect(() => {
     loadAgents();
-    return () => {
-      // cleanup all intervals on unmount
-      Object.values(intervalsRef.current).forEach(clearInterval);
-      intervalsRef.current = {};
-    };
   }, [loadAgents]);
 
   // ── Create agent ─────────────────────────────────────────────────────────
@@ -240,7 +228,7 @@ export default function AutomationAgentPage() {
         details: { name: agent.name, type: agent.type },
         level: 'info',
       });
-      toast({ title: 'Agent created', description: `"${agent.name}" is ready.` });
+      toast({ title: 'Agent tersimpan', description: `"${agent.name}" tersimpan sebagai rancangan — belum ada executor yang menjalankannya.` });
       setCreateOpen(false);
       setCreateForm({ name: '', type: 'research', description: '', schedule: 'manual' });
     } catch (e: any) {
@@ -252,11 +240,6 @@ export default function AutomationAgentPage() {
 
   // ── Delete agent ─────────────────────────────────────────────────────────
   const handleDelete = async (agent: AIAgentRow) => {
-    // stop any running simulation
-    if (intervalsRef.current[agent.id]) {
-      clearInterval(intervalsRef.current[agent.id]);
-      delete intervalsRef.current[agent.id];
-    }
     try {
       await deleteAgent(agent.id);
       setAgents((prev) => prev.filter((a) => a.id !== agent.id));
@@ -274,193 +257,8 @@ export default function AutomationAgentPage() {
     }
   };
 
-  // ── Start agent ──────────────────────────────────────────────────────────
-  const handleStart = async (agent: AIAgentRow) => {
-    if (agent.status === 'running') return;
-    const task = `${getAgentTypeMeta(agent.type).label} execution`;
-    const startedAt = new Date().toISOString();
-    try {
-      // update agent to running
-      const updated = await updateAgent(agent.id, {
-        status: 'running',
-        current_task: task,
-        progress: 0,
-      });
-      setAgents((prev) => prev.map((a) => (a.id === agent.id ? updated : a)));
-
-      // insert agent run
-      const run = await insertAgentRun({
-        agent_id: agent.id,
-        status: 'running',
-        task,
-        started_at: startedAt,
-      });
-
-      toast({ title: 'Agent started', description: `"${agent.name}" is now running.` });
-
-      // simulate progress
-      const runId = run.id;
-      const startTime = Date.now();
-      intervalsRef.current[agent.id] = setInterval(async () => {
-        setAgents((prev) =>
-          prev.map((a) => {
-            if (a.id !== agent.id) return a;
-            const next = Math.min(a.progress + 10, 100);
-            return { ...a, progress: next };
-          }),
-        );
-
-        // check if we hit 100 — read latest from state via a closure-safe approach
-        const currentAgent = agentsRef.current.find((a) => a.id === agent.id);
-        const currentProgress = currentAgent ? Math.min(currentAgent.progress + 10, 100) : 100;
-
-        if (currentProgress >= 100) {
-          // clear interval
-          if (intervalsRef.current[agent.id]) {
-            clearInterval(intervalsRef.current[agent.id]);
-            delete intervalsRef.current[agent.id];
-          }
-          const completedAt = new Date().toISOString();
-          const durationMs = Date.now() - startTime;
-          try {
-            await updateAgentRun(runId, {
-              status: 'completed',
-              progress: 100,
-              completed_at: completedAt,
-              duration_ms: durationMs,
-              logs: [
-                { time: startedAt, level: 'info', message: 'Execution started' },
-                { time: completedAt, level: 'success', message: 'Execution completed successfully' },
-              ],
-            });
-            const idleAgent = await updateAgent(agent.id, {
-              status: 'idle',
-              current_task: null,
-              progress: 0,
-              last_run_at: completedAt,
-            });
-            setAgents((prev) => prev.map((a) => (a.id === agent.id ? idleAgent : a)));
-            await insertActivityLog({
-              module: 'automation',
-              action: 'agent_run_completed',
-              entity_type: 'ai_agent',
-              entity_id: agent.id,
-              details: { run_id: runId, duration_ms: durationMs, task },
-              level: 'success',
-            });
-            toast({ title: 'Agent finished', description: `"${agent.name}" completed in ${formatDuration(durationMs)}.` });
-          } catch (e: any) {
-            // mark error
-            const errAgent = await updateAgent(agent.id, {
-              status: 'error',
-              current_task: null,
-              progress: 0,
-            });
-            setAgents((prev) => prev.map((a) => (a.id === agent.id ? errAgent : a)));
-            toast({ title: 'Agent error', description: e?.message, variant: 'destructive' });
-          }
-        }
-      }, 500);
-    } catch (e: any) {
-      toast({ title: 'Failed to start agent', description: e?.message, variant: 'destructive' });
-    }
-  };
-
-  // keep a ref to agents so the interval callback can read the latest
-  const agentsRef = useRef(agents);
-  useEffect(() => {
-    agentsRef.current = agents;
-  }, [agents]);
-
-  // ── Pause agent ──────────────────────────────────────────────────────────
-  const handlePause = async (agent: AIAgentRow) => {
-    if (intervalsRef.current[agent.id]) {
-      clearInterval(intervalsRef.current[agent.id]);
-      delete intervalsRef.current[agent.id];
-    }
-    try {
-      const updated = await updateAgent(agent.id, { status: 'paused' });
-      setAgents((prev) => prev.map((a) => (a.id === agent.id ? updated : a)));
-      toast({ title: 'Agent paused', description: `"${agent.name}" is paused.` });
-    } catch (e: any) {
-      toast({ title: 'Pause failed', description: e?.message, variant: 'destructive' });
-    }
-  };
-
-  // ── Resume agent ─────────────────────────────────────────────────────────
-  const handleResume = async (agent: AIAgentRow) => {
-    try {
-      const updated = await updateAgent(agent.id, { status: 'running' });
-      setAgents((prev) => prev.map((a) => (a.id === agent.id ? updated : a)));
-      toast({ title: 'Agent resumed', description: `"${agent.name}" is running again.` });
-      // Re-simulate progress from current position
-      const startTime = Date.now();
-      intervalsRef.current[agent.id] = setInterval(async () => {
-        setAgents((prev) =>
-          prev.map((a) => (a.id === agent.id ? { ...a, progress: Math.min(a.progress + 10, 100) } : a)),
-        );
-        const currentAgent = agentsRef.current.find((a) => a.id === agent.id);
-        const currentProgress = currentAgent ? Math.min(currentAgent.progress + 10, 100) : 100;
-        if (currentProgress >= 100) {
-          if (intervalsRef.current[agent.id]) {
-            clearInterval(intervalsRef.current[agent.id]);
-            delete intervalsRef.current[agent.id];
-          }
-          const completedAt = new Date().toISOString();
-          const durationMs = Date.now() - startTime;
-          try {
-            const idleAgent = await updateAgent(agent.id, {
-              status: 'idle',
-              current_task: null,
-              progress: 0,
-              last_run_at: completedAt,
-            });
-            setAgents((prev) => prev.map((a) => (a.id === agent.id ? idleAgent : a)));
-            await insertActivityLog({
-              module: 'automation',
-              action: 'agent_run_completed',
-              entity_type: 'ai_agent',
-              entity_id: agent.id,
-              details: { duration_ms: durationMs },
-              level: 'success',
-            });
-            toast({ title: 'Agent finished', description: `"${agent.name}" completed.` });
-          } catch (e: any) {
-            toast({ title: 'Agent error', description: e?.message, variant: 'destructive' });
-          }
-        }
-      }, 500);
-    } catch (e: any) {
-      toast({ title: 'Resume failed', description: e?.message, variant: 'destructive' });
-    }
-  };
-
-  // ── Stop agent ───────────────────────────────────────────────────────────
-  const handleStop = async (agent: AIAgentRow) => {
-    if (intervalsRef.current[agent.id]) {
-      clearInterval(intervalsRef.current[agent.id]);
-      delete intervalsRef.current[agent.id];
-    }
-    try {
-      const updated = await updateAgent(agent.id, {
-        status: 'stopped',
-        current_task: null,
-        progress: 0,
-      });
-      setAgents((prev) => prev.map((a) => (a.id === agent.id ? updated : a)));
-      await insertActivityLog({
-        module: 'automation',
-        action: 'agent_stopped',
-        entity_type: 'ai_agent',
-        entity_id: agent.id,
-        details: { name: agent.name },
-        level: 'warning',
-      });
-      toast({ title: 'Agent stopped', description: `"${agent.name}" was stopped.` });
-    } catch (e: any) {
-      toast({ title: 'Stop failed', description: e?.message, variant: 'destructive' });
-    }
-  };
+  // No agent executor exists yet: Start/Pause/Resume/Stop are disabled in
+  // the UI and no agent_run row is written. CRUD only stores the design.
 
   // ── View history ─────────────────────────────────────────────────────────
   const handleViewHistory = async (agent: AIAgentRow) => {
@@ -500,7 +298,7 @@ export default function AutomationAgentPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="AI Agents"
-        description="Create, manage, and monitor autonomous AI agents for your content pipeline."
+        description="Rancangan AI agent. Belum ada executor — agent tidak berjalan sendiri."
         actions={
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="mr-2 h-4 w-4" />
@@ -508,6 +306,11 @@ export default function AutomationAgentPage() {
           </Button>
         }
       />
+
+      <Card className="glass border-warning/40 p-4 text-sm text-muted-foreground">
+        <span className="font-medium text-warning">Executor belum tersedia.</span>{" "}
+        Agent di halaman ini adalah rancangan yang tersimpan di database; jadwal, progress, dan riwayat run lama (sebelum perbaikan ini) mungkin hasil simulasi versi sebelumnya, bukan eksekusi nyata.
+      </Card>
 
       {/* Stats */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -526,7 +329,7 @@ export default function AutomationAgentPage() {
         <EmptyState
           icon={Bot}
           title="No agents yet"
-          description="Create your first AI agent to automate research, content generation, analytics, and more."
+          description="Buat rancangan agent pertama. Eksekusinya belum tersedia."
           action={
             <Button onClick={() => setCreateOpen(true)}>
               <Plus className="mr-2 h-4 w-4" />
@@ -604,30 +407,15 @@ export default function AutomationAgentPage() {
 
                   {/* Actions */}
                   <div className="mt-4 flex flex-wrap gap-2 border-t border-border/30 pt-4">
-                    {agent.status !== 'running' && agent.status !== 'paused' && (
-                      <Button size="sm" variant="default" onClick={() => handleStart(agent)}>
-                        <Play className="mr-1 h-3.5 w-3.5" />
-                        Start
-                      </Button>
-                    )}
-                    {agent.status === 'running' && (
-                      <Button size="sm" variant="outline" onClick={() => handlePause(agent)}>
-                        <Pause className="mr-1 h-3.5 w-3.5" />
-                        Pause
-                      </Button>
-                    )}
-                    {agent.status === 'paused' && (
-                      <Button size="sm" variant="default" onClick={() => handleResume(agent)}>
-                        <Play className="mr-1 h-3.5 w-3.5" />
-                        Resume
-                      </Button>
-                    )}
-                    {(agent.status === 'running' || agent.status === 'paused') && (
-                      <Button size="sm" variant="outline" onClick={() => handleStop(agent)}>
-                        <Square className="mr-1 h-3.5 w-3.5" />
-                        Stop
-                      </Button>
-                    )}
+                    <Button
+                      size="sm"
+                      variant="default"
+                      disabled
+                      title="Executor agent belum tersedia — agent hanya tersimpan sebagai rancangan"
+                    >
+                      <Play className="mr-1 h-3.5 w-3.5" />
+                      Start (executor belum tersedia)
+                    </Button>
                     <Button size="sm" variant="ghost" onClick={() => handleViewHistory(agent)}>
                       <History className="mr-1 h-3.5 w-3.5" />
                       History

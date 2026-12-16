@@ -176,7 +176,7 @@ export default function ApiKeysPage() {
         /* non-fatal */
       }
 
-      toast({ title: 'API key created', description: 'Copy it now — it will not be shown again.' });
+      toast({ title: 'API key created', description: 'Copy it now — it will not be shown again. The Developer API is not available yet, so this key cannot be used yet.' });
     } catch (e) {
       toast({
         title: 'Failed to create key',
@@ -264,7 +264,7 @@ export default function ApiKeysPage() {
     <div className="space-y-6">
       <PageHeader
         title="API Keys"
-        description="Manage API keys used to access the automation API programmatically."
+        description="Developer API belum tersedia: belum ada API yang memvalidasi key ini, jadi key belum bisa dipakai. Key disimpan hanya sebagai hash SHA-256."
         actions={
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="mr-2 h-4 w-4" />
@@ -318,7 +318,7 @@ export default function ApiKeysPage() {
         <EmptyState
           icon={KeyRound}
           title="No API keys yet"
-          description="Create your first API key to start authenticating automation requests."
+          description="No API keys yet. The Developer API is not available yet, so a key cannot be used yet."
           action={
             <Button onClick={() => setCreateOpen(true)}>
               <Plus className="mr-2 h-4 w-4" />
@@ -367,7 +367,7 @@ export default function ApiKeysPage() {
                             </code>
                             <Button
                               variant="ghost"
-                              size="icon"
+                              size="icon" aria-label="Salin"
                               className="h-7 w-7"
                               onClick={() => copyText(k.key_prefix, k.id)}
                               title="Copy key prefix"
@@ -401,7 +401,7 @@ export default function ApiKeysPage() {
                         <td className="px-4 py-3 text-right">
                           <Button
                             variant="ghost"
-                            size="icon"
+                            size="icon" aria-label="Hapus"
                             className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
                             onClick={() => setDeleteTarget(k)}
                             title="Delete key"

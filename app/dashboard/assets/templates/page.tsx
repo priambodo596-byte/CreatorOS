@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
@@ -41,14 +42,7 @@ import { supabase } from '@/lib/supabase-client';
 
 const NICHES = ['Gaming', 'Education', 'Podcast', 'Review', 'Vlog', 'Finance', 'Music', 'Tech', 'Sports', 'News'];
 const STYLES = ['Bold', 'Minimal', 'Cinematic', 'Neon', 'Clean', 'Vibrant', 'Dark'];
-const TEMPLATE_PREVIEWS = [
-  'https://images.pexels.com/photos/3861969/pexels-photo-3861969.jpeg?auto=compress&cs=tinysrgb&w=800',
-  'https://images.pexels.com/photos/8386440/pexels-photo-8386440.jpeg?auto=compress&cs=tinysrgb&w=800',
-  'https://images.pexels.com/photos/4974915/pexels-photo-4974915.jpeg?auto=compress&cs=tinysrgb&w=800',
-  'https://images.pexels.com/photos/5717417/pexels-photo-5717417.jpeg?auto=compress&cs=tinysrgb&w=800',
-  'https://images.pexels.com/photos/3184292/pexels-photo-3184292.jpeg?auto=compress&cs=tinysrgb&w=800',
-  'https://images.pexels.com/photos/3184464/pexels-photo-3184464.jpeg?auto=compress&cs=tinysrgb&w=800',
-];
+// Preview template tidak diisi foto stok acak: template baru belum punya preview nyata.
 
 export default function TemplatesPage() {
   const { toast } = useToast();
@@ -101,7 +95,7 @@ export default function TemplatesPage() {
         user_id: userId,
         name: newName,
         niche: newNiche,
-        preview_url: TEMPLATE_PREVIEWS[Math.floor(Math.random() * TEMPLATE_PREVIEWS.length)],
+        preview_url: null,
         layers: layersObj,
         brand_style: newStyle,
         is_public: false,
@@ -213,7 +207,7 @@ export default function TemplatesPage() {
                 <div className="relative aspect-video">
                   {template.preview_url && (
                     /* eslint-disable-next-line @next/next/no-img-element */
-                    <img src={template.preview_url} alt={template.name} className="h-full w-full object-cover" />
+                    <RemoteImage src={template.preview_url} alt={template.name} className="h-full w-full object-cover" />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                   <div className="absolute bottom-2 left-2 right-2">
@@ -295,7 +289,7 @@ export default function TemplatesPage() {
           {preview?.preview_url && (
             <div className="aspect-video overflow-hidden rounded-lg">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={preview.preview_url} alt={preview.name} className="h-full w-full object-cover" />
+              <RemoteImage src={preview.preview_url} alt={preview.name} className="h-full w-full object-cover" />
             </div>
           )}
           <div className="flex gap-2">

@@ -1,4 +1,5 @@
 "use client";
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
@@ -68,6 +69,7 @@ import {
   ErrorState,
   SkeletonTable,
 } from "@/components/dashboard/shared";
+import { ContentStatusNotice } from '@/components/dashboard/content-status-notice';
 import {
   listContent,
   updateContent,
@@ -263,7 +265,7 @@ export default function PublishedContentPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Published"
-        description="Content that is live and visible to your audience."
+        description="Items marked published inside CreatorOS. This status does not mean the video is live on YouTube."
         actions={
           <Link href="/dashboard/content">
             <Button
@@ -275,6 +277,8 @@ export default function PublishedContentPage() {
           </Link>
         }
       />
+
+      <ContentStatusNotice />
 
       {/* Status summary */}
       <div className="flex flex-wrap gap-3">
@@ -450,7 +454,7 @@ export default function PublishedContentPage() {
                     >
                       <div className="h-9 w-16 shrink-0 overflow-hidden rounded bg-muted">
                         {item.thumbnail_url ? (
-                          <img
+                          <RemoteImage
                             src={item.thumbnail_url}
                             alt=""
                             className="h-full w-full object-cover"
@@ -660,7 +664,7 @@ function PublishedRowActions({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-8 w-8">
+        <Button variant="ghost" size="icon" aria-label="Menu lainnya" className="h-8 w-8">
           <MoreHorizontal className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
@@ -716,7 +720,7 @@ function PublishedCard({
     <Card className="glass glass-hover overflow-hidden">
       <div className="relative aspect-video bg-muted">
         {item.thumbnail_url ? (
-          <img
+          <RemoteImage
             src={item.thumbnail_url}
             alt={item.title}
             className="h-full w-full object-cover"
@@ -798,7 +802,7 @@ function PublishedRow({
       <Checkbox checked={selected} onCheckedChange={onToggle} />
       <div className="h-14 w-24 shrink-0 overflow-hidden rounded-lg bg-muted">
         {item.thumbnail_url ? (
-          <img
+          <RemoteImage
             src={item.thumbnail_url}
             alt=""
             className="h-full w-full object-cover"

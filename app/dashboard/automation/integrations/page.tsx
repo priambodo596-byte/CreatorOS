@@ -1,19 +1,17 @@
 "use client";
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
-  AlertTriangle,
-  CheckCircle2,
   Clock,
+  Code2,
   Globe,
+  HardDrive,
   Loader2,
   Plug,
   RefreshCw,
-  ShieldCheck,
-  Terminal,
-  Webhook as WebhookIcon,
   Youtube,
 } from "lucide-react";
 
@@ -50,6 +48,7 @@ import {
 import {
   disconnectYouTube,
   getAuthUrl,
+  getConnection,
   getSyncLogs,
   getSyncedChannel,
   getSyncedShorts,
@@ -79,6 +78,60 @@ function formatDateTime(dateStr: string | null): string {
   });
 }
 
+interface ProviderFrameworkItem {
+  name: string;
+  description: string;
+}
+
+function ProviderFramework({
+  title,
+  icon: Icon,
+  items,
+  note,
+}: {
+  title: string;
+  icon: typeof Globe;
+  items: ProviderFrameworkItem[];
+  note: string;
+}) {
+  return (
+    <Card className="glass p-5">
+      <div className="mb-1 flex items-center gap-2">
+        <Icon className="h-5 w-5" />
+        <h2 className="font-display text-lg font-semibold">{title}</h2>
+        <Badge variant="secondary">Belum terhubung</Badge>
+      </div>
+      <p className="text-sm text-muted-foreground">{note}</p>
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {items.map((item) => (
+          <div
+            key={item.name}
+            className="rounded-lg border border-border/50 bg-background/30 p-4"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-medium">{item.name}</p>
+              <Badge variant="outline" className="text-xs">
+                Backend belum ada
+              </Badge>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {item.description}
+            </p>
+            <Button variant="outline" size="sm" className="mt-3" disabled>
+              <Plug className="mr-2 h-4 w-4" />
+              Connect
+            </Button>
+          </div>
+        ))}
+      </div>
+      <p className="mt-4 text-xs text-muted-foreground">
+        Tombol Connect aktif setelah service layer dan kredensial provider
+        disiapkan di backend. Tidak ada data contoh yang ditampilkan di sini.
+      </p>
+    </Card>
+  );
+}
+
 export default function IntegrationsCenterPage() {
   const { toast } = useToast();
 
@@ -88,6 +141,8 @@ export default function IntegrationsCenterPage() {
   const [ytLoading, setYtLoading] = useState(false);
   const [ytError, setYtError] = useState<string | null>(null);
   const [ytConnected, setYtConnected] = useState(false);
+  const [ytConnection, setYtConnection] =
+    useState<Awaited<ReturnType<typeof getConnection>>>(null);
   const [ytChannel, setYtChannel] =
     useState<Awaited<ReturnType<typeof getSyncedChannel>>>(null);
   const [ytVideos, setYtVideos] = useState<
@@ -112,20 +167,24 @@ export default function IntegrationsCenterPage() {
     setYtError(null);
     setYtLoading(true);
     try {
-      const [ch, videos, shorts, logs] = await Promise.all([
+      const [connection, ch, videos, shorts, logs] = await Promise.all([
+        getConnection(),
         getSyncedChannel(),
         getSyncedVideos(8, 0),
         getSyncedShorts(6),
         getSyncLogs(5),
       ]);
+      setYtConnection(connection);
       setYtChannel(ch);
       setYtVideos(videos);
       setYtShorts(shorts);
       setYtLogs(logs);
-      setYtConnected(Boolean(ch));
+      // Connected = OAuth connection row exists, even before first sync.
+      setYtConnected(Boolean(connection));
     } catch (e: any) {
       setYtError(e?.message ?? "Failed to load YouTube integration status.");
       setYtConnected(false);
+      setYtConnection(null);
       setYtChannel(null);
       setYtVideos([]);
       setYtShorts([]);
@@ -141,56 +200,80 @@ export default function IntegrationsCenterPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // OAuth callback handling via query params
+  // OAuth callback handling via query params (?code=&state= from Google,
+  // redirected here when YOUTUBE_REDIRECT_URI points at this page)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const callback = params.get("callback");
     const code = params.get("code");
     const state = params.get("state");
+    const oauthError = params.get("error");
 
-    // state isn't used by backend client exchangeCode, but included in query anyway.
-    if (callback === "1" && code && state) {
-      (async () => {
-        setAuthLoading(true);
-        try {
-          const { data } = await supabase.auth.getSession();
-          const userId = data.session?.user?.id;
-          if (!userId) {
-            throw new Error("No active session. Please sign in again.");
-          }
+    const cleanUrl = () => {
+      const url = new URL(window.location.href);
+      ["callback", "code", "state", "error", "scope"].forEach((k) =>
+        url.searchParams.delete(k)
+      );
+      window.history.replaceState({}, "", url.toString());
+    };
 
-          await exchangeCode(code, userId);
-          toast({
-            title: "YouTube connected",
-            description: "Connection saved. Sync can be started now.",
-          });
-
-          // Clean URL query params (best-effort)
-          const url = new URL(window.location.href);
-          url.searchParams.delete("callback");
-          url.searchParams.delete("code");
-          url.searchParams.delete("state");
-          window.history.replaceState({}, "", url.toString());
-
-          await refreshYouTube();
-        } catch (e: any) {
-          toast({
-            title: "YouTube connect failed",
-            description: e?.message ?? "Unknown error",
-            variant: "destructive",
-          });
-        } finally {
-          setAuthLoading(false);
-        }
-      })();
+    if (oauthError) {
+      toast({
+        title: "YouTube connect cancelled",
+        description: oauthError,
+        variant: "destructive",
+      });
+      cleanUrl();
+      return;
     }
+
+    if (!code) return;
+
+    const storedState = sessionStorage.getItem("youtube_oauth_state");
+    if (storedState && state && storedState !== state) {
+      toast({
+        title: "YouTube connect failed",
+        description: "OAuth state mismatch. Please try connecting again.",
+        variant: "destructive",
+      });
+      sessionStorage.removeItem("youtube_oauth_state");
+      cleanUrl();
+      return;
+    }
+
+    (async () => {
+      setAuthLoading(true);
+      try {
+        const { data } = await supabase.auth.getSession();
+        const userId = data.session?.user?.id;
+        if (!userId) {
+          throw new Error("No active session. Please sign in again.");
+        }
+        await exchangeCode(code, userId);
+        sessionStorage.removeItem("youtube_oauth_state");
+        toast({
+          title: "YouTube connected",
+          description: "Connection saved. Sync can be started now.",
+        });
+        cleanUrl();
+        await refreshYouTube();
+      } catch (e: any) {
+        toast({
+          title: "YouTube connect failed",
+          description: e?.message ?? "Unknown error",
+          variant: "destructive",
+        });
+      } finally {
+        setAuthLoading(false);
+      }
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleConnect = async () => {
     setAuthLoading(true);
     try {
-      const { authUrl } = await getAuthUrl();
+      const { authUrl, state } = await getAuthUrl();
+      if (state) sessionStorage.setItem("youtube_oauth_state", state);
       // Redirect to Google OAuth (real backend edge function)
       window.location.href = authUrl;
     } catch (e: any) {
@@ -205,6 +288,13 @@ export default function IntegrationsCenterPage() {
   };
 
   const handleDisconnect = async () => {
+    if (
+      !window.confirm(
+        "Disconnect YouTube? Synced data stays, but sync and analytics will stop until you reconnect."
+      )
+    ) {
+      return;
+    }
     try {
       setYtLoading(true);
       await disconnectYouTube();
@@ -352,10 +442,14 @@ export default function IntegrationsCenterPage() {
                 {!ytLoading && !ytError && ytConnected && (
                   <div className="space-y-4">
                     <div className="flex items-center gap-3">
-                      {ytChannel?.thumbnail_url ? (
-                        <img
-                          src={ytChannel.thumbnail_url}
-                          alt={ytChannel.title || "YouTube Channel"}
+                      {ytChannel?.thumbnail_url || ytConnection?.channel_thumbnail ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <RemoteImage
+                          src={
+                            ytChannel?.thumbnail_url ||
+                            ytConnection?.channel_thumbnail
+                          }
+                          alt={ytChannel?.title || ytConnection?.channel_title || "YouTube Channel"}
                           className="h-12 w-12 rounded-lg object-cover"
                         />
                       ) : (
@@ -365,11 +459,16 @@ export default function IntegrationsCenterPage() {
                       )}
                       <div className="min-w-0">
                         <p className="truncate font-display text-sm font-semibold">
-                          {ytChannel?.title || "Unknown Channel"}
+                          {ytChannel?.title ||
+                            ytConnection?.channel_title ||
+                            "Unknown Channel"}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          Last sync:{" "}
-                          {formatDateTime(ytChannel?.synced_at ?? null)}
+                          {ytChannel
+                            ? `Last sync: ${formatDateTime(ytChannel.synced_at)}`
+                            : `Connected ${formatDateTime(
+                                ytConnection?.connected_at ?? null
+                              )} — run Sync Now to load channel data.`}
                         </p>
                       </div>
                       <div className="ml-auto flex items-center gap-2">
@@ -617,7 +716,7 @@ export default function IntegrationsCenterPage() {
                         className="flex items-center gap-3 rounded-lg border border-border/50 bg-background/30 p-3"
                       >
                         {v.thumbnail_url ? (
-                          <img
+                          <RemoteImage
                             src={v.thumbnail_url}
                             alt={v.title}
                             className="h-10 w-14 rounded object-cover"
@@ -669,7 +768,7 @@ export default function IntegrationsCenterPage() {
                       >
                         <div className="h-10 w-14">
                           {v.thumbnail_url ? (
-                            <img
+                            <RemoteImage
                               src={v.thumbnail_url}
                               alt={v.title}
                               className="h-full w-full rounded object-cover"
@@ -704,20 +803,14 @@ export default function IntegrationsCenterPage() {
         {tab === "google" && (
           <ConnectionsPanel
             title="Google Account"
-            description="Manage Google account connections used across CreatorOS."
-            emptyTitle="No Google connections yet"
-            emptyDescription="Add a Google account connection to get started."
+            description="Catatan akun Google yang kamu kelola manual. Ini bukan OAuth: layanan Google selain YouTube belum punya backend."
+            emptyTitle="Belum ada catatan akun Google"
+            emptyDescription="Tambahkan catatan akun untuk mulai."
             table="google_connections"
             fetchRows={fetchGoogleConnections}
-            createFields={[
-              { key: "account_email", label: "Account Email", required: true, placeholder: "you@example.com" },
-              { key: "provider", label: "Provider", placeholder: "google" },
-            ]}
-            initialValues={{ provider: "google", status: "connected" }}
-            columns={[
-              { key: "account_email", label: "Email" },
-              { key: "provider", label: "Provider" },
-            ]}
+            createFields={[{ key: "account_email", label: "Account Email", required: true, placeholder: "you@example.com" }, { key: "provider", label: "Provider", placeholder: "google" }]}
+            initialValues={{provider: "google", status: "manual"}}
+            columns={[{ key: "account_email", label: "Email" }, { key: "provider", label: "Provider" }]}
           />
         )}
 
@@ -725,61 +818,43 @@ export default function IntegrationsCenterPage() {
         {tab === "ai" && (
           <ConnectionsPanel
             title="AI Providers"
-            description="Manage API keys for AI providers used in AI Studio."
-            emptyTitle="No AI provider keys yet"
-            emptyDescription="Add an API key for OpenAI, Anthropic, or another provider."
+            description="Kunci API provider AI, tersimpan write-only: tidak bisa dibaca kembali dari browser. AI Studio saat ini tetap antrean pribadi Muse."
+            emptyTitle="Belum ada kunci provider AI"
+            emptyDescription="Tambahkan kunci OpenAI, Anthropic, atau provider lain."
             table="ai_provider_keys"
             fetchRows={fetchAIProviderKeys}
-            createFields={[
-              { key: "provider", label: "Provider", required: true, placeholder: "openai" },
-              { key: "name", label: "Key Name", placeholder: "Production Key" },
-              { key: "api_key", label: "API Key", type: "password", required: true, placeholder: "sk-..." },
-            ]}
-            initialValues={{ status: "active", is_active: true }}
-            columns={[
-              { key: "name", label: "Name" },
-              { key: "provider", label: "Provider" },
-            ]}
+            createFields={[{ key: "provider", label: "Provider", required: true, placeholder: "openai" }, { key: "name", label: "Key Name", placeholder: "Production Key" }, { key: "api_key", label: "API Key", type: "password", required: true, placeholder: "sk-..." }]}
+            initialValues={{status: "configured", is_active: true}}
+            columns={[{ key: "name", label: "Name" }, { key: "provider", label: "Provider" }]}
           />
         )}
 
         {/* Storage */}
         {tab === "storage" && (
-          <div className="space-y-6">
-            <Card className="glass p-5">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-success" />
-                <h3 className="font-display text-sm font-semibold">
-                  Supabase Storage — Connected
-                </h3>
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                CreatorOS uses Supabase Storage (bucket: creatoros-assets) for
-                media, thumbnails, and exports. This is managed automatically
-                and requires no additional configuration.
-              </p>
-            </Card>
-          </div>
+          <ProviderFramework
+            title="Storage"
+            icon={HardDrive}
+            note="Penyimpanan file video dan aset selain Supabase Storage bawaan."
+            items={[
+              { name: "Supabase Storage", description: "Bucket bawaan proyek Supabase." },
+              { name: "Cloudflare R2", description: "Object storage untuk file besar." },
+              { name: "Amazon S3", description: "Object storage AWS." },
+            ]}
+          />
         )}
 
         {/* Social */}
         {tab === "social" && (
           <ConnectionsPanel
             title="Social Media"
-            description="Connect social accounts for cross-posting and publishing."
-            emptyTitle="No social connections yet"
-            emptyDescription="Connect Instagram, TikTok, X, or another platform."
+            description="Catatan akun sosial untuk cross-posting. Ini bukan koneksi OAuth dan belum bisa publish otomatis."
+            emptyTitle="Belum ada catatan akun sosial"
+            emptyDescription="Catat akun Instagram, TikTok, X, atau platform lain."
             table="social_connections"
             fetchRows={fetchSocialConnections}
-            createFields={[
-              { key: "platform", label: "Platform", required: true, placeholder: "instagram" },
-              { key: "account_name", label: "Account Name", placeholder: "@mychannel" },
-            ]}
-            initialValues={{ status: "connected" }}
-            columns={[
-              { key: "account_name", label: "Account" },
-              { key: "platform", label: "Platform" },
-            ]}
+            createFields={[{ key: "platform", label: "Platform", required: true, placeholder: "instagram" }, { key: "account_name", label: "Account Name", placeholder: "@mychannel" }]}
+            initialValues={{status: "manual"}}
+            columns={[{ key: "account_name", label: "Account" }, { key: "platform", label: "Platform" }]}
           />
         )}
 
@@ -787,20 +862,14 @@ export default function IntegrationsCenterPage() {
         {tab === "automation" && (
           <ConnectionsPanel
             title="Automation Services"
-            description="Connect Zapier, Make, n8n, and other automation platforms."
-            emptyTitle="No automation connections yet"
-            emptyDescription="Add an automation service to trigger workflows externally."
+            description="Catatan layanan otomasi eksternal. Executor workflow CreatorOS belum tersedia."
+            emptyTitle="Belum ada catatan layanan otomasi"
+            emptyDescription="Catat Zapier, Make, n8n, atau layanan lain."
             table="automation_connections"
             fetchRows={fetchAutomationConnections}
-            createFields={[
-              { key: "name", label: "Connection Name", required: true, placeholder: "My Zapier" },
-              { key: "provider", label: "Provider", required: true, placeholder: "zapier" },
-            ]}
-            initialValues={{ status: "connected", health_status: "unknown" }}
-            columns={[
-              { key: "name", label: "Name" },
-              { key: "provider", label: "Provider" },
-            ]}
+            createFields={[{ key: "name", label: "Connection Name", required: true, placeholder: "My Zapier" }, { key: "provider", label: "Provider", required: true, placeholder: "zapier" }]}
+            initialValues={{status: "manual", health_status: "unknown"}}
+            columns={[{ key: "name", label: "Name" }, { key: "provider", label: "Provider" }]}
           />
         )}
 
@@ -808,63 +877,41 @@ export default function IntegrationsCenterPage() {
         {tab === "notifications" && (
           <ConnectionsPanel
             title="Notification Channels"
-            description="Configure where CreatorOS sends notifications."
-            emptyTitle="No notification channels yet"
-            emptyDescription="Add email, Slack, Discord, or webhook channels."
+            description="Catatan tujuan notifikasi. Pengiriman notifikasi otomatis belum tersedia."
+            emptyTitle="Belum ada catatan kanal notifikasi"
+            emptyDescription="Catat email, Slack, Discord, atau webhook."
             table="notification_channels"
             fetchRows={fetchNotificationChannels}
-            createFields={[
-              { key: "name", label: "Channel Name", required: true, placeholder: "Team Slack" },
-              { key: "type", label: "Type", required: true, placeholder: "slack" },
-              { key: "target", label: "Target", placeholder: "#alerts or email" },
-            ]}
-            initialValues={{ is_active: true }}
-            columns={[
-              { key: "name", label: "Name" },
-              { key: "type", label: "Type" },
-              { key: "target", label: "Target" },
-            ]}
+            createFields={[{ key: "name", label: "Channel Name", required: true, placeholder: "Team Slack" }, { key: "type", label: "Type", required: true, placeholder: "slack" }, { key: "target", label: "Target", placeholder: "#alerts or email" }]}
+            initialValues={{is_active: true}}
+            columns={[{ key: "name", label: "Name" }, { key: "type", label: "Type" }, { key: "target", label: "Target" }]}
           />
         )}
 
         {/* Developer API */}
         {tab === "developer" && (
-          <div className="space-y-6">
-            <Card className="glass p-5">
-              <div className="flex items-center gap-2">
-                <Terminal className="h-5 w-5 text-primary" />
-                <h3 className="font-display text-sm font-semibold">
-                  Developer API
-                </h3>
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Manage personal API keys for programmatic access under
-                Settings → API Keys.
-              </p>
-              <Button variant="outline" size="sm" asChild className="mt-4">
-                <Link href="/dashboard/settings/api-keys">Go to API Keys</Link>
-              </Button>
-            </Card>
-          </div>
+          <ProviderFramework
+            title="Developer API"
+            icon={Code2}
+            note="Akses programatik ke data CreatorOS untuk integrasi buatan sendiri."
+            items={[
+              { name: "API Keys", description: "Kelola kunci akses API." },
+              { name: "REST API", description: "Endpoint data channel dan konten." },
+            ]}
+          />
         )}
 
         {/* Webhooks */}
         {tab === "webhooks" && (
-          <div className="space-y-6">
-            <Card className="glass p-5">
-              <div className="flex items-center gap-2">
-                <WebhookIcon className="h-5 w-5 text-primary" />
-                <h3 className="font-display text-sm font-semibold">Webhooks</h3>
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Manage outgoing webhook endpoints and delivery settings in the
-                dedicated Webhooks module.
-              </p>
-              <Button variant="outline" size="sm" asChild className="mt-4">
-                <Link href="/dashboard/automation/webhooks">Go to Webhooks</Link>
-              </Button>
-            </Card>
-          </div>
+          <ProviderFramework
+            title="Webhooks"
+            icon={Plug}
+            note="Terima event dari layanan lain, misalnya video selesai diproses."
+            items={[
+              { name: "Incoming Webhooks", description: "Endpoint penerima event." },
+              { name: "Outgoing Webhooks", description: "Kirim event publish dan sync." },
+            ]}
+          />
         )}
       </Tabs>
     </div>

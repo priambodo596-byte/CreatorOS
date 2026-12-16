@@ -1,21 +1,37 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers":
-    "Content-Type, Authorization, X-Client-Info, Apikey, x-user-token, apikey",
-  "Access-Control-Max-Age": "86400",
-};
+import { getCorsHeaders } from "../_shared/cors.ts";
 
-function json(body: unknown, status = 200): Response {
+function json(req: Request, body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
   });
 }
 
 const YOUTUBE_API_KEY = Deno.env.get("YOUTUBE_API_KEY") || "";
+
+// Verifikasi JWT user dari Authorization header. userId HANYA diambil dari
+// token yang terverifikasi auth server (auth.getUser), tidak pernah dari body
+// request. Anon key bukan JWT user, jadi ditolak -> pemanggil balas 401.
+async function requireUserId(req: Request): Promise<string | null> {
+  const authHeader = req.headers.get("Authorization") ?? "";
+  if (!authHeader.startsWith("Bearer ")) return null;
+  const token = authHeader.slice("Bearer ".length).trim();
+  if (!token) return null;
+  const userClient = createClient(
+    Deno.env.get("SUPABASE_URL") ?? "",
+    Deno.env.get("SUPABASE_ANON_KEY") ?? "",
+    {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { persistSession: false },
+    },
+  );
+  const { data, error } = await userClient.auth.getUser(token);
+  if (error || !data.user) return null;
+  return data.user.id;
+}
 
 function buildHeaders(accessToken?: string): Record<string, string> {
   const headers: Record<string, string> = {};
@@ -123,23 +139,30 @@ function parseChannelInput(input: string): { type: "handle" | "id" | "search"; v
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
-    return new Response(null, { status: 200, headers: corsHeaders });
+    return new Response(null, { status: 200, headers: getCorsHeaders(req) });
   }
 
   try {
+    // Wajib login agar kuota YOUTUBE_API_KEY server tidak dibakar publik.
+    const userId = await requireUserId(req);
+    if (!userId) {
+      return json(req, { error: "Unauthorized" }, 401);
+    }
+
     const payload = await req.json();
     const channelInput: string = payload.channelInput || "";
-    const accessToken: string | undefined = payload.accessToken;
+    // accessToken dari body tidak diterima; hanya YOUTUBE_API_KEY server.
+    const accessToken: string | undefined = undefined;
 
     if (!accessToken && !YOUTUBE_API_KEY) {
-      return json(
-        { error: "No authentication method available. Provide an accessToken or configure YOUTUBE_API_KEY." },
+      return json(req, 
+        { error: "YOUTUBE_API_KEY belum dikonfigurasi sebagai Edge Function secret." },
         500,
       );
     }
 
     if (!channelInput.trim()) {
-      return json({ error: "Channel URL or handle is required" }, 400);
+      return json(req, { error: "Channel URL or handle is required" }, 400);
     }
 
     const parsed = parseChannelInput(channelInput);
@@ -187,7 +210,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (!channelId) {
-      return json({ error: "Channel not found. Check the URL or handle and try again." }, 404);
+      return json(req, { error: "Channel not found. Check the URL or handle and try again." }, 404);
     }
 
     // Step 2: Fetch full channel details
@@ -203,7 +226,7 @@ Deno.serve(async (req: Request) => {
 
     if (!channelRes.ok) {
       const errBody = await channelRes.text();
-      return json(
+      return json(req, 
         { error: `YouTube Data API error (${channelRes.status}): ${errBody}` },
         channelRes.status,
       );
@@ -213,7 +236,7 @@ Deno.serve(async (req: Request) => {
     const channelItem: ChannelItem = channelData.items?.[0];
 
     if (!channelItem) {
-      return json({ error: "Channel not found." }, 404);
+      return json(req, { error: "Channel not found." }, 404);
     }
 
     const uploadsPlaylistId = channelItem.contentDetails?.relatedPlaylists?.uploads || "";
@@ -389,11 +412,11 @@ Deno.serve(async (req: Request) => {
       recentUploads: recentUploadsOutput,
     };
 
-    return json({
+    return json(req, {
       channel,
       fetchedAt: new Date().toISOString(),
     });
   } catch (err) {
-    return json({ error: err.message }, 500);
+    return json(req, { error: err.message }, 500);
   }
 });

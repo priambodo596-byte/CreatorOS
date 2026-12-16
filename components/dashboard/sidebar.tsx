@@ -117,16 +117,18 @@ export default function DashboardSidebar() {
           <div className="m-3 rounded-xl gradient-border p-4">
             <div className="mb-2 flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-primary" />
-              <span className="text-sm font-semibold">Upgrade to Pro</span>
+              <span className="text-sm font-semibold">Mode pribadi</span>
             </div>
             <p className="mb-3 text-xs text-muted-foreground">
-              Unlock unlimited AI generations and advanced analytics.
+              Billing/upgrade belum ada. AI Studio dikerjakan Muse lewat antrean pribadi.
             </p>
             <Button
               size="sm"
+              disabled
+              title="Upgrade belum tersedia — belum ada billing"
               className="w-full bg-gradient-to-r from-primary to-accent text-white"
             >
-              Upgrade Now
+              Upgrade (belum tersedia)
             </Button>
           </div>
         )}

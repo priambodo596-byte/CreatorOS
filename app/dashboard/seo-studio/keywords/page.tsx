@@ -347,7 +347,7 @@ export default function KeywordResearchPage() {
     <div className="space-y-6">
       <PageHeader
         title="Keyword Research"
-        description="Discover YouTube keyword ideas with search volume, competition, and opportunity scores"
+        description="Keyword ideas from real YouTube data. Volume/competition/opportunity are local estimates derived from that data, not official YouTube metrics."
       />
 
       {/* Input form */}

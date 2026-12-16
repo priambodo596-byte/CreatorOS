@@ -1,4 +1,5 @@
 'use client';
+import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -575,7 +576,7 @@ export default function BrandKitPage() {
                     {form.logo_url && (
                       <>
                         <div className="h-10 w-10 overflow-hidden rounded-lg border border-border">
-                          <img src={form.logo_url} alt="Logo" className="h-full w-full object-contain" />
+                          <RemoteImage src={form.logo_url} alt="Logo" className="h-full w-full object-contain" />
                         </div>
                         <Button variant="ghost" size="sm" onClick={() => setForm({ ...form, logo_url: null })}>
                           <Trash2 className="h-3.5 w-3.5" />
@@ -597,7 +598,7 @@ export default function BrandKitPage() {
                     {form.watermark_url && (
                       <>
                         <div className="h-10 w-10 overflow-hidden rounded-lg border border-border">
-                          <img src={form.watermark_url} alt="Watermark" className="h-full w-full object-contain" />
+                          <RemoteImage src={form.watermark_url} alt="Watermark" className="h-full w-full object-contain" />
                         </div>
                         <Button variant="ghost" size="sm" onClick={() => setForm({ ...form, watermark_url: null })}>
                           <Trash2 className="h-3.5 w-3.5" />
@@ -632,7 +633,7 @@ export default function BrandKitPage() {
                   }}
                 >
                   {form.logo_url && (
-                    <img
+                    <RemoteImage
                       src={form.logo_url}
                       alt="Logo"
                       className="absolute h-10 w-10 object-contain"
@@ -657,7 +658,7 @@ export default function BrandKitPage() {
                     Sample Text
                   </span>
                   {form.watermark_url && (
-                    <img
+                    <RemoteImage
                       src={form.watermark_url}
                       alt="Watermark"
                       className="absolute inset-0 m-auto h-16 w-16 object-contain"
@@ -725,7 +726,7 @@ export default function BrandKitPage() {
                   }}
                 >
                   {kit.logo_url && (
-                    <img
+                    <RemoteImage
                       src={kit.logo_url}
                       alt="Logo"
                       className="absolute h-8 w-8 object-contain"
@@ -750,7 +751,7 @@ export default function BrandKitPage() {
                     Sample
                   </span>
                   {kit.watermark_url && (
-                    <img
+                    <RemoteImage
                       src={kit.watermark_url}
                       alt="Watermark"
                       className="absolute inset-0 m-auto h-12 w-12 object-contain"
@@ -872,7 +873,7 @@ export default function BrandKitPage() {
                   }}
                 >
                   {previewKit.logo_url && (
-                    <img
+                    <RemoteImage
                       src={previewKit.logo_url}
                       alt="Logo"
                       className="absolute h-14 w-14 object-contain"
@@ -897,7 +898,7 @@ export default function BrandKitPage() {
                     Your Title Here
                   </span>
                   {previewKit.watermark_url && (
-                    <img
+                    <RemoteImage
                       src={previewKit.watermark_url}
                       alt="Watermark"
                       className="absolute inset-0 m-auto h-20 w-20 object-contain"
