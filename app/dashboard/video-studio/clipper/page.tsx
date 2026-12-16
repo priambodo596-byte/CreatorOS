@@ -51,6 +51,40 @@ function formatBytes(bytes: number | null | undefined): string {
   return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
 }
 
+// Supabase paket gratis membatasi satu file maksimal 50 MB. File di atas
+// ambang ini diupload terpotong 40 MB per bagian + manifest JSON; worker
+// ffmpeg menggabungkan potongannya kembali sebelum memotong klip.
+const CHUNK_THRESHOLD_BYTES = 40 * 1024 * 1024;
+const CHUNK_SIZE_BYTES = 40 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
+
+interface UploadPart { path: string; size_bytes: number; index: number }
+
+function uploadBlobWithProgress(
+  url: string, token: string, blob: Blob, contentType: string,
+  onProgress: (loaded: number) => void,
+): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.setRequestHeader('apikey', supabaseAnonKey);
+    xhr.setRequestHeader('Content-Type', contentType);
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded); };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) { resolve(); return; }
+      let detail = xhr.responseText.slice(0, 200);
+      try {
+        const parsed = JSON.parse(xhr.responseText) as { message?: string; error?: string };
+        detail = parsed.message || parsed.error || detail;
+      } catch { /* keep raw detail */ }
+      reject(new Error(`Upload gagal (${xhr.status}): ${detail}`));
+    };
+    xhr.onerror = () => reject(new Error('Upload gagal: koneksi terputus di tengah. Coba lagi dengan koneksi yang stabil.'));
+    xhr.send(blob);
+  });
+}
+
 export default function ClipperPage() {
   const { toast } = useToast();
   const searchParams = useSearchParams();
@@ -128,6 +162,13 @@ export default function ClipperPage() {
           storage_path: selectedVideo?.storage_path ?? null,
           file_name: selectedVideo?.name ?? null,
           size_bytes: selectedVideo?.size_bytes ?? null,
+          ...(selectedVideo?.metadata?.chunked
+            ? {
+                chunked: true,
+                manifest_path: (selectedVideo.metadata.manifest_path as string | undefined) ?? selectedVideo.storage_path,
+                parts: (selectedVideo.metadata.parts as UploadPart[] | undefined) ?? [],
+              }
+            : {}),
         },
       });
       setQueuedJobId(job.id);
@@ -147,6 +188,10 @@ export default function ClipperPage() {
       toast({ title: 'Konfirmasi hak dulu', description: 'Centang pernyataan bahwa video ini milikmu / kamu punya hak mengolahnya.', variant: 'destructive' });
       return;
     }
+    if (uploadFile.size > MAX_UPLOAD_BYTES) {
+      toast({ title: 'File terlalu besar', description: `Batas upload saat ini ${formatBytes(MAX_UPLOAD_BYTES)}. File kamu ${formatBytes(uploadFile.size)}.`, variant: 'destructive' });
+      return;
+    }
     setUploading(true); setUploadProgress(0); setQueuedJobId(null);
     try {
       const { data: authData } = await supabase.auth.getUser();
@@ -161,24 +206,55 @@ export default function ClipperPage() {
         probe.onerror = () => resolve(0);
         probe.src = URL.createObjectURL(uploadFile);
       });
-      const storagePath = `${userId}/${Date.now()}-${uploadFile.name.replace(/[^a-zA-Z0-9._-]+/g, '-')}`;
-      await new Promise<void>((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open('POST', `${supabaseUrl}/storage/v1/object/videos/${storagePath}`);
-        xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-        xhr.setRequestHeader('apikey', supabaseAnonKey);
-        xhr.setRequestHeader('Content-Type', uploadFile.type || 'video/mp4');
-        xhr.upload.onprogress = (e) => {
-          if (e.lengthComputable) setUploadProgress(Math.round((e.loaded / e.total) * 100));
-        };
-        xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`Upload gagal (${xhr.status}): ${xhr.responseText.slice(0, 200)}`)));
-        xhr.onerror = () => reject(new Error('Upload gagal: koneksi terputus.'));
-        xhr.send(uploadFile);
-      });
+      const safeName = uploadFile.name.replace(/[^a-zA-Z0-9._-]+/g, '-');
+      const basePath = `${userId}/${Date.now()}-${safeName}`;
+      const chunked = uploadFile.size > CHUNK_THRESHOLD_BYTES;
+      const parts: UploadPart[] = [];
+      let storagePath = basePath;
+      let manifestPath: string | null = null;
+      try {
+        if (!chunked) {
+          await uploadBlobWithProgress(
+            `${supabaseUrl}/storage/v1/object/videos/${storagePath}`, token,
+            uploadFile, uploadFile.type || 'video/mp4',
+            (loaded) => setUploadProgress(Math.round((loaded / uploadFile.size) * 100)),
+          );
+        } else {
+          const totalParts = Math.ceil(uploadFile.size / CHUNK_SIZE_BYTES);
+          let uploadedBytes = 0;
+          for (let i = 0; i < totalParts; i++) {
+            const slice = uploadFile.slice(i * CHUNK_SIZE_BYTES, Math.min(uploadFile.size, (i + 1) * CHUNK_SIZE_BYTES));
+            const partPath = `${basePath}.parts/part-${String(i).padStart(4, '0')}`;
+            await uploadBlobWithProgress(
+              `${supabaseUrl}/storage/v1/object/videos/${partPath}`, token,
+              slice, 'video/mp4', // bucket videos hanya menerima video/mp4
+              (loaded) => setUploadProgress(Math.round(((uploadedBytes + loaded) / uploadFile.size) * 100)),
+            );
+            uploadedBytes += slice.size;
+            parts.push({ path: partPath, size_bytes: slice.size, index: i });
+          }
+          // Manifest tidak diupload sebagai file: bucket videos hanya
+          // menerima video/mp4, jadi daftar potongan disimpan di metadata
+          // video_imports + params job, worker membaca dari sana.
+          manifestPath = null;
+          storagePath = `${basePath}.parts`;
+        }
+      } catch (uploadErr) {
+        // Bersihkan potongan yang sudah terlanjur naik supaya tidak jadi sampah.
+        const orphanPaths = [...parts.map((p) => p.path), ...(manifestPath ? [manifestPath] : [])];
+        if (orphanPaths.length > 0) {
+          await supabase.storage.from('videos').remove(orphanPaths).catch(() => undefined);
+        }
+        throw uploadErr;
+      }
       const { data: importRow, error: insertError } = await supabase.from('video_imports').insert({
         user_id: userId, source: 'local', name: uploadFile.name, url: null,
         duration_seconds: durationSeconds, size_bytes: uploadFile.size,
-        storage_path: storagePath, metadata: { mime_type: uploadFile.type, rights_confirmed: true },
+        storage_path: storagePath,
+        metadata: {
+          mime_type: uploadFile.type, rights_confirmed: true,
+          ...(chunked ? { chunked: true, manifest_path: manifestPath, parts } : {}),
+        },
       }).select('id').single();
       if (insertError) throw new Error(insertError.message);
       const job = await enqueueAIStudioJob({
@@ -193,6 +269,7 @@ export default function ClipperPage() {
           file_name: uploadFile.name, size_bytes: uploadFile.size,
           duration_seconds: durationSeconds, video_import_id: importRow?.id ?? null,
           rights_confirmed: true,
+          ...(chunked ? { chunked: true, manifest_path: manifestPath, parts } : {}),
         },
       });
       setQueuedJobId(job.id);
@@ -233,9 +310,21 @@ export default function ClipperPage() {
         <>
           <Card className="glass space-y-4 p-5">
             <div className="space-y-3 rounded-lg border border-border/50 p-4">
-              <Label className="block">Upload video milikmu (MP4)</Label>
+              <Label className="block">Upload video milikmu (MP4, maks {formatBytes(MAX_UPLOAD_BYTES)})</Label>
               <Input type="file" accept="video/mp4" onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)} />
-              {uploadFile && <p className="text-xs text-muted-foreground">{uploadFile.name} · {formatBytes(uploadFile.size)}</p>}
+              <p className="text-xs text-muted-foreground">
+                File di atas {formatBytes(CHUNK_THRESHOLD_BYTES)} otomatis diupload terpotong per {formatBytes(CHUNK_SIZE_BYTES)}
+                karena batas satu file Supabase 50 MB, lalu digabungkan lagi oleh worker sebelum dipotong.
+              </p>
+              {uploadFile && (
+                <p className="text-xs text-muted-foreground">
+                  {uploadFile.name} · {formatBytes(uploadFile.size)}
+                  {uploadFile.size > CHUNK_THRESHOLD_BYTES
+                    ? ` · akan diupload dalam ${Math.ceil(uploadFile.size / CHUNK_SIZE_BYTES)} potongan`
+                    : ''}
+                  {uploadFile.size > MAX_UPLOAD_BYTES ? ` · melebihi batas ${formatBytes(MAX_UPLOAD_BYTES)}` : ''}
+                </p>
+              )}
               <label className="flex items-start gap-2 text-sm">
                 <Checkbox checked={rightsConfirmed} onCheckedChange={(v) => setRightsConfirmed(v === true)} className="mt-0.5" />
                 <span>Saya menyatakan video ini milik saya / saya punya hak untuk mengolah dan memotongnya.</span>

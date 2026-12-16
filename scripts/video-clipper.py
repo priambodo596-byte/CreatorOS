@@ -198,9 +198,33 @@ def main():
     try:
         with tempfile.TemporaryDirectory() as tmp:
             src = os.path.join(tmp, "source.mp4")
-            _, body = request("GET", f"{BASE}/storage/v1/object/{bucket}/{storage_path}")
-            with open(src, "wb") as f:
-                f.write(body)
+            parts = params.get("parts") or []
+            if params.get("chunked") or parts:
+                # Upload terpotong (file >40 MB, batas satu file Supabase
+                # 50 MB): unduh tiap potongan sesuai manifest lalu gabungkan.
+                if not parts and params.get("manifest_path"):
+                    _, mbody = request("GET", f"{BASE}/storage/v1/object/{bucket}/{params['manifest_path']}")
+                    parts = (json.loads(mbody) or {}).get("parts") or []
+                if not parts:
+                    raise SystemExit("job chunked tapi manifest/potongan tidak ditemukan.")
+                total = 0
+                with open(src, "wb") as f:
+                    for part in sorted(parts, key=lambda p: p.get("index", 0)):
+                        _, body = request("GET", f"{BASE}/storage/v1/object/{bucket}/{part['path']}")
+                        expected = part.get("size_bytes")
+                        if expected is not None and len(body) != expected:
+                            raise SystemExit(
+                                f"potongan {part['path']} ukuran {len(body)} != manifest {expected}")
+                        f.write(body)
+                        total += len(body)
+                expected_total = params.get("size_bytes")
+                if expected_total is not None and total != expected_total:
+                    raise SystemExit(f"hasil gabungan {total} byte != ukuran asli {expected_total} byte")
+                print(json.dumps({"chunked": True, "parts": len(parts), "merged_bytes": total}))
+            else:
+                _, body = request("GET", f"{BASE}/storage/v1/object/{bucket}/{storage_path}")
+                with open(src, "wb") as f:
+                    f.write(body)
             duration, width, height, has_audio = probe(src)
             cuts = scene_cuts(src)
             loudness = loudness_per_second(src, duration) if has_audio else [-60.0] * max(1, int(duration))
