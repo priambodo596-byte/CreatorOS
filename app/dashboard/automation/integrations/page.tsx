@@ -5,20 +5,15 @@ import Link from "next/link";
 import {
   Activity,
   AlertTriangle,
-  ArrowRight,
   CheckCircle2,
-  ChevronRight,
   Clock,
-  Copy,
   Globe,
   Loader2,
   Plug,
   RefreshCw,
-  RotateCw,
   ShieldCheck,
-  Sparkles,
   Terminal,
-  Trash2,
+  Webhook as WebhookIcon,
   Youtube,
 } from "lucide-react";
 
@@ -44,6 +39,14 @@ import {
 
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabase-client";
+import { ConnectionsPanel } from "@/components/dashboard/connections-panel";
+import {
+  fetchGoogleConnections,
+  fetchAIProviderKeys,
+  fetchSocialConnections,
+  fetchAutomationConnections,
+  fetchNotificationChannels,
+} from "@/lib/integrations";
 import {
   disconnectYouTube,
   getAuthUrl,
@@ -74,23 +77,6 @@ function formatDateTime(dateStr: string | null): string {
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-
-function ProviderUnavailable({ title }: { title: string }) {
-  return (
-    <EmptyState
-      icon={AlertTriangle}
-      title={title}
-      description={
-        "Backend endpoint belum terhubung untuk modul ini. Implementasi sudah disiapkan di UI, namun belum ada service layer yang bisa dipanggil dari frontend."
-      }
-      action={
-        <Button variant="outline" asChild>
-          <Link href="/dashboard/automation">Back to Automation</Link>
-        </Button>
-      }
-    />
-  );
 }
 
 export default function IntegrationsCenterPage() {
@@ -716,57 +702,168 @@ export default function IntegrationsCenterPage() {
 
         {/* Google */}
         {tab === "google" && (
-          <div className="space-y-6">
-            <ProviderUnavailable title="Google Account" />
-          </div>
+          <ConnectionsPanel
+            title="Google Account"
+            description="Manage Google account connections used across CreatorOS."
+            emptyTitle="No Google connections yet"
+            emptyDescription="Add a Google account connection to get started."
+            table="google_connections"
+            fetchRows={fetchGoogleConnections}
+            createFields={[
+              { key: "account_email", label: "Account Email", required: true, placeholder: "you@example.com" },
+              { key: "provider", label: "Provider", placeholder: "google" },
+            ]}
+            initialValues={{ provider: "google", status: "connected" }}
+            columns={[
+              { key: "account_email", label: "Email" },
+              { key: "provider", label: "Provider" },
+            ]}
+          />
         )}
 
         {/* AI Providers */}
         {tab === "ai" && (
-          <div className="space-y-6">
-            <ProviderUnavailable title="AI Providers" />
-          </div>
+          <ConnectionsPanel
+            title="AI Providers"
+            description="Manage API keys for AI providers used in AI Studio."
+            emptyTitle="No AI provider keys yet"
+            emptyDescription="Add an API key for OpenAI, Anthropic, or another provider."
+            table="ai_provider_keys"
+            fetchRows={fetchAIProviderKeys}
+            createFields={[
+              { key: "provider", label: "Provider", required: true, placeholder: "openai" },
+              { key: "name", label: "Key Name", placeholder: "Production Key" },
+              { key: "api_key", label: "API Key", type: "password", required: true, placeholder: "sk-..." },
+            ]}
+            initialValues={{ status: "active", is_active: true }}
+            columns={[
+              { key: "name", label: "Name" },
+              { key: "provider", label: "Provider" },
+            ]}
+          />
         )}
 
         {/* Storage */}
         {tab === "storage" && (
           <div className="space-y-6">
-            <ProviderUnavailable title="Storage" />
+            <Card className="glass p-5">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5 text-success" />
+                <h3 className="font-display text-sm font-semibold">
+                  Supabase Storage — Connected
+                </h3>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                CreatorOS uses Supabase Storage (bucket: creatoros-assets) for
+                media, thumbnails, and exports. This is managed automatically
+                and requires no additional configuration.
+              </p>
+            </Card>
           </div>
         )}
 
         {/* Social */}
         {tab === "social" && (
-          <div className="space-y-6">
-            <ProviderUnavailable title="Social Media" />
-          </div>
+          <ConnectionsPanel
+            title="Social Media"
+            description="Connect social accounts for cross-posting and publishing."
+            emptyTitle="No social connections yet"
+            emptyDescription="Connect Instagram, TikTok, X, or another platform."
+            table="social_connections"
+            fetchRows={fetchSocialConnections}
+            createFields={[
+              { key: "platform", label: "Platform", required: true, placeholder: "instagram" },
+              { key: "account_name", label: "Account Name", placeholder: "@mychannel" },
+            ]}
+            initialValues={{ status: "connected" }}
+            columns={[
+              { key: "account_name", label: "Account" },
+              { key: "platform", label: "Platform" },
+            ]}
+          />
         )}
 
         {/* Automation */}
         {tab === "automation" && (
-          <div className="space-y-6">
-            <ProviderUnavailable title="Automation" />
-          </div>
+          <ConnectionsPanel
+            title="Automation Services"
+            description="Connect Zapier, Make, n8n, and other automation platforms."
+            emptyTitle="No automation connections yet"
+            emptyDescription="Add an automation service to trigger workflows externally."
+            table="automation_connections"
+            fetchRows={fetchAutomationConnections}
+            createFields={[
+              { key: "name", label: "Connection Name", required: true, placeholder: "My Zapier" },
+              { key: "provider", label: "Provider", required: true, placeholder: "zapier" },
+            ]}
+            initialValues={{ status: "connected", health_status: "unknown" }}
+            columns={[
+              { key: "name", label: "Name" },
+              { key: "provider", label: "Provider" },
+            ]}
+          />
         )}
 
         {/* Notifications */}
         {tab === "notifications" && (
-          <div className="space-y-6">
-            <ProviderUnavailable title="Notifications" />
-          </div>
+          <ConnectionsPanel
+            title="Notification Channels"
+            description="Configure where CreatorOS sends notifications."
+            emptyTitle="No notification channels yet"
+            emptyDescription="Add email, Slack, Discord, or webhook channels."
+            table="notification_channels"
+            fetchRows={fetchNotificationChannels}
+            createFields={[
+              { key: "name", label: "Channel Name", required: true, placeholder: "Team Slack" },
+              { key: "type", label: "Type", required: true, placeholder: "slack" },
+              { key: "target", label: "Target", placeholder: "#alerts or email" },
+            ]}
+            initialValues={{ is_active: true }}
+            columns={[
+              { key: "name", label: "Name" },
+              { key: "type", label: "Type" },
+              { key: "target", label: "Target" },
+            ]}
+          />
         )}
 
         {/* Developer API */}
         {tab === "developer" && (
           <div className="space-y-6">
-            <ProviderUnavailable title="Developer API" />
+            <Card className="glass p-5">
+              <div className="flex items-center gap-2">
+                <Terminal className="h-5 w-5 text-primary" />
+                <h3 className="font-display text-sm font-semibold">
+                  Developer API
+                </h3>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Manage personal API keys for programmatic access under
+                Settings → API Keys.
+              </p>
+              <Button variant="outline" size="sm" asChild className="mt-4">
+                <Link href="/dashboard/settings/api-keys">Go to API Keys</Link>
+              </Button>
+            </Card>
           </div>
         )}
 
         {/* Webhooks */}
         {tab === "webhooks" && (
           <div className="space-y-6">
-            <ProviderUnavailable title="Webhooks" />
+            <Card className="glass p-5">
+              <div className="flex items-center gap-2">
+                <WebhookIcon className="h-5 w-5 text-primary" />
+                <h3 className="font-display text-sm font-semibold">Webhooks</h3>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Manage outgoing webhook endpoints and delivery settings in the
+                dedicated Webhooks module.
+              </p>
+              <Button variant="outline" size="sm" asChild className="mt-4">
+                <Link href="/dashboard/automation/webhooks">Go to Webhooks</Link>
+              </Button>
+            </Card>
           </div>
         )}
       </Tabs>
