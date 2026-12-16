@@ -274,7 +274,46 @@ function JobCard({
               ))}
             </div>
           )}
-          {job.result && !Array.isArray(job.result?.clips) && !Array.isArray(job.result?.scenes) && !Array.isArray(job.result?.frames) && job.result?.thumbnail == null ? (
+          {job.result?.transcript != null && typeof job.result.transcript === 'object' && (
+            <div className="space-y-2 rounded-md border border-border/50 bg-background/50 p-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-medium">
+                  Transkrip AssemblyAI
+                  {(job.result.transcript as Record<string, unknown>).language_code
+                    ? ` · bahasa ${String((job.result.transcript as Record<string, unknown>).language_code)}`
+                    : ''}
+                  {(job.result.transcript as Record<string, unknown>).word_count != null
+                    ? ` · ${String((job.result.transcript as Record<string, unknown>).word_count)} kata`
+                    : ''}
+                </span>
+                <span className="ml-auto flex gap-3">
+                  {(['srt_url', 'vtt_url', 'txt_url'] as const).map((k) =>
+                    typeof (job.result?.transcript as Record<string, unknown>)[k] === 'string' ? (
+                      <a
+                        key={k}
+                        href={(job.result?.transcript as Record<string, unknown>)[k] as string}
+                        download
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-primary underline"
+                      >
+                        Unduh {k.replace('_url', '').toUpperCase()}
+                      </a>
+                    ) : null,
+                  )}
+                </span>
+              </div>
+              {typeof (job.result.transcript as Record<string, unknown>).text === 'string' && (
+                <p className="max-h-48 overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed">
+                  {(job.result.transcript as Record<string, unknown>).text as string}
+                </p>
+              )}
+              <p className="text-xs text-muted-foreground">
+                File subtitle juga tersimpan di Asset Library (kategori subtitles).
+              </p>
+            </div>
+          )}
+          {job.result && !Array.isArray(job.result?.clips) && !Array.isArray(job.result?.scenes) && !Array.isArray(job.result?.frames) && job.result?.thumbnail == null && job.result?.transcript == null ? (
             <pre className="overflow-x-auto rounded-md border border-border/50 bg-background/50 p-3 text-xs">
               {JSON.stringify(job.result, null, 2)}
             </pre>

@@ -69,9 +69,10 @@ export const PROVIDER_CAPABILITIES: Record<ProviderCapability, CapabilityInfo> =
       { id: 'deepgram', name: 'Deepgram Nova-3', defaultModel: 'nova-3', priceNote: '$0,0043/mnt file (≈$0,26/jam); $200 kredit gratis' },
       { id: 'openai', name: 'OpenAI Transcribe', defaultModel: 'gpt-transcribe', priceNote: '$0,0045/mnt (≈$0,27/jam)' },
     ],
-    // Dicek di mesin Muse 2026-12-16: tidak ada whisper/faster-whisper/vosk.
+    // Jalur AssemblyAI sudah terpasang di worker antrean
+    // (scripts/transcription-worker.py); yang belum ada hanya API key-nya.
     localFallback:
-      'Antrean Muse: permintaan subtitle dikerjakan Muse. Mesin Muse tidak punya transkripsi lokal (tanpa Whisper/Vosk), jadi ucapan di video belum bisa ditranskrip otomatis — Muse tidak mengarang isi ucapan; subtitle akurat butuh provider transkripsi atau naskah dari Rio.',
+      'AssemblyAI dipilih Rio dan jalurnya sudah terpasang: job subtitle dari video library diunduh worker Muse, audionya dikirim ke AssemblyAI (Universal-2, bahasa Indonesia), hasilnya transkrip + file SRT/VTT tersimpan di Asset Library. API key AssemblyAI sudah terpasang lewat kartu aman Muse dan terverifikasi 2026-12-16 (transkrip Indonesia nyata + SRT/VTT). Bila key dicabut, job gagal jujur dengan pesan jelas. Mesin Muse tidak punya transkripsi lokal (tanpa Whisper/Vosk) dan tidak mengarang isi ucapan.',
   },
   image: {
     capability: 'image',
@@ -166,7 +167,24 @@ export async function fetchProviderStatus(
     const row = rows.find(
       (r) => ACTIVE_STATUSES.has((r.status ?? '').toLowerCase()) && matchesCapability(r, capability),
     );
-    if (!row) return base;
+    if (!row) {
+      // Transkripsi: jalur AssemblyAI di worker sudah nyata; key-nya hidup di
+      // koneksi aman Muse (custom.assemblyai), bukan di tabel ini, jadi UI
+      // tidak bisa membuktikan key terpasang — status dicek worker saat job
+      // berjalan dan job gagal jujur bila key belum ada.
+      if (capability === 'transcription') {
+        return {
+          ...base,
+          provider: 'assemblyai',
+          model: 'universal-2',
+          label:
+            'AssemblyAI (Universal-2) — jalur transkripsi sudah terpasang di worker Muse, ' +
+            'menunggu API key dimasukkan lewat kartu aman Muse. Status key diverifikasi ' +
+            'saat job subtitle berjalan.',
+        };
+      }
+      return base;
+    }
     const candidate = info.candidates.find(
       (c) => c.id === (row.provider ?? '').trim().toLowerCase(),
     );

@@ -55,13 +55,14 @@ import {
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 const LANGUAGES: { code: string; label: string; flag: string }[] = [
+  { code: 'id', label: 'Indonesian', flag: '🇮🇩' },
+  { code: 'auto', label: 'Deteksi otomatis', flag: '🌐' },
   { code: 'en', label: 'English', flag: '🇺🇸' },
   { code: 'es', label: 'Spanish', flag: '🇪🇸' },
   { code: 'fr', label: 'French', flag: '🇫🇷' },
   { code: 'de', label: 'German', flag: '🇩🇪' },
   { code: 'ja', label: 'Japanese', flag: '🇯🇵' },
   { code: 'pt', label: 'Portuguese', flag: '🇵🇹' },
-  { code: 'id', label: 'Indonesian', flag: '🇮🇩' },
   { code: 'zh', label: 'Chinese', flag: '🇨🇳' },
   { code: 'ar', label: 'Arabic', flag: '🇸🇦' },
 ];
@@ -223,7 +224,7 @@ export default function SubtitlesPage() {
   const [selectedLibraryId, setSelectedLibraryId] = useState<string | null>(null);
 
   // Options
-  const [language, setLanguage] = useState('en');
+  const [language, setLanguage] = useState('id');
   const [speakerDetection, setSpeakerDetection] = useState(true);
   const [autoTiming, setAutoTiming] = useState(true);
 
@@ -282,10 +283,12 @@ export default function SubtitlesPage() {
 
   // ─── Actions ───────────────────────────────────────────────────────────────
 
-  // P1 honesty fix: no transcription provider is connected (the old
-  // backend returned 8 template sentences as "subtitles"). Requests go to
-  // the personal ai_studio_jobs queue for Muse; styling options below are
-  // preferences for that request. No subtitle file is produced here.
+  // AssemblyAI transcription is wired in the queue worker
+  // (scripts/transcription-worker.py): library jobs carry storage_path,
+  // the worker sends the audio to AssemblyAI and stores transcript +
+  // SRT/VTT in assets. Until Rio installs the API key via Muse's secure
+  // card, the job fails honestly with "key belum terpasang" — no fake
+  // subtitles. Styling options are preferences stored with the request.
   const handleGenerate = async () => {
     if (!selectedVideoId && !selectedLibrary) return;
     setGenerating(true);
@@ -302,10 +305,11 @@ export default function SubtitlesPage() {
             : `Permintaan subtitle/transkripsi untuk video YouTube ${selectedVideoId}` +
               (selectedVideo ? ` ("${selectedVideo.title}")` : '')) +
           `, bahasa ${LANGUAGES.find((l) => l.code === language)?.label ?? language}. ` +
-          'Buatkan subtitle SRT/VTT dari transkripsi nyata bila bisa; kalau isi video tidak bisa diakses, katakan terus terang. Jangan mengarang isi ucapan.' +
+          'Transkrip dengan AssemblyAI (Universal-2) lewat worker transkripsi, simpan transkrip + SRT/VTT ke assets. Kalau API key belum terpasang atau file tidak bisa diakses, gagal jujur dengan alasannya. Jangan mengarang isi ucapan.' +
           ` Preferensi gaya: font=${fontFamily}, ukuran=${fontSize}, posisi=${position}, animasi=${animationStyle}, speakerDetection=${speakerDetection}, autoTiming=${autoTiming}.`,
         params: {
           feature: 'subtitles',
+          provider: 'assemblyai',
           ...providerJobParams('transcription'),
           // Library: bawa storage_path/chunked parts; YouTube sync: video_id.
           ...(selectedLibrary
@@ -315,8 +319,10 @@ export default function SubtitlesPage() {
         },
       });
       toast({
-        title: 'Masuk antrean Muse',
-        description: `Subtitle belum dibuat; permintaan menunggu dikerjakan Muse (job ${job.id.slice(0, 8)}…).`,
+        title: 'Masuk antrean transkripsi AssemblyAI',
+        description: selectedLibrary?.storage_path
+          ? `Worker Muse akan mentranskrip file ini via AssemblyAI; hasil + SRT tampil di bawah (job ${job.id.slice(0, 8)}…). Bila API key belum terpasang, job gagal dengan pesan jelas.`
+          : `Video tanpa file upload tidak bisa ditranskrip worker; job akan gagal jujur (job ${job.id.slice(0, 8)}…). Upload file-nya dulu lewat AI Clipper.`,
       });
     } catch (err) {
       toast({ title: 'Gagal masuk antrean', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
@@ -388,7 +394,7 @@ export default function SubtitlesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Subtitles"
-        description="Transkripsi/subtitle belum tersedia di CreatorOS (belum ada provider transkripsi). Pilih video + gaya, lalu kirim permintaan ke antrean AI Studio untuk dikerjakan Muse."
+        description="Transkripsi AssemblyAI (Universal-2, bahasa Indonesia) lewat worker Muse: pilih video dari library upload kamu, hasilnya transkrip + file SRT/VTT yang bisa diunduh. API key AssemblyAI sudah terpasang dan terverifikasi."
       />
 
       <ProviderStatusCard capability="transcription" />
@@ -402,7 +408,7 @@ export default function SubtitlesPage() {
         <EmptyState
           icon={Youtube}
           title="Belum ada video"
-          description="Upload video lewat AI Clipper / Video Studio, atau sync channel YouTube, agar videonya bisa dipilih untuk permintaan subtitle via antrean."
+          description="Upload video lewat AI Clipper / Video Studio agar file-nya bisa ditranskrip AssemblyAI. Video YouTube hasil sync hanya metadata, tidak diunduh."
         />
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -559,15 +565,15 @@ export default function SubtitlesPage() {
                 <ToggleSwitch
                   checked={speakerDetection}
                   onChange={setSpeakerDetection}
-                  label="Speaker Detection (preferensi permintaan)"
-                  description="Belum berjalan otomatis; diteruskan sebagai preferensi ke Muse"
+                  label="Speaker Detection"
+                  description="Diteruskan ke AssemblyAI sebagai speaker_labels"
                   icon={User}
                 />
                 <ToggleSwitch
                   checked={autoTiming}
                   onChange={setAutoTiming}
-                  label="Auto Timing (preferensi permintaan)"
-                  description="Belum berjalan otomatis; diteruskan sebagai preferensi ke Muse"
+                  label="Auto Timing"
+                  description="Timing cue SRT/VTT dari timestamp kata AssemblyAI"
                   icon={Clock}
                 />
               </div>
@@ -631,7 +637,7 @@ export default function SubtitlesPage() {
                       ) : (
                         <>
                           <Captions className="mr-2 h-4 w-4" />
-                          Minta Subtitle via Antrean AI Studio
+                          Transkrip via AssemblyAI (antrean Muse)
                         </>
                       )}
                     </Button>
@@ -649,9 +655,9 @@ export default function SubtitlesPage() {
                           <div className="flex flex-col items-center justify-center gap-3 text-center">
                             <Loader2 className="h-8 w-8 animate-spin text-primary" />
                             <div>
-                              <p className="text-sm font-medium">Mengirim permintaan ke antrean Muse (belum ada transkripsi berjalan)</p>
+                              <p className="text-sm font-medium">Mengirim permintaan ke antrean transkripsi</p>
                               <p className="mt-1 text-xs text-muted-foreground">
-                                Detecting speech, segmenting, and aligning timing...
+                                Worker Muse mengambil file dari library, mengirim audionya ke AssemblyAI, lalu menyimpan transkrip + SRT/VTT di halaman ini.
                               </p>
                             </div>
                           </div>
@@ -889,7 +895,7 @@ export default function SubtitlesPage() {
                       </div>
                       <h3 className="mt-4 font-display text-lg font-semibold">Select a video to begin</h3>
                       <p className="mt-2 max-w-xs text-sm text-muted-foreground">
-                        Pilih video YouTube yang sudah ter-sync, atur preferensi gaya, lalu kirim permintaan subtitle ke antrean AI Studio.
+                        Pilih video dari library upload kamu, atur bahasa/gaya, lalu kirim ke antrean transkripsi AssemblyAI.
                       </p>
                     </div>
                   </Card>

@@ -9,7 +9,7 @@ pihak ketiga yang mengutipnya, sumber di bawah); cek lagi sebelum membeli.
 | Kemampuan | Provider terhubung | Pengganti sementara | Batas nyata mesin Muse |
 |---|---|---|---|
 | TTS / Voice Over | Belum | Antrean Muse (naskah + preferensi) | Tidak ada TTS lokal (tanpa espeak/piper/pyttsx3) → audio belum bisa dibuat |
-| Transkripsi / Subtitles | Belum | Antrean Muse | Tidak ada Whisper/Vosk lokal → ucapan tidak bisa ditranskrip otomatis, tidak dikarang |
+| Transkripsi / Subtitles | **AssemblyAI terhubung, key terverifikasi 2026-12-16** | Worker `scripts/transcription-worker.py` via antrean Muse | Tidak ada Whisper/Vosk lokal; tanpa key job gagal jujur, tidak dikarang |
 | Gambar / Thumbnail | Belum | Antrean Muse + `scripts/thumbnail-worker.py` | Render lokal nyata PIL/ffmpeg 1280×720 (frame video/gradien + teks hook), disimpan otomatis ke assets; bukan AI image generator |
 | Render video | Belum | Antrean Muse + ffmpeg lokal | Clipper/scene/thumbnail jalan lokal; render template skala besar belum ada |
 
@@ -30,9 +30,11 @@ faster-whisper, vosk, torch, pyttsx3.
 3. UI Voice Over/Subtitles/Thumbnail membaca konfigurasi itu lewat
    `lib/providers.ts` dan statusnya berubah sendiri dari "Belum
    terhubung" menjadi "Kunci tersimpan — belum terverifikasi".
-4. Langkah terakhir yang masih butuh kode: jalur panggilan API provider
-   di worker + uji nyata satu job. Sampai itu selesai dan terverifikasi,
-   antrean Muse tetap yang bekerja — status tidak diklaim terhubung.
+4. Untuk transkripsi langkah itu sudah selesai: worker AssemblyAI nyata
+   (upload audio -> transcript Universal-2 bahasa Indonesia -> SRT/VTT ->
+   assets). Sisa: Rio memasukkan API key lewat kartu aman Muse
+   (koneksi custom.assemblyai), lalu satu job uji nyata. TTS/gambar/render
+   masih menunggu jalur API + keputusan Rio.
 
 ## Pilihan provider berbayar (untuk personal)
 
@@ -74,8 +76,9 @@ frame/gradien.
 
 ## Rekomendasi urutan (keputusan tetap di Rio)
 
-1. Transkripsi dulu bila subtitle jadi kebutuhan rutin: AssemblyAI
-   (kredit gratis $50 ≈ 333 jam Universal-2) — praktis gratis lama.
+1. Transkripsi: **AssemblyAI dipilih Rio 2026-12-16**, jalur worker sudah
+   terpasang dan teruji gagal-jujur tanpa key; tinggal Rio membuat akun
+   AssemblyAI dan memasukkan API key lewat kartu aman Muse.
 2. TTS bila voiceover rutin: ElevenLabs Starter $6/bln.
 3. Gambar/render: tunda; render lokal + ffmpeg menutup kebutuhan pribadi.
 

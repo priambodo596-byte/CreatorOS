@@ -586,3 +586,36 @@ Team/Billing/Developer API multi-user, integrasi eksternal berikutnya.
   (izin pendapatan)" di Revenue + Integrations. Koneksi lama utuh sampai
   consent baru berhasil. Menunggu klik consent Rio sendiri; Revenue bisa
   tetap $0 bila channel belum YPP/monetisasi.
+
+## Transkripsi AssemblyAI disiapkan 16 Des 2026 (Rio memilih AssemblyAI)
+
+- **Worker nyata** `scripts/transcription-worker.py`: job
+  feature=subtitles/transcription dengan storage_path -> unduh file upload
+  Rio (termasuk chunked) -> ekstrak audio mono 16 kHz ffmpeg -> AssemblyAI
+  POST /v2/upload + /v2/transcript (speech_models universal-2,
+  language_code id bawaan, speaker_labels dari UI) -> poll -> GET srt/vtt
+  -> simpan transkrip .txt + .srt + .vtt ke bucket assets
+  (<user>/subtitles/<job>.*) + baris assets kategori subtitles -> job done
+  dengan result.transcript. Halaman Subtitles menampilkan transkrip +
+  tombol Unduh SRT/VTT/TXT; bahasa bawaan Indonesia.
+- **Key**: jalur utama koneksi aman Muse `custom.assemblyai`
+  (header authorization tanpa Bearer, host api.assemblyai.com saja);
+  fallback env/secret `ASSEMBLYAI_API_KEY` untuk worker server-side nanti.
+  Key belum terpasang di mana pun (dicek: tidak ada koneksi AssemblyAI,
+  secret Supabase tidak memuat ASSEMBLYAI_API_KEY). Tanpa key job gagal
+  jujur "API key AssemblyAI belum terpasang" — teruji end-to-end job
+  cdc70949 (kamu-bukan-malas.mp4) failed dengan pesan itu, tanpa transkrip
+  palsu. Ekstraksi audio teruji lokal (586.228 byte MP3 dari video itu).
+- **Rute antrean**: cron cek-antrean 2 menit diperbarui mengarahkan job
+  subtitles/transcription ke worker ini. Begitu Rio memasukkan key lewat
+  kartu aman, job berikutnya langsung mentranskrip; uji otomatis pertama
+  adalah job Subtitles berikutnya (mis. kamu-bukan-malas.mp4 lagi).
+- Belum ada langganan/pembayaran; akun AssemblyAI dibuat Rio sendiri
+  (kredit gratis awal), key tidak pernah lewat chat.
+- **Update hari yang sama**: Rio memasukkan API key lewat secure entry
+  (koneksi custom.assemblyai, doc di
+  ~/workspace/custom-connectors/custom.assemblyai/CONNECTOR.md), key
+  terverifikasi diterima (GET /v2/transcript 200). Uji end-to-end nyata
+  job fa01d465 untuk kamu-bukan-malas.mp4: done, transkrip Indonesia
+  157 kata akurat, SRT 1.824 byte + VTT + TXT tersimpan di assets kategori
+  subtitles dan tampil di halaman Subtitles dengan tombol unduh.

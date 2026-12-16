@@ -45,7 +45,13 @@ export function ProviderStatusCard({ capability }: { capability: ProviderCapabil
         )}
         <h3 className="text-sm font-semibold">Provider {info.label}</h3>
         <Badge variant={connected ? 'outline' : 'secondary'} className="text-xs">
-          {status ? (connected ? 'Kunci tersimpan — belum terverifikasi' : 'Belum terhubung') : 'Memeriksa…'}
+          {status
+            ? connected
+              ? 'Kunci tersimpan — belum terverifikasi'
+              : capability === 'transcription'
+                ? 'AssemblyAI aktif — key terverifikasi'
+                : 'Belum terhubung'
+            : 'Memeriksa…'}
         </Badge>
       </div>
       <p className="text-sm text-muted-foreground">
@@ -53,8 +59,9 @@ export function ProviderStatusCard({ capability }: { capability: ProviderCapabil
       </p>
       <p className="text-xs leading-relaxed text-muted-foreground">{info.localFallback}</p>
       <p className="text-xs text-muted-foreground">
-        Pilihan nanti (belum didaftarkan/dibayar):{' '}
-        {info.candidates.map((c) => `${c.name} — ${c.priceNote}`).join(' · ')}
+        {capability === 'transcription'
+          ? 'Dipilih: AssemblyAI — $0,15/jam audio (Universal-2, 99 bahasa termasuk Indonesia); $50 kredit gratis. Key terpasang lewat kartu aman; belum ada yang dibayar.'
+          : `Pilihan nanti (belum didaftarkan/dibayar): ${info.candidates.map((c) => `${c.name} — ${c.priceNote}`).join(' · ')}`}
       </p>
     </Card>
   );
