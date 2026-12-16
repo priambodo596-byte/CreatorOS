@@ -14,7 +14,6 @@ import {
   ZoomOut,
   Undo,
   Redo,
-  Captions,
   Music,
   Film,
   Mic,
@@ -39,30 +38,26 @@ import {
   MessageCircle,
   TrendingUp,
   Flame,
-  Zap,
   Wand2,
   Crop,
-  RotateCw,
-  Gauge,
-  Square,
-  Waves,
   Bookmark,
   Loader2,
-  AlertCircle,
-  Inbox,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
   Monitor,
-  Link2,
   MonitorPlay,
   RefreshCw,
+  ArrowUp,
+  ArrowDown,
+  ListPlus,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
@@ -74,6 +69,7 @@ import { JobQueue } from '@/components/ai-studio/job-queue';
 import {
   uploadVideoToLibrary,
   videoJobParams,
+  hasStoredFile,
   MAX_UPLOAD_BYTES,
   CHUNK_THRESHOLD_BYTES,
   type VideoImportRow as LibraryVideo,
@@ -125,18 +121,12 @@ interface AssetRow {
   metadata?: Record<string, unknown> | null;
 }
 
-interface TimelineClip {
-  start: number; // percentage
-  width: number; // percentage
+interface TimelineEntry {
+  key: string;
+  row: LibraryVideo;
   label: string;
-  color: string;
-}
-
-interface TimelineTrack {
-  name: string;
-  type: 'video' | 'audio' | 'voice' | 'subtitle';
-  icon: typeof Film;
-  clips: TimelineClip[];
+  start: number; // trim awal (detik di video sumber)
+  end: number; // trim akhir (detik di video sumber)
 }
 
 // P1: tipe analisis/shorts karangan lama dihapus; analisis isi video belum tersedia.
@@ -242,9 +232,18 @@ export default function VideoStudioPage() {
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const linkedAssetHandledRef = useRef(false);
 
-  // History state
-  const [history, setHistory] = useState<string[]>([]);
-  const [historyIndex, setHistoryIndex] = useState(-1);
+  // Timeline editor state: klip nyata dari library bersama.
+  const [clips, setClips] = useState<TimelineEntry[]>([]);
+  const [selectedClip, setSelectedClip] = useState(0);
+  const [outputAspect, setOutputAspect] = useState<'source' | '9:16' | '16:9'>('source');
+  const [queueingExport, setQueueingExport] = useState(false);
+  const [exportRights, setExportRights] = useState(false);
+  const [uploadRights, setUploadRights] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewNote, setPreviewNote] = useState<string | null>(null);
+  // Undo/redo sederhana untuk operasi klip (tambah/hapus/urutan/trim playhead).
+  const [past, setPast] = useState<TimelineEntry[][]>([]);
+  const [future, setFuture] = useState<TimelineEntry[][]>([]);
 
   // Refs
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -359,6 +358,26 @@ export default function VideoStudioPage() {
         source: `asset-${asset.type}`,
         metadata: asset.metadata,
         asset,
+        // Asset video dengan file tersimpan bisa masuk timeline: konteks
+        // storage-nya dibawa seperti baris library (bucket dari metadata,
+        // bawaan bucket assets untuk upload Asset Library).
+        importRow:
+          asset.type === 'video' && asset.storage_path
+            ? {
+                id: asset.id,
+                source: 'asset',
+                name: asset.name,
+                url: asset.url ?? null,
+                duration_seconds: asset.duration ?? null,
+                size_bytes: asset.size ?? null,
+                storage_path: asset.storage_path,
+                metadata: {
+                  ...(asset.metadata ?? {}),
+                  storage_bucket:
+                    (asset.metadata?.storage_bucket as string | undefined) ?? 'assets',
+                },
+              }
+            : undefined,
       });
       toast({
         title: 'Asset terhubung ke Editor',
@@ -394,6 +413,46 @@ export default function VideoStudioPage() {
       });
   }, [assets, dataLoading, selectFromAsset]);
 
+  // Preview nyata: file library di bucket privat butuh signed URL;
+  // file chunked tidak punya satu objek utuh, jadi preview dinyatakan
+  // tidak tersedia (export tetap bisa, worker menggabungkan potongannya).
+  useEffect(() => {
+    let cancelled = false;
+    setPreviewUrl(null);
+    setPreviewNote(null);
+    const row = selectedVideo?.importRow;
+    if (!selectedVideo) return;
+    if (selectedVideo.url) {
+      setPreviewUrl(selectedVideo.url);
+      return;
+    }
+    if (!row?.storage_path) {
+      if (selectedVideo.source === 'youtube') {
+        setPreviewNote('Preview video YouTube tidak tersedia di editor; file-nya belum ada di library.');
+      }
+      return;
+    }
+    if (row.metadata?.chunked) {
+      setPreviewNote('Preview tidak tersedia untuk file chunked (>40 MB); klip tetap bisa ditambah ke timeline dan diekspor.');
+      return;
+    }
+    const bucket = (row.metadata?.storage_bucket as string | undefined) ?? 'videos';
+    supabase.storage
+      .from(bucket)
+      .createSignedUrl(row.storage_path, 3600)
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error || !data?.signedUrl) {
+          setPreviewNote('Preview gagal dimuat (signed URL ditolak); klip tetap bisa diekspor dari timeline.');
+        } else {
+          setPreviewUrl(data.signedUrl);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedVideo]);
+
   // ─── Playback ────────────────────────────────────────────────────────────────
 
   const togglePlay = useCallback(() => {
@@ -401,13 +460,18 @@ export default function VideoStudioPage() {
     setPlaying((p) => !p);
   }, [selectedVideo]);
 
-  const skipBack = useCallback(() => {
-    setCurrentTime((t) => Math.max(0, t - 10));
+  const seekTo = useCallback((t: number) => {
+    setCurrentTime(t);
+    if (videoRef.current) videoRef.current.currentTime = t;
   }, []);
 
+  const skipBack = useCallback(() => {
+    seekTo(Math.max(0, currentTime - 10));
+  }, [currentTime, seekTo]);
+
   const skipForward = useCallback(() => {
-    setCurrentTime((t) => Math.min(duration, t + 10));
-  }, [duration]);
+    seekTo(Math.min(duration, currentTime + 10));
+  }, [currentTime, duration, seekTo]);
 
   const toggleMute = useCallback(() => {
     setMuted((m) => !m);
@@ -449,10 +513,8 @@ export default function VideoStudioPage() {
   }, [playing]);
 
   useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.currentTime = currentTime;
-    }
-  }, [currentTime]);
+    if (videoRef.current) videoRef.current.playbackRate = playbackSpeed;
+  }, [playbackSpeed, previewUrl]);
 
   useEffect(() => {
     if (videoRef.current) {
@@ -462,21 +524,96 @@ export default function VideoStudioPage() {
 
   // ─── Timeline ─────────────────────────────────────────────────────────────────
 
-  const timelineTracks: TimelineTrack[] = useMemo(() => {
-    if (!selectedVideo || duration === 0) return [];
-    const d = duration;
+  const totalTimelineDuration = useMemo(
+    () => clips.reduce((a, c) => a + Math.max(0, c.end - c.start), 0),
+    [clips],
+  );
 
-    const videoTrack: TimelineTrack = {
-      name: 'Video',
-      type: 'video',
-      icon: Film,
-      clips: [{ start: 0, width: 100, label: selectedVideo.title.slice(0, 30) || 'Main', color: 'bg-primary/30 border-primary/40' }],
-    };
+  const mutateClips = useCallback(
+    (next: TimelineEntry[]) => {
+      setPast((p) => [...p.slice(-30), clips]);
+      setFuture([]);
+      setClips(next);
+    },
+    [clips],
+  );
 
-    // Only the video itself is known; voice/subtitle tracks were invented
-    // segments and are removed until real tracks exist.
-    return [videoTrack];
-  }, [selectedVideo, duration]);
+  const addToTimeline = useCallback(
+    (row: LibraryVideo | null | undefined, label?: string) => {
+      if (!row || !hasStoredFile(row)) {
+        toast({
+          title: 'Tidak bisa masuk timeline',
+          description:
+            'Klip timeline butuh file tersimpan di library. Video YouTube tanpa file tidak diunduh; upload file-nya atau unduh video milikmu lewat menu Unduh & Simpan dulu.',
+          variant: 'destructive',
+        });
+        return;
+      }
+      const dur = row.duration_seconds && row.duration_seconds > 0 ? row.duration_seconds : 10;
+      const entry: TimelineEntry = {
+        key: `${row.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        row,
+        label: label || row.name,
+        start: 0,
+        end: dur,
+      };
+      mutateClips([...clips, entry]);
+      setSelectedClip(clips.length);
+      toast({
+        title: 'Klip masuk timeline',
+        description: `"${entry.label}" 0–${formatTimecode(dur)}. Atur trim/urutan di panel Timeline, lalu Export.`,
+      });
+    },
+    [clips, mutateClips, toast],
+  );
+
+  const updateClip = useCallback((idx: number, patch: Partial<TimelineEntry>) => {
+    setClips((prev) => prev.map((c, i) => (i === idx ? { ...c, ...patch } : c)));
+  }, []);
+
+  const moveClip = useCallback(
+    (idx: number, dir: -1 | 1) => {
+      const target = idx + dir;
+      if (target < 0 || target >= clips.length) return;
+      const next = [...clips];
+      [next[idx], next[target]] = [next[target], next[idx]];
+      mutateClips(next);
+      setSelectedClip(target);
+    },
+    [clips, mutateClips],
+  );
+
+  const removeClip = useCallback(
+    (idx: number) => {
+      mutateClips(clips.filter((_, i) => i !== idx));
+      setSelectedClip((cur) => Math.max(0, Math.min(cur, clips.length - 2)));
+    },
+    [clips, mutateClips],
+  );
+
+  const trimFromPlayhead = useCallback(
+    (which: 'start' | 'end') => {
+      const clip = clips[selectedClip];
+      if (!clip) {
+        toast({ title: 'Belum ada klip terpilih', description: 'Tambah klip ke timeline dulu.', variant: 'destructive' });
+        return;
+      }
+      if (!selectedVideo || clip.row.id !== selectedVideo.importRow?.id) {
+        toast({
+          title: 'Playhead dari video lain',
+          description: 'Trim dari playhead hanya untuk klip dari video yang sedang dipreview. Pilih video sumber klip ini dulu, atau isi detik trim manual.',
+          variant: 'destructive',
+        });
+        return;
+      }
+      const t = Math.round(currentTime * 10) / 10;
+      const next = clips.map((c, i) =>
+        i === selectedClip ? { ...c, [which]: t } : c,
+      );
+      mutateClips(next);
+    },
+    [clips, selectedClip, selectedVideo, currentTime, mutateClips, toast],
+  );
 
   const rulerSegments = useMemo(() => {
     return Math.max(5, Math.min(20, Math.round(10 * timelineZoom)));
@@ -500,11 +637,16 @@ export default function VideoStudioPage() {
 
   // ─── Import Handlers ─────────────────────────────────────────────────────────
 
-  const handleFileUpload = useCallback(
-    async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      e.target.value = '';
-      if (!file) return;
+  const uploadFile = useCallback(
+    async (file: File) => {
+      if (!uploadRights) {
+        toast({
+          title: 'Konfirmasi hak dulu',
+          description: 'Centang pernyataan bahwa video ini milikmu / kamu punya hak mengolahnya, lalu upload lagi.',
+          variant: 'destructive',
+        });
+        return;
+      }
       // Upload ke library bersama (bucket videos + video_imports) dengan
       // chunking otomatis di atas ambang 40 MB — pola yang sama dengan AI
       // Clipper, jadi file >50 MB tidak lagi gagal di batas satu file
@@ -522,13 +664,32 @@ export default function VideoStudioPage() {
         toast({ title: 'Upload complete', description: `${file.name} uploaded and added to your library.` });
         await loadData();
         selectFromImports(row as VideoImportRow);
+        addToTimeline(row, file.name);
       } catch (err) {
         toast({ title: 'Upload failed', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
       } finally {
         setUploadProgress(null);
       }
     },
-    [toast, loadData, selectFromImports],
+    [toast, loadData, selectFromImports, uploadRights, addToTimeline],
+  );
+
+  const handleFileUpload = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (file) void uploadFile(file);
+    },
+    [uploadFile],
+  );
+
+  const handleDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      const file = e.dataTransfer.files?.[0];
+      if (file) void uploadFile(file);
+    },
+    [uploadFile],
   );
 
   const handleFetchYoutube = useCallback(async () => {
@@ -607,42 +768,98 @@ export default function VideoStudioPage() {
     }
   }, [selectedVideo, duration, toast]);
 
-  const handleExport = useCallback(() => {
-    // P1: no renderer exists. Previously this faked a render progress bar
-    // and toasted "Export complete" without producing any file.
-    toast({
-      title: 'Export belum tersedia',
-      description: 'CreatorOS belum bisa render/memotong video, jadi tidak ada file yang dihasilkan. Minta lewat antrean AI Studio (Muse).',
-      variant: 'destructive',
-    });
-  }, [toast]);
+  const handleExport = useCallback(async () => {
+    if (clips.length === 0) {
+      toast({
+        title: 'Timeline masih kosong',
+        description: 'Tambah minimal satu klip dari library (tombol + di daftar video, atau "Tambah ke Timeline"), atur trim-nya, lalu Export.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    for (let i = 0; i < clips.length; i++) {
+      const c = clips[i];
+      const known = c.row.duration_seconds ?? 0;
+      if (!hasStoredFile(c.row)) {
+        toast({ title: `Klip ${i + 1} tanpa file`, description: `"${c.label}" tidak punya file tersimpan, jadi tidak bisa diekspor.`, variant: 'destructive' });
+        return;
+      }
+      if (!(c.start >= 0 && c.end > c.start && (known <= 0 || c.end <= known + 0.5))) {
+        toast({
+          title: `Trim klip ${i + 1} tidak valid`,
+          description: `Harus 0 ≤ awal < akhir${known > 0 ? ` ≤ ${known} detik` : ''}; sekarang ${c.start}–${c.end} detik.`,
+          variant: 'destructive',
+        });
+        return;
+      }
+    }
+    if (!exportRights) {
+      toast({
+        title: 'Konfirmasi hak dulu',
+        description: 'Centang pernyataan hak di panel Timeline sebelum export.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    setQueueingExport(true);
+    try {
+      const job = await enqueueAIStudioJob({
+        kind: 'chat',
+        prompt:
+          `Permintaan Video Editor: ekspor timeline ${clips.length} klip ` +
+          `(${totalTimelineDuration.toFixed(1)} detik, aspek output ${outputAspect}) ` +
+          'sesuai urutan dan trim pilihan menjadi satu MP4. ' +
+          'Worker: scripts/video-worker.py video-editor-export.',
+        params: {
+          feature: 'video-editor-export',
+          title: `Ekspor Video Editor ${new Date().toLocaleDateString('id-ID')}`,
+          output: { aspect: outputAspect },
+          clips: clips.map((c) => ({
+            ...videoJobParams(c.row),
+            start: Math.round(c.start * 100) / 100,
+            end: Math.round(c.end * 100) / 100,
+            label: c.label,
+          })),
+        },
+      });
+      toast({
+        title: 'Ekspor masuk antrean Muse',
+        description: `Worker ffmpeg menggabung ${clips.length} klip timeline (job ${job.id.slice(0, 8)}…); MP4 hasilnya tampil di panel hasil dan masuk Asset Library > Exports.`,
+      });
+    } catch (err) {
+      toast({ title: 'Gagal masuk antrean', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
+    } finally {
+      setQueueingExport(false);
+    }
+  }, [clips, totalTimelineDuration, outputAspect, exportRights, toast]);
 
   // ─── History ──────────────────────────────────────────────────────────────────
 
-  const pushHistory = useCallback((action: string) => {
-    setHistory((h) => [...h.slice(0, historyIndex + 1), action]);
-    setHistoryIndex((i) => i + 1);
-  }, [historyIndex]);
-
   const undo = useCallback(() => {
-    if (historyIndex > 0) {
-      setHistoryIndex((i) => i - 1);
-      toast({ title: 'Undo', description: history[historyIndex - 1] || 'Undid last action' });
-    }
-  }, [historyIndex, history, toast]);
+    if (past.length === 0) return;
+    const prev = past[past.length - 1];
+    setPast(past.slice(0, -1));
+    setFuture((f) => [clips, ...f]);
+    setClips(prev);
+    setSelectedClip((cur) => Math.max(0, Math.min(cur, prev.length - 1)));
+  }, [past, clips]);
 
   const redo = useCallback(() => {
-    if (historyIndex < history.length - 1) {
-      setHistoryIndex((i) => i + 1);
-      toast({ title: 'Redo', description: history[historyIndex + 1] || 'Redid action' });
-    }
-  }, [historyIndex, history, toast]);
+    if (future.length === 0) return;
+    const [next, ...rest] = future;
+    setFuture(rest);
+    setPast((p) => [...p, clips]);
+    setClips(next);
+    setSelectedClip((cur) => Math.max(0, Math.min(cur, next.length - 1)));
+  }, [future, clips]);
 
   // ─── Keyboard Shortcuts ───────────────────────────────────────────────────────
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const isMod = e.metaKey || e.ctrlKey;
+      const target = e.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
       if (e.code === 'Space' && !isMod) {
         e.preventDefault();
         togglePlay();
@@ -669,9 +886,9 @@ export default function VideoStudioPage() {
       const rect = timelineRef.current.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const pct = x / rect.width;
-      setCurrentTime(pct * duration);
+      seekTo(pct * duration);
     },
-    [duration],
+    [duration, seekTo],
   );
 
   // ─── Favorite Videos ──────────────────────────────────────────────────────────
@@ -730,7 +947,7 @@ export default function VideoStudioPage() {
           <EmptyState
             icon={Video}
             title="No videos found"
-            description="Import a video, sync your YouTube channel, or upload from your computer. Analisis/editing AI belum tersedia; yang nyata di sini adalah library, playback, dan metadata."
+            description="Import a video, sync your YouTube channel, or upload from your computer. Setelah ada video di library, susun klipnya di timeline (trim/urutan) lalu Export jadi MP4 lewat antrean Muse."
             action={
               <div className="flex gap-2">
                 <Button onClick={() => ytSync.triggerSync()} disabled={ytSync.syncing}>
@@ -759,7 +976,7 @@ export default function VideoStudioPage() {
         onSync={() => ytSync.triggerSync()}
         syncing={ytSync.syncing}
         onExport={handleExport}
-        rendering={false}
+        rendering={queueingExport}
         leftPanelOpen={leftPanelOpen}
         rightPanelOpen={rightPanelOpen}
         onToggleLeft={() => setLeftPanelOpen((v) => !v)}
@@ -814,6 +1031,7 @@ export default function VideoStudioPage() {
                             source={v.source}
                             selected={selectedVideo?.id === v.id}
                             onClick={() => selectFromImports(v)}
+                            onAdd={() => addToTimeline(v as LibraryVideo)}
                           />
                         ))
                       )}
@@ -875,6 +1093,7 @@ export default function VideoStudioPage() {
                             source={v.source}
                             selected={selectedVideo?.id === v.id}
                             onClick={() => selectFromImports(v)}
+                            onAdd={() => addToTimeline(v as LibraryVideo)}
                           />
                         ))
                       )}
@@ -885,6 +1104,10 @@ export default function VideoStudioPage() {
                 {/* ─── IMPORT TAB ───────────────────────────────────────────── */}
                 {leftTab === 'import' && (
                   <div className="space-y-3 p-3">
+                    <label className="flex items-start gap-2 rounded-lg glass p-3 text-xs text-muted-foreground">
+                      <Checkbox checked={uploadRights} onCheckedChange={(v) => setUploadRights(Boolean(v))} />
+                      Video yang saya upload milik saya / saya punya hak mengolahnya.
+                    </label>
                     {/* Local Computer */}
                     <label className="block">
                       <input type="file" accept="video/*" className="hidden" onChange={handleFileUpload} />
@@ -906,9 +1129,13 @@ export default function VideoStudioPage() {
                     {/* Drag & Drop Zone */}
                     <label className="block">
                       <input type="file" accept="video/*" className="hidden" onChange={handleFileUpload} />
-                      <div className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border/60 glass p-6 transition-colors hover:border-primary/50">
+                      <div
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={handleDrop}
+                        className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border/60 glass p-6 transition-colors hover:border-primary/50"
+                      >
                         <Upload className="h-6 w-6 text-muted-foreground" />
-                        <p className="text-xs font-medium">Drag & Drop video here</p>
+                        <p className="text-xs font-medium">Drag &amp; drop video di sini, atau klik untuk upload</p>
                         <p className="text-[10px] text-muted-foreground">
                           MP4, MOV, AVI, MKV · maks {Math.round(MAX_UPLOAD_BYTES / 1024 / 1024)} MB (chunking otomatis)
                         </p>
@@ -969,10 +1196,10 @@ export default function VideoStudioPage() {
                       ) : (
                         <div className="space-y-1">
                           {assets.slice(0, 5).map((a) => (
-                            <div key={a.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-muted/40">
-                              {getAssetIcon(a.type) === Music ? <Music className="h-3 w-3" /> : getAssetIcon(a.type) === Mic ? <Mic className="h-3 w-3" /> : getAssetIcon(a.type) === Layers ? <Layers className="h-3 w-3" /> : <Film className="h-3 w-3" />}
+                            <button key={a.id} onClick={() => selectFromAsset(a)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted/40">
+                              {getAssetIcon(a.type) === Music ? <Music className="h-3 w-3 shrink-0" /> : getAssetIcon(a.type) === Mic ? <Mic className="h-3 w-3 shrink-0" /> : getAssetIcon(a.type) === Layers ? <Layers className="h-3 w-3 shrink-0" /> : <Film className="h-3 w-3 shrink-0" />}
                               <span className="truncate">{a.name}</span>
-                            </div>
+                            </button>
                           ))}
                         </div>
                       )}
@@ -993,10 +1220,10 @@ export default function VideoStudioPage() {
                       ) : (
                         <div className="space-y-1">
                           {assets.slice(0, 5).map((a) => (
-                            <div key={a.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-muted/40">
+                            <button key={a.id} onClick={() => selectFromAsset(a)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted/40">
                               <Plus className="h-3 w-3 shrink-0" />
                               <span className="truncate">{a.name}</span>
-                            </div>
+                            </button>
                           ))}
                         </div>
                       )}
@@ -1029,6 +1256,7 @@ export default function VideoStudioPage() {
                               {items.map((asset) => (
                                 <button
                                   key={asset.id}
+                                  onClick={() => selectFromAsset(asset)}
                                   className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground"
                                 >
                                   {asset.thumbnail_url ? (
@@ -1059,21 +1287,25 @@ export default function VideoStudioPage() {
           <div className="relative flex items-center justify-center bg-black/40 p-3 md:p-6">
             {selectedVideo ? (
               <div className="relative aspect-video w-full max-w-4xl overflow-hidden rounded-xl bg-gradient-to-br from-primary/10 via-accent/10 to-info/10">
-                {selectedVideo.url ? (
+                {previewUrl ? (
                   <video
                     ref={videoRef}
-                    src={selectedVideo.url}
+                    src={previewUrl}
                     poster={selectedVideo.thumbnailUrl}
                     className="h-full w-full object-contain"
                     onTimeUpdate={(e) => {
-                      if (!playing) setCurrentTime(e.currentTarget.currentTime);
+                      if (playing) setCurrentTime(e.currentTarget.currentTime);
+                    }}
+                    onLoadedMetadata={(e) => {
+                      e.currentTarget.playbackRate = playbackSpeed;
                     }}
                   />
                 ) : selectedVideo.thumbnailUrl ? (
                   <RemoteImage src={selectedVideo.thumbnailUrl} alt={selectedVideo.title} className="h-full w-full object-cover opacity-80" />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center">
+                  <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center">
                     <Video className="h-16 w-16 text-muted-foreground" />
+                    {previewNote && <p className="max-w-md text-xs text-muted-foreground">{previewNote}</p>}
                   </div>
                 )}
 
@@ -1178,107 +1410,204 @@ export default function VideoStudioPage() {
             <div className="border-b border-border/50 bg-warning/5 px-3 py-2">
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <Sparkles className="h-4 w-4 shrink-0 text-warning" />
-                <span>Analisis isi video &amp; saran AI belum tersedia di CreatorOS — minta via antrean AI Studio (Muse). Panel kanan hanya menampilkan metadata nyata.</span>
+                <span>Timeline di bawah nyata: tambah klip dari library, trim, urutkan, lalu Export jadi MP4 lewat antrean Muse (ffmpeg). Analisis isi video &amp; saran AI belum tersedia.</span>
               </div>
             </div>
           )}
 
-          {/* Timeline */}
+          {/* ─── TIMELINE EDITOR (nyata) ─────────────────────────────────── */}
           <div className="flex-1 overflow-y-auto scrollbar-thin p-3">
-            {selectedVideo && duration > 0 ? (
-              <>
-                {/* Timeline toolbar */}
-                <div className="mb-3 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Button variant="ghost" size="sm" onClick={() => setTimelineZoom((z) => Math.max(0.5, z - 0.25))}>
-                      <ZoomOut className="h-4 w-4" />
+            {/* Preview ruler/playhead untuk video terpilih */}
+            {selectedVideo && duration > 0 && (
+              <div className="mb-3">
+                <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="truncate">Preview: {selectedVideo.title}</span>
+                  <span className="flex items-center gap-1">
+                    <Button variant="ghost" size="sm" className="h-6 px-1" onClick={() => setTimelineZoom((z) => Math.max(0.5, z - 0.25))}>
+                      <ZoomOut className="h-3.5 w-3.5" />
                     </Button>
-                    <span className="text-xs text-muted-foreground">{timelineZoom.toFixed(2)}x</span>
-                    <Button variant="ghost" size="sm" onClick={() => setTimelineZoom((z) => Math.min(3, z + 0.25))}>
-                      <ZoomIn className="h-4 w-4" />
+                    {timelineZoom.toFixed(2)}x
+                    <Button variant="ghost" size="sm" className="h-6 px-1" onClick={() => setTimelineZoom((z) => Math.min(3, z + 0.25))}>
+                      <ZoomIn className="h-3.5 w-3.5" />
                     </Button>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Clock className="h-3.5 w-3.5" />
-                    Duration: {formatTimecode(duration)}
-                  </div>
+                    <Clock className="ml-2 h-3.5 w-3.5" /> {formatTimecode(duration)}
+                  </span>
                 </div>
-
-                {/* Timeline ruler */}
-                <div className="mb-2 flex items-center pl-24">
-                  <div className="relative flex-1" ref={timelineRef} onClick={handleTimelineClick}>
-                    <div className="flex h-6">
-                      {Array.from({ length: rulerSegments }).map((_, i) => (
-                        <div key={i} className="flex-1 border-l border-border/30 text-[10px] text-muted-foreground/60">
-                          <span className="pl-1">
-                            {formatTimecode((duration / rulerSegments) * i)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Tracks */}
-                <div className="space-y-1.5">
-                  {timelineTracks.map((track) => {
-                    const TrackIcon = track.icon;
-                    return (
-                      <div key={track.name} className="flex items-center gap-2">
-                        <div className="flex w-20 shrink-0 items-center gap-1.5">
-                          <TrackIcon className="h-3.5 w-3.5 text-muted-foreground" />
-                          <span className="text-xs font-medium text-muted-foreground">{track.name}</span>
-                        </div>
-                        <div
-                          className="relative h-10 flex-1 cursor-pointer overflow-hidden rounded-lg glass"
-                          onClick={handleTimelineClick}
-                        >
-                          {track.clips.map((clip, i) => (
-                            <div
-                              key={i}
-                              className={cn('absolute top-1 bottom-1 overflow-hidden rounded-md border px-1.5 py-0.5 text-[10px] font-medium', clip.color)}
-                              style={{ left: `${clip.start}%`, width: `${clip.width}%` }}
-                            >
-                              <span className="truncate">{clip.label}</span>
-                            </div>
-                          ))}
-                          {/* Playhead */}
-                          <div
-                            ref={playheadRef}
-                            className="absolute top-0 bottom-0 w-0.5 bg-primary"
-                            style={{ left: `${progress}%` }}
-                          >
-                            <div className="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-primary" />
-                          </div>
-                        </div>
+                <div className="relative h-8 cursor-pointer overflow-hidden rounded-lg glass" ref={timelineRef} onClick={handleTimelineClick}>
+                  <div className="flex h-full">
+                    {Array.from({ length: rulerSegments }).map((_, i) => (
+                      <div key={i} className="flex-1 border-l border-border/30 pl-1 text-[10px] text-muted-foreground/60">
+                        {formatTimecode((duration / rulerSegments) * i)}
                       </div>
-                    );
-                  })}
+                    ))}
+                  </div>
+                  <div ref={playheadRef} className="absolute top-0 bottom-0 w-0.5 bg-primary" style={{ left: `${progress}%` }}>
+                    <div className="absolute -top-0 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-primary" />
+                  </div>
                 </div>
-              </>
-            ) : (
-              <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
-                <div className="text-center">
-                  <Film className="mx-auto h-8 w-8 text-muted-foreground/50" />
-                  <p className="mt-2">Select a video to see its timeline</p>
-                </div>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Playhead {currentTime.toFixed(1)} detik — tombol Trim di toolbar bawah memakai posisi ini untuk klip terpilih dari video ini.
+                </p>
               </div>
             )}
+
+            {/* Panel klip timeline */}
+            <div className="rounded-lg glass p-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="flex items-center gap-2 text-sm font-semibold">
+                  <Film className="h-4 w-4 text-primary" /> Timeline
+                  <Badge variant="secondary" className="text-[10px]">
+                    {clips.length} klip · total {totalTimelineDuration.toFixed(1)} detik
+                  </Badge>
+                </h3>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Select value={outputAspect} onValueChange={(v) => setOutputAspect(v as 'source' | '9:16' | '16:9')}>
+                    <SelectTrigger className="h-8 w-[170px] text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="source">Aspek: ikuti klip pertama</SelectItem>
+                      <SelectItem value="9:16">Aspek: 9:16 vertikal</SelectItem>
+                      <SelectItem value="16:9">Aspek: 16:9 horizontal</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!selectedVideo}
+                    onClick={() => addToTimeline(selectedVideo?.importRow ?? null, selectedVideo?.title)}
+                  >
+                    <ListPlus className="mr-1.5 h-3.5 w-3.5" /> Tambah video ini ke Timeline
+                  </Button>
+                </div>
+              </div>
+
+              {clips.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  Timeline kosong. Tambah klip dari daftar Recent/Favorite Videos (tombol +), dari video
+                  yang sedang dipreview, atau upload file baru di tab Import. Klip bisa berasal dari
+                  video library yang berbeda-beda; video YouTube tanpa file tidak bisa masuk timeline.
+                </p>
+              ) : (
+                <>
+                  {/* Batang timeline proporsional */}
+                  <div className="mb-3 flex h-10 w-full overflow-hidden rounded-lg border border-border/50">
+                    {clips.map((c, i) => (
+                      <button
+                        key={c.key}
+                        onClick={() => setSelectedClip(i)}
+                        className={cn(
+                          'min-w-[3rem] overflow-hidden border-r border-border/50 px-1.5 py-1 text-left text-[10px] font-medium last:border-r-0',
+                          i === selectedClip ? 'bg-primary/30' : 'bg-primary/10 hover:bg-primary/20',
+                        )}
+                        style={{ flexGrow: Math.max(0.2, c.end - c.start), flexBasis: 0 }}
+                        title={`${c.label} · ${(c.end - c.start).toFixed(1)} detik`}
+                      >
+                        <span className="block truncate">{i + 1}. {c.label}</span>
+                        <span className="text-muted-foreground">{(c.end - c.start).toFixed(1)} dtk</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="space-y-2">
+                    {clips.map((c, i) => {
+                      const known = c.row.duration_seconds ?? 0;
+                      const invalid = !(c.start >= 0 && c.end > c.start && (known <= 0 || c.end <= known + 0.5));
+                      return (
+                        <div
+                          key={c.key}
+                          onClick={() => setSelectedClip(i)}
+                          className={cn(
+                            'rounded-lg border p-2',
+                            i === selectedClip ? 'border-primary/60 bg-primary/5' : 'border-border/50',
+                          )}
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-semibold">{i + 1}.</span>
+                            <Input
+                              value={c.label}
+                              onChange={(e) => updateClip(i, { label: e.target.value })}
+                              className="h-7 min-w-[10rem] flex-1 text-xs"
+                              aria-label={`Label klip ${i + 1}`}
+                            />
+                            <label className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                              Awal
+                              <Input
+                                type="number" min={0} step={0.1} value={c.start}
+                                onChange={(e) => updateClip(i, { start: parseFloat(e.target.value) || 0 })}
+                                className="h-7 w-20 text-xs" aria-label={`Trim awal klip ${i + 1} (detik)`}
+                              />
+                            </label>
+                            <label className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                              Akhir
+                              <Input
+                                type="number" min={0} step={0.1} value={c.end}
+                                onChange={(e) => updateClip(i, { end: parseFloat(e.target.value) || 0 })}
+                                className="h-7 w-20 text-xs" aria-label={`Trim akhir klip ${i + 1} (detik)`}
+                              />
+                            </label>
+                            <span className="text-[11px] text-muted-foreground">
+                              {(c.end - c.start).toFixed(1)} dtk{known > 0 ? ` dari ${known} dtk` : ''}
+                            </span>
+                            <span className="ml-auto flex gap-1">
+                              <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => moveClip(i, -1)} disabled={i === 0} title="Naikkan urutan">
+                                <ArrowUp className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => moveClip(i, 1)} disabled={i === clips.length - 1} title="Turunkan urutan">
+                                <ArrowDown className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button variant="ghost" size="sm" className="h-7 px-2 text-destructive" onClick={() => removeClip(i)} title="Hapus klip dari timeline">
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </span>
+                          </div>
+                          <p className="mt-1 truncate text-[11px] text-muted-foreground">
+                            Sumber: {c.row.name}
+                            {c.row.metadata?.chunked ? ' · file chunked (preview tidak tersedia, export bisa)' : ''}
+                          </p>
+                          {invalid && (
+                            <p className="mt-1 text-[11px] text-destructive">
+                              Trim tidak valid: harus 0 ≤ awal &lt; akhir{known > 0 ? ` ≤ ${known} detik` : ''}.
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <label className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
+                    <Checkbox checked={exportRights} onCheckedChange={(v) => setExportRights(Boolean(v))} />
+                    Semua klip timeline ini milik saya / saya punya hak mengolah dan mengekspornya.
+                  </label>
+                  <p className="mt-2 text-[11px] text-muted-foreground">
+                    Export menggabung klip sesuai urutan di atas dengan trim masing-masing, dinormalisasi
+                    ke satu kanvas (sisi panjang maks 1080, 30 fps, audio stereo; klip bisu diberi audio
+                    senyap) oleh worker ffmpeg Muse. Hasil MP4 tampil di panel hasil di bawah, masuk
+                    Asset Library &gt; Exports dan library video bersama. Hasil di atas 50 MB ditolak
+                    dengan pesan jelas — persingkat timeline bila itu terjadi.
+                  </p>
+                </>
+              )}
+            </div>
           </div>
 
           {/* ─── BOTTOM TOOLBAR ────────────────────────────────────────────── */}
           <BottomToolbar
-            selectedVideo={selectedVideo}
-            rendering={false}
-            renderProgress={0}
+            rendering={queueingExport}
             onExport={handleExport}
             onUndo={undo}
             onRedo={redo}
-            canUndo={historyIndex > 0}
-            canRedo={historyIndex < history.length - 1}
-            onToolAction={(tool) => {
-              toast({ title: `${tool} belum tersedia`, description: 'Tool editing ini belum berfungsi di CreatorOS; tidak ada perubahan yang diterapkan.', variant: 'destructive' });
-            }}
+            canUndo={past.length > 0}
+            canRedo={future.length > 0}
+            canExport={clips.length > 0}
+            hasClip={clips.length > 0}
+            onAddClip={() => addToTimeline(selectedVideo?.importRow ?? null, selectedVideo?.title)}
+            canAddClip={Boolean(selectedVideo)}
+            onTrimStart={() => trimFromPlayhead('start')}
+            onTrimEnd={() => trimFromPlayhead('end')}
+            onMoveUp={() => moveClip(selectedClip, -1)}
+            onMoveDown={() => moveClip(selectedClip, 1)}
+            onRemoveClip={() => removeClip(selectedClip)}
           />
         </div>
 
@@ -1353,20 +1682,28 @@ export default function VideoStudioPage() {
                     </div>
                   ) : (
                     <div className="space-y-4">
-                      {/* Video Properties */}
-                      <AnalysisSection title="Video Properties" icon={Video}>
-                        <AnalysisRow label="Resolution" value={(selectedVideo.metadata?.width && selectedVideo.metadata?.height) ? `${selectedVideo.metadata.width}×${selectedVideo.metadata.height}` : 'tidak diketahui'} />
-                        <AnalysisRow label="FPS" value={String(selectedVideo.metadata?.fps || 'tidak diketahui')} />
-                        <AnalysisRow label="Codec" value={String(selectedVideo.metadata?.codec || 'tidak diketahui')} />
-                        <AnalysisRow label="Bitrate" value={String(selectedVideo.metadata?.bitrate || 'tidak diketahui')} />
-                        <AnalysisRow label="Duration" value={formatTimecode(duration)} />
-                      </AnalysisSection>
-
-                      {/* Audio Properties */}
-                      <AnalysisSection title="Audio Properties" icon={Waves}>
-                        <AnalysisRow label="Sample rate" value={String(selectedVideo.metadata?.sample_rate || 'tidak diketahui')} />
-                        <AnalysisRow label="Channels" value={String(selectedVideo.metadata?.channels || 'tidak diketahui')} />
-                        <AnalysisRow label="Codec" value={String(selectedVideo.metadata?.audio_codec || 'tidak diketahui')} />
+                      {/* Properti nyata yang diketahui saja */}
+                      <AnalysisSection title="Properti Diketahui" icon={Video}>
+                        <AnalysisRow label="Durasi" value={duration > 0 ? formatTimecode(duration) : 'tidak diketahui'} />
+                        <AnalysisRow label="Sumber" value={selectedVideo.source} />
+                        {selectedVideo.importRow?.size_bytes != null && (
+                          <AnalysisRow label="Ukuran file" value={`${(selectedVideo.importRow.size_bytes / 1024 / 1024).toFixed(1)} MB`} />
+                        )}
+                        <AnalysisRow
+                          label="File di library"
+                          value={selectedVideo.importRow?.storage_path ? 'ada (bisa masuk timeline)' : 'tidak ada'}
+                        />
+                        {selectedVideo.importRow?.storage_path && (
+                          <AnalysisRow
+                            label="Bucket"
+                            value={String(selectedVideo.importRow.metadata?.storage_bucket ?? 'videos')}
+                          />
+                        )}
+                        {selectedVideo.importRow?.metadata?.chunked != null && (
+                          <AnalysisRow label="Chunked" value={selectedVideo.importRow.metadata.chunked ? 'ya (>40 MB)' : 'tidak'} />
+                        )}
+                        <AnalysisRow label="Klip di timeline" value={`${clips.length} klip · ${totalTimelineDuration.toFixed(1)} detik`} />
+                        <AnalysisRow label="Aspek output" value={outputAspect === 'source' ? 'ikuti klip pertama' : outputAspect} />
                       </AnalysisSection>
 
                       {/* SEO Information */}
@@ -1501,7 +1838,7 @@ function StudioHeader({
         {onExport && (
           <Button size="sm" className="bg-gradient-to-r from-primary to-accent text-white" onClick={onExport} disabled={rendering}>
             {rendering ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1.5 h-3.5 w-3.5" />}
-            {rendering ? 'Rendering...' : 'Export (belum tersedia)'}
+            {rendering ? 'Mengirim ekspor…' : 'Export'}
           </Button>
         )}
         {onToggleRight && (
@@ -1533,6 +1870,7 @@ function VideoListItem({
   source,
   selected,
   onClick,
+  onAdd,
 }: {
   title: string;
   thumbnail?: string;
@@ -1540,31 +1878,41 @@ function VideoListItem({
   source?: string;
   selected: boolean;
   onClick: () => void;
+  onAdd?: () => void;
 }) {
   const badge = getSourceBadge(source || '');
   return (
-    <button
-      onClick={onClick}
+    <div
       className={cn(
         'flex w-full items-start gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors',
         selected ? 'bg-primary/15 text-foreground' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
       )}
     >
-      {thumbnail ? (
-        <RemoteImage src={thumbnail} alt={title} className="h-9 w-16 shrink-0 rounded object-cover" />
-      ) : (
-        <div className="flex h-9 w-16 shrink-0 items-center justify-center rounded bg-muted/40">
-          <Video className="h-4 w-4 text-muted-foreground" />
+      <button onClick={onClick} className="flex min-w-0 flex-1 items-start gap-2 text-left">
+        {thumbnail ? (
+          <RemoteImage src={thumbnail} alt={title} className="h-9 w-16 shrink-0 rounded object-cover" />
+        ) : (
+          <div className="flex h-9 w-16 shrink-0 items-center justify-center rounded bg-muted/40">
+            <Video className="h-4 w-4 text-muted-foreground" />
+          </div>
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs font-medium">{title}</p>
+          <div className="mt-0.5 flex items-center gap-1.5">
+            <span className="text-[10px] text-muted-foreground">{duration ? formatTimecode(duration) : '--:--'}</span>
+            <span className={cn('rounded px-1 py-0.5 text-[9px] font-medium', badge.color)}>{badge.label}</span>
+          </div>
         </div>
+      </button>
+      {onAdd && (
+        <Button
+          variant="ghost" size="sm" className="h-7 shrink-0 px-2"
+          onClick={onAdd} title="Tambah ke timeline" aria-label={`Tambah ${title} ke timeline`}
+        >
+          <Plus className="h-4 w-4" />
+        </Button>
       )}
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-xs font-medium">{title}</p>
-        <div className="mt-0.5 flex items-center gap-1.5">
-          <span className="text-[10px] text-muted-foreground">{duration ? formatTimecode(duration) : '--:--'}</span>
-          <span className={cn('rounded px-1 py-0.5 text-[9px] font-medium', badge.color)}>{badge.label}</span>
-        </div>
-      </div>
-    </button>
+    </div>
   );
 }
 
@@ -1607,64 +1955,61 @@ function AnalysisRow({ label, value }: { label: string; value: string | number }
 }
 
 function BottomToolbar({
-  selectedVideo,
   rendering,
-  renderProgress,
   onExport,
   onUndo,
   onRedo,
   canUndo,
   canRedo,
-  onToolAction,
+  canExport,
+  hasClip,
+  onAddClip,
+  canAddClip,
+  onTrimStart,
+  onTrimEnd,
+  onMoveUp,
+  onMoveDown,
+  onRemoveClip,
 }: {
-  selectedVideo: EditorVideo | null;
   rendering: boolean;
-  renderProgress: number;
   onExport: () => void;
   onUndo: () => void;
   onRedo: () => void;
   canUndo: boolean;
   canRedo: boolean;
-  onToolAction: (tool: string) => void;
+  canExport: boolean;
+  hasClip: boolean;
+  onAddClip: () => void;
+  canAddClip: boolean;
+  onTrimStart: () => void;
+  onTrimEnd: () => void;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
+  onRemoveClip: () => void;
 }) {
+  // Hanya tool yang benar-benar berfungsi untuk timeline ini. Tool lama
+  // (Crop/Transition/Effects/Subtitle/dll) dihapus, bukan ditampilkan mati.
   const tools = [
-    { label: 'Trim', icon: Scissors },
-    { label: 'Split', icon: Square },
-    { label: 'Cut', icon: Scissors },
-    { label: 'Crop', icon: Crop },
-    { label: 'Zoom', icon: ZoomIn },
-    { label: 'Transition', icon: Layers },
-    { label: 'Effects', icon: Sparkles },
-    { label: 'Audio', icon: Waves },
-    { label: 'Subtitle', icon: Captions },
-    { label: 'Markers', icon: Bookmark },
+    { label: 'Tambah Klip', icon: ListPlus, onClick: onAddClip, disabled: !canAddClip, title: 'Tambah video terpilih ke timeline' },
+    { label: 'Trim Awal', icon: Scissors, onClick: onTrimStart, disabled: !hasClip, title: 'Set trim awal klip terpilih dari posisi playhead' },
+    { label: 'Trim Akhir', icon: Scissors, onClick: onTrimEnd, disabled: !hasClip, title: 'Set trim akhir klip terpilih dari posisi playhead' },
+    { label: 'Naik', icon: ArrowUp, onClick: onMoveUp, disabled: !hasClip, title: 'Naikkan urutan klip terpilih' },
+    { label: 'Turun', icon: ArrowDown, onClick: onMoveDown, disabled: !hasClip, title: 'Turunkan urutan klip terpilih' },
+    { label: 'Hapus Klip', icon: Trash2, onClick: onRemoveClip, disabled: !hasClip, title: 'Hapus klip terpilih dari timeline' },
   ];
 
   return (
     <div className="border-t border-border/50 glass-strong">
-      {/* Rendering progress */}
-      {rendering && (
-        <div className="px-4 py-1.5">
-          <div className="flex items-center gap-2">
-            <Loader2 className="h-3 w-3 animate-spin text-primary" />
-            <span className="text-xs text-muted-foreground">Rendering... {renderProgress}%</span>
-            <Progress value={renderProgress} className="h-1 flex-1" />
-          </div>
-        </div>
-      )}
-
       <div className="flex items-center gap-1 px-2 py-2">
-        {/* Undo/Redo */}
-        <Button variant="ghost" size="sm" onClick={onUndo} disabled={!canUndo || !selectedVideo}>
+        <Button variant="ghost" size="sm" onClick={onUndo} disabled={!canUndo} title="Undo operasi klip">
           <Undo className="h-4 w-4" />
         </Button>
-        <Button variant="ghost" size="sm" onClick={onRedo} disabled={!canRedo || !selectedVideo}>
+        <Button variant="ghost" size="sm" onClick={onRedo} disabled={!canRedo} title="Redo operasi klip">
           <Redo className="h-4 w-4" />
         </Button>
 
         <div className="mx-1 h-5 w-px bg-border" />
 
-        {/* Tool buttons */}
         <div className="flex flex-1 items-center gap-0.5 overflow-x-auto scrollbar-thin">
           {tools.map((tool) => {
             const ToolIcon = tool.icon;
@@ -1673,10 +2018,9 @@ function BottomToolbar({
                 key={tool.label}
                 variant="ghost"
                 size="sm"
-                disabled
-                title={`${tool.label} belum tersedia di CreatorOS`}
-                aria-label={`${tool.label} (belum tersedia)`}
-                onClick={() => onToolAction(tool.label)}
+                disabled={tool.disabled}
+                title={tool.title}
+                onClick={tool.onClick}
                 className="flex flex-col items-center gap-0.5 px-2.5 py-1"
               >
                 <ToolIcon className="h-4 w-4" />
@@ -1688,15 +2032,21 @@ function BottomToolbar({
 
         <div className="mx-1 h-5 w-px bg-border" />
 
-        {/* Export */}
-        <Button size="sm" className="bg-gradient-to-r from-primary to-accent text-white" onClick={onExport} disabled={!selectedVideo || rendering}>
+        <Button
+          size="sm"
+          className="bg-gradient-to-r from-primary to-accent text-white"
+          onClick={onExport}
+          disabled={!canExport || rendering}
+          title={canExport ? 'Ekspor timeline jadi MP4 lewat antrean Muse' : 'Tambah klip ke timeline dulu'}
+        >
           {rendering ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1.5 h-3.5 w-3.5" />}
-          Export (belum tersedia)
+          {rendering ? 'Mengirim…' : 'Export'}
         </Button>
       </div>
-      <JobQueue feature="video-studio-shorts" title="Hasil permintaan Shorts dari Muse" />
+      <JobQueue
+        feature={['video-studio-shorts', 'video-editor-export']}
+        title="Hasil Video Editor dari Muse (usulan Shorts + ekspor timeline)"
+      />
     </div>
   );
 }
-
-

@@ -33,6 +33,12 @@ const FEATURE_LABEL: Record<string, string> = {
   subtitles: 'Subtitles',
   voiceover: 'Voice Over',
   'video-shorts': 'Shorts',
+  'video-studio-shorts': 'Usulan Shorts',
+  'video-editor-export': 'Ekspor Video Editor',
+  'scene-detect': 'Deteksi Adegan',
+  'scene-export': 'Ekspor Adegan',
+  'frame-extract': 'Ekstraksi Frame',
+  'youtube-download-own': 'Unduh Video Sendiri',
   thumbnail: 'Thumbnail Generator',
   'thumbnail-generator': 'Thumbnail Generator',
   'ab-testing': 'A/B Testing',
@@ -106,6 +112,9 @@ function JobProcessModal({
 
   if (!current) return null;
   const step = activeStep(current);
+  const exportDims = (current.result?.export ?? null) as
+    | { width?: unknown; height?: unknown }
+    | null;
   const clips = Array.isArray(current.result?.clips)
     ? (current.result?.clips as Array<Record<string, unknown>>)
     : [];
@@ -205,7 +214,13 @@ function JobProcessModal({
                           src={clip.public_url}
                           controls
                           preload="metadata"
-                          className="aspect-[9/16] w-full bg-black object-contain"
+                          className="w-full bg-black object-contain"
+                          style={{
+                            aspectRatio: `${
+                              Number(clip.width ?? exportDims?.width) || 9
+                            } / ${Number(clip.height ?? exportDims?.height) || 16}`,
+                            maxHeight: '70vh',
+                          }}
                         />
                       )}
                       <div className="flex items-center justify-between gap-2 p-2 text-xs">

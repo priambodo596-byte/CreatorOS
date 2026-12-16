@@ -74,11 +74,19 @@ python3 scripts/thumbnail-worker.py --render-only \
 ```
 
 Worker lain: `scripts/video-clipper.py` (video-clipper),
-`scripts/video-worker.py` (hook-analyzer/scene-detect/scene-export).
+`scripts/video-worker.py` (hook-analyzer/scene-detect/scene-export/
+video-editor-export/frame-extract). Job `video-editor-export` membawa
+`params.clips[]` (konteks library per klip + trim start/end) dan
+`params.output.aspect` (source|9:16|16:9); worker menormalisasi semua
+klip ke satu kanvas, menggabungnya jadi MP4, upload ke bucket `clips`,
+mendaftarkan hasil ke `video_clips` + `assets` (category=exports) +
+`video_imports` (idempoten per job), dan menandai job done/failed
+sendiri — termasuk kegagalan SystemExit, tidak menggantung.
 
 ## Provider berbayar (belum terhubung)
 
-TTS/transkripsi/gambar/render belum punya provider terhubung; antrean
+TTS/gambar belum punya provider terhubung (transkripsi via AssemblyAI,
+render video via worker ffmpeg lokal Muse); antrean
 Muse adalah pengganti sementara dengan batas sarana mesin yang dinyatakan
 di UI (`lib/providers.ts`). Konfigurasi nanti diisi di `ai_provider_keys`
 (`capability`/`model`/`config`, migration `20261216130000`) tanpa mengubah

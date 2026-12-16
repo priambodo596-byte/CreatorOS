@@ -537,7 +537,7 @@ keputusan = butuh pilihan Rio/provider):
 |---|---|---|
 | Dashboard | Nyata | YT sync/live, workspace, antrean ai_studio_jobs, upcoming gabungan calendar+content+draft |
 | AI Studio/AI Chat | Nyata (antrean Muse) | Hasil per mode, simpan ke Content; model = preferensi |
-| Video Editor | Sebagian | Library bersama, upload chunked, job Shorts bawa storage_path; timeline edit/export belum nyata |
+| Video Editor | Nyata (antrean+ffmpeg) | Library bersama, timeline multi-klip trim/urutan/aspek, export MP4 nyata masuk Exports+library; transisi/efek/analisis belum ada |
 | Trending/Viral Finder | Sebagian nyata | Cache trending, kategori numerik, save dedupe ke video_imports |
 | Video Analyzer/Hook/Scene | Nyata (antrean+ffmpeg) | Video library bersama, job bawa storage_path |
 | AI Clipper | Nyata | Upload chunked, ffmpeg, klip MP4, hasil di halaman |
@@ -556,7 +556,7 @@ keputusan = butuh pilihan Rio/provider):
 | Research | Sebagian nyata | Data YouTube nyata, label cakupan jujur |
 
 Menunggu keputusan Rio: executor automation, provider berbayar
-(TTS/transkripsi/gambar/render), scope monetary revenue + reconnect,
+(TTS/gambar; transkripsi AssemblyAI sudah jalan, render video ffmpeg lokal), scope monetary revenue + reconnect,
 Team/Billing/Developer API multi-user, integrasi eksternal berikutnya.
 
 ## Sisa menu dikerjakan 16 Des 2026 (Rio: "ya lakukan")
@@ -759,3 +759,75 @@ Team/Billing/Developer API multi-user, integrasi eksternal berikutnya.
 - Verifikasi: tsc bersih, next lint bersih (.eslintignore untuk
   *.d.mts), build sukses, Netlify ready, bundle research-pattern
   terverifikasi live, halaman research/trending/automation/content 200.
+
+## Video Editor timeline export nyata — 2026-12-16
+
+- **Diagnosis (audit menu berikutnya)**: Video Editor
+  (`app/dashboard/video-studio/page.tsx`) timeline-nya satu klip utuh
+  tanpa trim/multi-klip, `handleExport` hanya toast "Export belum
+  tersedia", 10 tool toolbar disabled, undo/redo dead code, daftar
+  asset Import/Cloud tidak bisa diklik, drag&drop tanpa `onDrop`,
+  preview upload rusak (bucket privat `videos` tanpa signed URL),
+  Properties metadata tak pernah terisi.
+- **Implementasi UI**: state `clips[]` timeline — tambah klip dari
+  library bersama (tombol + di Recent/Favorite, tombol "Tambah video
+  ini", upload baru langsung masuk timeline; asset Import/Cloud kini
+  bisa diklik dan asset video tersimpan bisa masuk timeline), trim
+  awal/akhir per klip (input detik + tombol Trim dari playhead),
+  reorder naik/turun, hapus, label klip, total durasi, batang timeline
+  proporsional, aspek output ikuti klip pertama/9:16/16:9, undo/redo
+  nyata untuk operasi klip. Preview nyata via signed URL bucket
+  `videos` (chunked dinyatakan jujur tidak bisa dipreview). Guard:
+  hanya klip berfile tersimpan; video YouTube tanpa file ditolak
+  jujur; checkbox hak untuk upload dan export. Toolbar hanya berisi
+  tool yang berfungsi (Tambah/Trim/Naik/Turun/Hapus); Crop/Transition/
+  Effects/Subtitle dll dihapus, bukan ditampilkan mati. Drive/Dropbox/
+  Screen Recording/AI Suggest tetap berlabel belum tersedia.
+  Properties hanya menampilkan data yang diketahui.
+- **Export nyata**: tombol Export enqueue job `video-editor-export`
+  (`params.clips[]` konteks library per klip + trim, `params.output`);
+  modal progres + panel hasil editor menampilkan feature
+  `video-studio-shorts` dan `video-editor-export` (label di
+  job-process; aspek player hasil mengikuti `result.export`).
+  `videoJobParams` kini membaca `metadata.storage_bucket` sehingga
+  hasil ekspor (bucket `clips`) bisa dipakai ulang sebagai sumber.
+- **Worker** `video_editor_export` di `scripts/video-worker.py`
+  (dispatch subcommand + bare-id; routing cron antrean 2 menit
+  ditambah baris `video-editor-export` dan `frame-extract` yang belum
+  ada): unduh per klip satu-satu (chunked digabung+diverifikasi, file
+  sumber dibersihkan), trim + normalisasi penuh ke kanvas target sama
+  (scale+pad, setsar=1, fps=30, yuv420p, audio aresample 44100 stereo,
+  klip bisu diberi `anullsrc`), concat demuxer setelah encode seragam,
+  faststart, sisi panjang maks 1080, crf 23, hasil >50 MiB gagal jujur
+  sebelum upload. Upload bucket `clips` path berbasis job-id (upsert),
+  registrasi idempoten per `metadata.job_id` ke `video_clips` +
+  `assets` category=exports + `video_imports` (tanpa migrasi). Handler
+  menghormati hasil `claim()` dan semua kegagalan termasuk SystemExit
+  ditulis `fail()` — tidak menggantung `in_progress` seperti handler
+  lama. Catatan lapangan: filter PostgREST `metadata->>job_id` wajib
+  percent-encoded, tanpa itu koneksi diputus proxy (terbukti di uji
+  pertama, job tertandai failed jujur, lalu diperbaiki).
+- **Bukti uji end-to-end nyata**: job `c65b3ce8` timeline 2 klip dari
+  dua video library Rio beda resolusi (`kamu-bukan-malas.mp4`
+  1080x1920 trim 2–7 dtk + `#programer` 576x1024 trim 3–8 dtk, aspek
+  ikuti klip pertama) done: MP4 10,02 dtk, 608x1080, 30 fps, H264+AAC
+  stereo 44100, 1.468.588 byte, public_url HTTP 200 (ffprobe file
+  unduhan), terdaftar assets `e8a0dd8d` (exports) + video_imports
+  `7959ea5a` + video_clips; rerun job yang sama tidak menduplikasi
+  registrasi (tetap 1 baris tiap tabel). Job `7a673503` klip bisu
+  640x360 aspek 16:9 done: MP4 3,02 dtk 1080x608 dengan trek audio
+  AAC stereo senyap. Hasil uji berlabel jelas dan ditinggalkan di
+  library/Exports.
+- **Deploy terdokumentasi**: `scripts/deploy-netlify.py` mereproduksi
+  zip statis yang selama ini tidak terdokumentasi (HTML+RSC prerender
+  `.next/server/app`, `_next/static`, `public`, `404.html`, `_headers`
+  dari netlify.toml), deploy via helper konektor custom.netlify, poll
+  sampai ready, verifikasi HTTP 200 + string fitur di bundle live.
+- **Verifikasi**: typecheck bersih, lint 0/0, build sukses, deploy
+  Netlify ready, halaman editor/scene-editor/exports/root HTTP 200,
+  string `video-editor-export` ada di chunk live halaman editor,
+  header CSP tetap terkirim.
+- **Sisa jujur**: belum ada transisi/efek/crop/teks/subtitle di
+  timeline, belum ada analisis isi video/AI Suggest, preview chunked
+  tidak tersedia, Drive/Dropbox/Screen Recording belum terhubung,
+  ekspor dibatasi 20 klip dan hasil maks 50 MB per file.

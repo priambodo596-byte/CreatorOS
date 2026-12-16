@@ -48,8 +48,18 @@
 
 ### 🎬 Video Studio
 
-- **Video Editor** — Editor/scene editor berbasis CRUD proyek (bukan
-  timeline editor penuh dengan render)
+- **Video Editor** — Timeline editor nyata: tambah klip dari library
+  bersama (boleh dari video berbeda), trim awal/akhir per klip (detik
+  atau dari playhead), urutkan/hapus, pilih aspek output (ikuti klip
+  pertama / 9:16 / 16:9), lalu **Export** masuk antrean `ai_studio_jobs`;
+  worker Muse (`scripts/video-worker.py video-editor-export`, ffmpeg)
+  menggabungnya jadi satu MP4 (kanvas seragam maks 1080 sisi panjang,
+  30 fps, audio stereo), hasil tampil di halaman editor + masuk Asset
+  Library > Exports dan library video bersama. Preview memakai signed
+  URL bucket privat (file chunked >40 MB tidak bisa dipreview, tetap
+  bisa diekspor). Video YouTube tanpa file di library tidak bisa masuk
+  timeline. Belum ada: transisi/efek/crop/subtitle di timeline, analisis
+  isi video & AI Suggest.
 - **AI Clipper** — Upload video milikmu (dengan pernyataan hak) ke bucket
   privat `videos`, masuk antrean `ai_studio_jobs`; worker Muse
   (`scripts/video-clipper.py`, ffmpeg) mendeteksi scene cut + loudness,
@@ -60,7 +70,7 @@
   belakang antrean yang sama tanpa mengubah UI.
 - **Viral Finder** — Discover trending video patterns
 - **Hook Analyzer** — Analyze and optimize hooks
-- **Scene Editor** — Scene-level editing
+- **Scene Editor** — Deteksi adegan ffmpeg nyata, pilih/urutkan adegan, ekspor gabungannya jadi MP4 lewat antrean
 - **Subtitles & Captions** — Auto-generated subtitles
 - **Voice Over** — Belum ada TTS/AI voiceover nyata
 - **B-Roll Library** — Aset yang diupload sendiri (belum ada library stok)

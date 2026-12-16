@@ -448,7 +448,26 @@ function JobCard({
                 <div key={i} className="overflow-hidden rounded-md border border-border/50 bg-background/50">
                   {typeof clip.public_url === 'string' && (
                     // eslint-disable-next-line jsx-a11y/media-has-caption
-                    <video src={clip.public_url} controls preload="metadata" className="aspect-[9/16] w-full bg-black object-contain" />
+                    <video
+                      src={clip.public_url}
+                      controls
+                      preload="metadata"
+                      className="w-full bg-black object-contain"
+                      style={{
+                        aspectRatio: `${
+                          Number(
+                            clip.width ??
+                              (job.result?.export as { width?: unknown } | undefined)?.width,
+                          ) || 9
+                        } / ${
+                          Number(
+                            clip.height ??
+                              (job.result?.export as { height?: unknown } | undefined)?.height,
+                          ) || 16
+                        }`,
+                        maxHeight: '70vh',
+                      }}
+                    />
                   )}
                   <div className="space-y-1 p-2 text-xs">
                     <p className="font-medium">{String(clip.title ?? `Klip ${i + 1}`)}</p>

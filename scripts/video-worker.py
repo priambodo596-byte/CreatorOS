@@ -24,8 +24,19 @@ Commands:
   scene-export <job-id>   Cut params.scenes [{start,end,label}] in order,
                           concat into one MP4, upload to clips bucket,
                           insert video_clips + assets rows, mark done.
+  video-editor-export <job-id>
+                          Timeline export: params.clips[] each carry their
+                          own library context (storage_bucket/storage_path/
+                          chunked parts) + start/end trim; every clip is
+                          normalized to one canvas (params.output.aspect:
+                          source|9:16|16:9), concatenated into one MP4,
+                          uploaded to clips bucket, registered in
+                          video_clips + assets(category=exports) +
+                          video_imports, mark done.
+  frame-extract <job-id>  Extract thumbnail candidate frames.
   <job-id>                Dispatch on params.feature (scene-detect /
-                          scene-export / prepare-hook).
+                          scene-export / video-editor-export /
+                          frame-extract / prepare-hook).
 
 No transcription/OCR tool is installed on this machine, so spoken words
 are NOT transcribed; hook analysis is visual (frames) + measured audio
@@ -35,7 +46,7 @@ Auth: service-role surrogate from custom.supabase-creatoros; apikey header
 uses the public anon key from .env.local. Neither value is printed.
 Only user-uploaded videos are processed; YouTube links are never downloaded.
 """
-import importlib.util, json, os, shutil, subprocess, sys, tempfile
+import importlib.util, json, os, shutil, subprocess, sys, tempfile, urllib.parse
 from datetime import datetime, timezone
 
 # Reuse the clipper worker's storage/ffmpeg helpers.
@@ -67,15 +78,21 @@ def claim(job_id):
     return bool(rows)
 
 
-def download_source(job, tmp):
-    params = job.get("params") or {}
+def download_source(job, tmp, params=None, dest_name="source.mp4"):
+    """Download one stored library file (chunked parts merged + verified).
+
+    params defaults to the job params (single-video jobs); the timeline
+    exporter passes each clip's own params so clips can come from
+    different library videos/buckets."""
+    if params is None:
+        params = job.get("params") or {}
     bucket = params.get("storage_bucket") or "videos"
     storage_path = params.get("storage_path")
     if not storage_path:
         raise SystemExit(
             "job tidak punya params.storage_path; video belum terhubung dari "
             "library/upload, jadi isi video tidak bisa diakses worker.")
-    src = os.path.join(tmp, "source.mp4")
+    src = os.path.join(tmp, dest_name)
     parts = params.get("parts") or []
     if params.get("chunked") or parts:
         if not parts and params.get("manifest_path"):
@@ -325,6 +342,203 @@ def scene_export(job_id):
         raise
 
 
+MAX_EXPORT_BYTES = 50 * 1024 * 1024  # Supabase per-file limit on this project
+MAX_TIMELINE_CLIPS = 20
+
+
+def _even(value):
+    return max(2, int(round(value / 2.0)) * 2)
+
+
+def _canvas_for(aspect, first_w, first_h):
+    """Target canvas: long side capped at 1080, even dimensions."""
+    if aspect == "9:16":
+        return _even(1080 * 9 / 16), 1080
+    if aspect == "16:9":
+        return 1080, _even(1080 * 9 / 16)
+    # "source": follow the first clip, never upscale.
+    scale = min(1.0, 1080.0 / max(first_w, first_h, 1))
+    return _even(first_w * scale), _even(first_h * scale)
+
+
+def _existing_by_job(table, job_id):
+    # The ->> operator must be percent-encoded or the proxy drops the
+    # connection (verified live); supabase-js encodes it the same way.
+    key = urllib.parse.quote("metadata->>job_id", safe="")
+    _, rows = vc.api_json(
+        "GET", f"/rest/v1/{table}?{key}=eq.{job_id}&select=id&limit=1")
+    return rows[0]["id"] if rows else None
+
+
+def video_editor_export(job_id):
+    job = get_job(job_id)
+    if job["status"] == "pending" and not claim(job_id):
+        print(json.dumps({"job": job_id, "status": "already-claimed"}))
+        return
+    params = job.get("params") or {}
+    try:
+        clips = params.get("clips") or []
+        if not isinstance(clips, list) or not clips:
+            raise SystemExit("Ekspor timeline tanpa klip: params.clips kosong.")
+        if len(clips) > MAX_TIMELINE_CLIPS:
+            raise SystemExit(
+                f"Timeline {len(clips)} klip melebihi batas {MAX_TIMELINE_CLIPS} klip per ekspor.")
+        output = params.get("output") or {}
+        aspect = output.get("aspect") if isinstance(output, dict) else str(output)
+        if aspect not in ("source", "9:16", "16:9"):
+            aspect = "source"
+        title = str(params.get("title") or "Ekspor Video Editor").strip() or "Ekspor Video Editor"
+
+        seg_paths = []
+        clip_summaries = []
+        canvas = None
+        with tempfile.TemporaryDirectory() as tmp:
+            for i, clip in enumerate(clips, 1):
+                if not isinstance(clip, dict) or not clip.get("storage_path"):
+                    raise SystemExit(
+                        f"Klip {i} tidak punya file tersimpan di library "
+                        "(storage_path kosong); video YouTube tanpa file tidak bisa diekspor. "
+                        "Upload/unduh dulu file-nya ke library.")
+                try:
+                    start = float(clip.get("start") or 0)
+                    end = float(clip.get("end"))
+                except (TypeError, ValueError):
+                    raise SystemExit(f"Klip {i} punya trim start/end tidak valid.")
+                if start < 0 or end <= start:
+                    raise SystemExit(f"Klip {i} trim tidak valid: start {start} harus < end {end}.")
+                src = download_source(job, tmp, params=clip, dest_name=f"clip-{i}-source.mp4")
+                try:
+                    src_duration, src_w, src_h, has_audio = vc.probe(src)
+                    if start >= src_duration:
+                        raise SystemExit(
+                            f"Klip {i} mulai di {start:.1f} detik padahal video sumber "
+                            f"hanya {src_duration:.1f} detik.")
+                    end = min(end, src_duration)
+                    if end - start < 0.2:
+                        raise SystemExit(f"Klip {i} terlalu pendek setelah trim ({end - start:.2f} detik).")
+                    if canvas is None:
+                        canvas = _canvas_for(aspect, src_w, src_h)
+                    cw, ch = canvas
+                    seg = os.path.join(tmp, f"seg-{i}.mp4")
+                    vf = (f"scale={cw}:{ch}:force_original_aspect_ratio=decrease,"
+                          f"pad={cw}:{ch}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p")
+                    cmd = ["ffmpeg", "-y", "-ss", str(start), "-i", src]
+                    if not has_audio:
+                        cmd += ["-f", "lavfi", "-i",
+                                "anullsrc=channel_layout=stereo:sample_rate=44100"]
+                    cmd += ["-t", str(round(end - start, 3)),
+                            "-map", "0:v:0", "-map", "0:a:0" if has_audio else "1:a:0",
+                            "-vf", vf, "-c:v", "libx264", "-preset", "veryfast",
+                            "-crf", "23",
+                            "-af", "aresample=44100:async=1:first_pts=0,apad",
+                            "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
+                            seg]
+                    vc.run(cmd)
+                finally:
+                    if os.path.exists(src):
+                        os.remove(src)
+                seg_paths.append(seg)
+                clip_summaries.append({
+                    "label": clip.get("label") or clip.get("file_name") or f"Klip {i}",
+                    "file_name": clip.get("file_name"),
+                    "start": round(start, 2), "end": round(end, 2),
+                })
+            list_path = os.path.join(tmp, "concat.txt")
+            with open(list_path, "w") as f:
+                for seg in seg_paths:
+                    f.write(f"file '{seg}'\n")
+            out = os.path.join(tmp, "export.mp4")
+            vc.run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", list_path,
+                    "-c", "copy", "-movflags", "+faststart", out])
+            export_duration, ew, eh, export_has_audio = vc.probe(out)
+            size = os.path.getsize(out)
+            if size > MAX_EXPORT_BYTES:
+                raise SystemExit(
+                    f"Hasil ekspor {size / 1024 / 1024:.1f} MB melebihi batas upload "
+                    "50 MB per file, jadi tidak diupload. Persingkat timeline atau "
+                    "pilih aspek 9:16/16:9 (kanvas lebih kecil) lalu ekspor lagi.")
+            storage_path = f"{job['user_id']}/{job_id}/video-editor-export.mp4"
+            public_url, size = upload_public(out, storage_path, "video/mp4")
+
+        # Registration (idempotent by metadata.job_id where the table has
+        # metadata): video_clips, Asset Library exports, and the shared
+        # library so other menus can reuse the export as a source.
+        if not _existing_by_job("video_clips", job_id):
+            vc.api_json("POST", "/rest/v1/video_clips", {
+                "user_id": job["user_id"], "title": title,
+                "platform": "video-editor",
+                "start_time": 0, "end_time": round(export_duration, 2),
+                "duration_seconds": round(export_duration, 2),
+                "status": "generated", "output_url": public_url,
+                "source_video_title": clip_summaries[0]["file_name"],
+                "metadata": {"source": "video-editor-export", "job_id": job_id,
+                             "storage_bucket": "clips", "storage_path": storage_path,
+                             "clips": clip_summaries},
+            }, prefer="return=minimal")
+        asset_id = _existing_by_job("assets", job_id)
+        if not asset_id:
+            _, rows = vc.api_json("POST", "/rest/v1/assets", {
+                "user_id": job["user_id"], "name": f"{title}.mp4", "type": "video",
+                "category": "exports", "url": public_url,
+                "mime_type": "video/mp4", "duration": round(export_duration, 2),
+                "size": size, "size_bytes": size, "storage_path": storage_path,
+                "metadata": {"source": "video-editor-export", "job_id": job_id,
+                             "storage_bucket": "clips", "width": ew, "height": eh,
+                             "clips": clip_summaries},
+            }, prefer="return=representation")
+            asset_id = rows[0]["id"] if rows else None
+        import_id = _existing_by_job("video_imports", job_id)
+        if not import_id:
+            _, rows = vc.api_json("POST", "/rest/v1/video_imports", {
+                "user_id": job["user_id"], "source": "video-editor-export",
+                "name": f"{title}.mp4", "url": public_url,
+                "duration_seconds": int(round(export_duration)),
+                "size_bytes": size, "storage_path": storage_path,
+                "metadata": {"source": "video-editor-export", "job_id": job_id,
+                             "storage_bucket": "clips", "rights_confirmed": True,
+                             "width": ew, "height": eh, "clips": clip_summaries},
+            }, prefer="return=representation")
+            import_id = rows[0]["id"] if rows else None
+
+        lines = [
+            f"Ekspor Video Editor selesai: {len(seg_paths)} klip timeline digabung "
+            f"jadi MP4 {export_duration:.1f} detik ({ew}x{eh}, aspek {aspect}).",
+            public_url,
+            "Hasil masuk Asset Library (Exports) dan library video bersama, "
+            "jadi bisa dipakai lagi di menu lain.",
+        ]
+        result = {"worker": "muse-ffmpeg",
+                  "export": {"public_url": public_url, "storage_bucket": "clips",
+                             "storage_path": storage_path, "size_bytes": size,
+                             "duration_seconds": round(export_duration, 2),
+                             "width": ew, "height": eh, "aspect": aspect,
+                             "has_audio": export_has_audio,
+                             "clip_count": len(seg_paths),
+                             "asset_id": asset_id, "video_import_id": import_id},
+                  "clips": [{"title": title, "start": 0,
+                             "end": round(export_duration, 2),
+                             "width": ew, "height": eh,
+                             "public_url": public_url,
+                             "storage_path": storage_path}]}
+        vc.api_json("PATCH", f"/rest/v1/ai_studio_jobs?id=eq.{job_id}",
+                    {"status": "done", "result_text": "\n".join(lines), "result": result,
+                     "completed_at": now(), "error_message": None}, prefer="return=minimal")
+        print(json.dumps({"job": job_id, "status": "done", "export_url": public_url,
+                          "duration_seconds": round(export_duration, 2),
+                          "width": ew, "height": eh, "size_bytes": size,
+                          "asset_id": asset_id, "video_import_id": import_id}))
+    except (SystemExit, Exception) as e:
+        # Unlike the older handlers, never leave the job hanging
+        # in_progress: every failure (including SystemExit from helpers)
+        # is written back as failed with the honest reason.
+        message = str(e) or e.__class__.__name__
+        try:
+            fail(job_id, f"Worker video-editor-export gagal: {message}")
+        except Exception:
+            pass
+        raise
+
+
 def frame_extract(job_id):
     """Upload Center Processing: extract thumbnail candidate frames."""
     job = get_job(job_id)
@@ -364,11 +578,13 @@ def main():
             raise SystemExit(f"{tool} tidak tersedia di mesin ini; worker video tidak bisa jalan.")
     args = sys.argv[1:]
     if not args:
-        raise SystemExit("usage: video-worker.py [prepare-hook|complete-hook|scene-detect|scene-export] <job-id> [--file result.md]")
+        raise SystemExit("usage: video-worker.py [prepare-hook|complete-hook|scene-detect|scene-export|video-editor-export|frame-extract] <job-id> [--file result.md]")
     cmd = args[0]
-    if cmd in ("prepare-hook", "scene-detect", "scene-export", "frame-extract"):
+    if cmd in ("prepare-hook", "scene-detect", "scene-export",
+               "video-editor-export", "frame-extract"):
         {"prepare-hook": prepare_hook, "scene-detect": scene_detect,
-         "scene-export": scene_export, "frame-extract": frame_extract}[cmd](args[1])
+         "scene-export": scene_export, "video-editor-export": video_editor_export,
+         "frame-extract": frame_extract}[cmd](args[1])
     elif cmd == "complete-hook":
         result_file = args[args.index("--file") + 1]
         complete_hook(args[1], result_file)
@@ -380,6 +596,8 @@ def main():
             scene_detect(cmd)
         elif feature == "scene-export":
             scene_export(cmd)
+        elif feature == "video-editor-export":
+            video_editor_export(cmd)
         elif feature == "frame-extract":
             frame_extract(cmd)
         elif feature == "hook-analyzer":

@@ -51,7 +51,11 @@ export function videoJobParams(video: VideoImportRow | null): Record<string, unk
     file_name: video.name,
     duration_seconds: video.duration_seconds ?? null,
     size_bytes: video.size_bytes ?? null,
-    storage_bucket: video.storage_path ? 'videos' : null,
+    // Exports registered back into the library live in the public "clips"
+    // bucket (metadata.storage_bucket); plain uploads live in "videos".
+    storage_bucket: video.storage_path
+      ? ((video.metadata?.storage_bucket as string | undefined) ?? 'videos')
+      : null,
     storage_path: video.storage_path ?? null,
     rights_confirmed: Boolean(video.metadata?.rights_confirmed),
     ...(chunked
