@@ -20,16 +20,16 @@ const FOOTER_LINKS = {
 
 export default function LandingFooter() {
   return (
-    <footer className="border-t border-border/50 pt-20 pb-8">
+    <footer className="overflow-x-clip border-t border-border/50 pt-14 pb-8 sm:pt-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* CTA banner */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="relative mb-20 overflow-hidden rounded-3xl glass-strong p-8 text-center md:p-16"
+          className="relative mb-14 overflow-hidden rounded-3xl glass-strong p-6 text-center sm:mb-20 sm:p-8 md:p-16"
         >
-          <div className="absolute left-1/2 top-0 -z-10 h-[300px] w-[600px] -translate-x-1/2 rounded-full bg-primary/20 blur-[100px]" />
+          <div className="absolute left-1/2 top-0 -z-10 h-[300px] w-[min(600px,100vw)] -translate-x-1/2 rounded-full bg-primary/20 blur-[100px]" />
           <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl">
             Ready to create your
             <br />
@@ -40,7 +40,7 @@ export default function LandingFooter() {
             and publish YouTube content at scale.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Link href="/auth/sign-up">
+            <Link href="/auth/sign-up" className="w-full sm:w-auto">
               <Button
                 size="lg"
                 className="w-full bg-gradient-to-r from-primary to-accent text-white hover:opacity-90 sm:w-auto"
@@ -56,7 +56,7 @@ export default function LandingFooter() {
         </motion.div>
 
         {/* Footer links */}
-        <div className="grid grid-cols-2 gap-8 md:grid-cols-5">
+        <div className="grid grid-cols-2 gap-6 sm:gap-8 md:grid-cols-5">
           <div className="col-span-2 md:col-span-1">
             <Link href="/" className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent">
@@ -74,7 +74,7 @@ export default function LandingFooter() {
                 <a
                   key={i}
                   href="#"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg glass transition-colors hover:text-primary"
+                  className="flex h-11 w-11 items-center justify-center rounded-lg glass transition-colors hover:text-primary"
                 >
                   <Icon className="h-4 w-4" />
                 </a>
@@ -90,7 +90,7 @@ export default function LandingFooter() {
                   <li key={link}>
                     <a
                       href="#"
-                      className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+                      className="flex min-h-10 items-center text-sm text-muted-foreground transition-colors hover:text-foreground sm:min-h-0"
                     >
                       {link}
                     </a>

@@ -415,7 +415,7 @@ export default function KeywordResearchPage() {
   }, [saveHistory, toast]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Keyword Research"
         description="Ide keyword dari data YouTube asli. 'Estimasi volume' = total views video teratas terkait (bukan volume pencarian resmi); kompetisi = jumlah hasil pencarian; kesulitan & trend adalah estimasi rumus lokal. CPC/opportunity tidak tersedia dari backend, jadi tidak ditampilkan."
@@ -575,17 +575,17 @@ export default function KeywordResearchPage() {
 
                 {/* Filters */}
                 <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <div className="flex-1">
+                  <div className="min-w-0 flex-1">
                     <SearchInput
                       value={searchQuery}
                       onChange={setSearchQuery}
                       placeholder="Search keywords..."
                     />
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
                     <Filter className="h-4 w-4 text-muted-foreground" />
                     <Select value={difficultyFilter} onValueChange={(v) => setDifficultyFilter(v as DifficultyBand | 'All')}>
-                      <SelectTrigger className="w-[170px]">
+                      <SelectTrigger className="w-full min-w-0 sm:w-[170px]">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -599,8 +599,59 @@ export default function KeywordResearchPage() {
                 </div>
               </Card>
 
-              {/* Keywords Table */}
-              <Card className="glass p-0 overflow-hidden">
+              {/* Keyword cards (mobile <md) */}
+              <div className="space-y-3 md:hidden">
+                {filteredAndSorted.map((k, i) => (
+                  <Card key={`card-${k.keyword}-${i}`} className="glass p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <p className="min-w-0 flex-1 break-words text-sm font-medium">{k.keyword}</p>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {getTrendIcon(k.trendDirection)}
+                        <span className="text-xs capitalize text-muted-foreground">{k.trendDirection}</span>
+                      </div>
+                    </div>
+                    <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                      <div className="rounded-lg bg-muted/30 p-2">
+                        <dt className="text-muted-foreground">Estimasi volume*</dt>
+                        <dd className="mt-0.5 font-mono font-medium">{formatVolume(k.searchVolume)}</dd>
+                      </div>
+                      <div className="rounded-lg bg-muted/30 p-2">
+                        <dt className="text-muted-foreground">Hasil pencarian</dt>
+                        <dd className="mt-0.5 font-mono font-medium">{formatVolume(k.competition)}</dd>
+                      </div>
+                      <div className="rounded-lg bg-muted/30 p-2">
+                        <dt className="text-muted-foreground">Kesulitan (estimasi)</dt>
+                        <dd className="mt-1 flex items-center gap-2">
+                          <Badge variant="outline" className={cn('border', DIFFICULTY_COLORS[difficultyBand(k.difficulty)])}>
+                            {difficultyBand(k.difficulty)}
+                          </Badge>
+                          <span className={cn('font-display text-sm font-bold', getDifficultyColor(k.difficulty))}>{k.difficulty}</span>
+                        </dd>
+                      </div>
+                      <div className="rounded-lg bg-muted/30 p-2">
+                        <dt className="text-muted-foreground">Rata-rata views teratas</dt>
+                        <dd className="mt-0.5 font-mono font-medium">{formatVolume(k.avgViews)}</dd>
+                      </div>
+                    </dl>
+                    {k.topVideoId && (
+                      <a
+                        href={`https://www.youtube.com/watch?v=${k.topVideoId}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-3 line-clamp-2 text-xs text-muted-foreground hover:text-primary hover:underline"
+                      >
+                        {k.topVideoTitle || k.topVideoId}
+                      </a>
+                    )}
+                    <div className="mt-3 border-t border-border/50 pt-3">
+                      <ResearchActions item={toResearchItem(k)} />
+                    </div>
+                  </Card>
+                ))}
+              </div>
+
+              {/* Keywords Table (md+) */}
+              <Card className="glass hidden overflow-hidden p-0 md:block">
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>

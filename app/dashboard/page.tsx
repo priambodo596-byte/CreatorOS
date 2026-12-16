@@ -131,18 +131,18 @@ export default function DashboardPage() {
             Here&apos;s what&apos;s happening with your workspace today.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <span
-            className="inline-flex h-9 items-center rounded-md border border-border/50 px-3 text-sm text-muted-foreground"
+            className="inline-flex min-h-10 items-center rounded-md border border-border/50 px-3 text-sm text-muted-foreground"
             title="Rentang analytics tetap 30 hari terakhir; pemilih rentang belum tersedia"
           >
             <Calendar className="mr-2 h-4 w-4" />
             Last 30 days (tetap)
           </span>
-          <Link href="/dashboard/ai-studio?mode=chat">
+          <Link href="/dashboard/ai-studio?mode=chat" className="min-w-0">
             <Button
               size="sm"
-              className="bg-gradient-to-r from-primary to-accent text-white"
+              className="min-h-10 bg-gradient-to-r from-primary to-accent text-white"
               title="Buka AI Studio — permintaan masuk antrean Muse"
             >
               <Zap className="mr-2 h-4 w-4" />
@@ -408,9 +408,9 @@ export default function DashboardPage() {
                   <Link
                     key={item.id}
                     href={`/dashboard/content/${item.id}`}
-                    className="group flex items-center gap-4 rounded-xl p-2 transition-colors hover:bg-muted/30"
+                    className="group flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-muted/30 sm:gap-4"
                   >
-                    <div className="relative h-16 w-28 shrink-0 overflow-hidden rounded-lg">
+                    <div className="relative h-12 w-20 shrink-0 overflow-hidden rounded-lg sm:h-16 sm:w-28">
                       {item.thumbnail_url ? (
                         <RemoteImage src={item.thumbnail_url} alt={item.title} className="h-full w-full object-cover" />
                       ) : (
@@ -429,12 +429,12 @@ export default function DashboardPage() {
                     </div>
                     <Badge
                       variant="secondary"
-                      className={
+                      className={'hidden shrink-0 sm:inline-flex ' + (
                         item.status === 'published' ? 'bg-success/15 text-success'
                         : item.status === 'scheduled' ? 'bg-info/15 text-info'
                         : item.status === 'archived' ? 'bg-muted text-muted-foreground'
                         : 'bg-warning/15 text-warning'
-                      }
+                      )}
                     >
                       {item.status}
                     </Badge>
@@ -474,8 +474,8 @@ export default function DashboardPage() {
                       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted/50 text-primary">
                         <Icon className="h-4 w-4" />
                       </div>
-                      <div className="flex-1">
-                        <p className="text-sm font-medium capitalize">{activity.action}{activity.content_title ? `: ${activity.content_title}` : ''}</p>
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-sm font-medium capitalize">{activity.action}{activity.content_title ? `: ${activity.content_title}` : ''}</p>
                         {activity.detail && <p className="text-xs text-muted-foreground">{activity.detail}</p>}
                         <p className="mt-0.5 text-xs text-muted-foreground/60">{timeAgo(activity.created_at)}</p>
                       </div>

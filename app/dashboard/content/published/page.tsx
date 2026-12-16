@@ -313,12 +313,12 @@ export default function PublishedContentPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search published..."
-              className="pl-9"
+              className="h-10 pl-9 sm:h-9"
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Select value={categoryId} onValueChange={setCategoryId}>
-              <SelectTrigger className="h-9 w-[150px]">
+              <SelectTrigger className="h-10 w-[calc(50%-4px)] sm:h-9 sm:w-[150px]">
                 <SelectValue placeholder="Category" />
               </SelectTrigger>
               <SelectContent>
@@ -334,7 +334,7 @@ export default function PublishedContentPage() {
               value={sortBy}
               onValueChange={(v) => setSortBy(v as typeof sortBy)}
             >
-              <SelectTrigger className="h-9 w-[140px]">
+              <SelectTrigger className="h-10 w-[calc(50%-4px)] sm:h-9 sm:w-[140px]">
                 <SelectValue placeholder="Sort" />
               </SelectTrigger>
               <SelectContent>
@@ -345,14 +345,14 @@ export default function PublishedContentPage() {
               </SelectContent>
             </Select>
             <Tabs value={view} onValueChange={(v) => setView(v as ViewMode)}>
-              <TabsList className="h-9">
-                <TabsTrigger value="table" className="px-2">
+              <TabsList className="h-10 sm:h-9">
+                <TabsTrigger value="table" className="min-w-10 px-2 sm:min-w-0">
                   <TableIcon className="h-4 w-4" />
                 </TabsTrigger>
-                <TabsTrigger value="grid" className="px-2">
+                <TabsTrigger value="grid" className="min-w-10 px-2 sm:min-w-0">
                   <LayoutGrid className="h-4 w-4" />
                 </TabsTrigger>
-                <TabsTrigger value="card" className="px-2">
+                <TabsTrigger value="card" className="min-w-10 px-2 sm:min-w-0">
                   <GalleryVertical className="h-4 w-4" />
                 </TabsTrigger>
               </TabsList>
@@ -363,14 +363,15 @@ export default function PublishedContentPage() {
 
       {/* Bulk toolbar */}
       {selectedIds.length > 0 && (
-        <Card className="glass flex items-center justify-between p-3">
+        <Card className="glass flex flex-wrap items-center justify-between gap-2 p-3">
           <span className="text-sm font-medium">
             {selectedIds.length} selected
           </span>
-          <div className="flex gap-2">
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
             <Button
               size="sm"
               variant="outline"
+              className="min-h-10 flex-1 sm:min-h-0 sm:flex-none"
               onClick={handleBulkUnpublish}
               disabled={bulkActionLoading}
             >
@@ -380,6 +381,7 @@ export default function PublishedContentPage() {
             <Button
               size="sm"
               variant="outline"
+              className="min-h-10 flex-1 sm:min-h-0 sm:flex-none"
               onClick={handleBulkArchive}
               disabled={bulkActionLoading}
             >
@@ -389,7 +391,7 @@ export default function PublishedContentPage() {
             <Button
               size="sm"
               variant="outline"
-              className="text-destructive"
+              className="min-h-10 flex-1 text-destructive sm:min-h-0 sm:flex-none"
               onClick={handleBulkDelete}
               disabled={bulkActionLoading}
             >
@@ -431,10 +433,10 @@ export default function PublishedContentPage() {
                   />
                 </TableHead>
                 <TableHead>Title</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>Published</TableHead>
+                <TableHead className="hidden md:table-cell">Category</TableHead>
+                <TableHead className="hidden md:table-cell">Published</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Visibility</TableHead>
+                <TableHead className="hidden md:table-cell">Visibility</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -447,12 +449,12 @@ export default function PublishedContentPage() {
                       onCheckedChange={() => toggleSelect(item.id)}
                     />
                   </TableCell>
-                  <TableCell className="max-w-[280px]">
+                  <TableCell className="max-w-[150px] sm:max-w-[220px] lg:max-w-[280px]">
                     <Link
                       href={`/dashboard/content/${item.id}`}
                       className="flex items-center gap-3 hover:underline"
                     >
-                      <div className="h-9 w-16 shrink-0 overflow-hidden rounded bg-muted">
+                      <div className="hidden h-9 w-16 shrink-0 overflow-hidden rounded bg-muted min-[430px]:block">
                         {item.thumbnail_url ? (
                           <RemoteImage
                             src={item.thumbnail_url}
@@ -470,11 +472,11 @@ export default function PublishedContentPage() {
                       </span>
                     </Link>
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
+                  <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
                     {categories.find((c) => c.id === item.category_id)?.name ||
                       "—"}
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
+                  <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
                     {item.published_at
                       ? new Date(item.published_at).toLocaleDateString()
                       : "—"}
@@ -487,7 +489,7 @@ export default function PublishedContentPage() {
                       {item.status}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-sm capitalize text-muted-foreground">
+                  <TableCell className="hidden text-sm capitalize text-muted-foreground md:table-cell">
                     {item.visibility}
                   </TableCell>
                   <TableCell className="text-right">
@@ -664,7 +666,7 @@ function PublishedRowActions({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Menu lainnya" className="h-8 w-8">
+        <Button variant="ghost" size="icon" aria-label="Menu lainnya" className="h-10 w-10 sm:h-8 sm:w-8">
           <MoreHorizontal className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
@@ -798,9 +800,9 @@ function PublishedRow({
   onDelete: (item: ContentItem) => void;
 }) {
   return (
-    <Card className="glass glass-hover flex items-center gap-4 p-3">
+    <Card className="glass glass-hover flex items-center gap-3 p-3 sm:gap-4">
       <Checkbox checked={selected} onCheckedChange={onToggle} />
-      <div className="h-14 w-24 shrink-0 overflow-hidden rounded-lg bg-muted">
+      <div className="h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-muted sm:h-14 sm:w-24">
         {item.thumbnail_url ? (
           <RemoteImage
             src={item.thumbnail_url}

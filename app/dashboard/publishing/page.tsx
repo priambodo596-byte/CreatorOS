@@ -707,7 +707,7 @@ export default function PublishingPage() {
         title="Upload Center"
         description="Upload, optimize, and publish your video to YouTube."
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={handleSaveDraft} disabled={!currentDraft || saving}>
               {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Save Draft
@@ -777,9 +777,9 @@ export default function PublishingPage() {
 
       {/* Step indicator */}
       <Card className="glass p-5">
-        <div className="flex items-center justify-between overflow-x-auto scrollbar-thin">
+        <div className="grid grid-cols-4 gap-x-2 gap-y-4 sm:grid-cols-8">
           {STEPS.map((s, i) => (
-            <div key={s.label} className="flex items-center">
+            <div key={s.label} className="flex min-w-0 items-start justify-center">
               <div
                 className={cn(
                   'flex flex-col items-center gap-2',
@@ -794,11 +794,8 @@ export default function PublishingPage() {
                 >
                   {i < step ? <Check className="h-5 w-5" /> : <s.icon className="h-5 w-5" />}
                 </div>
-                <span className="text-xs font-medium whitespace-nowrap">{s.label}</span>
+                <span className="hidden text-center text-xs font-medium sm:block">{s.label}</span>
               </div>
-              {i < STEPS.length - 1 && (
-                <div className={cn('mx-2 h-px w-8 md:w-16', i < step ? 'bg-success' : 'bg-border')} />
-              )}
             </div>
           ))}
         </div>
@@ -825,7 +822,7 @@ export default function PublishingPage() {
                       </p>
                       <div className="space-y-2">
                         {libraryVideos.map((v) => (
-                          <div key={v.id} className="flex items-center gap-3 rounded-lg glass p-3">
+                          <div key={v.id} className="flex flex-wrap items-center gap-3 rounded-lg glass p-3">
                             <Video className="h-4 w-4 shrink-0 text-muted-foreground" />
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-sm font-medium">{v.name}</p>
@@ -995,7 +992,7 @@ export default function PublishingPage() {
                       />
                       <p className="mt-1 text-xs text-muted-foreground">{currentDraft.description.length} characters</p>
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2">
                       <div>
                         <label className="mb-1.5 block text-sm text-muted-foreground">Category</label>
                         <select
@@ -1038,8 +1035,8 @@ export default function PublishingPage() {
                         { key: 'embeddable', label: 'Bisa di-embed', desc: 'Izinkan video diputar di situs lain.', def: true },
                         { key: 'public_stats', label: 'Statistik publik', desc: 'Jumlah like terlihat publik.', def: true },
                       ].map((opt: any) => (
-                        <div key={opt.key} className="flex items-center justify-between rounded-lg glass p-3">
-                          <div>
+                        <div key={opt.key} className="flex items-center justify-between gap-3 rounded-lg glass p-3">
+                          <div className="min-w-0">
                             <p className="text-sm font-medium">{opt.label}</p>
                             <p className="text-xs text-muted-foreground">{opt.desc}</p>
                           </div>
@@ -1144,7 +1141,7 @@ export default function PublishingPage() {
                       ) : (
                         <div className="space-y-2">
                           {playlists.map((p) => (
-                            <label key={p.id} className="flex items-center gap-3 rounded-lg glass p-3 cursor-pointer hover:border-primary/30">
+                            <label key={p.id} className="flex flex-wrap items-center gap-3 rounded-lg glass p-3 cursor-pointer hover:border-primary/30">
                               <input
                                 type="checkbox"
                                 className="h-4 w-4 rounded border-border"
@@ -1154,15 +1151,15 @@ export default function PublishingPage() {
                                   setMeta({ playlist_ids: e.target.checked ? [...cur, p.id] : cur.filter((id) => id !== p.id) });
                                 }}
                               />
-                              <span className="text-sm">{p.title}</span>
+                              <span className="min-w-0 flex-1 break-words text-sm">{p.title}</span>
                               <Badge variant="outline" className="ml-auto text-xs">{p.item_count} videos</Badge>
                             </label>
                           ))}
                         </div>
                       )}
                     </div>
-                    <div className="flex gap-2">
-                      <Input placeholder="Judul playlist baru…" value={newPlaylistTitle}
+                    <div className="flex flex-wrap gap-2">
+                      <Input className="min-w-0 flex-1 basis-full min-[480px]:basis-auto" placeholder="Judul playlist baru…" value={newPlaylistTitle}
                         onChange={(e) => setNewPlaylistTitle(e.target.value)} />
                       <Button variant="outline" onClick={handleCreatePlaylist}
                         disabled={creatingPlaylist || !newPlaylistTitle.trim() || !currentDraft}>
@@ -1182,13 +1179,13 @@ export default function PublishingPage() {
                             const found = subtitleAssets.find((a) => a.url === e.target.value);
                             setMeta({ caption_url: e.target.value || null, caption_name: found?.name || null });
                           }}
-                          className="min-w-56 flex-1 rounded-lg border border-border bg-transparent px-3 py-2 text-sm">
+                          className="min-w-0 max-w-full flex-1 basis-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm min-[480px]:basis-56">
                           <option value="">Tanpa subtitle</option>
                           {subtitleAssets.map((a) => <option key={a.id} value={a.url}>{a.name}</option>)}
                         </select>
                         <select value={currentDraft?.metadata?.caption_language || 'id'}
                           onChange={(e) => setMeta({ caption_language: e.target.value })}
-                          className="rounded-lg border border-border bg-transparent px-3 py-2 text-sm">
+                          className="max-w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm">
                           <option value="id">Bahasa Indonesia</option>
                           <option value="en">English</option>
                         </select>
@@ -1231,7 +1228,7 @@ export default function PublishingPage() {
                       <label
                         key={opt.label}
                         className={cn(
-                          'flex items-center justify-between rounded-lg glass p-4 cursor-pointer',
+                          'flex items-center justify-between gap-3 rounded-lg glass p-4 cursor-pointer',
                           currentDraft.visibility === opt.value && 'border-primary/30'
                         )}
                       >
@@ -1248,8 +1245,8 @@ export default function PublishingPage() {
                         />
                       </label>
                     ))}
-                    <div className="flex items-center justify-between rounded-lg glass p-4">
-                      <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-between gap-3 rounded-lg glass p-4">
+                      <div className="flex min-w-0 items-center gap-2">
                         <Calendar className="h-4 w-4 text-primary" />
                         <div>
                           <p className="text-sm font-medium">Schedule for later</p>
@@ -1262,7 +1259,7 @@ export default function PublishingPage() {
                       />
                     </div>
                     {currentDraft.scheduled && (
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2">
                         <Input
                           type="date"
                           value={currentDraft.scheduled_date}
@@ -1294,10 +1291,10 @@ export default function PublishingPage() {
                       { label: 'SEO Checklist (local)', value: String(seoScore), icon: TrendingUp, color: 'text-success' },
                       { label: 'Checklist Level', value: viralChance, icon: Flame, color: 'text-warning' },
                     ].map((score) => (
-                      <div key={score.label} className="rounded-xl glass p-4 text-center">
+                      <div key={score.label} className="min-w-0 rounded-xl glass p-3 text-center sm:p-4">
                         <score.icon className={`mx-auto mb-1 h-5 w-5 ${score.color}`} />
                         <p className="font-display text-xl font-bold">{score.value}</p>
-                        <p className="text-xs text-muted-foreground">{score.label}</p>
+                        <p className="break-words text-[11px] leading-tight text-muted-foreground sm:text-xs">{score.label}</p>
                       </div>
                     ))}
                   </div>
@@ -1353,7 +1350,7 @@ export default function PublishingPage() {
                     )}
                   </Button>
                   {currentDraft.youtube_video_id && (
-                    <Button className="mt-3 w-full" variant="outline" onClick={handleApplyExtras} disabled={applying}>
+                    <Button className="mt-3 h-auto min-h-11 w-full whitespace-normal" variant="outline" onClick={handleApplyExtras} disabled={applying}>
                       {applying ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                       Terapkan Thumbnail/Playlist/Subtitle ke Video Terbit
                     </Button>
@@ -1369,7 +1366,7 @@ export default function PublishingPage() {
                         if (d.caption) rows.push(['Subtitle', d.caption]);
                         if (rows.length === 0) return <p className="text-muted-foreground">Tidak ada extras dipilih.</p>;
                         return rows.map(([label, r]: any) => (
-                          <p key={label} className={r.ok ? 'text-success' : 'text-destructive'}>
+                          <p key={label} className={`break-words ${r.ok ? 'text-success' : 'text-destructive'}`}>
                             {r.ok ? '✓' : '✗'} {label}: {r.detail}
                           </p>
                         ));

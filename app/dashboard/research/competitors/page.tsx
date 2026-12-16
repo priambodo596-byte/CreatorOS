@@ -148,7 +148,7 @@ export default function CompetitorAnalysisPage() {
       {/* Search Input */}
       <Card className="glass p-5">
         <div className="flex flex-col gap-3 sm:flex-row">
-          <div className="relative flex-1">
+          <div className="relative w-full min-w-0 sm:flex-1">
             <Youtube className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={channelInput}
@@ -226,15 +226,15 @@ export default function CompetitorAnalysisPage() {
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
             <Card className="glass p-5">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                <div className="flex items-start gap-4">
+                <div className="flex min-w-0 items-start gap-4">
                   <Avatar className="h-16 w-16">
                     <AvatarImage src={channel.thumbnailUrl} alt={channel.title} />
                     <AvatarFallback>
                       <Youtube className="h-6 w-6" />
                     </AvatarFallback>
                   </Avatar>
-                  <div>
-                    <h2 className="font-display text-xl font-bold">{channel.title}</h2>
+                  <div className="min-w-0">
+                    <h2 className="break-words font-display text-xl font-bold">{channel.title}</h2>
                     {channel.customUrl && (
                       <a
                         href={`https://www.youtube.com/${channel.customUrl}`}
@@ -263,7 +263,7 @@ export default function CompetitorAnalysisPage() {
                     </div>
                   </div>
                 </div>
-                <div className="flex gap-6">
+                <div className="grid grid-cols-3 gap-3 sm:gap-6">
                   <div className="text-center">
                     <p className="font-display text-2xl font-bold">{formatNumber(channel.subscriberCount)}</p>
                     <p className="text-xs text-muted-foreground">Subscribers</p>
@@ -335,7 +335,7 @@ export default function CompetitorAnalysisPage() {
           {channel.mostViewedVideo.videoId && (
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
               <Card className="glass p-5">
-                <div className="mb-4 flex items-center gap-2">
+                <div className="mb-4 flex flex-wrap items-center gap-2">
                   <TrendingUp className="h-5 w-5 text-warning" />
                   <h2 className="font-display text-lg font-semibold">Video Terlaris dari 50 Upload Terakhir</h2>
                   <Badge variant="outline" className="text-xs">bukan all-time</Badge>
@@ -346,7 +346,7 @@ export default function CompetitorAnalysisPage() {
                       href={`https://www.youtube.com/watch?v=${channel.mostViewedVideo.videoId}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="relative block aspect-video w-full overflow-hidden rounded-lg sm:w-64"
+                      className="relative block aspect-video w-full shrink-0 overflow-hidden rounded-lg sm:w-48 lg:w-64"
                     >
                       <RemoteImage
                         src={channel.mostViewedVideo.thumbnail}
@@ -358,8 +358,8 @@ export default function CompetitorAnalysisPage() {
                       </div>
                     </a>
                   )}
-                  <div className="flex-1">
-                    <h3 className="font-medium">{channel.mostViewedVideo.title}</h3>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="break-words font-medium">{channel.mostViewedVideo.title}</h3>
                     <div className="mt-3 flex flex-wrap gap-4 text-sm">
                       <span className="flex items-center gap-1.5">
                         <Eye className="h-4 w-4 text-primary" />
@@ -405,7 +405,7 @@ export default function CompetitorAnalysisPage() {
           {channel.recentUploads.length > 0 && (
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}>
               <Card className="glass p-5">
-                <div className="mb-4 flex items-center justify-between">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Video className="h-5 w-5 text-primary" />
                     <h2 className="font-display text-lg font-semibold">Recent Uploads (10 dari 50 upload terakhir yang dianalisis)</h2>

@@ -810,32 +810,32 @@ Simpan {connectTarget.credentialLabel} sebagai catatan rancangan. Ini belum meng
 
               <div className="space-y-3 py-2 max-h-80 overflow-y-auto">
                 <div className="rounded-lg border border-border/30 bg-muted/20 p-3 text-sm">
-                  <div className="flex justify-between">
+                  <div className="flex flex-wrap justify-between gap-x-3">
                     <span className="text-muted-foreground">Provider</span>
-                    <span className="font-mono">{logsTarget.provider}</span>
+                    <span className="min-w-0 break-all text-right font-mono">{logsTarget.provider}</span>
                   </div>
-                  <div className="mt-1 flex justify-between">
+                  <div className="mt-1 flex flex-wrap justify-between gap-x-3">
                     <span className="text-muted-foreground">Status</span>
                     <span>{STATUS_BADGE[logsTarget.status].label}</span>
                   </div>
-                  <div className="mt-1 flex justify-between">
+                  <div className="mt-1 flex flex-wrap justify-between gap-x-3">
                     <span className="text-muted-foreground">Health</span>
                     <span>{HEALTH_BADGE[logsTarget.health_status].label}</span>
                   </div>
-                  <div className="mt-1 flex justify-between">
+                  <div className="mt-1 flex flex-wrap justify-between gap-x-3">
                     <span className="text-muted-foreground">Last sync</span>
-                    <span>{formatLastSync(logsTarget.last_sync_at)}</span>
+                    <span className="min-w-0 break-all text-right">{formatLastSync(logsTarget.last_sync_at)}</span>
                   </div>
-                  <div className="mt-1 flex justify-between">
+                  <div className="mt-1 flex flex-wrap justify-between gap-x-3">
                     <span className="text-muted-foreground">Quota</span>
                     <span>
                       {logsTarget.quota_used} / {logsTarget.quota_limit ?? logsTarget.defaultQuotaLimit}
                     </span>
                   </div>
                   {logsTarget.row && (
-                    <div className="mt-1 flex justify-between">
+                    <div className="mt-1 flex flex-wrap justify-between gap-x-3">
                       <span className="text-muted-foreground">Integration ID</span>
-                      <span className="font-mono text-xs">{logsTarget.row.id}</span>
+                      <span className="min-w-0 break-all text-right font-mono text-xs">{logsTarget.row.id}</span>
                     </div>
                   )}
                 </div>

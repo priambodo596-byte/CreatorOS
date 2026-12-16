@@ -283,7 +283,7 @@ export default function BRollPage() {
 
   return (
     <div
-      className="space-y-6"
+      className="space-y-6 p-4 md:p-6 lg:p-8"
       onDrop={handleDrop}
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
@@ -298,7 +298,7 @@ export default function BRollPage() {
               value={uploadCategory}
               onValueChange={(v) => setUploadCategory(v as Exclude<Category, 'All'>)}
             >
-              <SelectTrigger className="w-44" aria-label="Kategori upload">
+              <SelectTrigger className="w-full min-[480px]:w-44" aria-label="Kategori upload">
                 <SelectValue placeholder="Kategori upload" />
               </SelectTrigger>
               <SelectContent>
@@ -307,7 +307,7 @@ export default function BRollPage() {
                 ))}
               </SelectContent>
             </Select>
-            <Button onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+            <Button className="h-auto min-h-10 flex-1 whitespace-normal min-[480px]:flex-none" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
             {uploading ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -339,16 +339,16 @@ export default function BRollPage() {
 
       {/* Contoh kategori (statis, bukan AI) */}
       <Card className="glass overflow-hidden p-0">
-        <div className="flex items-center gap-2 border-b border-white/5 px-5 py-3">
+        <div className="flex flex-wrap items-center gap-2 border-b border-white/5 px-4 py-3 sm:px-5">
           <Sparkles className="h-4 w-4 text-primary" />
-          <h2 className="font-display text-sm font-semibold tracking-tight">
+          <h2 className="min-w-0 font-display text-sm font-semibold tracking-tight">
             Contoh Kategori B-Roll (bukan rekomendasi AI)
           </h2>
           <Badge variant="secondary" className="ml-auto">
             Contoh statis
           </Badge>
         </div>
-        <div className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-3 xl:grid-cols-4">
           {EXAMPLE_CATEGORIES.map((rec, i) => (
             <motion.div
               key={rec.category}
@@ -367,7 +367,7 @@ export default function BRollPage() {
                 <Button
                   size="sm"
                   variant="secondary"
-                  className="mt-3 h-7 w-full text-xs"
+                  className="mt-3 h-10 w-full text-xs sm:h-7"
                   onClick={() => applyRecommendation(rec.category)}
                 >
                   Use
@@ -404,7 +404,7 @@ export default function BRollPage() {
               key={cat}
               size="sm"
               variant={category === cat ? 'default' : 'outline'}
-              className="h-8 rounded-full px-3 text-xs"
+              className="h-10 rounded-full px-3 text-xs sm:h-8"
               onClick={() => setCategory(cat)}
             >
               {cat}
@@ -448,7 +448,7 @@ export default function BRollPage() {
               initial={{ scale: 0.95 }}
               animate={{ scale: 1 }}
               exit={{ scale: 0.95 }}
-              className="flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-primary/60 bg-primary/5 px-12 py-10"
+              className="mx-4 flex max-w-full flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-primary/60 bg-primary/5 px-6 py-10 text-center sm:px-12"
             >
               <Upload className="h-10 w-10 text-primary" />
               <p className="font-display text-lg font-semibold">Drop videos to upload</p>
@@ -554,7 +554,7 @@ export default function BRollPage() {
                     type="button"
                     aria-label={favorites.has(asset.id) ? 'Remove favorite' : 'Add favorite'}
                     onClick={() => toggleFavorite(asset.id)}
-                    className="absolute left-2 top-2 rounded-full bg-black/40 p-1 backdrop-blur-sm transition-colors hover:bg-black/60"
+                    className="absolute left-2 top-2 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/40 p-2 backdrop-blur-sm transition-colors hover:bg-black/60 sm:h-8 sm:w-8"
                   >
                     <Star
                       className={`h-3.5 w-3.5 ${
@@ -565,7 +565,7 @@ export default function BRollPage() {
                     />
                   </button>
                   {/* Hover overlay: preview + drag hint */}
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/40 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                     <Button
                       size="icon" aria-label="Putar"
                       className="h-10 w-10 rounded-full"
@@ -579,11 +579,11 @@ export default function BRollPage() {
                     </span>
                   </div>
                   {/* Quick actions */}
-                  <div className="absolute right-2 top-2 flex gap-1">
+                  <div className="absolute right-2 top-2 z-10 flex gap-1">
                     <Button
                       size="icon" aria-label="Lihat"
                       variant="secondary"
-                      className="h-7 w-7 glass"
+                      className="h-10 w-10 glass sm:h-7 sm:w-7"
                       title="Preview"
                       onClick={() => setPreviewAsset(asset)}
                     >
@@ -592,7 +592,7 @@ export default function BRollPage() {
                     <Button
                       size="icon" aria-label="Unduh"
                       variant="secondary"
-                      className="h-7 w-7 glass"
+                      className="h-10 w-10 glass sm:h-7 sm:w-7"
                       title="Download"
                       onClick={() => handleDownload(asset)}
                     >
@@ -601,7 +601,7 @@ export default function BRollPage() {
                     <Button
                       size="icon" aria-label="Hapus"
                       variant="destructive"
-                      className="h-7 w-7"
+                      className="h-10 w-10 sm:h-7 sm:w-7"
                       title="Delete"
                       onClick={() => handleDelete(asset)}
                     >
@@ -615,7 +615,7 @@ export default function BRollPage() {
                   <p className="truncate text-sm font-medium" title={asset.name}>
                     {asset.name}
                   </p>
-                  <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                     <span className="flex items-center gap-1">
                       <HardDrive className="h-3 w-3" />
                       {formatBytes(asset.size)}
@@ -627,10 +627,10 @@ export default function BRollPage() {
                   </div>
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
                     <Badge variant="outline" className="text-[10px]">{getCategory(asset)}</Badge>
-                    <Button size="sm" variant="secondary" className="h-6 px-2 text-[11px]" asChild>
+                    <Button size="sm" variant="secondary" className="h-10 px-2 text-[11px] sm:h-6" asChild>
                       <a href={`/dashboard/video-studio/clipper?asset=${asset.id}`}>Pakai di Clipper</a>
                     </Button>
-                    <Button size="sm" variant="outline" className="h-6 px-2 text-[11px]" asChild>
+                    <Button size="sm" variant="outline" className="h-10 px-2 text-[11px] sm:h-6" asChild>
                       <a href={`/dashboard/video-studio?asset=${asset.id}`}>Pakai di Editor</a>
                     </Button>
                   </div>
@@ -672,17 +672,17 @@ export default function BRollPage() {
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-3xl"
+              className="max-h-[90dvh] w-full max-w-3xl overflow-y-auto"
             >
               <Card className="glass overflow-hidden p-0">
-                <div className="flex items-center justify-between border-b border-white/5 px-4 py-2.5">
-                  <h3 className="truncate font-display text-sm font-semibold" title={previewAsset.name}>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/5 px-4 py-2.5">
+                  <h3 className="min-w-0 flex-1 truncate font-display text-sm font-semibold" title={previewAsset.name}>
                     {previewAsset.name}
                   </h3>
                   <Button
                     size="icon" aria-label="Tutup"
                     variant="ghost"
-                    className="h-7 w-7"
+                    className="h-10 w-10 shrink-0 sm:h-7 sm:w-7"
                     onClick={() => setPreviewAsset(null)}
                   >
                     <X className="h-4 w-4" />
@@ -705,10 +705,11 @@ export default function BRollPage() {
                       {new Date(previewAsset.created_at).toLocaleString()}
                     </span>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button
                       size="sm"
                       variant="outline"
+                      className="min-h-10 sm:min-h-9"
                       onClick={() => toggleFavorite(previewAsset.id)}
                     >
                       <Star
@@ -720,19 +721,20 @@ export default function BRollPage() {
                       />
                       {favorites.has(previewAsset.id) ? 'Favorited' : 'Favorite'}
                     </Button>
-                    <Button size="sm" variant="outline" onClick={() => handleDownload(previewAsset)}>
+                    <Button size="sm" variant="outline" className="min-h-10 sm:min-h-9" onClick={() => handleDownload(previewAsset)}>
                       <Download className="mr-2 h-3.5 w-3.5" />
                       Download
                     </Button>
-                    <Button size="sm" variant="secondary" asChild>
+                    <Button size="sm" variant="secondary" className="min-h-10 sm:min-h-9" asChild>
                       <a href={`/dashboard/video-studio/clipper?asset=${previewAsset.id}`}>Pakai di Clipper</a>
                     </Button>
-                    <Button size="sm" variant="outline" asChild>
+                    <Button size="sm" variant="outline" className="min-h-10 sm:min-h-9" asChild>
                       <a href={`/dashboard/video-studio?asset=${previewAsset.id}`}>Pakai di Editor</a>
                     </Button>
                     <Button
                       size="sm"
                       variant="destructive"
+                      className="min-h-10 sm:min-h-9"
                       onClick={() => {
                         const toDelete = previewAsset;
                         setPreviewAsset(null);

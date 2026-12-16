@@ -397,11 +397,11 @@ export function StudioLeftSidebar({
               </div>
 
               {/* Action buttons */}
-              <div className="flex flex-shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+              <div className="flex flex-shrink-0 items-center gap-0.5 opacity-100 transition-opacity lg:opacity-0 lg:group-hover:opacity-100">
                 <Button
                   size="icon" aria-label="Sematkan atau lepas sematan"
                   variant="ghost"
-                  className="h-7 w-7"
+                  className="h-10 w-10 lg:h-7 lg:w-7"
                   onClick={(e) => {
                     e.stopPropagation();
                     togglePin(conv);
@@ -418,7 +418,7 @@ export function StudioLeftSidebar({
                 <Button
                   size="icon" aria-label="Hapus"
                   variant="ghost"
-                  className="h-7 w-7 hover:text-destructive"
+                  className="h-10 w-10 hover:text-destructive lg:h-7 lg:w-7"
                   onClick={(e) => {
                     e.stopPropagation();
                     deleteConversation(conv);
@@ -478,7 +478,7 @@ export function StudioLeftSidebar({
             size="icon" aria-label="Favorit"
             variant="ghost"
             className={cn(
-              'h-7 w-7 flex-shrink-0 opacity-0 transition-opacity group-hover:opacity-100',
+              'h-10 w-10 flex-shrink-0 opacity-100 transition-opacity lg:h-7 lg:w-7 lg:opacity-0 lg:group-hover:opacity-100',
               isFavorite && 'opacity-100'
             )}
             onClick={(e) => {
@@ -704,7 +704,7 @@ export function StudioLeftSidebar({
         <Button
           size="sm"
           variant="default"
-          className="h-8 gap-1.5"
+          className="min-h-10 gap-1.5 sm:h-8 sm:min-h-0"
           onClick={onNewConversation}
         >
           <Plus className="h-4 w-4" />
@@ -722,7 +722,7 @@ export function StudioLeftSidebar({
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                'flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-all',
+                'flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-all sm:min-h-0',
                 isActive
                   ? 'glass-strong text-foreground shadow-sm'
                   : 'text-muted-foreground hover:bg-card/40 hover:text-foreground'
@@ -744,7 +744,7 @@ export function StudioLeftSidebar({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={`Search ${activeTab}…`}
-            className="glass h-9 w-full rounded-md border border-border/50 pl-8 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/40 focus:outline-none focus:ring-1 focus:ring-primary/30"
+            className="glass h-10 w-full rounded-md sm:h-9 border border-border/50 pl-8 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/40 focus:outline-none focus:ring-1 focus:ring-primary/30"
           />
         </div>
       </div>

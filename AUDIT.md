@@ -831,3 +831,37 @@ Team/Billing/Developer API multi-user, integrasi eksternal berikutnya.
   timeline, belum ada analisis isi video/AI Suggest, preview chunked
   tidak tersedia, Drive/Dropbox/Screen Recording belum terhubung,
   ekspor dibatasi 20 klip dan hasil maks 50 MB per file.
+
+## Standar responsive semua device — 2026-12-16
+
+Rio menegaskan CreatorOS **wajib responsive untuk semua jenis device**.
+Ini syarat tetap untuk setiap menu/fitur berikutnya, bukan poles akhir.
+
+- **Lebar uji wajib:** 320, 360, 393 (Vivo V27e Rio), 430, 768, 1024,
+  1280, 1440 px. Kriteria: tidak ada scroll horizontal di level halaman
+  (`scrollWidth <= innerWidth`), tidak ada teks/tombol terpotong atau
+  tumpang tindih, target sentuh utama minimal ±40–44px di ponsel,
+  modal muat layar kecil dan bisa di-scroll, tabel/tab/timeline lebar
+  scroll di dalam wadahnya sendiri.
+- **Shell:** sidebar penuh mulai `lg` (drawer hamburger di bawahnya,
+  termasuk tablet) agar breakpoint halaman tidak tertipu lebar sidebar.
+  Konten `min-w-0`, `overflow-x-clip` global, media `max-width:100%`.
+- **Komponen bersama yang menjaga standar:** Dialog/AlertDialog
+  `w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto`,
+  TabsList bisa digeser horizontal, input/select/textarea `text-base`
+  di ponsel (anti auto-zoom iOS) dan tinggi sentuh 44px, dropdown/
+  popover dibatasi viewport, toast di atas (tidak bertabrakan FAB),
+  badge progres job tidak keluar layar.
+- **Pola halaman:** root `p-4 md:p-6 lg:p-8`, grid mulai 1 kolom,
+  panel editor (AI Studio, Video Editor, Thumbnail Editor) default
+  tertutup/drawer di bawah `xl` dan canvas thumbnail diskalakan ke
+  lebar kontainer dengan drag Pointer Events (sentuh), tabel keyword
+  jadi kartu di `<md`, aksi hover-only selalu terlihat di sentuh.
+- **Bukti uji 2026-12-16:** headless Chromium (Playwright) login akun
+  uji, 248 pengukuran: semua 77 rute di 360px dan 1280px, plus 15 rute
+  kunci di 320/393/430/768/1024/1440px — **0 overflow horizontal**.
+  Screenshot kunci 360/1280 diperiksa visual (Dashboard, Video Editor,
+  AI Studio, Upload Center, landing, sign-in). Catatan jujur: akun uji
+  datanya kosong, jadi tabel/kartu berisi data Rio yang sangat panjang
+  hanya terverifikasi dari kode (truncate/min-w-0/wadah scroll), bukan
+  dari data live-nya.

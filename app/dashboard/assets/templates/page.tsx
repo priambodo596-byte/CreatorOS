@@ -165,7 +165,7 @@ export default function TemplatesPage() {
       {/* Filters */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <Select value={nicheFilter} onValueChange={setNicheFilter}>
-          <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-40"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="All">All Niches</SelectItem>
             {NICHES.map((n) => <SelectItem key={n} value={n}>{n}</SelectItem>)}
@@ -245,11 +245,11 @@ export default function TemplatesPage() {
               <Label className="mb-1.5 block">Name</Label>
               <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="My Workflow Template" />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2">
               <div>
                 <Label className="mb-1.5 block">Niche</Label>
                 <Select value={newNiche} onValueChange={setNewNiche}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="max-w-full"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {NICHES.map((n) => <SelectItem key={n} value={n}>{n}</SelectItem>)}
                   </SelectContent>
@@ -258,7 +258,7 @@ export default function TemplatesPage() {
               <div>
                 <Label className="mb-1.5 block">Style</Label>
                 <Select value={newStyle} onValueChange={setNewStyle}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="max-w-full"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {STYLES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                   </SelectContent>
@@ -292,7 +292,7 @@ export default function TemplatesPage() {
               <RemoteImage src={preview.preview_url} alt={preview.name} className="h-full w-full object-cover" />
             </div>
           )}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Badge variant="secondary">{preview?.niche}</Badge>
             {preview?.brand_style && <Badge variant="outline">{preview.brand_style}</Badge>}
           </div>

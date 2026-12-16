@@ -225,8 +225,8 @@ export default function SceneEditorPage() {
       />
 
       {error ? <ErrorState message={error} onRetry={loadData} /> : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[380px_1fr]">
-          <div className="space-y-4">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[380px_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-4">
             <Card className="glass space-y-3 p-4">
               <h3 className="flex items-center gap-2 text-sm font-semibold">
                 <Film className="h-4 w-4 text-primary" /> Library video
@@ -245,7 +245,7 @@ export default function SceneEditorPage() {
                       onClick={() => selectVideo(v)}
                       className={`flex w-full items-center gap-3 rounded-lg border p-2 text-left transition-colors ${selected?.id === v.id ? 'border-primary bg-primary/10' : 'border-border/50 hover:bg-muted/30'}`}
                     >
-                      <span className="min-w-0">
+                      <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{v.name}</span>
                         <span className="block text-xs text-muted-foreground">
                           {v.storage_path ? 'File di library' : 'Tanpa file upload'}
@@ -259,7 +259,7 @@ export default function SceneEditorPage() {
               <Button
                 onClick={handleDetect}
                 disabled={!selected || busy !== null}
-                className="w-full bg-gradient-to-r from-primary to-accent text-white"
+                className="h-auto min-h-10 w-full whitespace-normal bg-gradient-to-r from-primary to-accent text-white"
               >
                 {busy === 'detect'
                   ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengirim ke antrean…</>
@@ -297,9 +297,9 @@ export default function SceneEditorPage() {
             </Card>
           </div>
 
-          <Card className="glass space-y-4 p-4">
+          <Card className="min-w-0 glass space-y-4 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold">
+              <h3 className="min-w-0 break-words text-sm font-semibold">
                 Adegan{selected ? ` — ${selected.name}` : ''}
               </h3>
               {scenes.length > 0 && (
@@ -335,21 +335,21 @@ export default function SceneEditorPage() {
                           <Input
                             value={scene.label}
                             onChange={(e) => setScenes((prev) => prev.map((s, i) => (i === idx ? { ...s, label: e.target.value } : s)))}
-                            className="h-7 text-xs"
+                            className="h-10 min-w-0 flex-1 text-xs sm:h-7"
                           />
                         </div>
                         <p className="text-xs text-muted-foreground">
                           {fmt(scene.start)} – {fmt(scene.end)} · {(scene.end - scene.start).toFixed(1)} detik
                         </p>
-                        <div className="flex gap-1">
-                          <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => move(idx, -1)} disabled={idx === 0} title="Naikkan urutan">
+                        <div className="flex flex-wrap gap-1">
+                          <Button variant="ghost" size="sm" className="h-10 min-w-10 px-2 sm:h-7 sm:min-w-7" onClick={() => move(idx, -1)} disabled={idx === 0} title="Naikkan urutan">
                             <ArrowUp className="h-3.5 w-3.5" />
                           </Button>
-                          <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => move(idx, 1)} disabled={idx === scenes.length - 1} title="Turunkan urutan">
+                          <Button variant="ghost" size="sm" className="h-10 min-w-10 px-2 sm:h-7 sm:min-w-7" onClick={() => move(idx, 1)} disabled={idx === scenes.length - 1} title="Turunkan urutan">
                             <ArrowDown className="h-3.5 w-3.5" />
                           </Button>
                           <Button
-                            variant="ghost" size="sm" className="h-7 px-2 text-destructive"
+                            variant="ghost" size="sm" className="h-10 min-w-10 px-2 text-destructive sm:h-7 sm:min-w-7"
                             onClick={() => setScenes((prev) => prev.filter((_, i) => i !== idx))}
                             title="Hapus adegan dari daftar"
                           >
@@ -363,7 +363,7 @@ export default function SceneEditorPage() {
                 <Button
                   onClick={handleExport}
                   disabled={busy !== null || includedCount === 0}
-                  className="bg-gradient-to-r from-primary to-accent text-white"
+                  className="h-auto min-h-10 w-full whitespace-normal bg-gradient-to-r from-primary to-accent text-white sm:w-auto"
                 >
                   {busy === 'export'
                     ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengirim ekspor…</>

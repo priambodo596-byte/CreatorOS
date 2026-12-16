@@ -192,7 +192,7 @@ export default function HookAnalyzerPage() {
                       // eslint-disable-next-line @next/next/no-img-element
                       <RemoteImage src={v.thumbnail_url} alt={v.name} className="h-12 w-20 shrink-0 rounded object-cover" />
                     )}
-                    <span className="min-w-0">
+                    <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{v.name}</span>
                         <span className="block text-xs text-muted-foreground">
                           {v.storage_path ? 'File ada di library — Muse bisa menonton isinya' : 'Tanpa file upload — Muse hanya menilai judul/metadata'}
@@ -240,7 +240,7 @@ export default function HookAnalyzerPage() {
                 </div>
               </>
             )}
-            <Button onClick={handleQueueRequest} disabled={queueing || !title} className="bg-gradient-to-r from-primary to-accent text-white">
+            <Button onClick={handleQueueRequest} disabled={queueing || !title} className="h-auto min-h-10 w-full whitespace-normal bg-gradient-to-r from-primary to-accent text-white sm:w-auto">
               {queueing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengirim ke antrean...</> : <><Send className="mr-2 h-4 w-4" /> Minta Penilaian Muse via Antrean</>}
             </Button>
             {queuedJobId && (

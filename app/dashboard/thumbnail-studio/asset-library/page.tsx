@@ -470,7 +470,7 @@ export default function AssetLibraryPage() {
         onDrop={handleDrop}
         onClick={() => !uploading && fileInputRef.current?.click()}
         className={cn(
-          'cursor-pointer rounded-2xl border-2 border-dashed p-8 text-center transition',
+          'cursor-pointer rounded-2xl border-2 border-dashed p-5 text-center transition sm:p-8',
           dragOver
             ? 'border-primary bg-primary/10'
             : 'border-border/50 glass hover:border-primary/30 hover:bg-primary/5',
@@ -480,7 +480,7 @@ export default function AssetLibraryPage() {
           <div className="flex flex-col items-center gap-3">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
             <p className="text-sm font-medium">Uploading... {uploadProgress}%</p>
-            <div className="h-2 w-48 overflow-hidden rounded-full bg-muted">
+            <div className="h-2 w-full max-w-48 overflow-hidden rounded-full bg-muted">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-primary to-accent transition-all"
                 style={{ width: `${uploadProgress}%` }}
@@ -508,7 +508,7 @@ export default function AssetLibraryPage() {
           <button
             onClick={() => setActiveCategory('All')}
             className={cn(
-              'rounded-lg px-3 py-1.5 text-sm font-medium transition',
+              'min-h-10 rounded-lg px-3 py-1.5 text-sm font-medium transition sm:min-h-9',
               activeCategory === 'All'
                 ? 'bg-primary text-white'
                 : 'glass hover:bg-primary/10',
@@ -521,7 +521,7 @@ export default function AssetLibraryPage() {
               key={cat.value}
               onClick={() => setActiveCategory(cat.value)}
               className={cn(
-                'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition',
+                'flex min-h-10 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition sm:min-h-9',
                 activeCategory === cat.value
                   ? 'bg-primary text-white'
                   : 'glass hover:bg-primary/10',
@@ -532,18 +532,18 @@ export default function AssetLibraryPage() {
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setFavoritesOnly(!favoritesOnly)}
             className={cn(
-              'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition',
+              'flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition sm:min-h-9',
               favoritesOnly ? 'bg-warning/20 text-warning' : 'glass hover:bg-warning/10',
             )}
           >
             <Star className={cn('h-3.5 w-3.5', favoritesOnly && 'fill-current')} />
             Favorites
           </button>
-          <div className="w-48">
+          <div className="w-full sm:w-48">
             <SearchInput value={search} onChange={setSearch} placeholder="Search assets..." />
           </div>
         </div>
@@ -571,7 +571,7 @@ export default function AssetLibraryPage() {
           }
         />
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {filteredAssets.map((asset, i) => (
             <motion.div
               key={asset.id}
@@ -592,11 +592,11 @@ export default function AssetLibraryPage() {
                     loading="lazy"
                   />
                   {/* Overlay actions */}
-                  <div className="absolute inset-0 flex items-center justify-center gap-1.5 bg-black/50 opacity-0 transition group-hover:opacity-100">
+                  <div className="absolute inset-0 flex flex-wrap items-center justify-center gap-1.5 bg-black/50 px-1 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition">
                     <Button
                       variant="secondary"
                       size="sm"
-                      className="h-8 w-8 p-0"
+                      className="h-10 w-10 p-0 sm:h-8 sm:w-8"
                       onClick={(e) => {
                         e.stopPropagation();
                         setPreviewAsset(asset);
@@ -607,7 +607,7 @@ export default function AssetLibraryPage() {
                     <Button
                       variant="secondary"
                       size="sm"
-                      className="h-8 w-8 p-0"
+                      className="h-10 w-10 p-0 sm:h-8 sm:w-8"
                       onClick={(e) => {
                         e.stopPropagation();
                         handleDownload(asset);
@@ -618,7 +618,7 @@ export default function AssetLibraryPage() {
                     <Button
                       variant="secondary"
                       size="sm"
-                      className={cn('h-8 w-8 p-0', asset.favorite && 'text-warning')}
+                      className={cn('h-10 w-10 p-0 sm:h-8 sm:w-8', asset.favorite && 'text-warning')}
                       onClick={(e) => {
                         e.stopPropagation();
                         toggleFavorite(asset);
@@ -629,7 +629,7 @@ export default function AssetLibraryPage() {
                     <Button
                       variant="secondary"
                       size="sm"
-                      className="h-8 w-8 p-0 hover:bg-destructive/20 hover:text-destructive"
+                      className="h-10 w-10 p-0 hover:bg-destructive/20 hover:text-destructive sm:h-8 sm:w-8"
                       onClick={(e) => {
                         e.stopPropagation();
                         setDeleteConfirm(asset.id);
@@ -657,7 +657,7 @@ export default function AssetLibraryPage() {
                   <p className="truncate text-sm font-medium" title={asset.name}>
                     {asset.name}
                   </p>
-                  <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
+                  <div className="mt-1 flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
                     <Badge variant="secondary" className="text-xs">{asset.category}</Badge>
                     <span>{formatBytes(asset.size)}</span>
                   </div>
@@ -681,7 +681,7 @@ export default function AssetLibraryPage() {
                   <Button
                     size="sm"
                     variant="secondary"
-                    className="mt-2.5 h-7 w-full text-xs"
+                    className="mt-2.5 h-10 w-full text-xs sm:h-7"
                     onClick={() => handleUseInEditor(asset)}
                   >
                     Pakai di Editor
@@ -689,7 +689,7 @@ export default function AssetLibraryPage() {
                   {/* Tag editor toggle */}
                   <button
                     onClick={() => setShowTagEditor(showTagEditor === asset.id ? null : asset.id)}
-                    className="mt-2 flex items-center gap-1 text-xs text-primary hover:underline"
+                    className="mt-2 flex min-h-10 items-center gap-1 py-2 text-xs text-primary hover:underline sm:min-h-0 sm:py-0"
                   >
                     <Plus className="h-3 w-3" /> Add tag
                   </button>
@@ -707,11 +707,11 @@ export default function AssetLibraryPage() {
                             }
                           }}
                           placeholder="Tag name..."
-                          className="h-7 text-xs"
+                          className="h-10 min-w-0 flex-1 text-xs sm:h-7"
                         />
                         <Button
                           size="sm"
-                          className="h-7 px-2"
+                          className="h-10 min-w-10 px-2 sm:h-7 sm:min-w-7"
                           onClick={() => handleAddTag(asset.id, tagInput)}
                         >
                           <Plus className="h-3 w-3" />
@@ -727,7 +727,7 @@ export default function AssetLibraryPage() {
                               {tag}
                               <button
                                 onClick={() => handleRemoveTag(asset.id, tag)}
-                                className="text-muted-foreground hover:text-destructive"
+                                className="flex min-h-6 min-w-6 items-center justify-center p-1 text-muted-foreground hover:text-destructive"
                               >
                                 <X className="h-2.5 w-2.5" />
                               </button>
@@ -759,20 +759,20 @@ export default function AssetLibraryPage() {
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-3xl"
+              className="max-h-[90dvh] w-full max-w-3xl overflow-y-auto"
             >
               <Card className="glass overflow-hidden p-0">
                 {/* Image */}
-                <div className="relative flex max-h-[60vh] items-center justify-center bg-black/30">
+                <div className="relative flex max-h-[50dvh] items-center justify-center bg-black/30 sm:max-h-[60dvh]">
                   <RemoteImage
                     src={previewAsset.url}
                     alt={previewAsset.name}
-                    className="max-h-[60vh] w-full object-contain"
+                    className="max-h-[50dvh] w-full object-contain sm:max-h-[60dvh]"
                   />
                   <Button
                     variant="secondary"
                     size="sm"
-                    className="absolute right-2 top-2 h-8 w-8 p-0"
+                    className="absolute right-2 top-2 h-10 w-10 p-0 sm:h-8 sm:w-8"
                     onClick={() => setPreviewAsset(null)}
                   >
                     <X className="h-4 w-4" />
@@ -780,27 +780,28 @@ export default function AssetLibraryPage() {
                 </div>
 
                 {/* Details */}
-                <div className="p-5">
-                  <div className="mb-3 flex items-start justify-between">
-                    <div>
-                      <h2 className="font-display text-lg font-bold">{previewAsset.name}</h2>
+                <div className="p-4 sm:p-5">
+                  <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <h2 className="truncate font-display text-lg font-bold" title={previewAsset.name}>{previewAsset.name}</h2>
                       <p className="text-sm text-muted-foreground">
                         {formatBytes(previewAsset.size)} · {previewAsset.mime_type}
                       </p>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <Button
                         variant="outline"
                         size="sm"
+                        className="min-h-10 sm:min-h-9"
                         onClick={() => toggleFavorite(previewAsset)}
                       >
                         <Star className={cn('mr-1.5 h-3.5 w-3.5', previewAsset.favorite && 'fill-current text-warning')} />
                         {previewAsset.favorite ? 'Favorited' : 'Favorite'}
                       </Button>
-                      <Button variant="outline" size="sm" onClick={() => handleDownload(previewAsset)}>
+                      <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9" onClick={() => handleDownload(previewAsset)}>
                         <Download className="mr-1.5 h-3.5 w-3.5" /> Download
                       </Button>
-                      <Button size="sm" onClick={() => handleUseInEditor(previewAsset)}>
+                      <Button size="sm" className="min-h-10 sm:min-h-9" onClick={() => handleUseInEditor(previewAsset)}>
                         Pakai di Editor
                       </Button>
                     </div>
@@ -818,7 +819,7 @@ export default function AssetLibraryPage() {
                             setPreviewAsset({ ...previewAsset, category: cat.value });
                           }}
                           className={cn(
-                            'flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition',
+                            'flex min-h-10 items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition sm:min-h-9',
                             previewAsset.category === cat.value
                               ? 'bg-primary text-white'
                               : 'glass hover:bg-primary/10',
@@ -847,7 +848,7 @@ export default function AssetLibraryPage() {
                               handleRemoveTag(previewAsset.id, tag);
                               setPreviewAsset({ ...previewAsset, tags: previewAsset.tags.filter((t) => t !== tag) });
                             }}
-                            className="text-muted-foreground hover:text-destructive"
+                            className="flex min-h-6 min-w-6 items-center justify-center p-1 text-muted-foreground hover:text-destructive"
                           >
                             <X className="h-3 w-3" />
                           </button>
@@ -869,10 +870,11 @@ export default function AssetLibraryPage() {
                           }
                         }}
                         placeholder="Add a tag..."
-                        className="h-8 text-sm"
+                        className="h-10 min-w-0 flex-1 text-sm sm:h-8"
                       />
                       <Button
                         size="sm"
+                        className="min-h-10 min-w-10 sm:min-h-9 sm:min-w-9"
                         onClick={() => {
                           handleAddTag(previewAsset.id, tagInput);
                           setPreviewAsset({ ...previewAsset, tags: [...previewAsset.tags, tagInput.trim().toLowerCase()] });
@@ -884,7 +886,7 @@ export default function AssetLibraryPage() {
                   </div>
 
                   {/* Stats */}
-                  <div className="flex items-center gap-4 rounded-lg glass p-3 text-sm">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg glass p-3 text-sm">
                     <div>
                       <span className="text-muted-foreground">Used in thumbnails: </span>
                       <span className="font-bold">{previewAsset.used_count}</span>
@@ -898,14 +900,15 @@ export default function AssetLibraryPage() {
                   </div>
 
                   {/* Delete */}
-                  <div className="mt-4 flex justify-end gap-2">
+                  <div className="mt-4 flex flex-wrap justify-end gap-2">
                     {deleteConfirm === previewAsset.id ? (
                       <>
-                        <Button variant="outline" onClick={() => setDeleteConfirm(null)}>
+                        <Button variant="outline" className="min-h-10" onClick={() => setDeleteConfirm(null)}>
                           Cancel
                         </Button>
                         <Button
                           variant="destructive"
+                          className="min-h-10"
                           onClick={() => {
                             handleDelete(previewAsset.id);
                             setPreviewAsset(null);
@@ -918,6 +921,7 @@ export default function AssetLibraryPage() {
                       <Button
                         variant="destructive"
                         size="sm"
+                        className="min-h-10 sm:min-h-9"
                         onClick={() => setDeleteConfirm(previewAsset.id)}
                       >
                         <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete Asset
@@ -946,17 +950,18 @@ export default function AssetLibraryPage() {
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
+              className="max-h-[90dvh] w-full max-w-md overflow-y-auto"
             >
-              <Card className="glass p-6">
+              <Card className="glass p-5 sm:p-6">
                 <h3 className="mb-2 font-display text-lg font-bold">Delete this asset?</h3>
                 <p className="mb-4 text-sm text-muted-foreground">
                   This action cannot be undone. The image will be permanently removed from your library and storage.
                 </p>
-                <div className="flex justify-end gap-2">
-                  <Button variant="outline" onClick={() => setDeleteConfirm(null)}>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button variant="outline" className="min-h-10" onClick={() => setDeleteConfirm(null)}>
                     Cancel
                   </Button>
-                  <Button variant="destructive" onClick={() => handleDelete(deleteConfirm)}>
+                  <Button variant="destructive" className="min-h-10" onClick={() => handleDelete(deleteConfirm)}>
                     <Trash2 className="mr-1.5 h-4 w-4" /> Delete
                   </Button>
                 </div>

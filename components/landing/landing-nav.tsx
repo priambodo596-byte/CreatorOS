@@ -30,7 +30,7 @@ export default function LandingNav() {
         }`}
       >
         <nav className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link href="/" className="flex items-center gap-2.5">
+          <Link href="/" className="flex min-h-11 min-w-0 items-center gap-2.5">
             <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent neon-glow">
               <Youtube className="h-5 w-5 text-white" />
             </div>
@@ -69,7 +69,7 @@ export default function LandingNav() {
           </div>
 
           <button
-            className="md:hidden"
+            className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg md:hidden"
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label="Toggle menu"
           >
@@ -88,27 +88,27 @@ export default function LandingNav() {
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className="fixed inset-x-0 top-16 z-40 glass-strong border-b border-border/50 px-4 py-6 md:hidden"
+            className="fixed inset-x-0 top-[4.5rem] z-40 max-h-[calc(100dvh-4.5rem)] overflow-y-auto glass-strong border-b border-border/50 px-4 py-4 sm:px-6 md:hidden"
           >
-            <div className="flex flex-col gap-4">
+            <div className="mx-auto flex w-full max-w-7xl flex-col gap-1">
               {NAV_LINKS.map((link) => (
                 <a
                   key={link.href}
                   href={link.href}
                   onClick={() => setMobileOpen(false)}
-                  className="text-base font-medium text-muted-foreground hover:text-foreground"
+                  className="flex min-h-11 items-center rounded-lg px-2 text-base font-medium text-muted-foreground hover:text-foreground"
                 >
                   {link.label}
                 </a>
               ))}
-              <div className="mt-2 flex flex-col gap-2">
-                <Link href="/auth/sign-in">
-                  <Button variant="outline" className="w-full">
+              <div className="mt-3 flex flex-col gap-2 border-t border-border/50 pt-4">
+                <Link href="/auth/sign-in" className="w-full">
+                  <Button variant="outline" className="min-h-11 w-full">
                     Sign In
                   </Button>
                 </Link>
-                <Link href="/auth/sign-up">
-                  <Button className="w-full bg-gradient-to-r from-primary to-accent text-white">
+                <Link href="/auth/sign-up" className="w-full">
+                  <Button className="min-h-11 w-full bg-gradient-to-r from-primary to-accent text-white">
                     Get Started
                   </Button>
                 </Link>

@@ -187,7 +187,7 @@ function ColorPicker({ label, value, onChange }: ColorPickerProps) {
             type="color"
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            className="h-9 w-9 cursor-pointer rounded-md border border-border bg-transparent"
+            className="h-10 w-10 cursor-pointer rounded-md border border-border bg-transparent sm:h-9 sm:w-9"
           />
         </div>
         <div className="flex flex-wrap gap-1">
@@ -196,7 +196,7 @@ function ColorPicker({ label, value, onChange }: ColorPickerProps) {
               key={color}
               type="button"
               onClick={() => onChange(color)}
-              className={`h-7 w-7 rounded-md border transition-transform hover:scale-110 ${value.toLowerCase() === color.toLowerCase() ? 'ring-2 ring-primary ring-offset-1 ring-offset-background' : 'border-border'}`}
+              className={`h-10 w-10 rounded-md border transition-transform hover:scale-110 sm:h-7 sm:w-7 ${value.toLowerCase() === color.toLowerCase() ? 'ring-2 ring-primary ring-offset-1 ring-offset-background' : 'border-border'}`}
               style={{ backgroundColor: color }}
               aria-label={color}
             />
@@ -391,7 +391,7 @@ export default function SubtitlesPage() {
   // ─── Render ─────────────────────────────────────────────────────────────────
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Subtitles"
         description="Transkripsi AssemblyAI (Universal-2, bahasa Indonesia) lewat worker Muse: pilih video dari library upload kamu, hasilnya transkrip + file SRT/VTT yang bisa diunduh. API key AssemblyAI sudah terpasang dan terverifikasi."
@@ -411,11 +411,11 @@ export default function SubtitlesPage() {
           description="Upload video lewat AI Clipper / Video Studio agar file-nya bisa ditranskrip AssemblyAI. Video YouTube hasil sync hanya metadata, tidak diunduh."
         />
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
           {/* ═══════════════════════════════════════════════════════════════════════
               LEFT COLUMN — Video selection + Options
               ═══════════════════════════════════════════════════════════════════════ */}
-          <div className="space-y-4 lg:col-span-7">
+          <div className="min-w-0 space-y-4 xl:col-span-7">
             {/* Search + Language */}
             <Card className="glass p-4">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -468,7 +468,7 @@ export default function SubtitlesPage() {
                       {video.thumbnail_url && (
                         <RemoteImage src={video.thumbnail_url} alt={video.name} className="h-10 w-16 shrink-0 rounded object-cover" />
                       )}
-                      <span className="min-w-0">
+                      <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{video.name}</span>
                         <span className="block text-xs text-muted-foreground">
                           {video.source}
@@ -583,7 +583,7 @@ export default function SubtitlesPage() {
           {/* ═══════════════════════════════════════════════════════════════════════
               RIGHT COLUMN — Preview + Styling + Export
               ═══════════════════════════════════════════════════════════════════════ */}
-          <div className="space-y-4 lg:col-span-5">
+          <div className="min-w-0 space-y-4 xl:col-span-5">
             <AnimatePresence mode="wait">
               {selectedVideo || selectedLibrary ? (
                 <motion.div
@@ -628,7 +628,7 @@ export default function SubtitlesPage() {
                         </div>
                       </div>
                     </div>
-                    <Button onClick={handleGenerate} disabled={generating} className="mt-4 w-full">
+                    <Button onClick={handleGenerate} disabled={generating} className="mt-4 h-auto min-h-10 w-full whitespace-normal">
                       {generating ? (
                         <>
                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -675,12 +675,12 @@ export default function SubtitlesPage() {
                     >
                       {/* Segment preview */}
                       <Card className="glass p-5">
-                        <div className="mb-4 flex items-center justify-between">
-                          <div className="flex items-center gap-2">
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2">
                             <FileText className="h-5 w-5 text-primary" />
                             <h3 className="font-display text-lg font-semibold">Subtitle Preview</h3>
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <Badge variant="secondary">{result.segmentCount} segments</Badge>
                             <Badge variant="outline">{formatDuration(result.durationSeconds)}</Badge>
                           </div>
@@ -742,7 +742,7 @@ export default function SubtitlesPage() {
                         </div>
                         <div className="space-y-4">
                           {/* Font family + size */}
-                          <div className="grid grid-cols-2 gap-3">
+                          <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2">
                             <div className="space-y-2">
                               <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                                 <Type className="h-3 w-3" />
@@ -779,13 +779,13 @@ export default function SubtitlesPage() {
                           </div>
 
                           {/* Colors */}
-                          <div className="grid grid-cols-2 gap-3">
+                          <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2">
                             <ColorPicker label="Text Color" value={fontColor} onChange={setFontColor} />
                             <ColorPicker label="Background Color" value={bgColor} onChange={setBgColor} />
                           </div>
 
                           {/* Animation + Position */}
-                          <div className="grid grid-cols-2 gap-3">
+                          <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2">
                             <div className="space-y-2">
                               <label className="text-xs font-medium text-muted-foreground">Animation</label>
                               <Select value={animationStyle} onValueChange={setAnimationStyle}>
@@ -851,8 +851,8 @@ export default function SubtitlesPage() {
                         </div>
 
                         {/* Actions */}
-                        <div className="mt-4 flex gap-2">
-                          <Button variant="outline" size="sm" onClick={handleCopy} className="flex-1">
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          <Button variant="outline" size="sm" onClick={handleCopy} className="min-h-10 flex-1 sm:min-h-9">
                             {copied ? (
                               <>
                                 <Check className="mr-2 h-3.5 w-3.5" />
@@ -865,7 +865,7 @@ export default function SubtitlesPage() {
                               </>
                             )}
                           </Button>
-                          <Button size="sm" onClick={() => handleDownload(exportFormat)} className="flex-1">
+                          <Button size="sm" onClick={() => handleDownload(exportFormat)} className="min-h-10 flex-1 sm:min-h-9">
                             <Download className="mr-2 h-3.5 w-3.5" />
                             Download
                           </Button>
@@ -888,7 +888,7 @@ export default function SubtitlesPage() {
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                 >
-                  <Card className="glass p-12">
+                  <Card className="glass p-6 sm:p-12">
                     <div className="flex flex-col items-center justify-center text-center">
                       <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
                         <Captions className="h-8 w-8 text-primary" />

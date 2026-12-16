@@ -81,7 +81,7 @@ export default function TitlesPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Title Generator"
         description="Local template title variations (not AI). Scores are a local checklist heuristic, not a ranking prediction."
@@ -166,7 +166,7 @@ export default function TitlesPage() {
                   transition={{ delay: i * 0.05 }}
                 >
                   <Card className="glass glass-hover p-4">
-                    <div className="flex items-start gap-3">
+                    <div className="flex flex-wrap items-start gap-3">
                       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-bold text-primary">
                         {i + 1}
                       </div>

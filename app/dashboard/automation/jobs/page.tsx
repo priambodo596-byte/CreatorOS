@@ -604,7 +604,7 @@ export default function ScheduledJobsPage() {
                       value={newTargetType}
                       onValueChange={(v) => setNewTargetType(v as 'workflow' | 'agent')}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger className="max-w-full">
                         <SelectValue placeholder="Pilih jenis target" />
                       </SelectTrigger>
                       <SelectContent>
@@ -618,7 +618,7 @@ export default function ScheduledJobsPage() {
                     <div className="space-y-2">
                       <Label>Workflow</Label>
                       <Select value={newWorkflowId} onValueChange={setNewWorkflowId}>
-                        <SelectTrigger>
+                        <SelectTrigger className="max-w-full">
                           <SelectValue placeholder="Select a workflow" />
                         </SelectTrigger>
                         <SelectContent>
@@ -640,7 +640,7 @@ export default function ScheduledJobsPage() {
                     <div className="space-y-2">
                       <Label>AI Agent</Label>
                       <Select value={newAgentId} onValueChange={setNewAgentId}>
-                        <SelectTrigger>
+                        <SelectTrigger className="max-w-full">
                           <SelectValue placeholder="Select an agent" />
                         </SelectTrigger>
                         <SelectContent>
@@ -675,7 +675,7 @@ export default function ScheduledJobsPage() {
                   <div className="space-y-2">
                     <Label>Priority</Label>
                     <Select value={newPriority} onValueChange={setNewPriority}>
-                      <SelectTrigger>
+                      <SelectTrigger className="max-w-full">
                         <SelectValue placeholder="Select priority" />
                       </SelectTrigger>
                       <SelectContent>
@@ -907,7 +907,7 @@ export default function ScheduledJobsPage() {
 
                             {/* Executor result summary */}
                             {resultSummary && (
-                              <pre className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">
+                              <pre className="mt-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs text-muted-foreground">
                                 {resultSummary}
                               </pre>
                             )}

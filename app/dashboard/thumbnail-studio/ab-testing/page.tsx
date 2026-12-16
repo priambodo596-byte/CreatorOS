@@ -203,7 +203,7 @@ export default function ABTestingPage() {
                 <div className="mb-1.5 flex items-center justify-between">
                   <Label>Thumbnail {String.fromCharCode(65 + index)}</Label>
                   {variants.length > 2 && (
-                    <Button size="sm" variant="ghost" onClick={() => removeVariant(index)} className="h-6 px-2">
+                    <Button size="sm" variant="ghost" onClick={() => removeVariant(index)} className="h-10 min-w-10 px-2 sm:h-6 sm:min-w-6">
                       <X className="h-3 w-3" />
                     </Button>
                   )}
@@ -222,7 +222,7 @@ export default function ABTestingPage() {
                     <Button
                       size="icon" aria-label="Tutup"
                       variant="destructive"
-                      className="absolute right-2 top-2 h-7 w-7"
+                      className="absolute right-2 top-2 h-10 w-10 sm:h-7 sm:w-7"
                       onClick={() => clearVariant(index)}
                     >
                       <X className="h-3.5 w-3.5" />
@@ -278,7 +278,7 @@ export default function ABTestingPage() {
           <Button
             onClick={handleAnalyze}
             disabled={analyzing || variants.filter((v) => v.file).length < 2 || !videoTitle.trim()}
-            className="w-full bg-gradient-to-r from-primary to-accent text-white"
+            className="h-auto min-h-10 w-full whitespace-normal bg-gradient-to-r from-primary to-accent text-white"
           >
             {analyzing ? (
               <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengupload & mengirim ke antrean...</>
@@ -319,13 +319,13 @@ export default function ABTestingPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {history.map((test) => (
               <Card key={test.id} className="glass glass-hover p-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <p className="truncate text-sm font-medium">{test.video_title}</p>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <p className="min-w-0 flex-1 truncate text-sm font-medium">{test.video_title}</p>
                   <Button
                     size="sm"
                     variant="ghost"
                     onClick={() => handleDeleteHistory(test.id)}
-                    className="h-6 px-2"
+                    className="h-10 min-w-10 shrink-0 px-2 sm:h-6 sm:min-w-6"
                   >
                     <Trash2 className="h-3.5 w-3.5 text-destructive" />
                   </Button>

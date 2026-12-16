@@ -135,7 +135,7 @@ function CompactSliderControl({
           <PopoverTrigger asChild>
             <button
               type="button"
-              className="group flex min-w-0 flex-col gap-1 rounded-lg border border-border/40 bg-background/40 px-2.5 py-1.5 text-left transition-colors hover:border-border/70"
+              className="group flex min-h-10 min-w-[92px] flex-1 flex-col gap-1 rounded-lg border border-border/40 bg-background/40 px-2.5 py-1.5 text-left transition-colors hover:border-border/70 sm:min-w-0 sm:flex-none"
             >
               <span className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
                 <Icon className="h-3 w-3" />
@@ -156,7 +156,7 @@ function CompactSliderControl({
         align="center"
         side="top"
         sideOffset={8}
-        className="w-56 rounded-xl glass-strong p-3"
+        className="w-[min(14rem,calc(100vw-2rem))] rounded-xl glass-strong p-3"
       >
         <div className="mb-2 flex items-center justify-between">
           <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -216,12 +216,12 @@ export function StudioBottomToolbar({
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center px-2 pb-3 sm:px-4 sm:pb-4">
+      <div className="relative z-30 flex shrink-0 justify-center px-2 pb-2 pt-2 sm:pointer-events-none sm:absolute sm:inset-x-0 sm:bottom-0 sm:px-4 sm:pb-4 sm:pt-0">
         <div
           className={cn(
             'pointer-events-auto w-full max-w-5xl',
             'rounded-2xl border border-border/50 glass-strong shadow-2xl shadow-black/20',
-            'flex flex-col gap-2 p-2.5 sm:flex-row sm:items-center sm:gap-2.5 sm:p-3',
+            'flex flex-wrap items-stretch gap-2 p-2.5 sm:items-center sm:gap-2.5 sm:p-3',
           )}
         >
           {/* AI Model Selector */}
@@ -231,7 +231,7 @@ export function StudioBottomToolbar({
                 <PopoverTrigger asChild>
                   <button
                     type="button"
-                    className="group flex min-w-0 items-center gap-2 rounded-xl border border-border/40 bg-background/40 px-2.5 py-2 transition-colors hover:border-border/70"
+                    className="group flex min-h-10 min-w-[130px] flex-1 items-center gap-2 rounded-xl border border-border/40 bg-background/40 px-2.5 py-2 transition-colors hover:border-border/70 sm:min-w-0 sm:flex-none"
                   >
                     <span
                       className={cn(
@@ -242,7 +242,7 @@ export function StudioBottomToolbar({
                       <SelectedModelIcon className={cn('h-4 w-4', selectedModel.color)} />
                     </span>
                     <span className="flex min-w-0 flex-col text-left">
-                      <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                      <span className="hidden text-[10px] font-medium uppercase tracking-wide text-muted-foreground sm:block">
                         Preferensi model
                       </span>
                       <span className="truncate text-xs font-semibold text-foreground">
@@ -261,7 +261,7 @@ export function StudioBottomToolbar({
               align="start"
               side="top"
               sideOffset={8}
-              className="w-80 rounded-xl glass-strong p-2"
+              className="w-[min(20rem,calc(100vw-2rem))] rounded-xl glass-strong p-2"
             >
               <div className="px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                 Preferensi model (dikerjakan Muse)
@@ -351,10 +351,10 @@ export function StudioBottomToolbar({
           <ToolbarControl
             label="Language"
             tooltip="Output language for the generated script or content"
-            className="flex-1 sm:flex-none sm:w-32"
+            className="min-w-[calc(50%-4px)] flex-1 sm:min-w-0 sm:flex-none sm:w-24 lg:w-32"
           >
             <Select value={language} onValueChange={setLanguage}>
-              <SelectTrigger className="h-7 border-0 bg-transparent px-0 py-0 text-xs font-medium shadow-none focus:ring-0 [&>svg]:hidden">
+              <SelectTrigger className="h-8 min-w-0 border-0 bg-transparent px-0 py-0 text-xs font-medium shadow-none focus:ring-0 sm:h-7 [&>svg]:hidden">
                 <span className="flex items-center gap-1.5">
                   <Globe className="h-3.5 w-3.5 text-muted-foreground" />
                   <SelectValue placeholder="Language" />
@@ -374,10 +374,10 @@ export function StudioBottomToolbar({
           <ToolbarControl
             label="Tone"
             tooltip="Voice & emotional style of the generated content"
-            className="flex-1 sm:flex-none sm:w-32"
+            className="min-w-[calc(50%-4px)] flex-1 sm:min-w-0 sm:flex-none sm:w-24 lg:w-32"
           >
             <Select value={tone} onValueChange={setTone}>
-              <SelectTrigger className="h-7 border-0 bg-transparent px-0 py-0 text-xs font-medium shadow-none focus:ring-0 [&>svg]:hidden">
+              <SelectTrigger className="h-8 min-w-0 border-0 bg-transparent px-0 py-0 text-xs font-medium shadow-none focus:ring-0 sm:h-7 [&>svg]:hidden">
                 <span className="flex items-center gap-1.5">
                   <Mic className="h-3.5 w-3.5 text-muted-foreground" />
                   <SelectValue placeholder="Tone" />
@@ -397,10 +397,10 @@ export function StudioBottomToolbar({
           <ToolbarControl
             label="Audience"
             tooltip="Target audience the content should be optimized for"
-            className="flex-1 sm:flex-none sm:w-32"
+            className="min-w-[calc(50%-4px)] flex-1 sm:min-w-0 sm:flex-none sm:w-24 lg:w-32"
           >
             <Select value={audience} onValueChange={setAudience}>
-              <SelectTrigger className="h-7 border-0 bg-transparent px-0 py-0 text-xs font-medium shadow-none focus:ring-0 [&>svg]:hidden">
+              <SelectTrigger className="h-8 min-w-0 border-0 bg-transparent px-0 py-0 text-xs font-medium shadow-none focus:ring-0 sm:h-7 [&>svg]:hidden">
                 <span className="flex items-center gap-1.5">
                   <Users className="h-3.5 w-3.5 text-muted-foreground" />
                   <SelectValue placeholder="Audience" />
@@ -417,10 +417,10 @@ export function StudioBottomToolbar({
           </ToolbarControl>
 
           {/* Spacer pushes action buttons to the right on desktop */}
-          <div className="hidden flex-1 sm:block" />
+          <div className="hidden flex-1 lg:block" />
 
           {/* Action buttons */}
-          <div className="flex items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             {isGenerating && (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -429,7 +429,7 @@ export function StudioBottomToolbar({
                     onClick={onStop}
                     variant="destructive"
                     size="sm"
-                    className="h-9 rounded-xl px-3 text-xs font-semibold shadow-md"
+                    className="min-h-10 flex-1 rounded-xl px-3 text-xs font-semibold shadow-md sm:h-9 sm:min-h-0 sm:flex-none"
                   >
                     <Square className="mr-1.5 h-3.5 w-3.5 fill-current" />
                     Stop
@@ -449,7 +449,7 @@ export function StudioBottomToolbar({
                     onClick={onContinue}
                     variant="outline"
                     size="sm"
-                    className="h-9 rounded-xl border-border/60 bg-background/60 px-3 text-xs font-semibold backdrop-blur"
+                    className="min-h-10 flex-1 rounded-xl border-border/60 bg-background/60 px-3 text-xs font-semibold backdrop-blur sm:h-9 sm:min-h-0 sm:flex-none"
                   >
                     <ArrowRight className="mr-1.5 h-3.5 w-3.5" />
                     Continue
@@ -469,7 +469,7 @@ export function StudioBottomToolbar({
                   disabled={!canGenerate || isGenerating}
                   size="sm"
                   className={cn(
-                    'h-9 rounded-xl bg-gradient-to-r from-primary via-primary to-accent px-4 text-xs font-bold text-white shadow-lg shadow-primary/30 transition-all',
+                    'min-h-10 flex-1 rounded-xl bg-gradient-to-r from-primary via-primary to-accent px-4 text-xs font-bold text-white shadow-lg shadow-primary/30 transition-all sm:h-9 sm:min-h-0 sm:flex-none',
                     'hover:shadow-xl hover:shadow-primary/40 disabled:opacity-50 disabled:shadow-none',
                   )}
                 >

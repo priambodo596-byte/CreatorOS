@@ -304,7 +304,7 @@ export function JobProcessCenter() {
         <button
           type="button"
           onClick={() => setOpenJob(badgeJob)}
-          className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full border border-border bg-background px-4 py-2 text-sm font-medium shadow-lg transition hover:bg-muted"
+          className="fixed bottom-24 left-4 right-4 z-50 flex min-h-11 items-center gap-2 rounded-full border border-border bg-background px-4 py-2 text-left text-sm font-medium shadow-lg transition hover:bg-muted sm:left-auto sm:max-w-sm"
           aria-label="Lihat proses pekerjaan Muse"
         >
           {working.length > 0 ? (
@@ -315,7 +315,7 @@ export function JobProcessCenter() {
           {working.length > 0
             ? `Muse sedang mengerjakan ${working.length} permintaan`
             : `${activeJobs.length} permintaan menunggu Muse`}
-          <Badge variant="secondary">{featureLabel(badgeJob)}</Badge>
+          <Badge variant="secondary" className="hidden shrink-0 sm:inline-flex">{featureLabel(badgeJob)}</Badge>
         </button>
       )}
     </>

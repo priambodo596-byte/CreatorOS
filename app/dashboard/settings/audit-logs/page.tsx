@@ -108,7 +108,7 @@ function JsonBlock({
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="overflow-auto border-t border-border/60 px-3 py-2 font-mono text-[11px] leading-relaxed text-foreground/80"
+            className="overflow-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] border-t border-border/60 px-3 py-2 font-mono text-[11px] leading-relaxed text-foreground/80"
           >
             {prettyJson(data)}
           </motion.pre>
@@ -142,7 +142,7 @@ function TimelineItem({ log, index }: { log: AuditLogRow; index: number }) {
             <Badge
               variant="secondary"
               className={cn(
-                'bg-primary/10 font-mono text-xs text-primary',
+                'max-w-full whitespace-normal break-all text-left bg-primary/10 font-mono text-xs text-primary',
               )}
             >
               {log.action}
@@ -165,7 +165,7 @@ function TimelineItem({ log, index }: { log: AuditLogRow; index: number }) {
         {log.entity_id && (
           <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
             <Hash className="h-3 w-3" />
-            <span className="font-mono">{log.entity_id}</span>
+            <span className="min-w-0 break-all font-mono">{log.entity_id}</span>
           </div>
         )}
 
@@ -180,11 +180,11 @@ function TimelineItem({ log, index }: { log: AuditLogRow; index: number }) {
           {log.ip_address && (
             <span className="flex items-center gap-1">
               <Activity className="h-3 w-3" />
-              <span className="font-mono">{log.ip_address}</span>
+              <span className="break-all font-mono">{log.ip_address}</span>
             </span>
           )}
           {log.user_agent && (
-            <span className="truncate font-mono opacity-70" title={log.user_agent}>
+            <span className="min-w-0 break-all font-mono opacity-70" title={log.user_agent}>
               {log.user_agent}
             </span>
           )}
@@ -280,7 +280,7 @@ export default function AuditLogsPage() {
       </div>
 
       {/* Filter */}
-      <div className="max-w-md">
+      <div className="w-full max-w-md">
         <SearchInput
           value={query}
           onChange={setQuery}
@@ -312,7 +312,7 @@ export default function AuditLogsPage() {
         />
       ) : (
         <Card className="glass p-4 md:p-6">
-          <ScrollArea className="h-[600px] pr-3">
+          <ScrollArea className="h-[60dvh] pr-3 lg:h-[600px]">
             <div className="relative">
               {filtered.map((log, i) => (
                 <TimelineItem key={log.id} log={log} index={i} />

@@ -191,7 +191,7 @@ export default function SEOAnalyticsPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="SEO Analytics"
         description="Ringkasan nyata dari video tersync (youtube_videos): kelengkapan judul/deskripsi/tag dan tag serta kata judul tersering. Ranking keyword & posisi pencarian belum tersedia di CreatorOS (menunggu data search terms disync) — tidak dikarang di sini."
@@ -274,7 +274,7 @@ export default function SEOAnalyticsPage() {
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: i * 0.05 }}
                 >
-                  <div className="mb-1 flex items-center justify-between text-sm">
+                  <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
                     <span className="flex items-center gap-2 font-medium">
                       <item.icon className="h-4 w-4 text-muted-foreground" />
                       {item.label}
@@ -337,7 +337,7 @@ export default function SEOAnalyticsPage() {
 
           {/* Video teratas */}
           <Card className="glass p-5">
-            <div className="mb-4 flex items-center gap-2">
+            <div className="mb-4 flex flex-wrap items-center gap-2">
               <Trophy className="h-5 w-5 text-warning" />
               <h3 className="font-display text-lg font-semibold">
                 Video Teratas dari yang Tersync
@@ -347,7 +347,7 @@ export default function SEOAnalyticsPage() {
               <Table>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="w-[45%]">Video</TableHead>
+                    <TableHead className="w-[45%] min-w-[220px]">Video</TableHead>
                     <TableHead>Views</TableHead>
                     <TableHead>Panjang judul</TableHead>
                     <TableHead>Tags</TableHead>

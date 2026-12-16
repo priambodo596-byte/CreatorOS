@@ -230,7 +230,7 @@ export default function ChaptersGeneratorPage() {
   }, [sortedChapters, videoTitle, toast]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Chapters"
         description="Reads timestamps already written in a synced video's description. Automatic chapter detection is not available yet — you can also add chapters manually."
@@ -445,7 +445,7 @@ export default function ChaptersGeneratorPage() {
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: i * 0.03 }}
                         className={cn(
-                          'flex items-center gap-3 rounded-xl border p-3 transition-colors',
+                          'flex flex-wrap items-center gap-3 rounded-xl border p-3 transition-colors',
                           isEditing ? 'border-primary/50 bg-primary/5' : 'border-border glass-hover'
                         )}
                       >
@@ -464,12 +464,12 @@ export default function ChaptersGeneratorPage() {
                               value={editLabel}
                               onChange={(e) => setEditLabel(e.target.value)}
                               placeholder="Chapter label"
-                              className="flex-1 text-sm"
+                              className="min-w-[10rem] flex-1 text-sm"
                             />
-                            <Button size="icon" aria-label="Simpan" variant="ghost" className="h-8 w-8" onClick={handleSaveEdit}>
+                            <Button size="icon" aria-label="Simpan" variant="ghost" className="h-10 w-10 shrink-0 lg:h-8 lg:w-8" onClick={handleSaveEdit}>
                               <Check className="h-4 w-4 text-success" />
                             </Button>
-                            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={handleCancelEdit}>
+                            <Button size="icon" variant="ghost" className="h-10 w-10 shrink-0 lg:h-8 lg:w-8" onClick={handleCancelEdit}>
                               <span className="text-xs text-muted-foreground">✕</span>
                             </Button>
                           </>

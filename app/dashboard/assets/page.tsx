@@ -414,8 +414,8 @@ export default function AssetsPage() {
       {/* Storage Usage */}
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
         <Card className="glass p-5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
                 <HardDrive className="h-5 w-5 text-primary" />
               </div>
@@ -472,16 +472,16 @@ export default function AssetsPage() {
 
       {/* Filters & Search */}
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <SearchInput
             value={searchQuery}
             onChange={setSearchQuery}
             placeholder="Search assets by name..."
           />
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Select value={typeFilter} onValueChange={setTypeFilter}>
-            <SelectTrigger className="w-[140px]">
+            <SelectTrigger className="min-w-0 flex-1 basis-[calc(50%-0.25rem)] sm:w-[140px] sm:flex-none sm:basis-auto">
               <Filter className="mr-2 h-4 w-4 text-muted-foreground" />
               <SelectValue />
             </SelectTrigger>
@@ -495,7 +495,7 @@ export default function AssetsPage() {
             </SelectContent>
           </Select>
           <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortOption)}>
-            <SelectTrigger className="w-[160px]">
+            <SelectTrigger className="min-w-0 flex-1 basis-[calc(50%-0.25rem)] sm:w-[160px] sm:flex-none sm:basis-auto">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -611,18 +611,18 @@ export default function AssetsPage() {
                         </Badge>
                       </div>
                       {/* Actions */}
-                      <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                      <div className="absolute right-2 top-2 flex gap-1 opacity-100 transition-opacity lg:opacity-0 lg:group-hover:opacity-100">
                         <a
                           href={asset.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex h-8 w-8 items-center justify-center rounded-lg glass hover:bg-primary/20"
+                          className="flex h-10 w-10 items-center justify-center rounded-lg glass hover:bg-primary/20 lg:h-8 lg:w-8"
                         >
                           <Download className="h-4 w-4" />
                         </a>
                         <button
                           onClick={() => setDeleteTarget(asset)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg glass hover:bg-destructive/20"
+                          className="flex h-10 w-10 items-center justify-center rounded-lg glass hover:bg-destructive/20 lg:h-8 lg:w-8"
                         >
                           <Trash2 className="h-4 w-4 text-destructive" />
                         </button>

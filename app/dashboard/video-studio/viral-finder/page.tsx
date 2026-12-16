@@ -351,15 +351,15 @@ export default function ViralFinderPage() {
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-warning to-destructive">
           <Flame className="h-5 w-5 text-white" />
         </div>
-        <div>
-          <h1 className="font-display text-xl font-bold">Viral Finder</h1>
+        <div className="min-w-0">
+          <h1 className="truncate font-display text-xl font-bold">Viral Finder</h1>
           <p className="text-sm text-muted-foreground">Discover rising videos by niche, country, and keywords</p>
         </div>
       </div>
 
       {/* Search & Filters */}
       <Card className="glass p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -371,7 +371,7 @@ export default function ViralFinderPage() {
             />
           </div>
           <Select value={country} onValueChange={setCountry}>
-            <SelectTrigger className="w-full lg:w-44">
+            <SelectTrigger className="w-full xl:w-44">
               <Globe className="mr-2 h-4 w-4" />
               <SelectValue />
             </SelectTrigger>
@@ -382,7 +382,7 @@ export default function ViralFinderPage() {
             </SelectContent>
           </Select>
           <Select value={niche} onValueChange={setNiche}>
-            <SelectTrigger className="w-full lg:w-44">
+            <SelectTrigger className="w-full xl:w-44">
               <Target className="mr-2 h-4 w-4" />
               <SelectValue />
             </SelectTrigger>
@@ -393,7 +393,7 @@ export default function ViralFinderPage() {
             </SelectContent>
           </Select>
           <Select value={timeRange} onValueChange={setTimeRange}>
-            <SelectTrigger className="w-full lg:w-44">
+            <SelectTrigger className="w-full xl:w-44">
               <Clock className="mr-2 h-4 w-4" />
               <SelectValue />
             </SelectTrigger>
@@ -403,7 +403,7 @@ export default function ViralFinderPage() {
               ))}
             </SelectContent>
           </Select>
-          <Button onClick={handleSearch} disabled={loading}>
+          <Button className="h-auto min-h-10 whitespace-normal" onClick={handleSearch} disabled={loading}>
             {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Rocket className="mr-2 h-4 w-4" />}
             Find Viral Videos
           </Button>
@@ -418,7 +418,7 @@ export default function ViralFinderPage() {
       </p>
 
       {/* Dashboard Cards */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Card className="glass p-4">
           <div className="flex items-center gap-2 text-muted-foreground">
             <Flame className="h-4 w-4" />
@@ -542,7 +542,7 @@ export default function ViralFinderPage() {
                   <p className="mt-1 truncate text-xs text-muted-foreground">{video.channel_title}</p>
 
                   {/* Stats */}
-                  <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                     <span className="flex items-center gap-1"><Eye className="h-3 w-3" />{formatNumber(video.view_count)}</span>
                     <span className="flex items-center gap-1"><ThumbsUp className="h-3 w-3" />{formatNumber(video.like_count)}</span>
                     <span className="flex items-center gap-1"><MessageCircle className="h-3 w-3" />{formatNumber(video.comment_count)}</span>
@@ -570,19 +570,19 @@ export default function ViralFinderPage() {
 
                   {/* Actions */}
                   <div className="mt-3 flex flex-wrap gap-1">
-                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => window.open(`/dashboard/video-studio/analyzer?video=${video.video_id}`, '_self')}>
+                    <Button size="sm" variant="outline" className="h-10 text-xs sm:h-7" onClick={() => window.open(`/dashboard/video-studio/analyzer?video=${video.video_id}`, '_self')}>
                       <Activity className="mr-1 h-3 w-3" />Analyze
                     </Button>
-                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => window.open(`/dashboard/video-studio/clipper?video=${video.video_id}`, '_self')}>
+                    <Button size="sm" variant="outline" className="h-10 text-xs sm:h-7" onClick={() => window.open(`/dashboard/video-studio/clipper?video=${video.video_id}`, '_self')}>
                       <Scissors className="mr-1 h-3 w-3" />Shorts
                     </Button>
-                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => window.open(`/dashboard/ai-studio?mode=script`, '_self')}>
+                    <Button size="sm" variant="outline" className="h-10 text-xs sm:h-7" onClick={() => window.open(`/dashboard/ai-studio?mode=script`, '_self')}>
                       <PenLine className="mr-1 h-3 w-3" />Script
                     </Button>
-                    <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => handleSaveToLibrary(video)}>
+                    <Button size="sm" variant="ghost" className="h-10 w-10 p-0 sm:h-7 sm:w-7" onClick={() => handleSaveToLibrary(video)}>
                       <Bookmark className={cn('h-3 w-3', savedIds.has(video.id) && 'fill-primary text-primary')} />
                     </Button>
-                    <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => window.open(`https://youtube.com/watch?v=${video.video_id}`, '_blank')}>
+                    <Button size="sm" variant="ghost" className="h-10 w-10 p-0 sm:h-7 sm:w-7" onClick={() => window.open(`https://youtube.com/watch?v=${video.video_id}`, '_blank')}>
                       <ExternalLink className="h-3 w-3" />
                     </Button>
                   </div>

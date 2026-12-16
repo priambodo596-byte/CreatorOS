@@ -272,7 +272,7 @@ export default function SEOStudioPage() {
               { label: 'Tags', score: tagScore, icon: Hash },
             ].map((item) => (
               <div key={item.label} className="rounded-xl glass p-4">
-                <div className="mb-2 flex items-center justify-between">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <item.icon className="h-4 w-4 text-muted-foreground" />
                     <span className="text-sm font-medium">{item.label}</span>
@@ -314,7 +314,7 @@ export default function SEOStudioPage() {
         {/* Titles */}
         <TabsContent value="titles" className="space-y-4">
           <Card className="glass p-5">
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-lg font-semibold">Template Titles (local, not AI)</h2>
               <Button variant="outline" size="sm" onClick={handleGenerateTitles} disabled={genTitles}>
                 {genTitles ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
@@ -359,7 +359,7 @@ export default function SEOStudioPage() {
         {/* Description */}
         <TabsContent value="description" className="space-y-4">
           <Card className="glass p-5">
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-lg font-semibold">Template Description (local, not AI)</h2>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={handleGenerateDescription} disabled={genDesc}>
@@ -394,7 +394,7 @@ export default function SEOStudioPage() {
         {/* Tags */}
         <TabsContent value="tags" className="space-y-4">
           <Card className="glass p-5">
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-lg font-semibold">Template Tags (local, not AI)</h2>
               <Button variant="outline" size="sm" onClick={handleGenerateTags} disabled={genTags}>
                 {genTags ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
@@ -444,7 +444,7 @@ export default function SEOStudioPage() {
         {/* Hashtags */}
         <TabsContent value="hashtags" className="space-y-4">
           <Card className="glass p-5">
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-lg font-semibold">Template Hashtags (local, not AI)</h2>
               <Button variant="outline" size="sm" onClick={handleGenerateHashtags} disabled={genHashtags}>
                 {genHashtags ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
@@ -487,7 +487,7 @@ export default function SEOStudioPage() {
         {/* Timestamps */}
         <TabsContent value="timestamps" className="space-y-4">
           <Card className="glass p-5">
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-lg font-semibold">Timestamps from Video Description</h2>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={handleGenerateTimestamps} disabled={genTimestamps}>

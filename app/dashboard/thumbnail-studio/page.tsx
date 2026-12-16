@@ -260,7 +260,7 @@ export default function ThumbnailStudioPage() {
                 placeholder="Tech enthusiasts, developers..."
               />
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
                 <Label className="mb-1.5 block">Category</Label>
                 <Select value={category} onValueChange={setCategory}>
@@ -292,11 +292,11 @@ export default function ThumbnailStudioPage() {
           </div>
         </div>
 
-        <div className="mt-5 flex justify-end">
+        <div className="mt-5 flex flex-wrap justify-end">
           <Button
             onClick={handleGenerate}
             disabled={generating || !title.trim()}
-            className="bg-gradient-to-r from-primary to-accent text-white"
+            className="h-auto min-h-10 w-full whitespace-normal bg-gradient-to-r from-primary to-accent text-white sm:w-auto"
           >
             {generating ? (
               <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengirim ke antrean...</>
@@ -317,9 +317,9 @@ export default function ThumbnailStudioPage() {
 
       {/* Saved Thumbnails */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-lg font-semibold">Saved Thumbnails</h2>
-          <Button variant="outline" size="sm" onClick={() => void loadSaved(true)} disabled={loadingSaved}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="min-w-0 font-display text-lg font-semibold">Saved Thumbnails</h2>
+          <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9" onClick={() => void loadSaved(true)} disabled={loadingSaved}>
             <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loadingSaved ? 'animate-spin' : ''}`} />
             Muat Ulang
           </Button>
@@ -364,7 +364,7 @@ export default function ThumbnailStudioPage() {
                         download={thumb.name}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="ml-auto inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                        className="ml-auto inline-flex min-h-10 items-center gap-1 px-1 text-xs text-primary hover:underline sm:min-h-0"
                       >
                         <Download className="h-3.5 w-3.5" /> Unduh
                       </a>

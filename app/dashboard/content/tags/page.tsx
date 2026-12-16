@@ -37,13 +37,13 @@ export default function TagsPage() {
       ) : tags.length === 0 ? (
         <EmptyState icon={Hash} title="No tags yet" description="Tags you add to content will appear here." />
       ) : (
-        <Card className="glass p-5">
+        <Card className="glass p-4 sm:p-5">
           <div className="flex flex-wrap gap-2">
             {tags.map(({ tag, count }) => (
               <Link
                 key={tag}
                 href={`/dashboard/content?tag=${encodeURIComponent(tag)}`}
-                className="flex items-center gap-1.5 rounded-full bg-muted/50 px-3 py-1.5 text-sm transition-colors hover:bg-muted"
+                className="flex min-h-10 max-w-full items-center gap-1.5 rounded-full bg-muted/50 px-3 py-1.5 text-sm transition-colors hover:bg-muted"
               >
                 <Hash className="h-3.5 w-3.5 text-primary" />
                 {tag}

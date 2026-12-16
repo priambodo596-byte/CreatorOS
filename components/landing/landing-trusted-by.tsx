@@ -5,12 +5,12 @@ import { TRUSTED_BY } from '@/lib/landing-data';
 
 export default function LandingTrustedBy() {
   return (
-    <section className="border-y border-border/50 py-12">
+    <section className="border-y border-border/50 py-10 sm:py-12">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <p className="mb-8 text-center text-sm font-medium text-muted-foreground">
           Trusted by 50,000+ creators and agencies worldwide
         </p>
-        <div className="flex flex-wrap items-center justify-center gap-8 md:gap-16">
+        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-4 sm:gap-8 md:gap-16">
           {TRUSTED_BY.map((brand, i) => (
             <motion.span
               key={brand}

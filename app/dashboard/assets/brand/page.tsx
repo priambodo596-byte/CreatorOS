@@ -468,7 +468,7 @@ export default function BrandAssetsPage() {
                     </div>
 
                     {/* Color dots */}
-                    <div className="mt-3 flex items-center gap-1.5">
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
                       {COLOR_FIELDS.map(({ key, label }) => (
                         <div
                           key={key}
@@ -483,12 +483,12 @@ export default function BrandAssetsPage() {
                     </div>
 
                     {/* Actions */}
-                    <div className="mt-3 flex gap-1.5">
+                    <div className="mt-3 flex flex-wrap gap-1.5">
                       <Button
                         size="sm"
                         variant="outline"
                         onClick={() => setPreviewKit(kit)}
-                        className="flex-1"
+                        className="basis-full min-[480px]:flex-1 min-[480px]:basis-auto"
                       >
                         <Eye className="mr-1 h-3.5 w-3.5" />
                         Preview
@@ -675,7 +675,7 @@ export default function BrandAssetsPage() {
                 <Droplet className="mr-1.5 inline h-4 w-4" />
                 Brand Colors
               </Label>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+              <div className="grid grid-cols-2 gap-3 min-[480px]:grid-cols-3 sm:grid-cols-5">
                 {COLOR_FIELDS.map(({ key, label }) => (
                   <div key={key} className="space-y-1.5">
                     <Label className="text-xs text-muted-foreground">{label}</Label>
@@ -689,7 +689,7 @@ export default function BrandAssetsPage() {
                       <Input
                         value={formData[key] as string}
                         onChange={(e) => updateField(key, e.target.value)}
-                        className="h-9 flex-1 font-mono text-xs"
+                        className="h-9 min-w-0 flex-1 font-mono text-xs"
                       />
                     </div>
                   </div>
@@ -863,7 +863,7 @@ export default function BrandAssetsPage() {
               </div>
 
               {/* Color details */}
-              <div className="grid grid-cols-5 gap-2">
+              <div className="grid grid-cols-3 gap-2 min-[480px]:grid-cols-5">
                 {COLOR_FIELDS.map(({ key, label }) => (
                   <div key={key} className="text-center">
                     <div
@@ -871,7 +871,7 @@ export default function BrandAssetsPage() {
                       style={{ backgroundColor: previewKit[key] as string }}
                     />
                     <p className="text-xs text-muted-foreground">{label}</p>
-                    <p className="font-mono text-xs">{previewKit[key] as string}</p>
+                    <p className="break-all font-mono text-xs">{previewKit[key] as string}</p>
                   </div>
                 ))}
               </div>

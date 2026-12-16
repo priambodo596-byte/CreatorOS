@@ -45,9 +45,9 @@ export default function SignUpPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <div className="absolute left-1/2 top-0 -z-10 h-[400px] w-[600px] -translate-x-1/2 rounded-full bg-primary/20 blur-[120px]" />
-      <div className="absolute left-0 top-40 -z-10 h-[300px] w-[300px] rounded-full bg-accent/15 blur-[100px]" />
+    <div className="relative flex min-h-dvh items-center justify-center overflow-x-clip bg-background p-4">
+      <div className="absolute left-1/2 top-0 -z-10 h-[400px] w-[min(600px,100vw)] -translate-x-1/2 rounded-full bg-primary/20 blur-[120px]" />
+      <div className="absolute left-0 top-40 -z-10 h-[300px] w-[min(300px,80vw)] rounded-full bg-accent/15 blur-[100px]" />
 
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -65,7 +65,7 @@ export default function SignUpPage() {
           </Link>
         </div>
 
-        <Card className="glass-strong p-8">
+        <Card className="glass-strong p-6 sm:p-8">
           <h1 className="font-display text-2xl font-bold">Create Account</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Start creating better YouTube content with AI today.
@@ -90,7 +90,7 @@ export default function SignUpPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="pl-10"
+                  className="h-11 pl-10"
                   required
                 />
               </div>
@@ -104,7 +104,7 @@ export default function SignUpPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
-                  className="pl-10"
+                  className="h-11 pl-10"
                   required
                 />
               </div>
@@ -112,7 +112,7 @@ export default function SignUpPage() {
             <Button
               type="submit"
               disabled={loading}
-              className="w-full bg-gradient-to-r from-primary to-accent text-white"
+              className="min-h-11 w-full bg-gradient-to-r from-primary to-accent text-white"
             >
               {loading ? 'Creating account...' : 'Create Free Account'}
               {!loading && <ArrowRight className="ml-2 h-4 w-4" />}

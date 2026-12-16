@@ -99,7 +99,7 @@ export function VideoUpload({ onUploaded, disabled }: VideoUploadProps) {
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               className={cn(
-                'flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-12 text-center transition-colors cursor-pointer',
+                'flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition-colors cursor-pointer sm:p-12',
                 isDragging
                   ? 'border-primary bg-primary/5'
                   : 'border-border hover:border-primary/30',
@@ -141,7 +141,7 @@ export function VideoUpload({ onUploaded, disabled }: VideoUploadProps) {
             exit={{ opacity: 0 }}
             className="space-y-4"
           >
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/15">
                 <Loader2 className="h-6 w-6 animate-spin text-primary" />
               </div>
@@ -187,7 +187,7 @@ export function VideoUpload({ onUploaded, disabled }: VideoUploadProps) {
             exit={{ opacity: 0 }}
             className="space-y-4"
           >
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-success/15">
                 <Check className="h-6 w-6 text-success" />
               </div>
@@ -220,7 +220,7 @@ export function VideoUpload({ onUploaded, disabled }: VideoUploadProps) {
             exit={{ opacity: 0 }}
             className="space-y-4"
           >
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-destructive/15">
                 <AlertCircle className="h-6 w-6 text-destructive" />
               </div>

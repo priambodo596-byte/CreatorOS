@@ -105,7 +105,7 @@ export default function ViralScorePage() {
         title="Viral Score (Estimasi Heuristik)"
         description="Skor turunan rumus lokal (bobot CTR/engagement/watch time/velocity/sub conversion) dari data YouTube Analytics asli hasil sync. Bukan metrik resmi YouTube dan bukan jaminan viral."
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {sync.lastSyncAt && (
               <Badge variant="outline" className="text-xs">
                 <Clock className="mr-1 h-3 w-3" />
@@ -179,8 +179,8 @@ export default function ViralScorePage() {
             <Card className="glass p-6">
               <div className="flex flex-col items-center gap-6 lg:flex-row lg:items-center lg:justify-between">
                 {/* Gauge */}
-                <div className="relative">
-                  <ResponsiveContainer width={240} height={240}>
+                <div className="relative w-[min(240px,70vw)] aspect-square shrink-0">
+                  <ResponsiveContainer width="100%" height="100%">
                     <RadialBarChart
                       innerRadius="70%"
                       outerRadius="100%"
@@ -211,9 +211,9 @@ export default function ViralScorePage() {
                 </div>
 
                 {/* Grade + Summary */}
-                <div className="flex-1 lg:ml-8">
-                  <div className="flex items-center gap-3">
-                    <div className={`flex h-16 w-16 items-center justify-center rounded-2xl border-2 ${gradeStyle.bg} ${gradeStyle.border}`}>
+                <div className="min-w-0 flex-1 lg:ml-8">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-2 ${gradeStyle.bg} ${gradeStyle.border}`}>
                       <span className={`font-display text-3xl font-bold ${gradeStyle.text}`}>
                         {viralScore.grade}
                       </span>
@@ -280,7 +280,7 @@ export default function ViralScorePage() {
                         type="category"
                         stroke="hsl(240 5% 64.9%)"
                         fontSize={11}
-                        width={120}
+                        width={80}
                       />
                       <RechartsTooltip
                         contentStyle={{
@@ -334,8 +334,8 @@ export default function ViralScorePage() {
                         transition={{ delay: i * 0.1 }}
                         className="space-y-2"
                       >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
                             <Icon className={`h-4 w-4 ${scoreColor}`} />
                             <span className="text-sm font-medium">{item.metric}</span>
                             <Badge variant="outline" className="text-xs">
@@ -364,8 +364,8 @@ export default function ViralScorePage() {
                   <Award className="h-5 w-5 text-warning" />
                   <h2 className="font-display text-lg font-semibold">Top Performing Video</h2>
                 </div>
-                <div className="flex items-center justify-between">
-                  <div className="flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0 flex-1">
                     <h3 className="font-medium">{viralScore.topVideo.title}</h3>
                     <p className="mt-1 text-sm text-muted-foreground">
                       Video score (heuristik lokal): {viralScore.topVideo.score}/100
@@ -375,7 +375,7 @@ export default function ViralScorePage() {
                     href={`https://www.youtube.com/watch?v=${viralScore.topVideo.videoId}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="ml-4 flex items-center gap-1 text-sm text-primary hover:underline"
+                    className="flex shrink-0 items-center gap-1 text-sm text-primary hover:underline sm:ml-4"
                   >
                     Watch <ExternalLink className="h-3 w-3" />
                   </a>

@@ -173,7 +173,7 @@ export default function KeywordResearchPage() {
       {/* Search Bar */}
       <Card className="glass p-5">
         <div className="flex flex-col gap-3 sm:flex-row">
-          <div className="relative flex-1">
+          <div className="relative w-full min-w-0 sm:flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={keyword}
@@ -290,8 +290,8 @@ export default function KeywordResearchPage() {
           </div>
 
           {/* Sort Controls */}
-          <div className="flex items-center justify-between">
-            <div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
               <p className="text-sm text-muted-foreground">
                 {sortedSuggestions.length} keyword suggestions (region {resultMeta?.region ?? region}) for{' '}
                 <span className="font-medium text-foreground">&quot;{activeKeyword}&quot;</span>
@@ -302,7 +302,7 @@ export default function KeywordResearchPage() {
               </p>
             </div>
             <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortKey)}>
-              <SelectTrigger className="w-44">
+              <SelectTrigger className="w-full sm:w-44">
                 <ArrowUpDown className="mr-2 h-4 w-4 text-muted-foreground" />
                 <SelectValue />
               </SelectTrigger>
@@ -315,8 +315,63 @@ export default function KeywordResearchPage() {
             </Select>
           </div>
 
-          {/* Results Table */}
-          <Card className="glass p-5">
+          {/* Results cards (mobile <md) */}
+          <div className="space-y-3 md:hidden">
+            {sortedSuggestions.map((kw, i) => {
+              const diff = getDifficultyColor(kw.difficulty);
+              return (
+                <Card key={`card-${kw.keyword}-${i}`} className="glass p-4">
+                  <div className="flex items-start gap-2">
+                    <Hash className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                    <p className="min-w-0 flex-1 break-words text-sm font-medium">{kw.keyword}</p>
+                    {getTrendIcon(kw.trend)}
+                  </div>
+                  {kw.relatedKeywords.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {kw.relatedKeywords.slice(0, 3).map((rel) => (
+                        <Badge key={rel} variant="outline" className="text-xs">{rel}</Badge>
+                      ))}
+                    </div>
+                  )}
+                  <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                    <div className="rounded-lg bg-muted/30 p-2">
+                      <dt className="text-muted-foreground">Est. Volume (views terkait)</dt>
+                      <dd className="mt-0.5 font-medium">{formatNumber(kw.searchVolume)}</dd>
+                    </div>
+                    <div className="rounded-lg bg-muted/30 p-2">
+                      <dt className="text-muted-foreground">Competition</dt>
+                      <dd className="mt-0.5 font-medium">{formatNumber(kw.competition)}</dd>
+                    </div>
+                    <div className="rounded-lg bg-muted/30 p-2">
+                      <dt className="text-muted-foreground">Difficulty (heuristik)</dt>
+                      <dd className={`mt-0.5 font-medium ${diff.color}`}>{kw.difficulty} · {diff.label}</dd>
+                    </div>
+                    <div className="rounded-lg bg-muted/30 p-2">
+                      <dt className="text-muted-foreground">Avg Views</dt>
+                      <dd className="mt-0.5 font-medium">{formatNumber(kw.avgViews)}</dd>
+                    </div>
+                  </dl>
+                  {kw.topVideoId && (
+                    <a
+                      href={`https://www.youtube.com/watch?v=${kw.topVideoId}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-3 flex items-center gap-1 text-xs text-muted-foreground hover:text-primary"
+                    >
+                      <span className="line-clamp-2 min-w-0">{kw.topVideoTitle}</span>
+                      <ExternalLink className="h-3 w-3 shrink-0" />
+                    </a>
+                  )}
+                  <div className="mt-3 border-t border-border/50 pt-3">
+                    <ResearchActions item={toResearchItem(kw)} />
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+
+          {/* Results Table (md+) */}
+          <Card className="glass hidden p-5 md:block">
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>

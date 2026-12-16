@@ -89,12 +89,12 @@ export default function CategoriesPage() {
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {categories.map((cat) => (
-            <Card key={cat.id} className="glass flex items-center justify-between p-4">
+            <Card key={cat.id} className="glass flex min-w-0 items-center justify-between gap-2 p-4">
               <div className="flex items-center gap-3">
                 <span className="h-3 w-3 rounded-full" style={{ backgroundColor: cat.color }} />
                 <span className="text-sm font-medium">{cat.name}</span>
               </div>
-              <Button variant="ghost" size="icon" aria-label="Hapus" className="h-8 w-8 text-destructive" onClick={() => setDeleteTarget(cat)}>
+              <Button variant="ghost" size="icon" aria-label="Hapus" className="h-10 w-10 shrink-0 text-destructive sm:h-8 sm:w-8" onClick={() => setDeleteTarget(cat)}>
                 <Trash2 className="h-4 w-4" />
               </Button>
             </Card>
@@ -114,7 +114,7 @@ export default function CategoriesPage() {
               <Label>Color</Label>
               <div className="mt-1 flex gap-2">
                 {COLORS.map((c) => (
-                  <button key={c} onClick={() => setColor(c)} className="h-7 w-7 rounded-full ring-offset-2 ring-offset-background" style={{ backgroundColor: c, outline: color === c ? '2px solid white' : 'none' }} />
+                  <button key={c} onClick={() => setColor(c)} className="h-10 w-10 rounded-full ring-offset-2 ring-offset-background sm:h-7 sm:w-7" style={{ backgroundColor: c, outline: color === c ? '2px solid white' : 'none' }} />
                 ))}
               </div>
             </div>

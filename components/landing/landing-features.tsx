@@ -23,7 +23,7 @@ const iconMap: Record<string, LucideIcon> = {
 
 export default function LandingFeatures() {
   return (
-    <section id="features" className="py-24">
+    <section id="features" className="py-16 sm:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -51,7 +51,7 @@ export default function LandingFeatures() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.1 }}
-                className="group relative overflow-hidden rounded-2xl glass glass-hover p-6"
+                className="group relative overflow-hidden rounded-2xl glass glass-hover p-5 sm:p-6"
               >
                 <div
                   className={`mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-${feature.color}/10 text-${feature.color}`}
@@ -64,7 +64,7 @@ export default function LandingFeatures() {
                 <p className="text-sm text-muted-foreground">
                   {feature.description}
                 </p>
-                <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-primary/5 blur-2xl transition-opacity group-hover:opacity-100 opacity-0" />
+                <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-primary/5 blur-2xl opacity-100 transition-opacity lg:opacity-0 lg:group-hover:opacity-100" />
               </motion.div>
             );
           })}

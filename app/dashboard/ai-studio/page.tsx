@@ -53,8 +53,8 @@ export default function AIStudioPage() {
   const [isGenerating, setIsGenerating] = useState(false);
 
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
-  const [leftSidebarOpen, setLeftSidebarOpen] = useState(true);
-  const [rightSidebarOpen, setRightSidebarOpen] = useState(true);
+  const [leftSidebarOpen, setLeftSidebarOpen] = useState(false);
+  const [rightSidebarOpen, setRightSidebarOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const [showCommandPalette, setShowCommandPalette] = useState(false);
@@ -67,6 +67,15 @@ export default function AIStudioPage() {
   const [savedDocsError, setSavedDocsError] = useState<string | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+
+  // Sidebar studio hanya default terbuka di layar lebar (>= xl);
+  // di bawah itu tertutup dan dibuka sebagai drawer overlay.
+  useEffect(() => {
+    if (window.matchMedia('(min-width: 1280px)').matches) {
+      setLeftSidebarOpen(true);
+      setRightSidebarOpen(true);
+    }
+  }, []);
 
   // Set mode from URL params
   useEffect(() => {
@@ -338,7 +347,20 @@ export default function AIStudioPage() {
   const currentMode = getModeById(mode);
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] overflow-hidden bg-background/50">
+    <div className="relative flex h-[calc(100dvh-4rem)] min-w-0 overflow-hidden bg-background/50">
+      {/* Backdrop drawer sidebar di < xl */}
+      {(leftSidebarOpen || rightSidebarOpen) && (
+        <button
+          type="button"
+          aria-label="Tutup panel studio"
+          className="fixed inset-0 z-40 bg-black/50 xl:hidden"
+          onClick={() => {
+            setLeftSidebarOpen(false);
+            setRightSidebarOpen(false);
+          }}
+        />
+      )}
+
       {/* Left Sidebar */}
       <AnimatePresence>
         {leftSidebarOpen && (
@@ -347,7 +369,7 @@ export default function AIStudioPage() {
             animate={{ width: 280, opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="shrink-0 overflow-hidden border-r border-border/50"
+            className="shrink-0 overflow-hidden border-r border-border/50 max-xl:fixed max-xl:inset-y-0 max-xl:left-0 max-xl:z-50 max-xl:max-w-[85vw] max-xl:bg-background max-xl:shadow-2xl"
           >
             <StudioLeftSidebar
               activeConversationId={activeConversationId}
@@ -362,27 +384,27 @@ export default function AIStudioPage() {
       </AnimatePresence>
 
       {/* Center Workspace */}
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Top bar */}
-        <div className="flex h-12 items-center justify-between border-b border-border/50 glass-strong px-3">
-          <div className="flex items-center gap-2">
+        <div className="flex min-h-12 items-center justify-between gap-2 border-b border-border/50 glass-strong px-2 py-1 sm:px-3">
+          <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
             <Button
               variant="ghost"
               size="sm"
-              className="h-8 w-8 p-0"
+              className="h-10 w-10 shrink-0 p-0 sm:h-8 sm:w-8"
               onClick={() => setLeftSidebarOpen((prev) => !prev)}
             >
               {leftSidebarOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeftOpen className="h-4 w-4" />}
             </Button>
 
             {/* Mode tabs */}
-            <div className="flex items-center gap-0.5 overflow-x-auto scrollbar-thin">
+            <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto scrollbar-thin">
               {STUDIO_MODES.map((m) => (
                 <button
                   key={m.id}
                   onClick={() => setMode(m.id)}
                   className={cn(
-                    'flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all whitespace-nowrap',
+                    'flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all whitespace-nowrap sm:min-h-0',
                     mode === m.id
                       ? 'bg-primary/10 text-primary'
                       : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
@@ -395,9 +417,9 @@ export default function AIStudioPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             {/* Model badge */}
-            <Badge variant="outline" className="gap-1.5 text-xs">
+            <Badge variant="outline" className="hidden gap-1.5 text-xs lg:inline-flex">
               {currentModel && (
                 <>
                   <span className={cn('h-1.5 w-1.5 rounded-full', currentModel.bg)} />
@@ -406,13 +428,13 @@ export default function AIStudioPage() {
               )}
             </Badge>
 
-            <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={handleSave} title="Save (Ctrl+S)">
+            <Button variant="ghost" size="sm" className="h-10 w-10 shrink-0 p-0 sm:h-8 sm:w-8" onClick={handleSave} title="Save (Ctrl+S)">
               <Save className="h-4 w-4" />
             </Button>
             <Button
               variant="ghost"
               size="sm"
-              className="h-8 w-8 p-0"
+              className="h-10 w-10 shrink-0 p-0 sm:h-8 sm:w-8"
               onClick={() => setShowVersionHistory((prev) => !prev)}
               title="Riwayat dokumen tersimpan"
             >
@@ -421,7 +443,7 @@ export default function AIStudioPage() {
             <Button
               variant="ghost"
               size="sm"
-              className="h-8 w-8 p-0"
+              className="h-10 w-10 shrink-0 p-0 sm:h-8 sm:w-8"
               onClick={() => setIsFullscreen((prev) => !prev)}
               title="Toggle fullscreen"
             >
@@ -430,7 +452,7 @@ export default function AIStudioPage() {
             <Button
               variant="ghost"
               size="sm"
-              className="h-8 w-8 p-0"
+              className="h-10 w-10 shrink-0 p-0 sm:h-8 sm:w-8"
               onClick={() => setRightSidebarOpen((prev) => !prev)}
             >
               {rightSidebarOpen ? <PanelRightClose className="h-4 w-4" /> : <PanelRightOpen className="h-4 w-4" />}
@@ -439,7 +461,7 @@ export default function AIStudioPage() {
         </div>
 
         {showVersionHistory && (
-          <div className="border-b border-border/50 bg-muted/10 px-4 py-3">
+          <div className="border-b border-border/50 bg-muted/10 px-3 py-3 sm:px-4">
             <div className="mb-2 flex items-center justify-between">
               <p className="text-sm font-medium">Riwayat dokumen tersimpan</p>
               <Button variant="ghost" size="sm" onClick={() => setShowVersionHistory(false)}>Tutup</Button>
@@ -466,13 +488,13 @@ export default function AIStudioPage() {
                       setShowVersionHistory(false);
                       toast({ title: `Dimuat: ${doc.title}` });
                     }}
-                    className="flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted/50"
+                    className="flex min-h-10 min-w-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted/50 sm:gap-3"
                   >
                     <History className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                     <span className="flex-1 truncate font-medium">{doc.title}</span>
-                    <Badge variant="outline" className="text-xs capitalize">{doc.type}</Badge>
+                    <Badge variant="outline" className="hidden shrink-0 text-xs capitalize sm:inline-flex">{doc.type}</Badge>
                     {doc.version != null && <span className="text-xs text-muted-foreground">v{doc.version}</span>}
-                    <span className="text-xs text-muted-foreground">{new Date(doc.updated_at).toLocaleString()}</span>
+                    <span className="hidden shrink-0 text-xs text-muted-foreground md:block">{new Date(doc.updated_at).toLocaleString()}</span>
                   </button>
                 ))}
               </div>
@@ -481,22 +503,22 @@ export default function AIStudioPage() {
         )}
 
         {/* Editor area */}
-        <div className="relative flex flex-1 flex-col overflow-hidden">
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {/* Title input */}
           {mode !== 'chat' && (
-            <div className="px-6 pt-4">
+            <div className="px-4 pt-3 sm:px-6 sm:pt-4">
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={`Untitled ${currentMode?.label ?? 'Document'}`}
-                className="w-full bg-transparent font-display text-xl font-bold tracking-tight outline-none placeholder:text-muted-foreground/40"
+                className="w-full min-w-0 bg-transparent font-display text-lg font-bold tracking-tight outline-none placeholder:text-muted-foreground/40 sm:text-xl"
               />
             </div>
           )}
 
           {/* Mode panel */}
-          <div className="flex-1 overflow-hidden">
+          <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
             <ModePanel
               mode={mode}
               title={title}
@@ -547,7 +569,7 @@ export default function AIStudioPage() {
             animate={{ width: 280, opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="shrink-0 overflow-hidden border-l border-border/50"
+            className="shrink-0 overflow-hidden border-l border-border/50 max-xl:fixed max-xl:inset-y-0 max-xl:right-0 max-xl:z-50 max-xl:max-w-[85vw] max-xl:bg-background max-xl:shadow-2xl"
           >
             <StudioRightSidebar
               content={content}
@@ -635,7 +657,7 @@ function CommandPalette({
         initial={{ opacity: 0, scale: 0.95, y: -20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: -20 }}
-        className="fixed left-1/2 top-1/3 z-50 w-full max-w-xl -translate-x-1/2"
+        className="fixed left-1/2 top-16 z-50 w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 sm:top-1/3"
       >
         <div className="glass-strong rounded-2xl border border-border/50 shadow-2xl">
           <div className="flex items-center gap-2 border-b border-border/50 px-4 py-3">
@@ -646,7 +668,7 @@ function CommandPalette({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Type a command..."
-              className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
               onKeyDown={(e) => {
                 if (e.key === 'Escape') onClose();
                 if (e.key === 'Enter' && filtered[0]) filtered[0].action();
@@ -662,12 +684,12 @@ function CommandPalette({
                 <button
                   key={i}
                   onClick={cmd.action}
-                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-primary/10"
+                  className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-primary/10 sm:min-h-0"
                 >
                   <span className="flex h-7 w-7 items-center justify-center rounded-lg glass">
                     <Sparkles className="h-3.5 w-3.5 text-primary" />
                   </span>
-                  <span className="flex-1">{cmd.label}</span>
+                  <span className="min-w-0 flex-1 truncate">{cmd.label}</span>
                   <Badge variant="outline" className="text-xs">{cmd.category}</Badge>
                 </button>
               ))

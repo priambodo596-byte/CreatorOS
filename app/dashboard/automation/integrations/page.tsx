@@ -401,8 +401,8 @@ export default function IntegrationsCenterPage() {
               <Card className="glass p-5">
                 <div className="mb-4 flex items-start justify-between gap-4">
                   <div>
-                    <div className="flex items-center gap-2">
-                      <Youtube className="h-5 w-5 text-destructive" />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Youtube className="h-5 w-5 shrink-0 text-destructive" />
                       <h2 className="font-display text-lg font-semibold">
                         YouTube
                       </h2>
@@ -447,7 +447,7 @@ export default function IntegrationsCenterPage() {
 
                 {!ytLoading && !ytError && ytConnected && (
                   <div className="space-y-4">
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                       {ytChannel?.thumbnail_url || ytConnection?.channel_thumbnail ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <RemoteImage
@@ -456,20 +456,20 @@ export default function IntegrationsCenterPage() {
                             ytConnection?.channel_thumbnail
                           }
                           alt={ytChannel?.title || ytConnection?.channel_title || "YouTube Channel"}
-                          className="h-12 w-12 rounded-lg object-cover"
+                          className="h-12 w-12 shrink-0 rounded-lg object-cover"
                         />
                       ) : (
-                        <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                           <Youtube className="h-6 w-6" />
                         </div>
                       )}
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <p className="truncate font-display text-sm font-semibold">
                           {ytChannel?.title ||
                             ytConnection?.channel_title ||
                             "Unknown Channel"}
                         </p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="break-words text-xs text-muted-foreground">
                           {ytChannel
                             ? `Last sync: ${formatDateTime(ytChannel.synced_at)}`
                             : `Connected ${formatDateTime(
@@ -477,7 +477,7 @@ export default function IntegrationsCenterPage() {
                               )} — run Sync Now to load channel data.`}
                         </p>
                       </div>
-                      <div className="ml-auto flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2 sm:ml-auto sm:shrink-0">
                         <Button
                           variant="outline"
                           size="sm"
@@ -537,7 +537,7 @@ export default function IntegrationsCenterPage() {
                         </p>
                       ) : (
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                          <p className="text-xs text-muted-foreground">
+                          <p className="min-w-0 flex-1 text-xs text-muted-foreground">
                             <span className="font-medium text-warning">
                               Izin pendapatan belum aktif
                             </span>{" "}
@@ -549,17 +549,18 @@ export default function IntegrationsCenterPage() {
                           </p>
                           <Button
                             size="sm"
+                            className="h-auto min-h-11 max-w-full whitespace-normal text-left"
                             onClick={handleConnect}
                             disabled={authLoading}
                           >
                             {authLoading ? (
-                              <span className="inline-flex items-center">
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />{" "}
+                              <span className="inline-flex flex-wrap items-center">
+                                <Loader2 className="mr-2 h-4 w-4 shrink-0 animate-spin" />{" "}
                                 Mengarahkan ke Google…
                               </span>
                             ) : (
-                              <span className="inline-flex items-center">
-                                <Youtube className="mr-2 h-4 w-4" />{" "}
+                              <span className="inline-flex flex-wrap items-center">
+                                <Youtube className="mr-2 h-4 w-4 shrink-0" />{" "}
                                 Reconnect YouTube (izin pendapatan)
                               </span>
                             )}
@@ -581,7 +582,7 @@ export default function IntegrationsCenterPage() {
                             value={syncAnalytics ? "yes" : "no"}
                             onValueChange={(v) => setSyncAnalytics(v === "yes")}
                           >
-                            <SelectTrigger className="mt-1">
+                            <SelectTrigger className="mt-1 max-w-full">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -598,7 +599,7 @@ export default function IntegrationsCenterPage() {
                             value={syncComments ? "yes" : "no"}
                             onValueChange={(v) => setSyncComments(v === "yes")}
                           >
-                            <SelectTrigger className="mt-1">
+                            <SelectTrigger className="mt-1 max-w-full">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -730,7 +731,7 @@ export default function IntegrationsCenterPage() {
                         </div>
 
                         {l.error_message && (
-                          <div className="mt-2 text-xs text-destructive">
+                          <div className="mt-2 break-words text-xs text-destructive">
                             {l.error_message}
                           </div>
                         )}

@@ -572,31 +572,31 @@ function NodeCard({
               <Icon className="h-5 w-5 text-white" />
             </div>
           </div>
-          <div className="flex-1">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-medium text-muted-foreground">
                     Step {index + 1}
                   </span>
                   <Badge
                     variant="outline"
-                    className={cn("text-xs", meta.color, meta.bg)}
+                    className={cn("max-w-full whitespace-normal break-words text-left text-xs", meta.color, meta.bg)}
                   >
                     {meta.label}
                   </Badge>
                   {node.type !== "trigger" &&
                     (classifyNode(node).supported ? (
-                      <Badge variant="outline" className="bg-success/10 text-xs text-success">
+                      <Badge variant="outline" className="max-w-full whitespace-normal break-words text-left bg-success/10 text-xs text-success">
                         Didukung executor
                       </Badge>
                     ) : (
-                      <Badge variant="outline" className="bg-destructive/10 text-xs text-destructive">
+                      <Badge variant="outline" className="max-w-full whitespace-normal break-words text-left bg-destructive/10 text-xs text-destructive">
                         Belum didukung — Run akan gagal di langkah ini
                       </Badge>
                     ))}
                 </div>
-                <h3 className="mt-1 font-display text-sm font-semibold">
+                <h3 className="mt-1 break-words font-display text-sm font-semibold">
                   {node.label}
                 </h3>
                 {node.type === "trigger" && (
@@ -605,18 +605,18 @@ function NodeCard({
                   </p>
                 )}
                 {node.type !== "trigger" && Object.keys(node.config).length > 0 && (
-                  <p className="mt-0.5 text-xs text-muted-foreground">
+                  <p className="mt-0.5 break-words text-xs text-muted-foreground">
                     {Object.entries(node.config)
                       .map(([k, v]) => `${k}: ${v}`)
                       .join(" · ")}
                   </p>
                 )}
               </div>
-              <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+              <div className="flex shrink-0 gap-1 opacity-100 transition-opacity lg:opacity-0 lg:group-hover:opacity-100">
                 <Button
                   size="icon" aria-label="Pengaturan"
                   variant="ghost"
-                  className="h-7 w-7"
+                  className="h-10 w-10 lg:h-7 lg:w-7"
                   onClick={onEdit}
                 >
                   <Settings2 className="h-3.5 w-3.5" />
@@ -625,7 +625,7 @@ function NodeCard({
                   <Button
                     size="icon" aria-label="Hapus"
                     variant="ghost"
-                    className="h-7 w-7 text-destructive"
+                    className="h-10 w-10 text-destructive lg:h-7 lg:w-7"
                     onClick={onRemove}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -1143,7 +1143,7 @@ export default function WorkflowBuilderPage() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[280px_1fr]">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
           <div className="space-y-2">
             {workflows.map((wf) => (
               <motion.div
@@ -1161,9 +1161,9 @@ export default function WorkflowBuilderPage() {
                   onClick={() => setSelectedId(wf.id)}
                 >
                   <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-display text-sm font-semibold">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="min-w-0 break-words font-display text-sm font-semibold">
                           {wf.name}
                         </h3>
                         {wf.active && (
@@ -1191,7 +1191,7 @@ export default function WorkflowBuilderPage() {
                     <Button
                       size="icon" aria-label="Hapus"
                       variant="ghost"
-                      className="h-7 w-7 shrink-0"
+                      className="h-10 w-10 shrink-0 lg:h-7 lg:w-7"
                       onClick={(e) => {
                         e.stopPropagation();
                         handleDeleteWorkflow(wf.id);
@@ -1204,7 +1204,7 @@ export default function WorkflowBuilderPage() {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-7 flex-1 text-xs"
+                      className="h-10 flex-1 text-xs lg:h-7"
                       onClick={(e) => {
                         e.stopPropagation();
                         handleToggleActive(wf.id);
@@ -1225,7 +1225,7 @@ export default function WorkflowBuilderPage() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-7 w-7 p-0"
+                      className="h-10 w-10 p-0 lg:h-7 lg:w-7"
                       onClick={(e) => {
                         e.stopPropagation();
                         handleDuplicate(wf.id);
@@ -1243,9 +1243,9 @@ export default function WorkflowBuilderPage() {
             {selected ? (
               <div className="space-y-4">
                 <Card className="glass p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <h2 className="font-display text-lg font-semibold">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <h2 className="break-words font-display text-lg font-semibold">
                         {selected.name}
                       </h2>
                       {selected.description && (
@@ -1284,7 +1284,7 @@ export default function WorkflowBuilderPage() {
                     <span className="mx-1 hidden h-6 w-px bg-border sm:block" />
                     <select
                       aria-label="Tipe langkah baru"
-                      className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                      className="h-10 max-w-full rounded-md border border-input bg-background px-2 text-sm lg:h-9"
                       value={newStepType}
                       onChange={(e) => setNewStepType(e.target.value as NodeType)}
                     >
@@ -1392,13 +1392,13 @@ export default function WorkflowBuilderPage() {
                                 : ""}
                             </span>
                           </div>
-                          <pre className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground">
+                          <pre className="mt-2 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs text-muted-foreground">
                             {summarizeNodeResults(execution.node_results)}
                           </pre>
                           {execution.error_message && (
                             <p className="mt-2 flex items-start gap-1.5 rounded-md bg-destructive/10 p-2 text-xs text-destructive">
                               <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />
-                              <span>{execution.error_message}</span>
+                              <span className="min-w-0 break-words">{execution.error_message}</span>
                             </p>
                           )}
                           {Array.isArray(execution.node_results) &&
@@ -1423,7 +1423,7 @@ export default function WorkflowBuilderPage() {
                                         <p className="text-xs font-medium">
                                           {String((entry as Record<string, unknown>).label ?? "Langkah AI")}
                                         </p>
-                                        <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap text-xs text-muted-foreground">
+                                        <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs text-muted-foreground">
                                           {String((entry as Record<string, unknown>).result_text)}
                                         </pre>
                                       </div>

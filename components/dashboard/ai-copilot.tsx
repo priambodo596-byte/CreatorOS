@@ -79,7 +79,7 @@ export function AICopilot() {
       <button
         onClick={() => setOpen(true)}
         title="AI Copilot — antrean Muse"
-        className="fixed bottom-6 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-white neon-glow transition-transform hover:scale-110"
+        className="fixed bottom-6 right-4 z-40 flex h-14 w-14 sm:right-6 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-white neon-glow transition-transform hover:scale-110"
       >
         <Sparkles className="h-6 w-6" />
       </button>
@@ -90,7 +90,7 @@ export function AICopilot() {
           initial={{ opacity: 0, y: 20, scale: 0.95 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 20, scale: 0.95 }}
-          className="fixed bottom-24 right-6 z-40 w-[400px] max-w-[calc(100vw-2rem)] rounded-2xl glass-strong p-4"
+          className="fixed bottom-24 right-4 z-40 max-h-[calc(100dvh-8rem)] w-[400px] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl glass-strong p-4 sm:right-6"
         >
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-2">

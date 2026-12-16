@@ -91,7 +91,7 @@ export default function TagsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Tags Generator"
         description="Local template tag variations (not AI) from your keyword and title. Scores are a local heuristic."
@@ -169,7 +169,7 @@ export default function TagsPage() {
           <motion.div key="result" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <div className="space-y-4">
               {/* Action bar */}
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <Hash className="h-5 w-5 text-primary" />
                   <span className="font-display text-lg font-semibold">{result.tags.length} Tags Generated</span>

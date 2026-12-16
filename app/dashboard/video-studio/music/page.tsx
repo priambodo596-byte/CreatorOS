@@ -262,7 +262,7 @@ export default function MusicPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Select value={uploadCategory} onValueChange={setUploadCategory}>
-              <SelectTrigger className="w-44" aria-label="Kategori upload">
+              <SelectTrigger className="w-full min-[480px]:w-44" aria-label="Kategori upload">
                 <SelectValue placeholder="Kategori upload" />
               </SelectTrigger>
               <SelectContent>
@@ -271,7 +271,7 @@ export default function MusicPage() {
                 ))}
               </SelectContent>
             </Select>
-            <Button onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+            <Button className="h-auto min-h-10 flex-1 whitespace-normal min-[480px]:flex-none" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
               {uploading ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />Uploading...</>) : (<><Upload className="mr-2 h-4 w-4" />Upload Audio</>)}
             </Button>
           </div>
@@ -334,7 +334,7 @@ export default function MusicPage() {
               key={cat.id}
               onClick={() => setActiveCategory(cat.id)}
               className={cn(
-                'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all',
+                'flex min-h-10 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all sm:min-h-9',
                 activeCategory === cat.id
                   ? 'bg-primary/10 text-primary'
                   : 'glass text-muted-foreground hover:text-foreground',
@@ -367,10 +367,10 @@ export default function MusicPage() {
 
       {/* Volume control */}
       <Card className="glass p-4">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Volume2 className="h-4 w-4 text-muted-foreground" />
           <span className="text-xs font-medium text-muted-foreground">Master Volume</span>
-          <Slider value={[volume]} onValueChange={handleVolumeChange} max={100} step={1} className="flex-1 max-w-xs" />
+          <Slider value={[volume]} onValueChange={handleVolumeChange} max={100} step={1} className="min-w-24 flex-1 sm:max-w-xs" />
           <Badge variant="secondary">{volume}%</Badge>
         </div>
       </Card>
@@ -383,7 +383,7 @@ export default function MusicPage() {
           onDrop={handleDrop}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
         >
-          <div className="rounded-2xl border-2 border-dashed border-primary p-12 text-center">
+          <div className="mx-4 max-w-full rounded-2xl border-2 border-dashed border-primary p-6 text-center sm:p-12">
             <Upload className="mx-auto h-12 w-12 text-primary" />
             <p className="mt-4 text-lg font-semibold">Drop audio files here</p>
             <p className="text-sm text-muted-foreground">MP3, WAV, AAC, OGG, FLAC</p>
@@ -427,7 +427,7 @@ export default function MusicPage() {
               transition={{ delay: i * 0.03 }}
             >
               <Card className="glass glass-hover p-3">
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
                   {/* Play button */}
                   <Button
                     size="icon" aria-label="Putar atau jeda"
@@ -441,10 +441,10 @@ export default function MusicPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <p className="truncate text-sm font-medium" title={asset.name}>{asset.name}</p>
-                      <Badge variant="outline" className="shrink-0 text-xs capitalize">{getCategory(asset)}</Badge>
+                      <Badge variant="outline" className="hidden shrink-0 text-xs capitalize min-[480px]:inline-flex">{getCategory(asset)}</Badge>
                     </div>
                     <div className="mt-1 flex items-center gap-2">
-                      <div className="flex items-center gap-1">
+                      <div className="hidden items-center gap-1 sm:flex">
                         <Volume2 className="h-3 w-3 text-muted-foreground" />
                         <div className="h-1.5 w-24 overflow-hidden rounded-full bg-muted sm:w-48">
                           <motion.div
@@ -524,14 +524,14 @@ export default function MusicPage() {
                   </div>
 
                   {/* Actions */}
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Button size="sm" variant="secondary" className="h-8 px-2 text-[11px]" asChild>
+                  <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1 sm:ml-0">
+                    <Button size="sm" variant="secondary" className="h-10 px-2 text-[11px] sm:h-8" asChild>
                       <a href={`/dashboard/video-studio?asset=${asset.id}`}>Pakai di Editor</a>
                     </Button>
-                    <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={() => handleDownload(asset)}>
+                    <Button size="sm" variant="ghost" className="h-10 w-10 p-0 sm:h-8 sm:w-8" onClick={() => handleDownload(asset)}>
                       <Download className="h-3.5 w-3.5" />
                     </Button>
-                    <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={() => handleDelete(asset)}>
+                    <Button size="sm" variant="ghost" className="h-10 w-10 p-0 sm:h-8 sm:w-8" onClick={() => handleDelete(asset)}>
                       <Trash2 className="h-3.5 w-3.5 text-destructive" />
                     </Button>
                   </div>

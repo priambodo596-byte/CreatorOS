@@ -48,7 +48,7 @@ export default function RootLayout({
         <AuthProvider>
           {children}
           <Toaster
-            position="bottom-right"
+            position="top-center"
             toastOptions={{
               style: {
                 background: 'hsl(240 10% 5.5%)',

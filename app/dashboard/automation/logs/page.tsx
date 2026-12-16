@@ -189,7 +189,7 @@ function TimelineEntry({
               <Badge variant="secondary" className="text-xs capitalize">
                 {log.module}
               </Badge>
-              <span className="font-display text-sm font-semibold">{log.action}</span>
+              <span className="min-w-0 break-words font-display text-sm font-semibold">{log.action}</span>
             </div>
 
             {/* Entity info */}
@@ -204,7 +204,7 @@ function TimelineEntry({
                 {log.entity_id && (
                   <span>
                     <span className="text-muted-foreground/70">ID:</span>{' '}
-                    <span className="font-mono text-xs">
+                    <span className="break-all font-mono text-xs">
                       {log.entity_id.length > 12
                         ? `${log.entity_id.slice(0, 12)}…`
                         : log.entity_id}
@@ -236,7 +236,7 @@ function TimelineEntry({
                       animate={{ height: 'auto', opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
                       transition={{ duration: 0.2 }}
-                      className="mt-2 overflow-auto rounded-lg bg-muted/40 p-3 text-xs leading-relaxed text-foreground/80"
+                      className="mt-2 overflow-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-lg bg-muted/40 p-3 text-xs leading-relaxed text-foreground/80"
                     >
                       <code className="font-mono">
                         {safeJsonStringify(log.details)}

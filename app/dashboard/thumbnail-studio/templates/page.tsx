@@ -194,16 +194,16 @@ export default function TemplateMarketplacePage() {
                 <Sparkles className="mr-2 h-4 w-4" /> Create Template
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="max-h-[90dvh] overflow-y-auto">
               <DialogHeader>
-                <DialogTitle>Create a Brand Template</DialogTitle>
+                <DialogTitle className="min-w-0 truncate">Create a Brand Template</DialogTitle>
               </DialogHeader>
               <div className="space-y-4">
                 <div>
                   <Label className="mb-1.5 block">Name</Label>
                   <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="My Gaming Template" />
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <Label className="mb-1.5 block">Niche</Label>
                     <Select value={newNiche} onValueChange={setNewNiche}>
@@ -238,8 +238,9 @@ export default function TemplateMarketplacePage() {
 
       {/* Tabs + Filters */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex gap-2">
+        <div className="flex w-full gap-2 sm:w-auto">
           <Button
+            className="min-h-10 flex-1 sm:flex-none"
             variant={tab === 'marketplace' ? 'default' : 'outline'}
             size="sm"
             onClick={() => setTab('marketplace')}
@@ -247,6 +248,7 @@ export default function TemplateMarketplacePage() {
             Marketplace
           </Button>
           <Button
+            className="min-h-10 flex-1 sm:flex-none"
             variant={tab === 'mine' ? 'default' : 'outline'}
             size="sm"
             onClick={() => setTab('mine')}
@@ -254,14 +256,14 @@ export default function TemplateMarketplacePage() {
             My Templates
           </Button>
         </div>
-        <div className="flex flex-1 gap-2 sm:max-w-md">
+        <div className="flex w-full flex-col gap-2 sm:max-w-md sm:flex-1 sm:flex-row">
           <Select value={niche} onValueChange={setNiche}>
-            <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-full sm:w-40"><SelectValue /></SelectTrigger>
             <SelectContent>
               {NICHES.map((n) => <SelectItem key={n} value={n}>{n}</SelectItem>)}
             </SelectContent>
           </Select>
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <SearchInput value={search} onChange={setSearch} placeholder="Search templates..." />
           </div>
         </div>
@@ -303,17 +305,17 @@ export default function TemplateMarketplacePage() {
                     <Badge variant="secondary" className="text-xs">{template.niche}</Badge>
                     {template.brand_style && <Badge variant="outline" className="text-xs">{template.brand_style}</Badge>}
                   </div>
-                  <div className="flex gap-1.5">
+                  <div className="flex flex-wrap gap-1.5">
                     <Button
                       size="sm"
                       variant="outline"
                       onClick={() => setPreviewTemplate(template)}
-                      className="flex-1"
+                      className="min-h-10 flex-1 sm:min-h-9"
                     >
                       <Eye className="mr-1 h-3.5 w-3.5" /> Preview
                     </Button>
                     {tab === 'marketplace' ? (
-                      <Button size="sm" onClick={() => handleSaveToAccount(template)} className="flex-1">
+                      <Button size="sm" onClick={() => handleSaveToAccount(template)} className="min-h-10 flex-1 sm:min-h-9">
                         <Heart className="mr-1 h-3.5 w-3.5" /> Save
                       </Button>
                     ) : (
@@ -321,6 +323,7 @@ export default function TemplateMarketplacePage() {
                         <Button
                           size="sm"
                           variant="outline"
+                          className="min-h-10 min-w-10 sm:min-h-9 sm:min-w-9"
                           onClick={() => handleSaveToAccount(template)}
                         >
                           <Copy className="h-3.5 w-3.5" />
@@ -328,6 +331,7 @@ export default function TemplateMarketplacePage() {
                         <Button
                           size="sm"
                           variant="outline"
+                          className="min-h-10 min-w-10 sm:min-h-9 sm:min-w-9"
                           onClick={() => handleDelete(template.id)}
                         >
                           <Trash2 className="h-3.5 w-3.5 text-destructive" />
@@ -344,9 +348,9 @@ export default function TemplateMarketplacePage() {
 
       {/* Preview Modal */}
       <Dialog open={!!previewTemplate} onOpenChange={(open) => !open && setPreviewTemplate(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{previewTemplate?.name}</DialogTitle>
+            <DialogTitle className="min-w-0 truncate">{previewTemplate?.name}</DialogTitle>
           </DialogHeader>
           {previewTemplate?.preview_url && (
             <div className="aspect-video overflow-hidden rounded-lg">
@@ -354,7 +358,7 @@ export default function TemplateMarketplacePage() {
               <RemoteImage src={previewTemplate.preview_url} alt={previewTemplate.name} className="h-full w-full object-cover" />
             </div>
           )}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Badge variant="secondary">{previewTemplate?.niche}</Badge>
             {previewTemplate?.brand_style && <Badge variant="outline">{previewTemplate.brand_style}</Badge>}
           </div>
@@ -363,7 +367,7 @@ export default function TemplateMarketplacePage() {
               if (previewTemplate) handleSaveToAccount(previewTemplate);
               setPreviewTemplate(null);
             }}
-            className="w-full"
+            className="h-auto min-h-10 w-full whitespace-normal"
           >
             <Heart className="mr-2 h-4 w-4" /> Save to My Templates
           </Button>

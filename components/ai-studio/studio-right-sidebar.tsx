@@ -229,8 +229,8 @@ export function StudioRightSidebar({
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
                 <Sparkles className="h-4 w-4 text-primary" />
               </div>
-              <div className="flex-1">
-                <h3 className="text-sm font-semibold">AI Assistant</h3>
+              <div className="min-w-0 flex-1">
+                <h3 className="truncate text-sm font-semibold">AI Assistant</h3>
                 <p className="text-[11px] text-muted-foreground">
                   {modeConfig?.label ?? 'AI Chat'} context
                 </p>
@@ -238,7 +238,7 @@ export function StudioRightSidebar({
               {modelConfig && (
                 <Badge
                   variant="secondary"
-                  className="gap-1 text-[10px] font-medium"
+                  className="shrink-0 gap-1 text-[10px] font-medium"
                 >
                   <Brain className="h-3 w-3" />
                   {modelConfig.name}
@@ -271,7 +271,7 @@ export function StudioRightSidebar({
           {/* ---------------------------------------------------------------- */}
           {/* Score cards                                                      */}
           {/* ---------------------------------------------------------------- */}
-          <Card className="glass p-4">
+          <Card className="glass min-w-0 p-3 sm:p-4">
             <div className="mb-3 flex items-center gap-2">
               <BarChart3 className="h-4 w-4 text-muted-foreground" />
               <h3 className="text-sm font-semibold">Content Analysis</h3>
@@ -309,7 +309,7 @@ export function StudioRightSidebar({
           {/* ---------------------------------------------------------------- */}
           {/* Stats grid                                                       */}
           {/* ---------------------------------------------------------------- */}
-          <Card className="glass p-4">
+          <Card className="glass min-w-0 p-3 sm:p-4">
             <div className="mb-3 flex items-center gap-2">
               <FileText className="h-4 w-4 text-muted-foreground" />
               <h3 className="text-sm font-semibold">Statistics</h3>
@@ -336,7 +336,7 @@ export function StudioRightSidebar({
           {/* ---------------------------------------------------------------- */}
           {/* Prompt variables                                                 */}
           {/* ---------------------------------------------------------------- */}
-          <Card className="glass p-4">
+          <Card className="glass min-w-0 p-3 sm:p-4">
             <div className="mb-3 flex items-center gap-2">
               <Lightbulb className="h-4 w-4 text-muted-foreground" />
               <h3 className="text-sm font-semibold">Prompt Variables</h3>
@@ -369,7 +369,7 @@ export function StudioRightSidebar({
           {/* ---------------------------------------------------------------- */}
           {/* Suggestions                                                      */}
           {/* ---------------------------------------------------------------- */}
-          <Card className="glass p-4">
+          <Card className="glass min-w-0 p-3 sm:p-4">
             <div className="mb-3 flex items-center gap-2">
               <Lightbulb className="h-4 w-4 text-muted-foreground" />
               <h3 className="text-sm font-semibold">Suggestions</h3>

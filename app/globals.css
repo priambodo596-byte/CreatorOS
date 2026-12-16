@@ -79,6 +79,20 @@
     @apply bg-background text-foreground;
     font-feature-settings: "rlig" 1, "calt" 1;
   }
+  /* Responsive standard (Rio, 2026-12-16): no page-level horizontal scroll,
+     media never overflows its container. Wide content scrolls inside its
+     own wrapper (tables, tab lists, timelines). */
+  html,
+  body {
+    overflow-x: clip;
+    max-width: 100%;
+  }
+  img,
+  video,
+  canvas,
+  svg {
+    max-width: 100%;
+  }
 }
 
 @layer utilities {

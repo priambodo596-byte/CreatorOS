@@ -22,13 +22,13 @@ export function PageHeader({
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between"
+      className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
     >
-      <div>
+      <div className="min-w-0 flex-1">
         <h1 className="font-display text-2xl font-bold tracking-tight md:text-3xl">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
     </motion.div>
   );
 }
@@ -46,7 +46,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <Card className="glass p-8">
+    <Card className="glass p-5 sm:p-8">
       <div className="flex flex-col items-center justify-center text-center">
         <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted/50">
           <Icon className="h-7 w-7 text-muted-foreground" />

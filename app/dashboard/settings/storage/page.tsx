@@ -132,7 +132,7 @@ export default function StoragePage() {
 
           {/* Usage bar */}
           <Card className="glass p-5">
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-display text-sm font-semibold">Storage Usage</h3>
               <span className="text-sm text-muted-foreground">{formatBytes(totalBytes)} used</span>
             </div>
@@ -158,8 +158,8 @@ export default function StoragePage() {
                       <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${cat.bg}`}>
                         <Icon className={`h-5 w-5 ${cat.color}`} />
                       </div>
-                      <div className="flex-1">
-                        <p className="text-sm font-medium">{cat.label}</p>
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-sm font-medium">{cat.label}</p>
                         <p className="text-xs text-muted-foreground">{cat.count} files · {formatBytes(cat.size)}</p>
                       </div>
                     </motion.div>
@@ -181,7 +181,7 @@ export default function StoragePage() {
             ) : (
               <Card className="glass overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="w-full">
+                  <table className="w-full min-w-[640px]">
                     <thead>
                       <tr className="border-b border-border/30 text-left text-xs text-muted-foreground">
                         <th className="p-3 font-medium">Name</th>
@@ -203,7 +203,7 @@ export default function StoragePage() {
                           <td className="p-3">
                             <div className="flex items-center gap-2">
                               {asset.is_favorite && <span className="text-xs text-warning">★</span>}
-                              <span className="text-sm font-medium">{asset.name}</span>
+                              <span className="max-w-[220px] truncate text-sm font-medium sm:max-w-xs" title={asset.name}>{asset.name}</span>
                             </div>
                           </td>
                           <td className="p-3">

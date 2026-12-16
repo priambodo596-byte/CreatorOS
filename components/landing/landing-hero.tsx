@@ -18,12 +18,12 @@ import { STATS } from '@/lib/landing-data';
 
 export default function LandingHero() {
   return (
-    <section className="relative overflow-hidden pt-32 pb-20">
+    <section className="relative overflow-hidden pt-28 pb-16 sm:pt-32 sm:pb-20">
       {/* Animated background */}
       <div className="absolute inset-0 bg-grid opacity-20" />
-      <div className="absolute left-1/2 top-0 -z-10 h-[600px] w-[600px] -translate-x-1/2 rounded-full bg-primary/20 blur-[120px]" />
-      <div className="absolute right-0 top-40 -z-10 h-[400px] w-[400px] rounded-full bg-accent/20 blur-[100px]" />
-      <div className="absolute left-0 top-60 -z-10 h-[400px] w-[400px] rounded-full bg-info/15 blur-[100px]" />
+      <div className="absolute left-1/2 top-0 -z-10 h-[600px] w-[min(600px,100vw)] -translate-x-1/2 rounded-full bg-primary/20 blur-[120px]" />
+      <div className="absolute right-0 top-40 -z-10 h-[400px] w-[min(400px,90vw)] rounded-full bg-accent/20 blur-[100px]" />
+      <div className="absolute left-0 top-60 -z-10 h-[400px] w-[min(400px,90vw)] rounded-full bg-info/15 blur-[100px]" />
 
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <motion.div
@@ -51,8 +51,8 @@ export default function LandingHero() {
             platform. Endless content.
           </p>
 
-          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Link href="/auth/sign-up">
+          <div className="mt-8 flex w-full flex-col items-center justify-center gap-3 sm:flex-row">
+            <Link href="/auth/sign-up" className="w-full sm:w-auto">
               <Button
                 size="lg"
                 className="w-full bg-gradient-to-r from-primary to-accent text-white hover:opacity-90 sm:w-auto"
@@ -81,13 +81,13 @@ export default function LandingHero() {
         >
           <div className="absolute -inset-2 rounded-2xl bg-gradient-to-r from-primary via-accent to-info opacity-20 blur-2xl" />
           <div className="relative overflow-hidden rounded-2xl glass-strong p-1">
-            <div className="rounded-xl bg-background/80 p-6">
+            <div className="rounded-xl bg-background/80 p-4 sm:p-6">
               {/* Mock dashboard preview */}
               <div className="mb-4 flex items-center gap-2">
                 <div className="h-3 w-3 rounded-full bg-destructive/60" />
                 <div className="h-3 w-3 rounded-full bg-warning/60" />
                 <div className="h-3 w-3 rounded-full bg-success/60" />
-                <div className="ml-3 flex-1 rounded-md bg-muted/50 px-3 py-1 text-xs text-muted-foreground">
+                <div className="ml-3 min-w-0 flex-1 truncate rounded-md bg-muted/50 px-3 py-1 text-xs text-muted-foreground">
                   app.creatoros.ai/dashboard
                 </div>
               </div>
@@ -104,13 +104,13 @@ export default function LandingHero() {
                     initial={{ opacity: 0, scale: 0.9 }}
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ delay: 0.4 + i * 0.1 }}
-                    className="rounded-xl glass p-4"
+                    className="min-w-0 rounded-xl glass p-3 sm:p-4"
                   >
-                    <div className="mb-2 flex items-center justify-between">
+                    <div className="mb-2 flex items-center justify-between gap-1">
                       <stat.icon className={`h-5 w-5 ${stat.color}`} />
                       <span className="text-xs font-medium text-success">{stat.change}</span>
                     </div>
-                    <p className="text-2xl font-bold">{stat.value}</p>
+                    <p className="truncate text-xl font-bold sm:text-2xl">{stat.value}</p>
                     <p className="text-xs text-muted-foreground">{stat.label}</p>
                   </motion.div>
                 ))}
@@ -166,7 +166,7 @@ export default function LandingHero() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 1 }}
-          className="mt-16 grid grid-cols-2 gap-8 border-t border-border/50 pt-12 md:grid-cols-4"
+          className="mt-12 grid grid-cols-2 gap-6 border-t border-border/50 pt-10 sm:mt-16 sm:gap-8 sm:pt-12 md:grid-cols-4"
         >
           {STATS.map((stat) => (
             <div key={stat.label} className="text-center">

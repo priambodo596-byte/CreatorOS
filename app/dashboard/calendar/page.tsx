@@ -232,7 +232,7 @@ export default function CalendarPage() {
                   <Label htmlFor="title">Title</Label>
                   <Input id="title" value={newEvent.title} onChange={(e) => setNewEvent((p) => ({ ...p, title: e.target.value }))} placeholder="Video title or event" />
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label>Type</Label>
                     <Select value={newEvent.type} onValueChange={(v) => setNewEvent((p) => ({ ...p, type: v }))}>
@@ -263,29 +263,29 @@ export default function CalendarPage() {
       />
 
       {/* View Controls */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" aria-label="Sebelumnya" onClick={() => navigateMonth(-1)}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Button variant="ghost" size="icon" aria-label="Sebelumnya" className="h-10 w-10 shrink-0 sm:h-9 sm:w-9" onClick={() => navigateMonth(-1)}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <h2 className="font-display text-lg font-semibold min-w-[140px] text-center">
+          <h2 className="min-w-0 flex-1 truncate text-center font-display text-base font-semibold sm:min-w-[140px] sm:flex-none sm:text-lg">
             {monthNames[currentDate.getMonth()]} {currentDate.getFullYear()}
           </h2>
-          <Button variant="ghost" size="icon" aria-label="Berikutnya" onClick={() => navigateMonth(1)}>
+          <Button variant="ghost" size="icon" aria-label="Berikutnya" className="h-10 w-10 shrink-0 sm:h-9 sm:w-9" onClick={() => navigateMonth(1)}>
             <ChevronRight className="h-4 w-4" />
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setCurrentDate(new Date())}>
+          <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9" onClick={() => setCurrentDate(new Date())}>
             Today
           </Button>
         </div>
-        <div className="flex gap-1 rounded-lg glass p-1">
+        <div className="flex w-full gap-1 rounded-lg glass p-1 sm:w-auto">
           {(['day', 'week', 'month'] as ViewMode[]).map((m) => (
             <Button
               key={m}
               variant={viewMode === m ? 'default' : 'ghost'}
               size="sm"
               onClick={() => setViewMode(m)}
-              className="capitalize"
+              className="min-h-10 flex-1 capitalize sm:min-h-9 sm:flex-none"
             >
               {m}
             </Button>
@@ -298,7 +298,7 @@ export default function CalendarPage() {
       ) : error ? (
         <ErrorState message={error} onRetry={fetchEvents} />
       ) : viewMode === 'month' ? (
-        <Card className="glass p-4">
+        <Card className="glass p-2 sm:p-4">
           <div className="grid grid-cols-7 gap-1 mb-2">
             {dayNames.map((d) => (
               <div key={d} className="text-center text-xs font-medium text-muted-foreground py-2">
@@ -308,7 +308,7 @@ export default function CalendarPage() {
           </div>
           <div className="grid grid-cols-7 gap-1">
             {Array.from({ length: firstDay }).map((_, i) => (
-              <div key={`empty-${i}`} className="min-h-[80px] rounded-lg bg-muted/10" />
+              <div key={`empty-${i}`} className="min-h-[52px] rounded-lg bg-muted/10 sm:min-h-[80px]" />
             ))}
             {Array.from({ length: daysInMonth }).map((_, i) => {
               const day = i + 1;
@@ -319,7 +319,7 @@ export default function CalendarPage() {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ delay: i * 0.01 }}
-                  className={`min-h-[80px] rounded-lg border p-1.5 transition-colors hover:bg-muted/20 ${
+                  className={`min-w-0 min-h-[52px] rounded-lg border p-1 transition-colors hover:bg-muted/20 sm:min-h-[80px] sm:p-1.5 ${
                     isToday(day) ? 'border-primary/50 bg-primary/5' : 'border-border/30'
                   }`}
                 >
@@ -328,20 +328,26 @@ export default function CalendarPage() {
                   </span>
                   <div className="mt-1 space-y-1">
                     {dayEvents.slice(0, 3).map((e) => {
-                      const chipClass = `block truncate rounded px-1.5 py-0.5 text-[10px] font-medium border ${TYPE_COLORS[e.type] || TYPE_COLORS.draft}`;
+                      const chipClass = `flex items-center justify-center rounded px-1 py-0.5 text-[10px] font-medium border sm:block sm:truncate sm:px-1.5 ${TYPE_COLORS[e.type] || TYPE_COLORS.draft}`;
                       const chipTitle = `${e.title} · ${SOURCE_LABELS[e.source || 'calendar']}`;
+                      const chipInner = (
+                        <>
+                          <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-current sm:hidden" />
+                          <span className="sr-only sm:not-sr-only">{e.title}</span>
+                        </>
+                      );
                       return e.href ? (
-                        <Link key={e.id} href={e.href} title={chipTitle} className={chipClass}>
-                          {e.title}
+                        <Link key={e.id} href={e.href} title={chipTitle} aria-label={chipTitle} className={chipClass}>
+                          {chipInner}
                         </Link>
                       ) : (
                         <div key={e.id} title={chipTitle} className={chipClass}>
-                          {e.title}
+                          {chipInner}
                         </div>
                       );
                     })}
                     {dayEvents.length > 3 && (
-                      <p className="text-[10px] text-muted-foreground px-1">+{dayEvents.length - 3} more</p>
+                      <p className="px-1 text-center text-[10px] text-muted-foreground sm:text-left">+{dayEvents.length - 3}<span className="hidden sm:inline"> more</span></p>
                     )}
                   </div>
                 </motion.div>
@@ -350,12 +356,12 @@ export default function CalendarPage() {
           </div>
         </Card>
       ) : viewMode === 'week' ? (
-        <Card className="glass p-4">
-          <div className="grid grid-cols-7 gap-2">
+        <Card className="glass overflow-x-auto p-2 sm:p-4">
+          <div className="grid min-w-[560px] grid-cols-7 gap-2 sm:min-w-0">
             {getWeekDays().map((d, i) => {
               const dayEvents = allEvents.filter((e) => e.scheduled_date && new Date(e.scheduled_date).toDateString() === d.toDateString());
               return (
-                <div key={i} className="min-h-[200px] rounded-lg border border-border/30 p-2">
+                <div key={i} className="min-h-[200px] min-w-0 rounded-lg border border-border/30 p-2">
                   <div className="text-xs font-medium text-muted-foreground mb-1">
                     {dayNames[d.getDay()]} {d.getDate()}
                   </div>
@@ -377,14 +383,14 @@ export default function CalendarPage() {
           </div>
         </Card>
       ) : (
-        <Card className="glass p-4">
+        <Card className="glass p-2 sm:p-4">
           <div className="space-y-2">
             {allEvents
               .filter((e) => e.scheduled_date && new Date(e.scheduled_date).toDateString() === currentDate.toDateString())
               .map((e) => (
                 <div key={e.id} className="flex items-center gap-3 rounded-lg glass p-3">
                   <Clock className="h-4 w-4 text-muted-foreground" />
-                  <div className="flex-1">
+                  <div className="min-w-0 flex-1">
                     {e.href ? (
                       <Link href={e.href} className="text-sm font-medium hover:underline">{e.title}</Link>
                     ) : (
@@ -395,7 +401,7 @@ export default function CalendarPage() {
                       {' · '}{SOURCE_LABELS[e.source || 'calendar']}
                     </p>
                   </div>
-                  <Badge variant="secondary" className={TYPE_COLORS[e.type] || ''}>{e.type}</Badge>
+                  <Badge variant="secondary" className={`hidden shrink-0 sm:inline-flex ${TYPE_COLORS[e.type] || ''}`}>{e.type}</Badge>
                 </div>
               ))}
             {allEvents.filter((e) => e.scheduled_date && new Date(e.scheduled_date).toDateString() === currentDate.toDateString()).length === 0 && (
@@ -407,7 +413,7 @@ export default function CalendarPage() {
 
       {/* Summary */}
       {!loading && !error && (
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
           {[
             { label: 'Drafts', count: allEvents.filter((e) => e.type === 'draft').length, color: 'text-muted-foreground' },
             { label: 'Scheduled', count: allEvents.filter((e) => e.type === 'scheduled').length, color: 'text-primary' },
@@ -415,9 +421,9 @@ export default function CalendarPage() {
             { label: 'Draft Publishing', count: allEvents.filter((e) => e.source === 'publishing').length, color: 'text-warning' },
             { label: 'Published', count: allEvents.filter((e) => e.type === 'published').length, color: 'text-success' },
           ].map((s) => (
-            <Card key={s.label} className="glass p-4 text-center">
+            <Card key={s.label} className="glass min-w-0 p-3 text-center sm:p-4">
               <p className={`font-display text-2xl font-bold ${s.color}`}>{s.count}</p>
-              <p className="text-sm text-muted-foreground">{s.label}</p>
+              <p className="break-words text-xs text-muted-foreground sm:text-sm">{s.label}</p>
             </Card>
           ))}
         </div>

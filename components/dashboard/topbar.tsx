@@ -58,9 +58,9 @@ export function DashboardTopbar() {
     .join("");
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-border/50 glass-strong px-4 md:px-6">
+    <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-border/50 glass-strong pl-16 pr-3 sm:gap-4 sm:pr-4 lg:px-6">
       <div className="flex items-center gap-3">
-        <span className="text-sm text-muted-foreground hidden md:block">
+        <span className="hidden truncate text-sm text-muted-foreground lg:block">
           Welcome back,{" "}
           <span className="font-medium text-foreground">{userName}</span>
         </span>
@@ -82,13 +82,13 @@ export function DashboardTopbar() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
-              className="relative flex h-9 w-9 items-center justify-center rounded-lg glass transition-colors hover:text-primary"
+              className="relative flex h-11 w-11 items-center justify-center rounded-lg glass transition-colors hover:text-primary sm:h-9 sm:w-9"
               title="Notifikasi belum tersedia"
             >
               <Bell className="h-4 w-4" />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-80">
+          <DropdownMenuContent align="end" className="w-[min(20rem,calc(100vw-2rem))]">
             <DropdownMenuLabel>Notifications</DropdownMenuLabel>
             <DropdownMenuSeparator />
             <div className="px-2 py-3 text-sm text-muted-foreground">
@@ -118,7 +118,7 @@ export function DashboardTopbar() {
                 {avatarUrl && <AvatarImage src={avatarUrl} alt={userName} />}
                 <AvatarFallback>{initials}</AvatarFallback>
               </Avatar>
-              <span className="hidden text-sm font-medium md:block">
+              <span className="hidden max-w-[10rem] truncate text-sm font-medium xl:block">
                 {userName}
               </span>
             </button>
@@ -127,7 +127,7 @@ export function DashboardTopbar() {
             <DropdownMenuLabel>
               <div>
                 <p className="text-sm font-medium">{userName}</p>
-                <p className="text-xs text-muted-foreground">{user?.email}</p>
+                <p className="break-all text-xs text-muted-foreground">{user?.email}</p>
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />

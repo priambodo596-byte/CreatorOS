@@ -278,7 +278,7 @@ export default function PlaylistsPage() {
         title="Playlists"
         description="Manage local playlists and sync playlists from your YouTube channel."
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {ytConnected && (
               <Button
                 size="sm"
@@ -307,7 +307,7 @@ export default function PlaylistsPage() {
       />
 
       {/* Search */}
-      <div className="relative max-w-md">
+      <div className="relative w-full max-w-md">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           value={search}
@@ -382,7 +382,7 @@ export default function PlaylistsPage() {
                     <Button
                       variant="ghost"
                       size="icon" aria-label="Hapus"
-                      className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="h-10 w-10 shrink-0 text-destructive opacity-100 transition-opacity sm:h-8 sm:w-8 lg:opacity-0 lg:group-hover:opacity-100"
                       onClick={() => setDeleteTarget(pl)}
                     >
                       <Trash2 className="h-4 w-4" />
@@ -526,7 +526,7 @@ export default function PlaylistsPage() {
                       </div>
 
                       {/* Actions */}
-                      <div className="mt-3 flex gap-2">
+                      <div className="mt-3 flex flex-wrap gap-2">
                         {!pl.isImported ? (
                           <Button
                             size="sm"

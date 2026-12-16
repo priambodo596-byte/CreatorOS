@@ -331,7 +331,7 @@ export default function TeamManagementPage() {
   // ─── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Team Management"
         description="Catatan anggota tim. Undangan email dan akses workspace bersama belum tersedia."
@@ -412,8 +412,8 @@ export default function TeamManagementPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
-            {/* Table (md+) */}
-            <div className="hidden overflow-x-auto md:block">
+            {/* Table (lg+) */}
+            <div className="hidden overflow-x-auto lg:block">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
@@ -436,9 +436,9 @@ export default function TeamManagementPage() {
                         className="border-b border-border/40 last:border-0 hover:bg-muted/20"
                       >
                         <td className="px-6 py-4">
-                          <div className="flex items-center gap-2">
-                            <Mail className="h-4 w-4 text-muted-foreground" />
-                            <span className="font-medium">{m.email}</span>
+                          <div className="flex min-w-0 items-center gap-2">
+                            <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
+                            <span className="min-w-0 break-all font-medium">{m.email}</span>
                           </div>
                         </td>
                         <td className="px-6 py-4">
@@ -463,7 +463,7 @@ export default function TeamManagementPage() {
                         <td className="px-6 py-4">
                           <div
                             className={cn(
-                              'flex items-center justify-end gap-2',
+                              'flex flex-wrap items-center justify-end gap-2',
                               isRowLoading && 'pointer-events-none opacity-50',
                             )}
                           >
@@ -516,8 +516,8 @@ export default function TeamManagementPage() {
               </table>
             </div>
 
-            {/* Card grid (mobile) */}
-            <div className="space-y-3 p-4 md:hidden">
+            {/* Card grid (<lg) */}
+            <div className="space-y-3 p-4 lg:hidden">
               {members.map((m, idx) => {
                 const isRowLoading = actionLoadingId === m.id;
                 return (
@@ -531,10 +531,10 @@ export default function TeamManagementPage() {
                       isRowLoading && 'opacity-50',
                     )}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <Mail className="h-4 w-4 text-muted-foreground" />
-                        <span className="font-medium">{m.email}</span>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
+                        <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        <span className="min-w-0 break-all font-medium">{m.email}</span>
                       </div>
                       <Button
                         variant="ghost"
@@ -563,7 +563,7 @@ export default function TeamManagementPage() {
                         {formatDate(m.invited_at)}
                       </span>
                     </div>
-                    <div className="mt-3 grid grid-cols-2 gap-2">
+                    <div className="mt-3 grid grid-cols-1 gap-2 min-[480px]:grid-cols-2">
                       <Select
                         value={m.role}
                         onValueChange={(v) => handleChangeRole(m, v as Role)}

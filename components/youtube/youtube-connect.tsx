@@ -93,17 +93,17 @@ export function YouTubeConnect() {
     return (
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
         <Card className="glass p-5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Avatar className="h-12 w-12">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-3">
+              <Avatar className="h-12 w-12 shrink-0">
                 <AvatarImage src={connection.channel_thumbnail} alt={connection.channel_title} />
                 <AvatarFallback>
                   <Youtube className="h-5 w-5" />
                 </AvatarFallback>
               </Avatar>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="font-display text-base font-semibold">{connection.channel_title}</h3>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="min-w-0 truncate font-display text-base font-semibold">{connection.channel_title}</h3>
                   <Badge className="bg-success/15 text-success">
                     <Check className="mr-1 h-3 w-3" />Connected
                   </Badge>
@@ -113,7 +113,7 @@ export function YouTubeConnect() {
                 </p>
               </div>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" onClick={refresh}>
                 <RefreshCw className="mr-1.5 h-3.5 w-3.5" />Refresh
               </Button>
@@ -137,7 +137,7 @@ export function YouTubeConnect() {
                   untuk menyetujui izin laporan pendapatan; koneksi lama tetap utuh sampai
                   persetujuan baru berhasil. Setelah reconnect, klik Sync Now agar Revenue terisi.
                 </p>
-                <Button size="sm" onClick={handleConnect} disabled={connecting || !user}>
+                <Button size="sm" onClick={handleConnect} disabled={connecting || !user} className="h-auto min-h-11 whitespace-normal text-left sm:whitespace-nowrap">
                   {connecting ? (
                     <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Mengarahkan ke Google…</>
                   ) : (
@@ -155,11 +155,11 @@ export function YouTubeConnect() {
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
       <Card className="glass p-5">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-destructive/20 to-warning/20">
             <Youtube className="h-6 w-6 text-destructive" />
           </div>
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <h3 className="font-display text-base font-semibold">Connect YouTube Channel</h3>
             <p className="text-sm text-muted-foreground">
               Connect your channel to fetch real analytics, video data, and audience insights.

@@ -85,11 +85,11 @@ export default function TrashPage() {
       <PageHeader title="Trash" description="Items here can be restored or permanently deleted." />
 
       {selectedIds.length > 0 && (
-        <Card className="glass flex items-center justify-between p-3">
+        <Card className="glass flex flex-wrap items-center justify-between gap-2 p-3">
           <span className="text-sm font-medium">{selectedIds.length} selected</span>
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" onClick={handleBulkRestore}><RotateCcw className="mr-1.5 h-3.5 w-3.5" />Restore</Button>
-            <Button size="sm" variant="outline" className="text-destructive" onClick={() => setPermDeleteTarget('bulk')}><Trash2 className="mr-1.5 h-3.5 w-3.5" />Delete Permanently</Button>
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            <Button size="sm" variant="outline" className="min-h-10 flex-1 sm:min-h-0 sm:flex-none" onClick={handleBulkRestore}><RotateCcw className="mr-1.5 h-3.5 w-3.5" />Restore</Button>
+            <Button size="sm" variant="outline" className="min-h-10 flex-1 text-destructive sm:min-h-0 sm:flex-none" onClick={() => setPermDeleteTarget('bulk')}><Trash2 className="mr-1.5 h-3.5 w-3.5" />Delete Permanently</Button>
           </div>
         </Card>
       )}
@@ -107,17 +107,17 @@ export default function TrashPage() {
             <span className="text-sm text-muted-foreground">Select all</span>
           </div>
           {items.map((item) => (
-            <Card key={item.id} className="glass flex items-center gap-4 p-3">
+            <Card key={item.id} className="glass flex flex-wrap items-center gap-3 p-3 sm:gap-4">
               <Checkbox checked={selectedIds.includes(item.id)} onCheckedChange={() => toggle(item.id)} />
-              <div className="h-14 w-24 shrink-0 overflow-hidden rounded-lg bg-muted">
+              <div className="h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-muted sm:h-14 sm:w-24">
                 {item.thumbnail_url ? <RemoteImage src={item.thumbnail_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center"><Video className="h-5 w-5 text-muted-foreground" /></div>}
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{item.title}</p>
                 <p className="text-xs text-muted-foreground">Deleted {item.deleted_at ? new Date(item.deleted_at).toLocaleDateString() : ''}</p>
               </div>
-              <Button size="sm" variant="outline" onClick={() => handleRestore(item.id)}><RotateCcw className="mr-1.5 h-3.5 w-3.5" />Restore</Button>
-              <Button size="sm" variant="outline" className="text-destructive" onClick={() => setPermDeleteTarget(item)}><Trash2 className="mr-1.5 h-3.5 w-3.5" /></Button>
+              <Button size="sm" variant="outline" className="min-h-10 sm:min-h-0" onClick={() => handleRestore(item.id)}><RotateCcw className="mr-1.5 h-3.5 w-3.5" />Restore</Button>
+              <Button size="sm" variant="outline" className="min-h-10 min-w-10 text-destructive sm:min-h-0 sm:min-w-0" onClick={() => setPermDeleteTarget(item)}><Trash2 className="mr-1.5 h-3.5 w-3.5" /></Button>
             </Card>
           ))}
         </div>

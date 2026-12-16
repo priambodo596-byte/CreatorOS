@@ -261,7 +261,7 @@ function ResearchResultEntries({ job }: { job: AIStudioJob }) {
               <Button
                 variant="outline"
                 size="sm"
-                className="h-7 gap-1 px-2 text-xs"
+                className="min-h-10 gap-1 px-2 text-xs sm:h-7 sm:min-h-0"
                 disabled={busyKey !== null || alreadySavedByWorker}
                 onClick={() => void saveIdea(entry, index)}
                 title={
@@ -289,7 +289,7 @@ function ResearchResultEntries({ job }: { job: AIStudioJob }) {
             <Button
               variant="outline"
               size="sm"
-              className="h-7 gap-1 px-2 text-xs"
+              className="min-h-10 gap-1 px-2 text-xs sm:h-7 sm:min-h-0"
               disabled={busyKey !== null}
               onClick={() => void sendHook(entry, index)}
             >
@@ -389,7 +389,7 @@ function JobCard({
         <Button
           variant="ghost"
           size="sm"
-          className="ml-auto h-7 px-2 text-xs"
+          className="ml-auto min-h-10 px-2 text-xs sm:h-7 sm:min-h-0"
           onClick={() => openJobProcess(job)}
         >
           Lihat proses
@@ -408,16 +408,16 @@ function JobCard({
 
       {job.status === 'done' && (job.result_text || job.result) && (
         <div className="mt-3 space-y-2">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Hasil dari Muse
             </span>
-            <div className="flex gap-1">
+            <div className="flex flex-wrap gap-1">
               {job.result_text && (
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-7 px-2 text-xs"
+                  className="min-h-10 px-2 text-xs sm:h-7 sm:min-h-0"
                   onClick={async () => {
                     if (await copyToClipboard(job.result_text ?? '')) {
                       setCopied(true);
@@ -430,7 +430,7 @@ function JobCard({
                 </Button>
               )}
               {onUseResult && job.result_text && (
-                <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => onUseResult(job)}>
+                <Button variant="ghost" size="sm" className="min-h-10 px-2 text-xs sm:h-7 sm:min-h-0" onClick={() => onUseResult(job)}>
                   Pakai hasil ini
                 </Button>
               )}
@@ -465,7 +465,7 @@ function JobCard({
                               (job.result?.export as { height?: unknown } | undefined)?.height,
                           ) || 16
                         }`,
-                        maxHeight: '70vh',
+                        maxHeight: '70dvh',
                       }}
                     />
                   )}

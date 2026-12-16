@@ -378,8 +378,8 @@ export default function SettingsPage() {
                   { label: 'AI suggestions', desc: 'Show AI suggestions in editor', on: true },
                   { label: 'Beta features', desc: 'Enable experimental features', on: false },
                 ].map((setting) => (
-                  <div key={setting.label} className="flex items-center justify-between rounded-lg glass p-4">
-                    <div>
+                  <div key={setting.label} className="flex items-center justify-between gap-3 rounded-lg glass p-4">
+                    <div className="min-w-0">
                       <p className="text-sm font-medium">{setting.label}</p>
                       <p className="text-xs text-muted-foreground">{setting.desc}</p>
                     </div>
@@ -413,12 +413,12 @@ export default function SettingsPage() {
             ) : (
               <div className="space-y-3">
                 {teamMembers.map((member) => (
-                  <div key={member.id} className="flex items-center gap-4 rounded-xl glass p-4">
+                  <div key={member.id} className="flex flex-wrap items-center gap-3 rounded-xl glass p-4 sm:gap-4">
                     <Avatar className="h-10 w-10">
                       <AvatarFallback>{member.email.charAt(0).toUpperCase()}</AvatarFallback>
                     </Avatar>
-                    <div className="flex-1">
-                      <p className="text-sm font-medium">{member.email}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="break-all text-sm font-medium">{member.email}</p>
                       <p className="text-xs text-muted-foreground">Invited {new Date(member.invited_at).toLocaleDateString()}</p>
                     </div>
                     <Badge variant="secondary" className={cn(member.role === 'owner' && 'bg-primary/15 text-primary')}>
@@ -537,8 +537,8 @@ export default function SettingsPage() {
             </p>
             <div className="space-y-3">
               {AI_MODELS.map((model) => (
-                <div key={model.name} className="flex items-center justify-between rounded-xl glass p-4 opacity-60">
-                  <div className="flex items-center gap-3">
+                <div key={model.name} className="flex items-center justify-between gap-3 rounded-xl glass p-4 opacity-60">
+                  <div className="flex min-w-0 items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-primary/20 to-accent/20">
                       <Sparkles className="h-5 w-5 text-primary" />
                     </div>
@@ -547,8 +547,8 @@ export default function SettingsPage() {
                       <p className="text-xs text-muted-foreground">{model.provider}</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-4">
-                    <Badge variant="secondary">Not connected</Badge>
+                  <div className="flex shrink-0 items-center gap-4">
+                    <Badge variant="secondary" className="hidden sm:inline-flex">Not connected</Badge>
                     <Switch checked={false} disabled />
                   </div>
                 </div>
@@ -573,8 +573,8 @@ export default function SettingsPage() {
                 { label: 'Team activity', desc: 'When team members make changes', on: true },
                 { label: 'Billing reminders', desc: 'Payment and subscription notifications', on: true },
               ].map((notif) => (
-                <div key={notif.label} className="flex items-center justify-between rounded-lg glass p-4">
-                  <div>
+                <div key={notif.label} className="flex items-center justify-between gap-3 rounded-lg glass p-4">
+                  <div className="min-w-0">
                     <p className="text-sm font-medium">{notif.label}</p>
                     <p className="text-xs text-muted-foreground">{notif.desc}</p>
                   </div>

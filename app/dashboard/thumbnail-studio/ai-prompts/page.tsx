@@ -187,11 +187,11 @@ export default function AIPromptStudioPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex items-end">
+            <div className="col-span-2 flex items-end sm:col-span-1">
               <Button
                 onClick={handleGenerate}
                 disabled={generating || !prompt.trim()}
-                className="w-full bg-gradient-to-r from-primary to-accent text-white"
+                className="h-auto min-h-10 w-full whitespace-normal bg-gradient-to-r from-primary to-accent text-white"
               >
                 {generating ? (
                   <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengirim ke antrean...</>
@@ -206,9 +206,9 @@ export default function AIPromptStudioPage() {
 
       {/* History */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-semibold">Prompt History</h2>
-          <div className="w-64">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="min-w-0 font-display text-lg font-semibold">Prompt History</h2>
+          <div className="w-full shrink-0 sm:w-64">
             <SearchInput value={search} onChange={setSearch} placeholder="Search prompts..." />
           </div>
         </div>
@@ -251,18 +251,19 @@ export default function AIPromptStudioPage() {
                       <Badge variant="secondary" className="text-xs">{row.model}</Badge>
                       {row.style && <Badge variant="outline" className="text-xs">{row.style}</Badge>}
                     </div>
-                    <div className="flex gap-1.5">
+                    <div className="flex flex-wrap gap-1.5">
                       <Button
                         size="sm"
                         variant="outline"
                         onClick={() => handleToggleFavorite(row)}
-                        className="flex-1"
+                        className="min-h-10 min-w-10 flex-1 sm:min-h-9"
                       >
                         <Heart className={`h-3.5 w-3.5 ${row.is_favorite ? 'fill-destructive text-destructive' : ''}`} />
                       </Button>
                       <Button
                         size="sm"
                         variant="outline"
+                        className="min-h-10 min-w-10 sm:min-h-9 sm:min-w-9"
                         onClick={() => {
                           navigator.clipboard.writeText(row.prompt);
                           toast({ title: 'Prompt copied' });
@@ -273,6 +274,7 @@ export default function AIPromptStudioPage() {
                       <Button
                         size="sm"
                         variant="outline"
+                        className="min-h-10 min-w-10 sm:min-h-9 sm:min-w-9"
                         onClick={() => {
                           setPrompt(row.prompt);
                           setModel(row.model);
@@ -283,7 +285,7 @@ export default function AIPromptStudioPage() {
                         <RefreshCw className="h-3.5 w-3.5" />
                       </Button>
                       {row.result_url && (
-                        <Button size="sm" variant="outline" asChild>
+                        <Button size="sm" variant="outline" className="min-h-10 min-w-10 sm:min-h-9 sm:min-w-9" asChild>
                           <a href={row.result_url} download={`prompt-${row.id}.png`}>
                             <Download className="h-3.5 w-3.5" />
                           </a>
@@ -292,6 +294,7 @@ export default function AIPromptStudioPage() {
                       <Button
                         size="sm"
                         variant="outline"
+                        className="min-h-10 min-w-10 sm:min-h-9 sm:min-w-9"
                         onClick={() => handleDelete(row)}
                       >
                         <Trash2 className="h-3.5 w-3.5 text-destructive" />

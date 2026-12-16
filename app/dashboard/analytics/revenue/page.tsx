@@ -494,7 +494,7 @@ export default function RevenueAnalyticsPage() {
 
           {/* Charts */}
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="glass">
+            <TabsList className="glass flex h-auto flex-wrap justify-start">
               <TabsTrigger value="daily">Daily</TabsTrigger>
               <TabsTrigger value="weekly">Weekly</TabsTrigger>
               <TabsTrigger value="monthly">Monthly</TabsTrigger>
@@ -509,7 +509,7 @@ export default function RevenueAnalyticsPage() {
                 transition={{ delay: 0.1 }}
               >
                 <Card className="glass p-5">
-                  <div className="mb-4 flex items-center justify-between">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h2 className="font-display text-lg font-semibold">Daily Revenue</h2>
                       <p className="text-sm text-muted-foreground">
@@ -524,7 +524,8 @@ export default function RevenueAnalyticsPage() {
                       total views
                     </Badge>
                   </div>
-                  <ResponsiveContainer width="100%" height={320}>
+                  <div className="h-[260px] sm:h-[320px]">
+                  <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={computed.daily}>
                       <defs>
                         <linearGradient id="revDailyGrad" x1="0" y1="0" x2="0" y2="1">
@@ -533,7 +534,7 @@ export default function RevenueAnalyticsPage() {
                         </linearGradient>
                       </defs>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 4% 16%)" />
-                      <XAxis dataKey="name" stroke="hsl(240 5% 64.9%)" fontSize={12} />
+                      <XAxis dataKey="name" stroke="hsl(240 5% 64.9%)" fontSize={12} interval="preserveStartEnd" minTickGap={24} />
                       <YAxis
                         stroke="hsl(240 5% 64.9%)"
                         fontSize={12}
@@ -550,6 +551,7 @@ export default function RevenueAnalyticsPage() {
                       />
                     </AreaChart>
                   </ResponsiveContainer>
+                  </div>
                 </Card>
               </motion.div>
             </TabsContent>
@@ -568,10 +570,11 @@ export default function RevenueAnalyticsPage() {
                       Estimated earnings per week ({computed.weekly.length} weeks)
                     </p>
                   </div>
-                  <ResponsiveContainer width="100%" height={320}>
+                  <div className="h-[260px] sm:h-[320px]">
+                  <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={computed.weekly}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 4% 16%)" />
-                      <XAxis dataKey="name" stroke="hsl(240 5% 64.9%)" fontSize={12} />
+                      <XAxis dataKey="name" stroke="hsl(240 5% 64.9%)" fontSize={12} interval="preserveStartEnd" minTickGap={24} />
                       <YAxis
                         stroke="hsl(240 5% 64.9%)"
                         fontSize={12}
@@ -586,6 +589,7 @@ export default function RevenueAnalyticsPage() {
                       />
                     </BarChart>
                   </ResponsiveContainer>
+                  </div>
                 </Card>
               </motion.div>
             </TabsContent>
@@ -604,10 +608,11 @@ export default function RevenueAnalyticsPage() {
                       Estimated earnings per month ({computed.monthly.length} months)
                     </p>
                   </div>
-                  <ResponsiveContainer width="100%" height={320}>
+                  <div className="h-[260px] sm:h-[320px]">
+                  <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={computed.monthly}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 4% 16%)" />
-                      <XAxis dataKey="name" stroke="hsl(240 5% 64.9%)" fontSize={12} />
+                      <XAxis dataKey="name" stroke="hsl(240 5% 64.9%)" fontSize={12} interval="preserveStartEnd" minTickGap={24} />
                       <YAxis
                         stroke="hsl(240 5% 64.9%)"
                         fontSize={12}
@@ -622,6 +627,7 @@ export default function RevenueAnalyticsPage() {
                       />
                     </BarChart>
                   </ResponsiveContainer>
+                  </div>
                 </Card>
               </motion.div>
             </TabsContent>
@@ -640,10 +646,11 @@ export default function RevenueAnalyticsPage() {
                       Estimated earnings per year ({computed.yearly.length} years)
                     </p>
                   </div>
-                  <ResponsiveContainer width="100%" height={320}>
+                  <div className="h-[260px] sm:h-[320px]">
+                  <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={computed.yearly}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 4% 16%)" />
-                      <XAxis dataKey="name" stroke="hsl(240 5% 64.9%)" fontSize={12} />
+                      <XAxis dataKey="name" stroke="hsl(240 5% 64.9%)" fontSize={12} interval="preserveStartEnd" minTickGap={24} />
                       <YAxis
                         stroke="hsl(240 5% 64.9%)"
                         fontSize={12}
@@ -658,6 +665,7 @@ export default function RevenueAnalyticsPage() {
                       />
                     </BarChart>
                   </ResponsiveContainer>
+                  </div>
                 </Card>
               </motion.div>
             </TabsContent>

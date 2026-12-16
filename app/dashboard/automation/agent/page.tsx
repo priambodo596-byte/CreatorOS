@@ -524,7 +524,7 @@ export default function AutomationAgentPage() {
                 value={createForm.type}
                 onValueChange={(v) => setCreateForm((p) => ({ ...p, type: v as AgentType }))}
               >
-                <SelectTrigger>
+                <SelectTrigger className="max-w-full">
                   <SelectValue placeholder="Select agent type" />
                 </SelectTrigger>
                 <SelectContent>
@@ -558,7 +558,7 @@ export default function AutomationAgentPage() {
                 value={createForm.schedule}
                 onValueChange={(v) => setCreateForm((p) => ({ ...p, schedule: v }))}
               >
-                <SelectTrigger>
+                <SelectTrigger className="max-w-full">
                   <SelectValue placeholder="Select schedule" />
                 </SelectTrigger>
                 <SelectContent>
@@ -653,7 +653,7 @@ export default function AutomationAgentPage() {
                           <summary className="cursor-pointer text-xs font-medium text-primary">
                             Lihat hasil agent
                           </summary>
-                          <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-muted/30 p-2 text-xs text-muted-foreground">
+                          <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-md bg-muted/30 p-2 text-xs text-muted-foreground">
                             {String((run.result as Record<string, unknown>).result_text)}
                           </pre>
                         </details>
@@ -681,7 +681,7 @@ export default function AutomationAgentPage() {
 
                       {/* Delete run */}
                       <div className="mt-2 flex justify-end">
-                        <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive hover:text-destructive" onClick={() => handleDeleteRun(run)}>
+                        <Button size="sm" variant="ghost" className="h-10 text-xs text-destructive hover:text-destructive lg:h-7" onClick={() => handleDeleteRun(run)}>
                           <Trash2 className="mr-1 h-3 w-3" />
                           Delete
                         </Button>

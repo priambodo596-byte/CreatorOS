@@ -419,6 +419,10 @@ function buildCssFilter(filters: Record<FilterKind, number>): string {
 export default function ThumbnailEditorPage() {
   const { toast } = useToast();
   const canvasRef = useRef<HTMLDivElement>(null);
+  const canvasWrapRef = useRef<HTMLDivElement>(null);
+  // Skala tampilan canvas 1280x720 ke lebar kontainer (koordinat layer dan
+  // ekspor tetap 1280x720; yang diskalakan hanya render di layar).
+  const [canvasScale, setCanvasScale] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bgInputRef = useRef<HTMLInputElement>(null);
 
@@ -445,9 +449,25 @@ export default function ThumbnailEditorPage() {
     startY: number;
     origX: number;
     origY: number;
+    scale: number;
   } | null>(null);
 
   const selectedLayer = layers.find((l) => l.id === selectedId) || null;
+
+  // Ukur lebar kontainer canvas agar layer 1280x720 pas di semua device.
+  useEffect(() => {
+    const el = canvasWrapRef.current;
+    if (!el) return;
+    const update = () => setCanvasScale(el.clientWidth / CANVAS_W);
+    update();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', update);
+      return () => window.removeEventListener('resize', update);
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [loading, error]);
 
   // ─── History ──────────────────────────────────────────────────────────────
   const pushHistory = useCallback((next: Layer[]) => {
@@ -788,8 +808,12 @@ export default function ThumbnailEditorPage() {
   };
 
   // ─── Drag to move layers ───────────────────────────────────────────────────
-  const handleLayerMouseDown = (e: React.MouseEvent, layer: Layer) => {
+  const handleLayerPointerDown = (e: React.PointerEvent, layer: Layer) => {
     e.stopPropagation();
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch { /* pointer capture opsional; listener window tetap jalan */ }
     setSelectedId(layer.id);
     setDragInfo({
       layerId: layer.id,
@@ -797,14 +821,16 @@ export default function ThumbnailEditorPage() {
       startY: e.clientY,
       origX: layer.x,
       origY: layer.y,
+      scale: canvasScale > 0 ? canvasScale : 1,
     });
   };
 
   useEffect(() => {
     if (!dragInfo) return;
-    const handleMove = (e: MouseEvent) => {
-      const dx = e.clientX - dragInfo.startX;
-      const dy = e.clientY - dragInfo.startY;
+    const handleMove = (e: PointerEvent) => {
+      // Delta layar dibagi skala tampilan -> koordinat canvas 1280x720.
+      const dx = (e.clientX - dragInfo.startX) / dragInfo.scale;
+      const dy = (e.clientY - dragInfo.startY) / dragInfo.scale;
       updateLayer(dragInfo.layerId, { x: dragInfo.origX + dx, y: dragInfo.origY + dy });
     };
     const handleUp = () => {
@@ -816,11 +842,13 @@ export default function ThumbnailEditorPage() {
       }
       setDragInfo(null);
     };
-    window.addEventListener('mousemove', handleMove);
-    window.addEventListener('mouseup', handleUp);
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+    window.addEventListener('pointercancel', handleUp);
     return () => {
-      window.removeEventListener('mousemove', handleMove);
-      window.removeEventListener('mouseup', handleUp);
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('pointercancel', handleUp);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dragInfo]);
@@ -1061,8 +1089,8 @@ export default function ThumbnailEditorPage() {
         <div
           key={layer.id}
           style={baseStyle}
-          onMouseDown={(e) => handleLayerMouseDown(e, layer)}
-          className="flex items-center"
+          onPointerDown={(e) => handleLayerPointerDown(e, layer)}
+          className="flex touch-none select-none items-center"
         >
           <span
             style={{
@@ -1086,7 +1114,7 @@ export default function ThumbnailEditorPage() {
 
     if (layer.type === 'image') {
       return (
-        <div key={layer.id} style={baseStyle} onMouseDown={(e) => handleLayerMouseDown(e, layer)} className="overflow-hidden">
+        <div key={layer.id} style={baseStyle} onPointerDown={(e) => handleLayerPointerDown(e, layer)} className="touch-none select-none overflow-hidden">
           <RemoteImage
             src={layer.src}
             alt={layer.name}
@@ -1100,7 +1128,7 @@ export default function ThumbnailEditorPage() {
 
     if (layer.type === 'shape') {
       return (
-        <div key={layer.id} style={baseStyle} onMouseDown={(e) => handleLayerMouseDown(e, layer)}>
+        <div key={layer.id} style={baseStyle} onPointerDown={(e) => handleLayerPointerDown(e, layer)} className="touch-none select-none">
           {layer.shape === 'rectangle' && (
             <div
               className="h-full w-full"
@@ -1494,11 +1522,11 @@ export default function ThumbnailEditorPage() {
         )}
 
         {/* Actions */}
-        <div className="flex gap-2 border-t border-border/50 pt-3">
-          <Button variant="outline" size="sm" onClick={() => duplicateLayer(selectedLayer.id)}>
+        <div className="flex flex-wrap gap-2 border-t border-border/50 pt-3">
+          <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9" onClick={() => duplicateLayer(selectedLayer.id)}>
             <Copy className="mr-1 h-3.5 w-3.5" /> Duplicate
           </Button>
-          <Button variant="destructive" size="sm" onClick={() => deleteLayer(selectedLayer.id)}>
+          <Button variant="destructive" size="sm" className="min-h-10 sm:min-h-9" onClick={() => deleteLayer(selectedLayer.id)}>
             <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete
           </Button>
         </div>
@@ -1538,20 +1566,20 @@ export default function ThumbnailEditorPage() {
         description="Editor canvas manual: layers, shapes, dan filters. Export menggambar background + semua layer terlihat."
         actions={
           <>
-            <Button variant="outline" size="sm" onClick={undo} disabled={historyIndex <= 0}>
+            <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9" onClick={undo} disabled={historyIndex <= 0}>
               <Undo2 className="mr-1.5 h-4 w-4" /> Undo
             </Button>
-            <Button variant="outline" size="sm" onClick={redo} disabled={historyIndex >= history.length - 1}>
+            <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9" onClick={redo} disabled={historyIndex >= history.length - 1}>
               <Redo2 className="mr-1.5 h-4 w-4" /> Redo
             </Button>
-            <Button variant="outline" size="sm" onClick={() => exportThumbnail('png')} disabled={exporting}>
+            <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9" onClick={() => exportThumbnail('png')} disabled={exporting}>
               {exporting ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Download className="mr-1.5 h-4 w-4" />}
               PNG
             </Button>
-            <Button variant="outline" size="sm" onClick={() => exportThumbnail('jpg')} disabled={exporting}>
+            <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9" onClick={() => exportThumbnail('jpg')} disabled={exporting}>
               <Download className="mr-1.5 h-4 w-4" /> JPG
             </Button>
-            <Button size="sm" onClick={saveToSupabase} disabled={saving} className="bg-gradient-to-r from-primary to-accent text-white">
+            <Button size="sm" onClick={saveToSupabase} disabled={saving} className="min-h-10 bg-gradient-to-r from-primary to-accent text-white sm:min-h-9">
               {saving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Save className="mr-1.5 h-4 w-4" />}
               Save
             </Button>
@@ -1570,7 +1598,7 @@ export default function ThumbnailEditorPage() {
             <button
               key={tpl.id}
               onClick={() => applyTemplate(tpl)}
-              className="group flex items-center gap-2 rounded-xl glass px-4 py-2.5 text-sm font-medium transition hover:border-primary/40 hover:bg-primary/5"
+              className="group flex min-h-10 items-center gap-2 rounded-xl glass px-4 py-2.5 text-sm font-medium transition hover:border-primary/40 hover:bg-primary/5"
             >
               <div className={cn('flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br', tpl.gradient)}>
                 <tpl.icon className="h-4 w-4 text-white" />
@@ -1582,9 +1610,9 @@ export default function ThumbnailEditorPage() {
       </Card>
 
       {/* Main editor layout */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[220px_1fr_280px]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[220px_minmax(0,1fr)_280px]">
         {/* Left panel: Tools + Layers */}
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           {/* Tools */}
           <Card className="glass p-4">
             <h3 className="mb-3 text-sm font-semibold">Tools</h3>
@@ -1592,6 +1620,7 @@ export default function ThumbnailEditorPage() {
               <Button
                 variant={activeTool === 'text' ? 'default' : 'outline'}
                 size="sm"
+                className="min-h-10 sm:min-h-9"
                 onClick={() => {
                   setActiveTool('text');
                   handleAddText();
@@ -1602,6 +1631,7 @@ export default function ThumbnailEditorPage() {
               <Button
                 variant={activeTool === 'image' ? 'default' : 'outline'}
                 size="sm"
+                className="min-h-10 sm:min-h-9"
                 onClick={() => {
                   setActiveTool('image');
                   fileInputRef.current?.click();
@@ -1612,6 +1642,7 @@ export default function ThumbnailEditorPage() {
               <Button
                 variant={activeTool === 'shape' ? 'default' : 'outline'}
                 size="sm"
+                className="min-h-10 sm:min-h-9"
                 onClick={() => {
                   setActiveTool('shape');
                   handleAddShape('rectangle');
@@ -1619,10 +1650,10 @@ export default function ThumbnailEditorPage() {
               >
                 <Square className="mr-1.5 h-4 w-4" /> Rect
               </Button>
-              <Button variant="outline" size="sm" onClick={() => handleAddShape('circle')}>
+              <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9" onClick={() => handleAddShape('circle')}>
                 <Circle className="mr-1.5 h-4 w-4" /> Circle
               </Button>
-              <Button variant="outline" size="sm" onClick={() => handleAddShape('arrow')} className="col-span-2">
+              <Button variant="outline" size="sm" onClick={() => handleAddShape('arrow')} className="col-span-2 min-h-10 sm:min-h-9">
                 <ArrowRight className="mr-1.5 h-4 w-4" /> Arrow
               </Button>
               <Button
@@ -1632,7 +1663,7 @@ export default function ThumbnailEditorPage() {
                   setActiveTool('filter');
                   handleAddFilter();
                 }}
-                className="col-span-2"
+                className="col-span-2 min-h-10 sm:min-h-9"
               >
                 <Filter className="mr-1.5 h-4 w-4" /> Add Filter Layer
               </Button>
@@ -1664,11 +1695,11 @@ export default function ThumbnailEditorPage() {
                         e.stopPropagation();
                         updateLayer(layer.id, { visible: !layer.visible });
                       }}
-                      className="text-muted-foreground hover:text-foreground"
+                      className="flex min-h-10 min-w-10 shrink-0 items-center justify-center p-2 text-muted-foreground hover:text-foreground sm:min-h-8 sm:min-w-8"
                     >
                       {layer.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
                     </button>
-                    <span className="flex-1 truncate">
+                    <span className="min-w-0 flex-1 truncate">
                       {layer.type === 'text' && <Type className="mr-1 inline h-3 w-3" />}
                       {layer.type === 'image' && <ImageIcon className="mr-1 inline h-3 w-3" />}
                       {layer.type === 'shape' && <Shapes className="mr-1 inline h-3 w-3" />}
@@ -1681,7 +1712,7 @@ export default function ThumbnailEditorPage() {
                           e.stopPropagation();
                           moveLayer(layer.id, 'up');
                         }}
-                        className="text-muted-foreground hover:text-foreground"
+                        className="flex min-h-10 min-w-10 items-center justify-center p-2 text-muted-foreground hover:text-foreground sm:min-h-8 sm:min-w-8"
                       >
                         <ChevronUp className="h-3.5 w-3.5" />
                       </button>
@@ -1690,7 +1721,7 @@ export default function ThumbnailEditorPage() {
                           e.stopPropagation();
                           moveLayer(layer.id, 'down');
                         }}
-                        className="text-muted-foreground hover:text-foreground"
+                        className="flex min-h-10 min-w-10 items-center justify-center p-2 text-muted-foreground hover:text-foreground sm:min-h-8 sm:min-w-8"
                       >
                         <ChevronDown className="h-3.5 w-3.5" />
                       </button>
@@ -1703,45 +1734,54 @@ export default function ThumbnailEditorPage() {
         </div>
 
         {/* Center: Canvas */}
-        <Card className="glass p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-sm font-semibold">Canvas (1280 × 720)</h3>
-            <div className="flex items-center gap-2">
+        <Card className="order-first min-w-0 glass p-4 xl:order-none">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="min-w-0 truncate text-sm font-semibold">Canvas (1280 × 720)</h3>
+            <div className="flex flex-wrap items-center gap-2">
               <Label className="text-xs text-muted-foreground">BG:</Label>
               <input
                 type="color"
                 value={bgColor}
                 onChange={(e) => setBgColor(e.target.value)}
-                className="h-7 w-9 cursor-pointer rounded border border-border"
+                className="h-10 w-10 cursor-pointer rounded border border-border sm:h-7 sm:w-9"
               />
-              <Button variant="outline" size="sm" onClick={() => bgInputRef.current?.click()}>
+              <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9" onClick={() => bgInputRef.current?.click()}>
                 <Upload className="mr-1.5 h-3.5 w-3.5" /> BG Image
               </Button>
               {bgImage && (
-                <Button variant="ghost" size="sm" onClick={() => setBgImage(null)}>
+                <Button variant="ghost" size="sm" className="min-h-10 min-w-10 sm:min-h-9 sm:min-w-9" onClick={() => setBgImage(null)}>
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               )}
               <input ref={bgInputRef} type="file" accept="image/*" className="hidden" onChange={handleBgUpload} />
             </div>
           </div>
-          <div className="overflow-auto rounded-xl bg-muted/20 p-4">
+          <div className="rounded-xl bg-muted/20 p-2 sm:p-4">
+            {/* Wrapper setinggi 720*scale; canvas di dalamnya tetap 1280x720
+                dan diskalakan dari pojok kiri atas, jadi koordinat layer dan
+                hasil ekspor tidak berubah di ukuran layar berapa pun. */}
             <div
-              ref={canvasRef}
-              onClick={() => setSelectedId(null)}
-              className="relative mx-auto shadow-2xl"
-              style={{
-                width: '100%',
-                maxWidth: CANVAS_W,
-                aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
-                background: bgImage ? `url(${bgImage}) center/cover` : bgColor,
-              }}
+              ref={canvasWrapRef}
+              className="relative w-full overflow-hidden"
+              style={{ height: CANVAS_H * canvasScale }}
             >
-              {layers.map(renderLayer)}
+              <div
+                ref={canvasRef}
+                onClick={(e) => { if (e.target === e.currentTarget) setSelectedId(null); }}
+                className="absolute left-0 top-0 origin-top-left shadow-2xl"
+                style={{
+                  width: CANVAS_W,
+                  height: CANVAS_H,
+                  transform: `scale(${canvasScale})`,
+                  background: bgImage ? `url(${bgImage}) center/cover` : bgColor,
+                }}
+              >
+                {layers.map(renderLayer)}
+              </div>
               {layers.length === 0 && (
-                <div className="absolute inset-0 flex items-center justify-center">
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
                   <div className="text-center">
-                    <ImageIcon className="mx-auto h-12 w-12 text-white/30" />
+                    <ImageIcon className="mx-auto h-10 w-10 text-white/30 sm:h-12 sm:w-12" />
                     <p className="mt-2 text-sm text-white/40">Add layers to start designing</p>
                   </div>
                 </div>
@@ -1751,7 +1791,7 @@ export default function ThumbnailEditorPage() {
         </Card>
 
         {/* Right panel: Properties */}
-        <Card className="glass p-4">
+        <Card className="min-w-0 glass p-4">
           <h3 className="mb-3 text-sm font-semibold">Properties</h3>
           {renderProperties()}
         </Card>

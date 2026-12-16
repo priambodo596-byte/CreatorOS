@@ -112,7 +112,7 @@ export function ResearchActions({
             key={action}
             variant="outline"
             size="sm"
-            className="h-7 gap-1 px-2 text-xs"
+            className="h-10 sm:h-8 gap-1 px-2 text-xs"
             disabled={busy !== null}
             onClick={() => void runAction(action)}
           >
@@ -130,7 +130,7 @@ export function ResearchActions({
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Catatan riset (opsional)…"
-          className="h-7 min-w-[140px] flex-1 text-xs"
+          className="h-10 sm:h-8 min-w-[140px] flex-1 text-xs"
           disabled={busy !== null || savedContentId !== null}
           onKeyDown={(e) => {
             if (e.key === 'Enter') void runBookmark();
@@ -139,7 +139,7 @@ export function ResearchActions({
         <Button
           variant="outline"
           size="sm"
-          className="h-7 gap-1 px-2 text-xs"
+          className="h-10 sm:h-8 gap-1 px-2 text-xs"
           disabled={busy !== null || savedContentId !== null}
           onClick={() => void runBookmark()}
         >

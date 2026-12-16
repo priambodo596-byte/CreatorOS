@@ -142,7 +142,7 @@ export default function ExportsPage() {
 
           {/* Filter */}
           <Select value={category} onValueChange={setCategory}>
-            <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-full sm:w-48"><SelectValue /></SelectTrigger>
             <SelectContent>
               {EXPORT_CATEGORIES.map((c) => (
                 <SelectItem key={c} value={c} className="capitalize">{c === 'all' ? 'All Categories' : c.replace('_', ' ')}</SelectItem>
@@ -173,9 +173,9 @@ export default function ExportsPage() {
                         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-muted/30">
                           <Icon className="h-6 w-6 text-muted-foreground" />
                         </div>
-                        <div className="flex-1 overflow-hidden">
+                        <div className="min-w-0 flex-1 overflow-hidden">
                           <p className="truncate text-sm font-medium">{asset.name}</p>
-                          <div className="mt-1 flex items-center gap-2">
+                          <div className="mt-1 flex flex-wrap items-center gap-2">
                             <Badge variant="secondary" className="text-xs">{asset.category}</Badge>
                             <span className="text-xs text-muted-foreground">{formatBytes(asset.size_bytes)}</span>
                           </div>

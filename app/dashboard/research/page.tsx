@@ -386,13 +386,15 @@ export default function TrendingTopicsPage() {
 
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-2">
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder="Search trending videos..."
-        />
+        <div className="w-full min-w-0 sm:w-auto sm:flex-1">
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Search trending videos..."
+          />
+        </div>
         <Select value={region} onValueChange={setRegion}>
-          <SelectTrigger className="w-44">
+          <SelectTrigger className="w-full sm:w-44">
             <Globe className="mr-2 h-4 w-4 text-muted-foreground" />
             <SelectValue />
           </SelectTrigger>
@@ -405,7 +407,7 @@ export default function TrendingTopicsPage() {
           </SelectContent>
         </Select>
         <Select value={category} onValueChange={setCategory}>
-          <SelectTrigger className="w-44">
+          <SelectTrigger className="w-full sm:w-44">
             <Filter className="mr-2 h-4 w-4 text-muted-foreground" />
             <SelectValue />
           </SelectTrigger>
@@ -419,7 +421,7 @@ export default function TrendingTopicsPage() {
           </SelectContent>
         </Select>
         <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortKey)}>
-          <SelectTrigger className="w-44">
+          <SelectTrigger className="w-full sm:w-44">
             <ArrowUpDown className="mr-2 h-4 w-4 text-muted-foreground" />
             <SelectValue />
           </SelectTrigger>
@@ -525,8 +527,8 @@ export default function TrendingTopicsPage() {
                     </h3>
 
                     {/* Channel + Category */}
-                    <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
-                      <span className="truncate">{video.channelTitle}</span>
+                    <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      <span className="min-w-0 truncate">{video.channelTitle}</span>
                       <span>·</span>
                       <Badge variant="secondary" className="text-xs">
                         {video.category}

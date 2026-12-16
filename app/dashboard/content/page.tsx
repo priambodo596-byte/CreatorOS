@@ -316,7 +316,7 @@ function ContentPageInner() {
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="relative w-full md:max-w-xs">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search content..." className="pl-9" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search content..." className="h-10 pl-9 sm:h-9" />
             {tag && (
               <button
                 type="button"
@@ -330,7 +330,7 @@ function ContentPageInner() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Select value={status} onValueChange={(v) => setStatus(v as ContentStatus | 'all')}>
-              <SelectTrigger className="h-9 w-[140px]"><SelectValue placeholder="Status" /></SelectTrigger>
+              <SelectTrigger className="h-10 w-[calc(50%-4px)] sm:h-9 sm:w-[140px]"><SelectValue placeholder="Status" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Status</SelectItem>
                 <SelectItem value="draft">Draft</SelectItem>
@@ -340,21 +340,21 @@ function ContentPageInner() {
               </SelectContent>
             </Select>
             <Select value={categoryId} onValueChange={setCategoryId}>
-              <SelectTrigger className="h-9 w-[150px]"><SelectValue placeholder="Category" /></SelectTrigger>
+              <SelectTrigger className="h-10 w-[calc(50%-4px)] sm:h-9 sm:w-[150px]"><SelectValue placeholder="Category" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Categories</SelectItem>
                 {categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
               </SelectContent>
             </Select>
             <Select value={playlistId} onValueChange={setPlaylistId}>
-              <SelectTrigger className="h-9 w-[140px]"><SelectValue placeholder="Playlist" /></SelectTrigger>
+              <SelectTrigger className="h-10 w-[calc(50%-4px)] sm:h-9 sm:w-[140px]"><SelectValue placeholder="Playlist" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Playlists</SelectItem>
                 {playlists.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
               </SelectContent>
             </Select>
             <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
-              <SelectTrigger className="h-9 w-[140px]"><SelectValue placeholder="Sort" /></SelectTrigger>
+              <SelectTrigger className="h-10 w-[calc(50%-4px)] sm:h-9 sm:w-[140px]"><SelectValue placeholder="Sort" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="updated_at">Last Updated</SelectItem>
                 <SelectItem value="created_at">Date Created</SelectItem>
@@ -363,10 +363,10 @@ function ContentPageInner() {
               </SelectContent>
             </Select>
             <Tabs value={view} onValueChange={(v) => setView(v as ViewMode)}>
-              <TabsList className="h-9">
-                <TabsTrigger value="table" className="px-2"><TableIcon className="h-4 w-4" /></TabsTrigger>
-                <TabsTrigger value="grid" className="px-2"><LayoutGrid className="h-4 w-4" /></TabsTrigger>
-                <TabsTrigger value="card" className="px-2"><GalleryVertical className="h-4 w-4" /></TabsTrigger>
+              <TabsList className="h-10 sm:h-9">
+                <TabsTrigger value="table" className="min-w-10 px-2 sm:min-w-0"><TableIcon className="h-4 w-4" /></TabsTrigger>
+                <TabsTrigger value="grid" className="min-w-10 px-2 sm:min-w-0"><LayoutGrid className="h-4 w-4" /></TabsTrigger>
+                <TabsTrigger value="card" className="min-w-10 px-2 sm:min-w-0"><GalleryVertical className="h-4 w-4" /></TabsTrigger>
               </TabsList>
             </Tabs>
           </div>
@@ -375,12 +375,12 @@ function ContentPageInner() {
 
       {/* Bulk toolbar */}
       {selectedIds.length > 0 && (
-        <Card className="glass flex items-center justify-between p-3">
+        <Card className="glass flex flex-wrap items-center justify-between gap-2 p-3">
           <span className="text-sm font-medium">{selectedIds.length} selected</span>
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" onClick={handleBulkPublish}><Send className="mr-1.5 h-3.5 w-3.5" />Publish</Button>
-            <Button size="sm" variant="outline" onClick={handleBulkArchive}><Archive className="mr-1.5 h-3.5 w-3.5" />Archive</Button>
-            <Button size="sm" variant="outline" className="text-destructive" onClick={() => setBulkDeleteOpen(true)}><Trash2 className="mr-1.5 h-3.5 w-3.5" />Delete</Button>
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            <Button size="sm" variant="outline" className="min-h-10 flex-1 sm:min-h-0 sm:flex-none" onClick={handleBulkPublish}><Send className="mr-1.5 h-3.5 w-3.5" />Publish</Button>
+            <Button size="sm" variant="outline" className="min-h-10 flex-1 sm:min-h-0 sm:flex-none" onClick={handleBulkArchive}><Archive className="mr-1.5 h-3.5 w-3.5" />Archive</Button>
+            <Button size="sm" variant="outline" className="min-h-10 flex-1 text-destructive sm:min-h-0 sm:flex-none" onClick={() => setBulkDeleteOpen(true)}><Trash2 className="mr-1.5 h-3.5 w-3.5" />Delete</Button>
           </div>
         </Card>
       )}
@@ -406,12 +406,12 @@ function ContentPageInner() {
                   <Checkbox checked={selectedIds.length === items.length} onCheckedChange={toggleSelectAll} />
                 </TableHead>
                 <TableHead>Title</TableHead>
-                <TableHead>Channel</TableHead>
-                <TableHead>Category</TableHead>
+                <TableHead className="hidden md:table-cell">Channel</TableHead>
+                <TableHead className="hidden md:table-cell">Category</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Visibility</TableHead>
+                <TableHead className="hidden md:table-cell">Visibility</TableHead>
                 <TableHead>Updated</TableHead>
-                <TableHead>Author</TableHead>
+                <TableHead className="hidden md:table-cell">Author</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -419,20 +419,20 @@ function ContentPageInner() {
               {items.map((item) => (
                 <TableRow key={item.id}>
                   <TableCell><Checkbox checked={selectedIds.includes(item.id)} onCheckedChange={() => toggleSelect(item.id)} /></TableCell>
-                  <TableCell className="max-w-[280px]">
-                    <Link href={`/dashboard/content/${item.id}`} className="flex items-center gap-3 hover:underline">
-                      <div className="h-9 w-16 shrink-0 overflow-hidden rounded bg-muted">
+                  <TableCell className="max-w-[150px] sm:max-w-[220px] lg:max-w-[280px]">
+                    <Link href={`/dashboard/content/${item.id}`} className="flex min-w-0 items-center gap-3 hover:underline">
+                      <div className="hidden h-9 w-16 shrink-0 overflow-hidden rounded bg-muted min-[430px]:block">
                         {item.thumbnail_url ? <RemoteImage src={item.thumbnail_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center"><Video className="h-4 w-4 text-muted-foreground" /></div>}
                       </div>
                       <span className="truncate text-sm font-medium">{item.title}</span>
                     </Link>
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{item.channel_name || '—'}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{categories.find((c) => c.id === item.category_id)?.name || '—'}</TableCell>
+                  <TableCell className="hidden text-sm text-muted-foreground md:table-cell">{item.channel_name || '—'}</TableCell>
+                  <TableCell className="hidden text-sm text-muted-foreground md:table-cell">{categories.find((c) => c.id === item.category_id)?.name || '—'}</TableCell>
                   <TableCell><Badge variant="secondary" className={STATUS_COLORS[item.status]}>{item.status}</Badge></TableCell>
-                  <TableCell className="text-sm capitalize text-muted-foreground">{item.visibility}</TableCell>
+                  <TableCell className="hidden text-sm capitalize text-muted-foreground md:table-cell">{item.visibility}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">{new Date(item.updated_at).toLocaleDateString()}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{item.author || '—'}</TableCell>
+                  <TableCell className="hidden text-sm text-muted-foreground md:table-cell">{item.author || '—'}</TableCell>
                   <TableCell className="text-right">
                     <RowActions item={item} onEdit={openEdit} onDuplicate={handleDuplicate} onArchive={setArchiveTarget} onDelete={setDeleteTarget} />
                   </TableCell>
@@ -476,7 +476,7 @@ function ContentPageInner() {
               <Label>Description</Label>
               <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3} placeholder="Describe this content..." />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 min-[430px]:grid-cols-2">
               <div>
                 <Label>Type</Label>
                 <Select value={form.content_type} onValueChange={(v) => setForm({ ...form, content_type: v })}>
@@ -501,7 +501,7 @@ function ContentPageInner() {
                 </Select>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 min-[430px]:grid-cols-2">
               <div>
                 <Label>Category</Label>
                 <Select value={form.category_id || 'none'} onValueChange={(v) => setForm({ ...form, category_id: v === 'none' ? '' : v })}>
@@ -523,7 +523,7 @@ function ContentPageInner() {
                 </Select>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 min-[430px]:grid-cols-2">
               <div>
                 <Label>Visibility</Label>
                 <Select value={form.visibility} onValueChange={(v) => setForm({ ...form, visibility: v as ContentFormState['visibility'] })}>
@@ -632,7 +632,7 @@ function RowActions({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Menu lainnya" className="h-8 w-8"><MoreHorizontal className="h-4 w-4" /></Button>
+        <Button variant="ghost" size="icon" aria-label="Menu lainnya" className="h-10 w-10 sm:h-8 sm:w-8"><MoreHorizontal className="h-4 w-4" /></Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem asChild>
@@ -699,9 +699,9 @@ function ContentRow({
   onDelete: (item: ContentItem) => void;
 }) {
   return (
-    <Card className="glass glass-hover flex items-center gap-4 p-3">
+    <Card className="glass glass-hover flex items-center gap-3 p-3 sm:gap-4">
       <Checkbox checked={selected} onCheckedChange={onToggle} />
-      <div className="h-14 w-24 shrink-0 overflow-hidden rounded-lg bg-muted">
+      <div className="h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-muted sm:h-14 sm:w-24">
         {item.thumbnail_url ? <RemoteImage src={item.thumbnail_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center"><Video className="h-5 w-5 text-muted-foreground" /></div>}
       </div>
       <div className="min-w-0 flex-1">
@@ -713,7 +713,7 @@ function ContentRow({
           <span>{new Date(item.updated_at).toLocaleDateString()}</span>
         </div>
       </div>
-      <Badge variant="secondary" className={STATUS_COLORS[item.status]}>{item.status}</Badge>
+      <Badge variant="secondary" className={`hidden shrink-0 sm:inline-flex ${STATUS_COLORS[item.status]}`}>{item.status}</Badge>
       <RowActions item={item} onEdit={onEdit} onDuplicate={onDuplicate} onArchive={onArchive} onDelete={onDelete} />
     </Card>
   );

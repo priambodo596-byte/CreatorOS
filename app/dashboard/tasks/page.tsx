@@ -27,6 +27,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -171,7 +173,7 @@ export default function TasksPage() {
                   <Label htmlFor="desc">Description</Label>
                   <Textarea id="desc" value={newTask.description} onChange={(e) => setNewTask((p) => ({ ...p, description: e.target.value }))} placeholder="Describe the task..." />
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label>Priority</Label>
                     <Select value={newTask.priority} onValueChange={(v) => setNewTask((p) => ({ ...p, priority: v }))}>
@@ -251,15 +253,26 @@ export default function TasksPage() {
                   >
                     <Card className="glass glass-hover cursor-grab p-3 active:cursor-grabbing">
                       <div className="flex items-start justify-between gap-2">
-                        <p className="text-sm font-medium line-clamp-2">{task.title}</p>
+                        <p className="min-w-0 text-sm font-medium line-clamp-2">{task.title}</p>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" aria-label="Menu lainnya" className="h-6 w-6 shrink-0">
+                            <Button variant="ghost" size="icon" aria-label="Menu tugas" className="h-10 w-10 shrink-0 sm:h-8 sm:w-8">
                               <MoreHorizontal className="h-3.5 w-3.5" />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(task.id)}>
+                            <DropdownMenuLabel>Pindah ke…</DropdownMenuLabel>
+                            {COLUMNS.filter((c) => c.id !== task.status).map((c) => (
+                              <DropdownMenuItem
+                                key={c.id}
+                                className="min-h-10 sm:min-h-0"
+                                onClick={() => handleStatusChange(task.id, c.id)}
+                              >
+                                {c.label}
+                              </DropdownMenuItem>
+                            ))}
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem className="min-h-10 text-destructive sm:min-h-0" onClick={() => handleDelete(task.id)}>
                               <Trash2 className="mr-2 h-3.5 w-3.5" /> Delete
                             </DropdownMenuItem>
                           </DropdownMenuContent>
@@ -268,7 +281,7 @@ export default function TasksPage() {
                       {task.description && (
                         <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{task.description}</p>
                       )}
-                      <div className="mt-2 flex items-center gap-2">
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
                         <Badge variant="secondary" className={`text-xs ${PRIORITY_COLORS[task.priority] || ''}`}>
                           <Flag className="mr-1 h-2.5 w-2.5" />{task.priority}
                         </Badge>

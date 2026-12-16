@@ -192,7 +192,7 @@ export default function DownloadSaveVideoPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Unduh & Simpan Video"
         description="Unduh video YouTube milikmu sendiri dan simpan ke library CreatorOS, siap dipakai AI Clipper, Analyzer, Hook, Scene Editor, dan Subtitles."
@@ -200,7 +200,7 @@ export default function DownloadSaveVideoPage() {
 
       <Card className="glass flex items-start gap-3 p-4">
         <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-        <div className="text-sm leading-relaxed">
+        <div className="min-w-0 text-sm leading-relaxed">
           <p className="font-medium">Batas hak cipta yang diterapkan</p>
           <p className="text-muted-foreground">
             Hanya dua jalur yang diunduh: video dari channel YouTube
@@ -238,6 +238,7 @@ export default function DownloadSaveVideoPage() {
           <span>{RIGHTS_STATEMENT}</span>
         </label>
         <Button
+          className="h-auto min-h-10 w-full whitespace-normal sm:w-auto"
           onClick={() => void handleSubmitUrl()}
           disabled={submittingUrl || !url.trim() || !rightsChecked}
         >
@@ -253,7 +254,7 @@ export default function DownloadSaveVideoPage() {
       <div className="space-y-3">
         <div className="flex items-center gap-2">
           <Youtube className="h-5 w-5 text-primary" />
-          <h2 className="font-display text-lg font-semibold">
+          <h2 className="min-w-0 break-words font-display text-lg font-semibold">
             Video dari channel terhubungmu
             {connection?.channel_title ? ` — ${connection.channel_title}` : ''}
           </h2>
@@ -302,7 +303,7 @@ export default function DownloadSaveVideoPage() {
                     </div>
                     <Button
                       size="sm"
-                      className="w-full"
+                      className="h-auto min-h-10 w-full whitespace-normal"
                       disabled={busyId === video.video_id || isPrivate}
                       onClick={() => void handleDownloadOwn(video)}
                     >

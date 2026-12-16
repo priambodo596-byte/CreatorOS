@@ -16,7 +16,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 export function LandingPricing() {
   return (
-    <section id="pricing" className="py-24">
+    <section id="pricing" className="py-16 sm:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -42,7 +42,7 @@ export function LandingPricing() {
               transition={{ delay: i * 0.1 }}
             >
               <Card
-                className={`relative h-full p-6 ${
+                className={`relative h-full p-5 sm:p-6 ${
                   plan.popular
                     ? 'gradient-border neon-glow'
                     : 'glass'
@@ -97,7 +97,7 @@ export function LandingPricing() {
 
 export function LandingTestimonials() {
   return (
-    <section className="py-24">
+    <section className="py-16 sm:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -122,7 +122,7 @@ export function LandingTestimonials() {
               viewport={{ once: true }}
               transition={{ delay: i * 0.1 }}
             >
-              <Card className="glass glass-hover h-full p-6">
+              <Card className="glass glass-hover h-full p-5 sm:p-6">
                 <div className="mb-4 flex gap-1">
                   {Array.from({ length: testimonial.rating }).map((_, idx) => (
                     <Star
@@ -134,15 +134,15 @@ export function LandingTestimonials() {
                 <p className="mb-4 text-sm leading-relaxed text-foreground/90">
                   &ldquo;{testimonial.content}&rdquo;
                 </p>
-                <div className="flex items-center gap-3">
-                  <Avatar>
+                <div className="flex min-w-0 items-center gap-3">
+                  <Avatar className="shrink-0">
                     <AvatarImage src={testimonial.avatar} alt={testimonial.name} />
                     <AvatarFallback>
                       {testimonial.name.charAt(0)}
                     </AvatarFallback>
                   </Avatar>
                   <div>
-                    <p className="text-sm font-semibold">{testimonial.name}</p>
+                    <p className="truncate text-sm font-semibold">{testimonial.name}</p>
                     <p className="text-xs text-muted-foreground">
                       {testimonial.role}
                     </p>
@@ -159,7 +159,7 @@ export function LandingTestimonials() {
 
 export function LandingFAQ() {
   return (
-    <section id="faq" className="py-24">
+    <section id="faq" className="py-16 sm:py-24">
       <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -172,7 +172,7 @@ export function LandingFAQ() {
           </h2>
         </motion.div>
 
-        <div className="glass rounded-2xl p-6">
+        <div className="glass rounded-2xl p-4 sm:p-6">
           <Accordion type="single" collapsible className="w-full">
             {FAQS.map((faq, i) => (
               <AccordionItem key={i} value={`item-${i}`}>

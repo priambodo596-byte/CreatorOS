@@ -317,7 +317,7 @@ export default function RetentionAnalyticsPage() {
               transition={{ delay: 0.25 }}
             >
               <Card className="glass p-5">
-                <div className="mb-4 flex items-center justify-between">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="font-display text-lg font-semibold">View Duration Over Time</h2>
                     <p className="text-sm text-muted-foreground">
@@ -338,7 +338,7 @@ export default function RetentionAnalyticsPage() {
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 4% 16%)" />
-                    <XAxis dataKey="name" stroke="hsl(240 5% 64.9%)" fontSize={11} />
+                    <XAxis dataKey="name" stroke="hsl(240 5% 64.9%)" fontSize={11} interval="preserveStartEnd" minTickGap={24} />
                     <YAxis
                       stroke="hsl(240 5% 64.9%)"
                       fontSize={11}
@@ -386,8 +386,8 @@ export default function RetentionAnalyticsPage() {
                         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-xs font-bold text-primary">
                           {getDayName(d.rawDate).charAt(0)}
                         </div>
-                        <div className="flex-1">
-                          <div className="flex items-center justify-between">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                             <span className="text-sm font-medium">
                               {new Date(d.rawDate + 'T00:00:00').toLocaleDateString('en-US', {
                                 weekday: 'short',
@@ -395,7 +395,7 @@ export default function RetentionAnalyticsPage() {
                                 day: 'numeric',
                               })}
                             </span>
-                            <div className="flex items-center gap-4">
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                               <span className="text-xs text-muted-foreground">
                                 {formatNumber(d.views)} views
                               </span>

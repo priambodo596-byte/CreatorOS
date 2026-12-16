@@ -350,7 +350,7 @@ export default function AnalyticsPage() {
           </div>
 
           <Tabs defaultValue="overview">
-            <TabsList className="glass">
+            <TabsList className="glass flex h-auto flex-wrap justify-start">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="audience">Audience</TabsTrigger>
               <TabsTrigger value="videos">All Videos</TabsTrigger>
@@ -377,7 +377,7 @@ export default function AnalyticsPage() {
                           </linearGradient>
                         </defs>
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 4% 16%)" />
-                        <XAxis dataKey="name" stroke="hsl(240 5% 64.9%)" fontSize={12} />
+                        <XAxis dataKey="name" stroke="hsl(240 5% 64.9%)" fontSize={12} interval="preserveStartEnd" minTickGap={24} />
                         <YAxis stroke="hsl(240 5% 64.9%)" fontSize={12} />
                         <Tooltip contentStyle={{ background: 'hsl(240 10% 5.5%)', border: '1px solid hsl(240 4% 16%)', borderRadius: '8px' }} />
                         <Area type="monotone" dataKey="views" stroke="hsl(346 77% 55%)" strokeWidth={2} fill="url(#vGrad)" />
@@ -401,7 +401,7 @@ export default function AnalyticsPage() {
                           </linearGradient>
                         </defs>
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 4% 16%)" />
-                        <XAxis dataKey="name" stroke="hsl(240 5% 64.9%)" fontSize={12} />
+                        <XAxis dataKey="name" stroke="hsl(240 5% 64.9%)" fontSize={12} interval="preserveStartEnd" minTickGap={24} />
                         <YAxis stroke="hsl(240 5% 64.9%)" fontSize={12} />
                         <Tooltip contentStyle={{ background: 'hsl(240 10% 5.5%)', border: '1px solid hsl(240 4% 16%)', borderRadius: '8px' }} />
                         <Area type="monotone" dataKey="subs" stroke="hsl(265 83% 63%)" strokeWidth={2} fill="url(#subGrowth)" />
@@ -420,7 +420,7 @@ export default function AnalyticsPage() {
                   <ResponsiveContainer width="100%" height={250}>
                     <BarChart data={monthlyUploadData}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 4% 16%)" />
-                      <XAxis dataKey="name" stroke="hsl(240 5% 64.9%)" fontSize={11} />
+                      <XAxis dataKey="name" stroke="hsl(240 5% 64.9%)" fontSize={11} interval="preserveStartEnd" minTickGap={24} />
                       <YAxis stroke="hsl(240 5% 64.9%)" fontSize={12} />
                       <Tooltip contentStyle={{ background: 'hsl(240 10% 5.5%)', border: '1px solid hsl(240 4% 16%)', borderRadius: '8px' }} />
                       <Bar dataKey="uploads" fill="hsl(217 91% 60%)" radius={[8, 8, 0, 0]} />
@@ -467,10 +467,10 @@ export default function AnalyticsPage() {
                       </ResponsiveContainer>
                       <div className="mt-4 grid grid-cols-2 gap-2">
                         {countryData.map((c) => (
-                          <div key={c.name} className="flex items-center justify-between text-sm">
-                            <div className="flex items-center gap-2">
-                              <span className="h-3 w-3 rounded-full" style={{ background: c.color }} />
-                              <span className="text-muted-foreground">{c.name}</span>
+                          <div key={c.name} className="flex min-w-0 items-center justify-between gap-2 text-sm">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: c.color }} />
+                              <span className="truncate text-muted-foreground">{c.name}</span>
                             </div>
                             <span className="font-medium">{formatNumber(c.value)}</span>
                           </div>
@@ -544,7 +544,7 @@ export default function AnalyticsPage() {
                 <Card className="glass p-5">
                   <h2 className="mb-4 font-display text-lg font-semibold">Top Performing Videos</h2>
                   <div className="overflow-x-auto">
-                    <table className="w-full">
+                    <table className="w-full min-w-[640px]">
                       <thead>
                         <tr className="border-b border-border/50 text-left text-xs uppercase text-muted-foreground">
                           <th className="pb-3 pr-4 font-medium">#</th>

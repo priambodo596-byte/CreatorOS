@@ -14,7 +14,7 @@ import { OAuthCallbackHandler } from '@/components/youtube/oauth-callback-handle
 
 export default function Home() {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-dvh overflow-x-clip bg-background">
       <Suspense fallback={null}>
         <OAuthCallbackHandler />
       </Suspense>

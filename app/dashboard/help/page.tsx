@@ -262,7 +262,7 @@ export default function HelpPage() {
       />
 
       {/* Quick Contact Cards */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {CONTACT_INFO.map((contact, i) => (
           <motion.div
             key={contact.label}
@@ -272,13 +272,13 @@ export default function HelpPage() {
           >
             <a href={contact.href} target="_blank" rel="noopener noreferrer" className="block">
               <Card className="glass glass-hover p-5 transition-colors hover:border-primary/30">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
                     <contact.icon className="h-5 w-5 text-primary" />
                   </div>
-                  <div>
-                    <p className="text-sm font-medium">{contact.label}</p>
-                    <p className="text-xs text-muted-foreground">{contact.value}</p>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{contact.label}</p>
+                    <p className="truncate text-xs text-muted-foreground">{contact.value}</p>
                   </div>
                 </div>
               </Card>
@@ -289,12 +289,12 @@ export default function HelpPage() {
 
       {/* Documentation Links */}
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-        <Card className="glass p-6">
+        <Card className="glass p-4 sm:p-6">
           <div className="mb-5 flex items-center gap-2">
             <BookOpen className="h-5 w-5 text-primary" />
             <h2 className="font-display text-lg font-semibold">Documentation</h2>
           </div>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {DOC_LINKS.map((doc, i) => (
               <motion.a
                 key={doc.title}
@@ -317,10 +317,10 @@ export default function HelpPage() {
                   )}
                 </div>
                 <div className="flex items-center gap-1">
-                  <h3 className="text-sm font-medium group-hover:text-primary transition-colors">
+                  <h3 className="min-w-0 truncate text-sm font-medium group-hover:text-primary transition-colors">
                     {doc.title}
                   </h3>
-                  <ExternalLink className="h-3.5 w-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                  <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-100 transition-opacity lg:opacity-0 lg:group-hover:opacity-100" />
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{doc.description}</p>
               </motion.a>
@@ -331,7 +331,7 @@ export default function HelpPage() {
 
       {/* FAQ */}
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-        <Card className="glass p-6">
+        <Card className="glass p-4 sm:p-6">
           <div className="mb-5 flex items-center gap-2">
             <HelpCircle className="h-5 w-5 text-accent" />
             <h2 className="font-display text-lg font-semibold">Frequently Asked Questions</h2>
@@ -353,7 +353,7 @@ export default function HelpPage() {
 
       {/* Support Ticket Form */}
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
-        <Card className="glass p-6">
+        <Card className="glass p-4 sm:p-6">
           <div className="mb-5 flex items-center gap-2">
             <LifeBuoy className="h-5 w-5 text-info" />
             <h2 className="font-display text-lg font-semibold">Submit a Support Ticket</h2>
@@ -475,7 +475,7 @@ export default function HelpPage() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <Button
                 type="button"
                 variant="outline"
@@ -512,22 +512,22 @@ export default function HelpPage() {
                 {recentTickets.map((ticket) => (
                   <div
                     key={ticket.id}
-                    className="flex items-center justify-between rounded-lg glass p-3"
+                    className="flex min-w-0 items-center justify-between gap-3 rounded-lg glass p-3"
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
                       <Badge
                         variant="secondary"
-                        className={
+                        className={'shrink-0 ' + (
                           ticket.status === 'open'
                             ? 'bg-warning/15 text-warning'
                             : 'bg-success/15 text-success'
-                        }
+                        )}
                       >
                         {ticket.status}
                       </Badge>
-                      <span className="text-sm font-medium">{ticket.subject}</span>
+                      <span className="min-w-0 truncate text-sm font-medium">{ticket.subject}</span>
                     </div>
-                    <span className="text-xs text-muted-foreground">
+                    <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">
                       {new Date(ticket.created_at).toLocaleString()}
                     </span>
                   </div>
@@ -544,12 +544,12 @@ export default function HelpPage() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.3 }}
       >
-        <Card className="glass p-6">
+        <Card className="glass p-4 sm:p-6">
           <div className="flex flex-col items-center gap-4 text-center md:flex-row md:text-left">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-accent">
               <LifeBuoy className="h-7 w-7 text-white" />
             </div>
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
               <h3 className="font-display text-lg font-semibold">Still need help?</h3>
               <p className="mt-1 text-sm text-muted-foreground">
                 Our support team is available 24/7. Submit a ticket above or email us directly at{' '}
@@ -562,7 +562,7 @@ export default function HelpPage() {
                 . Average response time is under 2 hours.
               </p>
             </div>
-            <a href="mailto:support@creatoros.ai">
+            <a href="mailto:support@creatoros.ai" className="w-full sm:w-auto">
               <Button variant="outline" className="bg-gradient-to-r from-primary to-accent text-white">
                 <Mail className="mr-2 h-4 w-4" />
                 Email Support

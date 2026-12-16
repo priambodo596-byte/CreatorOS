@@ -70,9 +70,9 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <div className="absolute left-1/2 top-0 -z-10 h-[400px] w-[600px] -translate-x-1/2 rounded-full bg-primary/20 blur-[120px]" />
-      <div className="absolute right-0 top-40 -z-10 h-[300px] w-[300px] rounded-full bg-accent/15 blur-[100px]" />
+    <div className="relative flex min-h-dvh items-center justify-center overflow-x-clip bg-background p-4">
+      <div className="absolute left-1/2 top-0 -z-10 h-[400px] w-[min(600px,100vw)] -translate-x-1/2 rounded-full bg-primary/20 blur-[120px]" />
+      <div className="absolute right-0 top-40 -z-10 h-[300px] w-[min(300px,80vw)] rounded-full bg-accent/15 blur-[100px]" />
 
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -90,7 +90,7 @@ export default function ResetPasswordPage() {
           </Link>
         </div>
 
-        <Card className="glass-strong p-8">
+        <Card className="glass-strong p-6 sm:p-8">
           <h1 className="font-display text-2xl font-bold">Set New Password</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Choose a new password of at least {MIN_PASSWORD_LENGTH} characters.
@@ -109,7 +109,7 @@ export default function ResetPasswordPage() {
                 page without a reset link. Request a new link and open it
                 from your email.
               </p>
-              <Button asChild className="w-full bg-gradient-to-r from-primary to-accent text-white">
+              <Button asChild className="min-h-11 w-full bg-gradient-to-r from-primary to-accent text-white">
                 <Link href="/auth/forgot-password">Request a new reset link</Link>
               </Button>
             </div>
@@ -124,7 +124,7 @@ export default function ResetPasswordPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
-                    className="pl-10"
+                    className="h-11 pl-10"
                     required
                   />
                 </div>
@@ -138,7 +138,7 @@ export default function ResetPasswordPage() {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Repeat your new password"
-                    className="pl-10"
+                    className="h-11 pl-10"
                     required
                   />
                 </div>
@@ -146,7 +146,7 @@ export default function ResetPasswordPage() {
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-gradient-to-r from-primary to-accent text-white"
+                className="min-h-11 w-full bg-gradient-to-r from-primary to-accent text-white"
               >
                 {loading ? 'Updating password...' : 'Update Password'}
                 {!loading && <ArrowRight className="ml-2 h-4 w-4" />}

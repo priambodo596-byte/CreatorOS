@@ -350,7 +350,7 @@ export default function ClipperPage() {
         <>
           {linkedAsset && (
             <Card className="glass border-primary/30 p-4 text-sm">
-              <p className="font-medium">Asset B-Roll terhubung: {linkedAsset.name}</p>
+              <p className="break-words font-medium">Asset B-Roll terhubung: {linkedAsset.name}</p>
               <p className="mt-1 text-xs text-muted-foreground">
                 Kategori {linkedAsset.category ?? '-'} · permintaan klip di bawah akan membawa
                 asset ini (params.asset_id + asset_storage_path). Kamu bisa langsung minta klip
@@ -380,7 +380,7 @@ export default function ClipperPage() {
                 <span>Saya menyatakan video ini milik saya / saya punya hak untuk mengolah dan memotongnya.</span>
               </label>
               {uploadProgress !== null && <Progress value={uploadProgress} />}
-              <Button onClick={handleUploadAndQueue} disabled={uploading || !uploadFile || !rightsConfirmed} className="bg-gradient-to-r from-primary to-accent text-white">
+              <Button onClick={handleUploadAndQueue} disabled={uploading || !uploadFile || !rightsConfirmed} className="h-auto min-h-10 w-full whitespace-normal bg-gradient-to-r from-primary to-accent text-white sm:w-auto">
                 {uploading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengupload {uploadProgress ?? 0}%...</> : <><Upload className="mr-2 h-4 w-4" /> Upload &amp; Minta Klip ffmpeg</>}
               </Button>
             </div>
@@ -400,12 +400,12 @@ export default function ClipperPage() {
               )}
             </div>
             {selectedVideo && (
-              <div className="flex gap-4 rounded-lg bg-muted/30 p-3">
+              <div className="flex flex-col gap-4 rounded-lg bg-muted/30 p-3 sm:flex-row">
                 {selectedVideo.thumbnail_url && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <RemoteImage src={selectedVideo.thumbnail_url} alt={selectedVideo.name} className="h-20 w-36 shrink-0 rounded-md object-cover" />
+                  <RemoteImage src={selectedVideo.thumbnail_url} alt={selectedVideo.name} className="aspect-video h-auto w-full shrink-0 rounded-md object-cover sm:aspect-auto sm:h-20 sm:w-36" />
                 )}
-                <div className="min-w-0 text-sm">
+                <div className="min-w-0 flex-1 text-sm">
                   <p className="truncate font-medium">{selectedVideo.name}</p>
                   <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                     <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {formatDuration(selectedVideo.duration_seconds)}</span>
@@ -428,7 +428,7 @@ export default function ClipperPage() {
               <Textarea value={requestNote} onChange={(e) => setRequestNote(e.target.value)} placeholder="Mis. fokus momen lucu, target TikTok 30-45 detik..." rows={2} />
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button onClick={handleQueueRequest} disabled={queueing || (!selectedVideo && !youtubeUrl.trim() && !linkedAsset)} className="bg-gradient-to-r from-primary to-accent text-white">
+              <Button onClick={handleQueueRequest} disabled={queueing || (!selectedVideo && !youtubeUrl.trim() && !linkedAsset)} className="h-auto min-h-10 w-full whitespace-normal bg-gradient-to-r from-primary to-accent text-white sm:w-auto">
                 {queueing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengirim ke antrean...</> : <><Send className="mr-2 h-4 w-4" /> Minta Klip via Antrean AI Studio</>}
               </Button>
             </div>
@@ -440,7 +440,7 @@ export default function ClipperPage() {
           </Card>
 
           <div className="space-y-4">
-            <h2 className="font-display text-lg font-semibold">Klip Tersimpan<Badge variant="secondary" className="ml-2">{existingClips.length}</Badge></h2>
+            <h2 className="flex flex-wrap items-center gap-2 font-display text-lg font-semibold">Klip Tersimpan<Badge variant="secondary" className="ml-2">{existingClips.length}</Badge></h2>
             {existingClips.length === 0 ? (
               <EmptyState icon={Scissors} title="Belum ada klip tersimpan" description="Klip yang benar-benar dibuat akan muncul di sini. Skor viral/CTR lama tidak ditampilkan karena dulu hasil simulasi." />
             ) : (

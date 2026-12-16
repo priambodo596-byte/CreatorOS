@@ -38,11 +38,11 @@ export function CommandPalette() {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="flex items-center gap-2 rounded-lg glass px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        className="flex h-11 items-center gap-2 rounded-lg glass px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground sm:h-9"
       >
         <Search className="h-4 w-4" />
-        <span className="hidden md:inline">Search...</span>
-        <kbd className="hidden items-center gap-1 rounded border border-border px-1.5 py-0.5 text-xs md:flex">
+        <span className="hidden lg:inline">Search...</span>
+        <kbd className="hidden items-center gap-1 rounded border border-border px-1.5 py-0.5 text-xs lg:flex">
           <Command className="h-3 w-3" />K
         </kbd>
       </button>

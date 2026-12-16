@@ -162,7 +162,7 @@ export default function VideoAnalyzerPage() {
                       // eslint-disable-next-line @next/next/no-img-element
                       <RemoteImage src={v.thumbnail_url} alt={v.name} className="h-12 w-20 shrink-0 rounded object-cover" />
                     )}
-                    <span className="min-w-0">
+                    <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{v.name}</span>
                       <span className="block text-xs text-muted-foreground">{formatDuration(v.duration_seconds ?? undefined)} · {v.source}{v.storage_path ? ' · file tersimpan' : ''}</span>
                     </span>
@@ -199,7 +199,7 @@ export default function VideoAnalyzerPage() {
               <Label className="mb-1.5 block">Catatan untuk Muse (opsional)</Label>
               <Textarea value={requestNote} onChange={(e) => setRequestNote(e.target.value)} placeholder="Mis. fokus hook 30 detik pertama..." rows={2} />
             </div>
-            <Button onClick={handleQueueRequest} disabled={queueing || (!selected && !urlInput.trim())} className="bg-gradient-to-r from-primary to-accent text-white">
+            <Button onClick={handleQueueRequest} disabled={queueing || (!selected && !urlInput.trim())} className="h-auto min-h-10 w-full whitespace-normal bg-gradient-to-r from-primary to-accent text-white sm:w-auto">
               {queueing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengirim ke antrean...</> : <><Send className="mr-2 h-4 w-4" /> Minta Analisis via Antrean AI Studio</>}
             </Button>
             {queuedJobId && (

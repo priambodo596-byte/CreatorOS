@@ -136,7 +136,7 @@ export default function ContentDetailPage() {
 
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Link href="/dashboard/content" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Back to Content
         </Link>
@@ -220,14 +220,14 @@ export default function ContentDetailPage() {
             <Card className="glass p-5">
               <h2 className="mb-4 font-display text-lg font-semibold">Details</h2>
               <div className="space-y-3 text-sm">
-                <div className="flex items-center justify-between"><span className="flex items-center gap-2 text-muted-foreground"><User className="h-4 w-4" />Author</span><span>{item.author || '—'}</span></div>
-                <div className="flex items-center justify-between"><span className="flex items-center gap-2 text-muted-foreground"><Calendar className="h-4 w-4" />Created</span><span>{new Date(item.created_at).toLocaleDateString()}</span></div>
-                <div className="flex items-center justify-between"><span className="flex items-center gap-2 text-muted-foreground"><Calendar className="h-4 w-4" />Updated</span><span>{new Date(item.updated_at).toLocaleDateString()}</span></div>
+                <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-muted-foreground"><User className="h-4 w-4" />Author</span><span>{item.author || '—'}</span></div>
+                <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-muted-foreground"><Calendar className="h-4 w-4" />Created</span><span>{new Date(item.created_at).toLocaleDateString()}</span></div>
+                <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-muted-foreground"><Calendar className="h-4 w-4" />Updated</span><span>{new Date(item.updated_at).toLocaleDateString()}</span></div>
                 {item.scheduled_at && (
-                  <div className="flex items-center justify-between"><span className="flex items-center gap-2 text-muted-foreground"><Clock className="h-4 w-4" />Scheduled (internal)</span><span>{new Date(item.scheduled_at).toLocaleString()}</span></div>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-muted-foreground"><Clock className="h-4 w-4" />Scheduled (internal)</span><span>{new Date(item.scheduled_at).toLocaleString()}</span></div>
                 )}
                 {item.published_at && (
-                  <div className="flex items-center justify-between"><span className="flex items-center gap-2 text-muted-foreground"><Clock className="h-4 w-4" />Marked published (internal)</span><span>{new Date(item.published_at).toLocaleString()}</span></div>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-muted-foreground"><Clock className="h-4 w-4" />Marked published (internal)</span><span>{new Date(item.published_at).toLocaleString()}</span></div>
                 )}
               </div>
             </Card>

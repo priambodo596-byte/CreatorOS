@@ -192,7 +192,7 @@ export default function SchedulePage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Schedule"
         description="Daftar video private/upcoming tersinkron, calendar events, dan draft terjadwal. Jadwal draft bisa dibatalkan di sini; mengatur jadwal upload tetap di Upload Center."
@@ -244,7 +244,7 @@ export default function SchedulePage() {
         />
       ) : (
         <Tabs defaultValue={scheduledVideos.length > 0 ? 'videos' : drafts.length > 0 ? 'drafts' : 'events'}>
-          <TabsList>
+          <TabsList className="flex h-auto flex-wrap justify-start">
             <TabsTrigger value="videos" className="gap-2">
               <Video className="h-4 w-4" />
               YouTube Videos ({filteredVideos.length})
@@ -283,9 +283,9 @@ export default function SchedulePage() {
                       transition={{ delay: i * 0.05 }}
                     >
                       <Card className="glass glass-hover p-4">
-                        <div className="flex items-start gap-4">
+                        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
                           {/* Thumbnail */}
-                          <div className="relative h-16 w-28 shrink-0 overflow-hidden rounded-lg bg-muted">
+                          <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-lg bg-muted sm:aspect-auto sm:h-16 sm:w-28">
                             {video.thumbnail_url ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <RemoteImage
@@ -316,7 +316,7 @@ export default function SchedulePage() {
                           </div>
 
                           {/* Status */}
-                          <div className="flex shrink-0 flex-col items-end gap-2">
+                          <div className="flex shrink-0 flex-row flex-wrap gap-2 sm:flex-col sm:items-end">
                             {getStatusBadge(video.privacy_status)}
                             {video.live_status === 'upcoming' && (
                               <Badge variant="outline" className="text-xs">
@@ -358,7 +358,7 @@ export default function SchedulePage() {
                       transition={{ delay: i * 0.05 }}
                     >
                       <Card className="glass glass-hover p-4">
-                        <div className="flex items-start gap-4">
+                        <div className="flex flex-wrap items-start gap-4">
                           {/* Icon */}
                           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10">
                             <CalendarClock className="h-5 w-5 text-primary" />
@@ -385,7 +385,7 @@ export default function SchedulePage() {
                           </div>
 
                           {/* Status */}
-                          <div className="flex shrink-0 flex-col items-end gap-2">
+                          <div className="flex shrink-0 flex-row flex-wrap gap-2 sm:flex-col sm:items-end">
                             {getStatusBadge(event.type)}
                           </div>
                         </div>
@@ -413,14 +413,14 @@ export default function SchedulePage() {
               <div className="space-y-3">
                 {filteredDrafts.map((draft) => (
                   <Card key={draft.id} className="glass glass-hover p-4">
-                    <div className="flex items-start gap-4">
+                    <div className="flex flex-wrap items-start gap-4">
                       <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10">
                         <CalendarClock className="h-5 w-5 text-primary" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <Link
                           href={`/dashboard/publishing?draft=${draft.id}`}
-                          className="truncate text-sm font-medium hover:underline"
+                          className="block truncate text-sm font-medium hover:underline"
                           title={draft.title}
                         >
                           {draft.title}
@@ -436,7 +436,7 @@ export default function SchedulePage() {
                           {draft.platform && <span>{draft.platform}</span>}
                         </div>
                       </div>
-                      <div className="flex shrink-0 flex-col items-end gap-2">
+                      <div className="flex shrink-0 flex-row flex-wrap gap-2 sm:flex-col sm:items-end">
                         {getStatusBadge(draft.status)}
                       </div>
                     </div>

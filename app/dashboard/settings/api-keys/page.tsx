@@ -261,7 +261,7 @@ export default function ApiKeysPage() {
 
   // ─── render ──────────────────────────────────────────────────────────────────
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="API Keys"
         description="Developer API belum tersedia: belum ada API yang memvalidasi key ini, jadi key belum bisa dipakai. Key disimpan hanya sebagai hash SHA-256."
@@ -330,7 +330,7 @@ export default function ApiKeysPage() {
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
           <Card className="glass overflow-hidden p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full min-w-[640px] text-sm">
                 <thead>
                   <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
                     <th className="px-4 py-3 font-medium">Name</th>
@@ -356,12 +356,12 @@ export default function ApiKeysPage() {
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
                             <KeyRound className="h-4 w-4 shrink-0 text-muted-foreground" />
-                            <span className="font-medium">{k.name}</span>
+                            <span className="min-w-0 break-words font-medium">{k.name}</span>
                           </div>
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
-                            <code className="rounded bg-muted px-2 py-1 font-mono text-xs">
+                            <code className="min-w-0 break-all rounded bg-muted px-2 py-1 font-mono text-xs">
                               {k.key_prefix}
                               <span className="text-muted-foreground">...</span>
                             </code>
@@ -485,8 +485,8 @@ export default function ApiKeysPage() {
             {/* key value + copy */}
             <div className="space-y-2">
               <Label>API Key</Label>
-              <div className="flex items-center gap-2">
-                <code className="flex-1 truncate rounded bg-muted px-3 py-2 font-mono text-xs">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <code className="min-w-0 flex-1 truncate rounded bg-muted px-3 py-2 font-mono text-xs">
                   {revealedKey}
                 </code>
                 <Button onClick={copyRevealed} variant="default" size="sm">

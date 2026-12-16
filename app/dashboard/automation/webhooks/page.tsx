@@ -660,7 +660,7 @@ export default function WebhooksPage() {
                               key={eventType}
                               variant="outline"
                               className={cn(
-                                'text-[10px] font-mono',
+                                'max-w-full whitespace-normal break-all text-left text-[10px] font-mono',
                                 EVENT_BADGE_COLORS[eventType] ?? 'bg-muted/30 text-muted-foreground',
                               )}
                             >
@@ -672,7 +672,7 @@ export default function WebhooksPage() {
                     </div>
 
                     {/* Last triggered + status */}
-                    <div className="mt-4 flex items-center justify-between text-xs">
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-1.5">
                         <Clock className="h-3.5 w-3.5 text-muted-foreground" />
                         <span className="text-muted-foreground">Last triggered:</span>
@@ -681,7 +681,7 @@ export default function WebhooksPage() {
                     </div>
 
                     {/* Status + response code */}
-                    <div className="mt-2 flex items-center justify-between text-xs">
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-1.5">
                         <StatusIcon className={cn('h-3.5 w-3.5', statusMeta.cls.replace('bg-', 'text-'))} />
                         <span className="text-muted-foreground">Status:</span>
@@ -699,7 +699,7 @@ export default function WebhooksPage() {
                     </div>
 
                     {/* Delivery + failure counts */}
-                    <div className="mt-2 flex items-center justify-between text-xs">
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-1.5">
                         <Send className="h-3.5 w-3.5 text-muted-foreground" />
                         <span className="text-muted-foreground">Deliveries:</span>
@@ -820,13 +820,13 @@ export default function WebhooksPage() {
             {/* Secret */}
             <div className="space-y-2">
               <Label htmlFor="webhook-secret">Secret (auto-generated)</Label>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Input
                   id="webhook-secret"
                   type={showSecret ? 'text' : 'password'}
                   value={createForm.secret}
                   readOnly
-                  className="font-mono text-xs"
+                  className="min-w-0 basis-full font-mono text-xs sm:basis-auto sm:flex-1"
                 />
                 <Button
                   type="button"
@@ -933,13 +933,13 @@ export default function WebhooksPage() {
                 {/* Secret */}
                 <div className="space-y-2">
                   <Label htmlFor="edit-webhook-secret">Secret</Label>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Input
                       id="edit-webhook-secret"
                       type={showSecret ? 'text' : 'password'}
                       value={editForm.secret}
                       readOnly
-                      className="font-mono text-xs"
+                      className="min-w-0 basis-full font-mono text-xs sm:basis-auto sm:flex-1"
                     />
                     <Button
                       type="button"

@@ -36,11 +36,11 @@ export default function DashboardLayout({
   }
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-dvh bg-background">
       <DashboardSidebar />
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <DashboardTopbar />
-        <main className="flex-1 overflow-y-auto scrollbar-thin">
+        <main className="min-w-0 flex-1 overflow-x-clip overflow-y-auto scrollbar-thin">
           {children}
         </main>
       </div>

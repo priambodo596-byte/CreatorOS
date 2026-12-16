@@ -146,7 +146,7 @@ export default function HashtagGeneratorPage() {
   }, [selectedTags, toast]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Hashtag Generator (Template)"
         description="Build hashtags from your title, topic, and niche words — no volume/competition data is available, so none is shown"
@@ -156,7 +156,7 @@ export default function HashtagGeneratorPage() {
       {/* Input form */}
       <Card className="glass p-5">
         <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             <div>
               <Label htmlFor="hash-title" className="mb-2 block">Video Title</Label>
               <Input
@@ -280,17 +280,17 @@ export default function HashtagGeneratorPage() {
 
                 {/* Filters */}
                 <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <div className="flex-1">
+                  <div className="min-w-0 flex-1">
                     <SearchInput
                       value={searchQuery}
                       onChange={setSearchQuery}
                       placeholder="Search hashtags..."
                     />
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
                     <Filter className="h-4 w-4 text-muted-foreground" />
                     <Select value={relevanceFilter} onValueChange={(v) => setRelevanceFilter(v as RelevanceLevel | 'All')}>
-                      <SelectTrigger className="w-[140px]">
+                      <SelectTrigger className="w-full min-w-0 sm:w-[170px]">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -311,7 +311,7 @@ export default function HashtagGeneratorPage() {
                 if (!tags.length) return null;
                 return (
                   <Card key={relevance} className="glass p-5">
-                    <div className="mb-3 flex items-center gap-2">
+                    <div className="mb-3 flex flex-wrap items-center gap-2">
                       <Badge variant="outline" className={cn('gap-1 border', RELEVANCE_COLORS[relevance])}>
                         <Target className="h-3 w-3" />
                         {relevance} Relevance

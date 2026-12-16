@@ -206,8 +206,16 @@ export default function VideoStudioPage() {
   const ytSync = useYouTubeSync();
 
   // Panel state
-  const [leftPanelOpen, setLeftPanelOpen] = useState(true);
-  const [rightPanelOpen, setRightPanelOpen] = useState(true);
+  // Panel default tertutup di <xl (mobile/tablet/1024) supaya preview lega;
+  // di >=xl dibuka sekali saat mount. Toggle di header selalu tampil.
+  const [leftPanelOpen, setLeftPanelOpen] = useState(false);
+  const [rightPanelOpen, setRightPanelOpen] = useState(false);
+  useEffect(() => {
+    if (window.matchMedia('(min-width: 1280px)').matches) {
+      setLeftPanelOpen(true);
+      setRightPanelOpen(true);
+    }
+  }, []);
   const [leftTab, setLeftTab] = useState<'media' | 'import' | 'cloud'>('media');
   const [rightTab, setRightTab] = useState<'analysis' | 'properties' | 'shorts'>('analysis');
 
@@ -899,7 +907,7 @@ export default function VideoStudioPage() {
 
   if (dataLoading) {
     return (
-      <div className="flex h-[calc(100vh-4rem)] flex-col overflow-hidden">
+      <div className="flex h-[calc(100dvh-4rem)] flex-col overflow-hidden">
         <StudioHeader
           channelTitle={ytSync.channel?.title}
           videoCount={0}
@@ -917,7 +925,7 @@ export default function VideoStudioPage() {
 
   if (dataError) {
     return (
-      <div className="flex h-[calc(100vh-4rem)] flex-col overflow-hidden">
+      <div className="flex h-[calc(100dvh-4rem)] flex-col overflow-hidden">
         <StudioHeader
           channelTitle={ytSync.channel?.title}
           videoCount={0}
@@ -936,7 +944,7 @@ export default function VideoStudioPage() {
   const totalVideos = videoImports.length + videoProjects.length + ytSync.videos.length;
   if (totalVideos === 0 && assets.length === 0) {
     return (
-      <div className="flex h-[calc(100vh-4rem)] flex-col overflow-hidden">
+      <div className="flex h-[calc(100dvh-4rem)] flex-col overflow-hidden">
         <StudioHeader
           channelTitle={ytSync.channel?.title}
           videoCount={0}
@@ -949,8 +957,8 @@ export default function VideoStudioPage() {
             title="No videos found"
             description="Import a video, sync your YouTube channel, or upload from your computer. Setelah ada video di library, susun klipnya di timeline (trim/urutan) lalu Export jadi MP4 lewat antrean Muse."
             action={
-              <div className="flex gap-2">
-                <Button onClick={() => ytSync.triggerSync()} disabled={ytSync.syncing}>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button className="min-h-10 whitespace-normal" onClick={() => ytSync.triggerSync()} disabled={ytSync.syncing}>
                   {ytSync.syncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Youtube className="mr-2 h-4 w-4" />}
                   Sync YouTube
                 </Button>
@@ -968,7 +976,7 @@ export default function VideoStudioPage() {
   // ─── Main Render ──────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] flex-col overflow-hidden bg-background">
+    <div className="flex h-[calc(100dvh-4rem)] flex-col overflow-hidden bg-background">
       {/* Header */}
       <StudioHeader
         channelTitle={ytSync.channel?.title}
@@ -984,16 +992,16 @@ export default function VideoStudioPage() {
       />
 
       {/* Main editor area */}
-      <div className="flex flex-1 flex-col overflow-hidden lg:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden xl:flex-row">
         {/* ─── LEFT PANEL ───────────────────────────────────────────────────── */}
         <AnimatePresence>
           {leftPanelOpen && (
             <motion.aside
-              initial={{ width: 0, opacity: 0 }}
-              animate={{ width: 280, opacity: 1 }}
-              exit={{ width: 0, opacity: 0 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="flex shrink-0 flex-col border-b border-border/50 glass-strong lg:border-b-0 lg:border-r"
+              className="flex max-h-[40dvh] w-full shrink-0 flex-col overflow-hidden border-b border-border/50 glass-strong xl:max-h-none xl:w-[280px] xl:border-b-0 xl:border-r"
             >
               {/* Tabs */}
               <div className="flex border-b border-border/50">
@@ -1002,7 +1010,7 @@ export default function VideoStudioPage() {
                     key={tab}
                     onClick={() => setLeftTab(tab)}
                     className={cn(
-                      'flex-1 px-3 py-2.5 text-xs font-medium capitalize transition-colors',
+                      'min-h-10 flex-1 px-3 py-2.5 text-xs font-medium capitalize transition-colors',
                       leftTab === tab
                         ? 'border-b-2 border-primary text-foreground'
                         : 'text-muted-foreground hover:text-foreground',
@@ -1013,7 +1021,7 @@ export default function VideoStudioPage() {
                 ))}
               </div>
 
-              <div className="flex-1 overflow-y-auto scrollbar-thin">
+              <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
                 {/* ─── MEDIA TAB ─────────────────────────────────────────────── */}
                 {leftTab === 'media' && (
                   <div className="space-y-4 p-3">
@@ -1115,7 +1123,7 @@ export default function VideoStudioPage() {
                         <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-500/20">
                           <HardDrive className="h-4 w-4 text-blue-400" />
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <p className="text-sm font-medium">Local Computer</p>
                           <p className="text-xs text-muted-foreground">
                             Upload dari device (maks {Math.round(MAX_UPLOAD_BYTES / 1024 / 1024)} MB;
@@ -1157,14 +1165,14 @@ export default function VideoStudioPage() {
                         <Youtube className="h-4 w-4 text-red-500" />
                         <p className="text-sm font-medium">YouTube URL</p>
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <Input
                           value={youtubeUrl}
                           onChange={(e) => setYoutubeUrl(e.target.value)}
                           placeholder="https://youtube.com/watch?v=..."
-                          className="h-8 text-xs"
+                          className="h-10 min-w-0 flex-1 text-xs sm:h-8"
                         />
-                        <Button size="sm" onClick={handleFetchYoutube} disabled={fetchingYoutube}>
+                        <Button size="sm" className="min-h-10 sm:min-h-9" onClick={handleFetchYoutube} disabled={fetchingYoutube}>
                           {fetchingYoutube ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Fetch'}
                         </Button>
                       </div>
@@ -1179,7 +1187,7 @@ export default function VideoStudioPage() {
                       <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-500/20">
                         {ytSync.syncing ? <Loader2 className="h-4 w-4 animate-spin text-red-400" /> : <Youtube className="h-4 w-4 text-red-400" />}
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <p className="text-sm font-medium">YouTube Channel</p>
                         <p className="text-xs text-muted-foreground">Sync entire channel</p>
                       </div>
@@ -1196,9 +1204,9 @@ export default function VideoStudioPage() {
                       ) : (
                         <div className="space-y-1">
                           {assets.slice(0, 5).map((a) => (
-                            <button key={a.id} onClick={() => selectFromAsset(a)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted/40">
+                            <button key={a.id} onClick={() => selectFromAsset(a)} className="flex min-h-10 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted/40">
                               {getAssetIcon(a.type) === Music ? <Music className="h-3 w-3 shrink-0" /> : getAssetIcon(a.type) === Mic ? <Mic className="h-3 w-3 shrink-0" /> : getAssetIcon(a.type) === Layers ? <Layers className="h-3 w-3 shrink-0" /> : <Film className="h-3 w-3 shrink-0" />}
-                              <span className="truncate">{a.name}</span>
+                              <span className="min-w-0 truncate">{a.name}</span>
                             </button>
                           ))}
                         </div>
@@ -1220,9 +1228,9 @@ export default function VideoStudioPage() {
                       ) : (
                         <div className="space-y-1">
                           {assets.slice(0, 5).map((a) => (
-                            <button key={a.id} onClick={() => selectFromAsset(a)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted/40">
+                            <button key={a.id} onClick={() => selectFromAsset(a)} className="flex min-h-10 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted/40">
                               <Plus className="h-3 w-3 shrink-0" />
-                              <span className="truncate">{a.name}</span>
+                              <span className="min-w-0 truncate">{a.name}</span>
                             </button>
                           ))}
                         </div>
@@ -1257,7 +1265,7 @@ export default function VideoStudioPage() {
                                 <button
                                   key={asset.id}
                                   onClick={() => selectFromAsset(asset)}
-                                  className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                                  className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground"
                                 >
                                   {asset.thumbnail_url ? (
                                     <RemoteImage src={asset.thumbnail_url} alt={asset.name} className="h-9 w-12 shrink-0 rounded object-cover" />
@@ -1266,7 +1274,7 @@ export default function VideoStudioPage() {
                                       <Icon className="h-4 w-4" />
                                     </div>
                                   )}
-                                  <span className="truncate">{asset.name}</span>
+                                  <span className="min-w-0 truncate">{asset.name}</span>
                                 </button>
                               ))}
                             </div>
@@ -1282,11 +1290,11 @@ export default function VideoStudioPage() {
         </AnimatePresence>
 
         {/* ─── CENTER PANEL ────────────────────────────────────────────────── */}
-        <div className="flex flex-1 flex-col overflow-hidden">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {/* Video Preview */}
-          <div className="relative flex items-center justify-center bg-black/40 p-3 md:p-6">
+          <div className="relative flex shrink-0 items-center justify-center bg-black/40 p-3 md:p-6">
             {selectedVideo ? (
-              <div className="relative aspect-video w-full max-w-4xl overflow-hidden rounded-xl bg-gradient-to-br from-primary/10 via-accent/10 to-info/10">
+              <div className="relative aspect-video max-h-[36dvh] w-full max-w-4xl overflow-hidden rounded-xl sm:max-h-[42dvh] xl:max-h-none bg-gradient-to-br from-primary/10 via-accent/10 to-info/10">
                 {previewUrl ? (
                   <video
                     ref={videoRef}
@@ -1326,19 +1334,19 @@ export default function VideoStudioPage() {
 
                 {/* Metadata overlay */}
                 {selectedVideo.viewCount !== undefined && (
-                  <div className="absolute bottom-3 right-3 flex items-center gap-3 rounded-lg glass-strong px-3 py-1 text-xs">
+                  <div className="absolute bottom-3 right-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-lg glass-strong px-3 py-1 text-xs">
                     <span className="flex items-center gap-1"><Eye className="h-3 w-3" /> {formatNumber(selectedVideo.viewCount)}</span>
                     {selectedVideo.likeCount !== undefined && (
-                      <span className="flex items-center gap-1"><ThumbsUp className="h-3 w-3" /> {formatNumber(selectedVideo.likeCount)}</span>
+                      <span className="hidden items-center gap-1 sm:flex"><ThumbsUp className="h-3 w-3" /> {formatNumber(selectedVideo.likeCount)}</span>
                     )}
                     {selectedVideo.commentCount !== undefined && (
-                      <span className="flex items-center gap-1"><MessageCircle className="h-3 w-3" /> {formatNumber(selectedVideo.commentCount)}</span>
+                      <span className="hidden items-center gap-1 sm:flex"><MessageCircle className="h-3 w-3" /> {formatNumber(selectedVideo.commentCount)}</span>
                     )}
                   </div>
                 )}
               </div>
             ) : (
-              <div className="flex aspect-video w-full max-w-4xl items-center justify-center rounded-xl bg-muted/20">
+              <div className="flex aspect-video max-h-[36dvh] w-full max-w-4xl items-center justify-center rounded-xl bg-muted/20 sm:max-h-[42dvh] xl:max-h-none">
                 <div className="text-center">
                   <MonitorPlay className="mx-auto h-12 w-12 text-muted-foreground" />
                   <p className="mt-2 text-sm text-muted-foreground">Select a video to preview</p>
@@ -1348,15 +1356,15 @@ export default function VideoStudioPage() {
           </div>
 
           {/* Playback Controls */}
-          <div className="flex items-center justify-between border-y border-border/50 px-3 py-2">
-            <div className="flex items-center gap-1">
-              <Button variant="ghost" size="sm" onClick={skipBack} disabled={!selectedVideo}>
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-y border-border/50 px-3 py-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-1">
+              <Button variant="ghost" size="sm" className="h-10 min-w-10 px-2 sm:h-9 sm:min-w-9" onClick={skipBack} disabled={!selectedVideo}>
                 <SkipBack className="h-4 w-4" />
               </Button>
-              <Button variant="ghost" size="sm" onClick={togglePlay} disabled={!selectedVideo}>
+              <Button variant="ghost" size="sm" className="h-10 min-w-10 px-2 sm:h-9 sm:min-w-9" onClick={togglePlay} disabled={!selectedVideo}>
                 {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
               </Button>
-              <Button variant="ghost" size="sm" onClick={skipForward} disabled={!selectedVideo}>
+              <Button variant="ghost" size="sm" className="h-10 min-w-10 px-2 sm:h-9 sm:min-w-9" onClick={skipForward} disabled={!selectedVideo}>
                 <SkipForward className="h-4 w-4" />
               </Button>
               <span className="ml-2 text-xs font-medium tabular-nums">
@@ -1364,9 +1372,9 @@ export default function VideoStudioPage() {
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {/* Volume */}
-              <Button variant="ghost" size="sm" onClick={toggleMute} disabled={!selectedVideo}>
+              <Button variant="ghost" size="sm" className="h-10 min-w-10 px-2 sm:h-9 sm:min-w-9" onClick={toggleMute} disabled={!selectedVideo}>
                 {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
               </Button>
               <input
@@ -1376,12 +1384,12 @@ export default function VideoStudioPage() {
                 step={0.05}
                 value={muted ? 0 : volume}
                 onChange={(e) => { setVolume(parseFloat(e.target.value)); setMuted(false); }}
-                className="h-1 w-16 cursor-pointer appearance-none rounded-full bg-muted"
+                className="hidden h-1 w-16 cursor-pointer appearance-none rounded-full bg-muted sm:block"
               />
 
               {/* Playback speed */}
               <Select value={String(playbackSpeed)} onValueChange={(v) => setPlaybackSpeed(parseFloat(v))}>
-                <SelectTrigger className="h-8 w-[70px] text-xs">
+                <SelectTrigger className="h-10 w-[70px] text-xs sm:h-8">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1396,6 +1404,7 @@ export default function VideoStudioPage() {
               <Button
                 variant="ghost"
                 size="sm"
+                className="h-10 min-w-10 px-2 sm:h-9 sm:min-w-9"
                 disabled={!selectedVideo}
                 title="Fullscreen"
                 onClick={() => { videoRef.current?.requestFullscreen?.().catch(() => {}); }}
@@ -1416,27 +1425,27 @@ export default function VideoStudioPage() {
           )}
 
           {/* ─── TIMELINE EDITOR (nyata) ─────────────────────────────────── */}
-          <div className="flex-1 overflow-y-auto scrollbar-thin p-3">
+          <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin p-3">
             {/* Preview ruler/playhead untuk video terpilih */}
             {selectedVideo && duration > 0 && (
               <div className="mb-3">
-                <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
-                  <span className="truncate">Preview: {selectedVideo.title}</span>
-                  <span className="flex items-center gap-1">
-                    <Button variant="ghost" size="sm" className="h-6 px-1" onClick={() => setTimelineZoom((z) => Math.max(0.5, z - 0.25))}>
+                <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <span className="min-w-0 flex-1 truncate">Preview: {selectedVideo.title}</span>
+                  <span className="flex shrink-0 items-center gap-1">
+                    <Button variant="ghost" size="sm" className="h-9 min-w-9 px-2" onClick={() => setTimelineZoom((z) => Math.max(0.5, z - 0.25))}>
                       <ZoomOut className="h-3.5 w-3.5" />
                     </Button>
                     {timelineZoom.toFixed(2)}x
-                    <Button variant="ghost" size="sm" className="h-6 px-1" onClick={() => setTimelineZoom((z) => Math.min(3, z + 0.25))}>
+                    <Button variant="ghost" size="sm" className="h-9 min-w-9 px-2" onClick={() => setTimelineZoom((z) => Math.min(3, z + 0.25))}>
                       <ZoomIn className="h-3.5 w-3.5" />
                     </Button>
                     <Clock className="ml-2 h-3.5 w-3.5" /> {formatTimecode(duration)}
                   </span>
                 </div>
-                <div className="relative h-8 cursor-pointer overflow-hidden rounded-lg glass" ref={timelineRef} onClick={handleTimelineClick}>
+                <div className="relative h-11 cursor-pointer overflow-hidden rounded-lg glass" ref={timelineRef} onClick={handleTimelineClick}>
                   <div className="flex h-full">
                     {Array.from({ length: rulerSegments }).map((_, i) => (
-                      <div key={i} className="flex-1 border-l border-border/30 pl-1 text-[10px] text-muted-foreground/60">
+                      <div key={i} className="min-w-0 flex-1 truncate border-l border-border/30 pl-1 pt-1 text-[10px] text-muted-foreground/60">
                         {formatTimecode((duration / rulerSegments) * i)}
                       </div>
                     ))}
@@ -1462,7 +1471,7 @@ export default function VideoStudioPage() {
                 </h3>
                 <div className="flex flex-wrap items-center gap-2">
                   <Select value={outputAspect} onValueChange={(v) => setOutputAspect(v as 'source' | '9:16' | '16:9')}>
-                    <SelectTrigger className="h-8 w-[170px] text-xs">
+                    <SelectTrigger className="h-9 w-full text-xs min-[480px]:w-[170px] sm:h-8">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1474,6 +1483,7 @@ export default function VideoStudioPage() {
                   <Button
                     size="sm"
                     variant="outline"
+                    className="h-auto min-h-10 whitespace-normal sm:min-h-9"
                     disabled={!selectedVideo}
                     onClick={() => addToTimeline(selectedVideo?.importRow ?? null, selectedVideo?.title)}
                   >
@@ -1491,13 +1501,14 @@ export default function VideoStudioPage() {
               ) : (
                 <>
                   {/* Batang timeline proporsional */}
-                  <div className="mb-3 flex h-10 w-full overflow-hidden rounded-lg border border-border/50">
+                  <div className="mb-3 overflow-x-auto pb-1">
+                    <div className="flex h-11 w-max min-w-full overflow-hidden rounded-lg border border-border/50">
                     {clips.map((c, i) => (
                       <button
                         key={c.key}
                         onClick={() => setSelectedClip(i)}
                         className={cn(
-                          'min-w-[3rem] overflow-hidden border-r border-border/50 px-1.5 py-1 text-left text-[10px] font-medium last:border-r-0',
+                          'min-h-11 min-w-[3rem] shrink-0 overflow-hidden border-r border-border/50 px-1.5 py-1 text-left text-[10px] font-medium last:border-r-0',
                           i === selectedClip ? 'bg-primary/30' : 'bg-primary/10 hover:bg-primary/20',
                         )}
                         style={{ flexGrow: Math.max(0.2, c.end - c.start), flexBasis: 0 }}
@@ -1507,6 +1518,7 @@ export default function VideoStudioPage() {
                         <span className="text-muted-foreground">{(c.end - c.start).toFixed(1)} dtk</span>
                       </button>
                     ))}
+                    </div>
                   </div>
 
                   <div className="space-y-2">
@@ -1527,7 +1539,7 @@ export default function VideoStudioPage() {
                             <Input
                               value={c.label}
                               onChange={(e) => updateClip(i, { label: e.target.value })}
-                              className="h-7 min-w-[10rem] flex-1 text-xs"
+                              className="h-9 min-w-0 flex-1 basis-36 text-xs sm:h-7"
                               aria-label={`Label klip ${i + 1}`}
                             />
                             <label className="flex items-center gap-1 text-[11px] text-muted-foreground">
@@ -1535,7 +1547,7 @@ export default function VideoStudioPage() {
                               <Input
                                 type="number" min={0} step={0.1} value={c.start}
                                 onChange={(e) => updateClip(i, { start: parseFloat(e.target.value) || 0 })}
-                                className="h-7 w-20 text-xs" aria-label={`Trim awal klip ${i + 1} (detik)`}
+                                className="h-9 w-20 text-xs sm:h-7" aria-label={`Trim awal klip ${i + 1} (detik)`}
                               />
                             </label>
                             <label className="flex items-center gap-1 text-[11px] text-muted-foreground">
@@ -1543,20 +1555,20 @@ export default function VideoStudioPage() {
                               <Input
                                 type="number" min={0} step={0.1} value={c.end}
                                 onChange={(e) => updateClip(i, { end: parseFloat(e.target.value) || 0 })}
-                                className="h-7 w-20 text-xs" aria-label={`Trim akhir klip ${i + 1} (detik)`}
+                                className="h-9 w-20 text-xs sm:h-7" aria-label={`Trim akhir klip ${i + 1} (detik)`}
                               />
                             </label>
                             <span className="text-[11px] text-muted-foreground">
                               {(c.end - c.start).toFixed(1)} dtk{known > 0 ? ` dari ${known} dtk` : ''}
                             </span>
                             <span className="ml-auto flex gap-1">
-                              <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => moveClip(i, -1)} disabled={i === 0} title="Naikkan urutan">
+                              <Button variant="ghost" size="sm" className="h-9 min-w-9 px-2 sm:h-7 sm:min-w-7" onClick={() => moveClip(i, -1)} disabled={i === 0} title="Naikkan urutan">
                                 <ArrowUp className="h-3.5 w-3.5" />
                               </Button>
-                              <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => moveClip(i, 1)} disabled={i === clips.length - 1} title="Turunkan urutan">
+                              <Button variant="ghost" size="sm" className="h-9 min-w-9 px-2 sm:h-7 sm:min-w-7" onClick={() => moveClip(i, 1)} disabled={i === clips.length - 1} title="Turunkan urutan">
                                 <ArrowDown className="h-3.5 w-3.5" />
                               </Button>
-                              <Button variant="ghost" size="sm" className="h-7 px-2 text-destructive" onClick={() => removeClip(i)} title="Hapus klip dari timeline">
+                              <Button variant="ghost" size="sm" className="h-9 min-w-9 px-2 text-destructive sm:h-7 sm:min-w-7" onClick={() => removeClip(i)} title="Hapus klip dari timeline">
                                 <Trash2 className="h-3.5 w-3.5" />
                               </Button>
                             </span>
@@ -1615,11 +1627,11 @@ export default function VideoStudioPage() {
         <AnimatePresence>
           {rightPanelOpen && (
             <motion.aside
-              initial={{ width: 0, opacity: 0 }}
-              animate={{ width: 280, opacity: 1 }}
-              exit={{ width: 0, opacity: 0 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="flex shrink-0 flex-col border-t border-border/50 glass-strong lg:border-t-0 lg:border-l"
+              className="flex max-h-[40dvh] w-full shrink-0 flex-col overflow-hidden border-t border-border/50 glass-strong xl:max-h-none xl:w-[280px] xl:border-t-0 xl:border-l"
             >
               {/* Tabs */}
               <div className="flex border-b border-border/50">
@@ -1628,7 +1640,7 @@ export default function VideoStudioPage() {
                     key={tab}
                     onClick={() => setRightTab(tab)}
                     className={cn(
-                      'flex-1 px-3 py-2.5 text-xs font-medium capitalize transition-colors',
+                      'min-h-10 flex-1 px-3 py-2.5 text-xs font-medium capitalize transition-colors',
                       rightTab === tab
                         ? 'border-b-2 border-primary text-foreground'
                         : 'text-muted-foreground hover:text-foreground',
@@ -1639,7 +1651,7 @@ export default function VideoStudioPage() {
                 ))}
               </div>
 
-              <div className="flex-1 overflow-y-auto scrollbar-thin p-3">
+              <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin p-3">
                 {/* ─── ANALYSIS TAB ─────────────────────────────────────────── */}
                 {rightTab === 'analysis' && (
                   !selectedVideo ? (
@@ -1711,7 +1723,7 @@ export default function VideoStudioPage() {
                         <div className="space-y-2">
                           <div>
                             <label className="mb-1 block text-xs text-muted-foreground">Title</label>
-                            <div className="rounded-lg glass px-2 py-1.5 text-xs">{selectedVideo.title}</div>
+                            <div className="break-words rounded-lg glass px-2 py-1.5 text-xs">{selectedVideo.title}</div>
                           </div>
                           {selectedVideo.description && (
                             <div>
@@ -1808,41 +1820,41 @@ function StudioHeader({
   onToggleRight?: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between border-b border-border/50 px-3 py-2.5 md:px-4">
-      <div className="flex items-center gap-3">
+    <div className="flex items-center justify-between gap-2 border-b border-border/50 px-3 py-2.5 md:px-4">
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
         {onToggleLeft && (
-          <Button variant="ghost" size="sm" onClick={onToggleLeft} className="hidden lg:flex">
+          <Button variant="ghost" size="sm" onClick={onToggleLeft} className="h-10 min-w-10 shrink-0 px-2 sm:h-9 sm:min-w-9" aria-label="Toggle panel kiri">
             {leftPanelOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeftOpen className="h-4 w-4" />}
           </Button>
         )}
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent">
+        <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent sm:flex">
           <Video className="h-5 w-5 text-white" />
         </div>
-        <div>
-          <h1 className="font-display text-base font-semibold">Video Studio</h1>
-          <p className="text-xs text-muted-foreground">
+        <div className="min-w-0">
+          <h1 className="truncate font-display text-base font-semibold">Video Studio</h1>
+          <p className="hidden truncate text-xs text-muted-foreground sm:block">
             {channelTitle ? `${channelTitle} — ` : ''}
             {videoCount} videos available
           </p>
         </div>
       </div>
-      <div className="flex items-center gap-2">
-        <Button variant="outline" size="sm" onClick={onSync} disabled={syncing}>
-          {syncing ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Youtube className="mr-1.5 h-3.5 w-3.5" />}
-          Sync
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <Button variant="outline" size="sm" className="h-10 min-w-10 px-2 sm:h-9 sm:min-w-9 sm:px-3" onClick={onSync} disabled={syncing} aria-label="Sync">
+          {syncing ? <Loader2 className="h-3.5 w-3.5 animate-spin sm:mr-1.5" /> : <Youtube className="h-3.5 w-3.5 sm:mr-1.5" />}
+          <span className="hidden sm:inline">Sync</span>
         </Button>
-        <Button variant="outline" size="sm" className="hidden md:flex" disabled title="Saran AI belum tersedia di CreatorOS; minta via antrean AI Studio">
+        <Button variant="outline" size="sm" className="hidden xl:flex" disabled title="Saran AI belum tersedia di CreatorOS; minta via antrean AI Studio">
           <Sparkles className="mr-1.5 h-3.5 w-3.5 text-primary" />
           AI Suggest (belum tersedia)
         </Button>
         {onExport && (
-          <Button size="sm" className="bg-gradient-to-r from-primary to-accent text-white" onClick={onExport} disabled={rendering}>
-            {rendering ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1.5 h-3.5 w-3.5" />}
-            {rendering ? 'Mengirim ekspor…' : 'Export'}
+          <Button size="sm" className="h-10 min-w-10 bg-gradient-to-r from-primary to-accent px-2 text-white sm:h-9 sm:min-w-9 sm:px-3" onClick={onExport} disabled={rendering} aria-label="Export">
+            {rendering ? <Loader2 className="h-3.5 w-3.5 animate-spin min-[480px]:mr-1.5" /> : <Download className="h-3.5 w-3.5 min-[480px]:mr-1.5" />}
+            <span className="hidden min-[480px]:inline">{rendering ? 'Mengirim ekspor…' : 'Export'}</span>
           </Button>
         )}
         {onToggleRight && (
-          <Button variant="ghost" size="sm" onClick={onToggleRight} className="hidden lg:flex">
+          <Button variant="ghost" size="sm" onClick={onToggleRight} className="h-10 min-w-10 shrink-0 px-2 sm:h-9 sm:min-w-9" aria-label="Toggle panel kanan">
             {rightPanelOpen ? <PanelRightClose className="h-4 w-4" /> : <PanelRightOpen className="h-4 w-4" />}
           </Button>
         )}
@@ -1906,7 +1918,7 @@ function VideoListItem({
       </button>
       {onAdd && (
         <Button
-          variant="ghost" size="sm" className="h-7 shrink-0 px-2"
+          variant="ghost" size="sm" className="h-10 min-w-10 shrink-0 px-2 sm:h-7 sm:min-w-7"
           onClick={onAdd} title="Tambah ke timeline" aria-label={`Tambah ${title} ke timeline`}
         >
           <Plus className="h-4 w-4" />
@@ -1922,11 +1934,11 @@ function ImportCloudButton({ icon: Icon, label, onClick }: { icon: typeof Cloud;
       onClick={onClick}
       className="flex w-full items-center gap-3 rounded-lg glass glass-hover p-3 text-left transition-colors"
     >
-      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted/40">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted/40">
         <Icon className="h-4 w-4 text-muted-foreground" />
       </div>
-      <div>
-        <p className="text-sm font-medium">{label}</p>
+      <div className="min-w-0">
+        <p className="break-words text-sm font-medium">{label}</p>
         <p className="text-xs text-muted-foreground">Connect to import</p>
       </div>
     </button>
@@ -1947,9 +1959,9 @@ function AnalysisSection({ title, icon: Icon, children }: { title: string; icon:
 
 function AnalysisRow({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="flex items-center justify-between text-xs">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="font-medium">{value}</span>
+    <div className="flex items-start justify-between gap-3 text-xs">
+      <span className="shrink-0 text-muted-foreground">{label}</span>
+      <span className="min-w-0 break-words text-right font-medium">{value}</span>
     </div>
   );
 }
@@ -2000,17 +2012,17 @@ function BottomToolbar({
 
   return (
     <div className="border-t border-border/50 glass-strong">
-      <div className="flex items-center gap-1 px-2 py-2">
-        <Button variant="ghost" size="sm" onClick={onUndo} disabled={!canUndo} title="Undo operasi klip">
+      <div className="flex flex-wrap items-center gap-1 px-2 py-2">
+        <Button variant="ghost" size="sm" className="h-10 min-w-10 px-2 sm:h-9 sm:min-w-9" onClick={onUndo} disabled={!canUndo} title="Undo operasi klip">
           <Undo className="h-4 w-4" />
         </Button>
-        <Button variant="ghost" size="sm" onClick={onRedo} disabled={!canRedo} title="Redo operasi klip">
+        <Button variant="ghost" size="sm" className="h-10 min-w-10 px-2 sm:h-9 sm:min-w-9" onClick={onRedo} disabled={!canRedo} title="Redo operasi klip">
           <Redo className="h-4 w-4" />
         </Button>
 
-        <div className="mx-1 h-5 w-px bg-border" />
+        <div className="mx-1 hidden h-5 w-px bg-border sm:block" />
 
-        <div className="flex flex-1 items-center gap-0.5 overflow-x-auto scrollbar-thin">
+        <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto scrollbar-thin">
           {tools.map((tool) => {
             const ToolIcon = tool.icon;
             return (
@@ -2021,7 +2033,7 @@ function BottomToolbar({
                 disabled={tool.disabled}
                 title={tool.title}
                 onClick={tool.onClick}
-                className="flex flex-col items-center gap-0.5 px-2.5 py-1"
+                className="flex min-h-10 min-w-10 shrink-0 flex-col items-center gap-0.5 px-2.5 py-1"
               >
                 <ToolIcon className="h-4 w-4" />
                 <span className="text-[10px]">{tool.label}</span>
@@ -2030,11 +2042,11 @@ function BottomToolbar({
           })}
         </div>
 
-        <div className="mx-1 h-5 w-px bg-border" />
+        <div className="mx-1 hidden h-5 w-px bg-border sm:block" />
 
         <Button
           size="sm"
-          className="bg-gradient-to-r from-primary to-accent text-white"
+          className="h-10 shrink-0 bg-gradient-to-r from-primary to-accent text-white sm:h-9"
           onClick={onExport}
           disabled={!canExport || rendering}
           title={canExport ? 'Ekspor timeline jadi MP4 lewat antrean Muse' : 'Tambah klip ke timeline dulu'}

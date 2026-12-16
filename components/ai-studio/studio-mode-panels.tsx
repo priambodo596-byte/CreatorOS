@@ -82,11 +82,11 @@ export interface ModePanelProps {
 }
 
 function PanelShell({ children }: { children: React.ReactNode }) {
-  return <div className="flex flex-col gap-4 overflow-y-auto p-4 pb-28">{children}</div>;
+  return <div className="flex h-full min-w-0 flex-col gap-4 overflow-y-auto p-3 pb-4 sm:p-4 sm:pb-28">{children}</div>;
 }
 
 function FormCard({ children }: { children: React.ReactNode }) {
-  return <Card className="glass p-4">{children}</Card>;
+  return <Card className="glass min-w-0 p-3 sm:p-4">{children}</Card>;
 }
 
 function QueueNote() {
@@ -143,7 +143,7 @@ function SubmitButton({
     <div className="mt-4 space-y-2">
       <QueueNote />
       <div className="flex justify-end">
-        <Button type="submit" disabled={submitting}>
+        <Button type="submit" disabled={submitting} className="min-h-11 w-full sm:min-h-10 sm:w-auto">
           {submitting ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           ) : (
@@ -218,7 +218,7 @@ function SaveResultToContent({
   };
 
   return (
-    <Card className="glass p-4">
+    <Card className="glass p-3 sm:p-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">Teks di editor</p>
@@ -276,8 +276,8 @@ function ChatPanel({
 
   return (
     <PanelShell>
-      <Card className="glass flex min-h-[400px] flex-col p-0">
-        <div ref={scrollRef} className="max-h-[50vh] flex-1 space-y-4 overflow-y-auto p-4">
+      <Card className="glass flex min-h-[320px] flex-col p-0 sm:min-h-[400px]">
+        <div ref={scrollRef} className="max-h-[50dvh] flex-1 space-y-4 overflow-y-auto p-3 sm:p-4">
           {messages.length === 0 && (
             <div className="flex h-full flex-col items-center justify-center text-center text-muted-foreground">
               <MessageSquare className="mb-2 h-10 w-10 opacity-40" />
@@ -296,7 +296,7 @@ function ChatPanel({
               )}
               <div
                 className={cn(
-                  'max-w-[80%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed',
+                  'min-w-0 max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2.5 text-sm leading-relaxed sm:max-w-[80%] sm:px-4',
                   m.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted/50 text-foreground',
                 )}
               >
@@ -322,10 +322,10 @@ function ChatPanel({
                 }
               }}
               placeholder="Tulis permintaan… (Enter untuk kirim ke antrean)"
-              className="min-h-[44px] flex-1 resize-none"
+              className="min-h-[56px] min-w-0 flex-1 resize-none sm:min-h-[44px]"
               rows={1}
             />
-            <Button onClick={handleSend} disabled={!input.trim() || isGenerating} className="shrink-0">
+            <Button onClick={handleSend} disabled={!input.trim() || isGenerating} className="min-h-11 shrink-0">
               <Send className="mr-1 h-4 w-4" /> Kirim ke antrean
             </Button>
           </div>

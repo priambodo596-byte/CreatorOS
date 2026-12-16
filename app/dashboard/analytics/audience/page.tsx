@@ -267,7 +267,7 @@ export default function AudienceAnalyticsPage() {
                 transition={{ delay: 0.15 }}
               >
                 <Card className="glass p-5">
-                  <div className="mb-4 flex items-center justify-between">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h2 className="font-display text-lg font-semibold">Top Countries</h2>
                       <p className="text-sm text-muted-foreground">
@@ -304,12 +304,12 @@ export default function AudienceAnalyticsPage() {
                   {/* Country legend */}
                   <div className="mt-4 grid grid-cols-2 gap-2">
                     {topCountries.slice(0, 8).map((c, i) => (
-                      <div key={c.country} className="flex items-center gap-2">
+                      <div key={c.country} className="flex min-w-0 items-center gap-2">
                         <div
                           className="h-3 w-3 shrink-0 rounded-sm"
                           style={{ background: COUNTRY_COLORS[i % COUNTRY_COLORS.length] }}
                         />
-                        <span className="truncate text-xs text-muted-foreground">{c.country}</span>
+                        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{c.country}</span>
                         <span className="ml-auto text-xs font-medium">
                           {formatNumber(c.views)}
                         </span>
@@ -328,7 +328,7 @@ export default function AudienceAnalyticsPage() {
                 transition={{ delay: 0.25 }}
               >
                 <Card className="glass p-5">
-                  <div className="mb-4 flex items-center justify-between">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h2 className="font-display text-lg font-semibold">Traffic Sources</h2>
                       <p className="text-sm text-muted-foreground">
@@ -375,12 +375,12 @@ export default function AudienceAnalyticsPage() {
                   {/* Traffic legend */}
                   <div className="mt-4 space-y-2">
                     {trafficSources.slice(0, 6).map((t, i) => (
-                      <div key={t.source} className="flex items-center gap-2">
+                      <div key={t.source} className="flex min-w-0 items-center gap-2">
                         <div
                           className="h-3 w-3 shrink-0 rounded-sm"
                           style={{ background: TRAFFIC_COLORS[i % TRAFFIC_COLORS.length] }}
                         />
-                        <span className="truncate text-xs text-muted-foreground">{t.source}</span>
+                        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{t.source}</span>
                         <span className="ml-auto text-xs font-medium">{formatNumber(t.views)}</span>
                       </div>
                     ))}
@@ -413,9 +413,9 @@ export default function AudienceAnalyticsPage() {
                         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-xs font-bold text-accent">
                           {i + 1}
                         </div>
-                        <div className="flex-1">
-                          <div className="flex items-center justify-between">
-                            <span className="text-sm font-medium">{c.country}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center justify-between gap-x-3">
+                            <span className="min-w-0 break-words text-sm font-medium">{c.country}</span>
                             <span className="text-sm text-muted-foreground">
                               {formatNumber(c.views)} views
                             </span>

@@ -393,7 +393,7 @@ export default function BrandKitPage() {
           onChange={(e) => onChange(e.target.value)}
           className="h-9 w-12 cursor-pointer rounded-lg border border-border bg-transparent"
         />
-        <Input value={value} onChange={(e) => onChange(e.target.value)} className="flex-1 font-mono text-sm" />
+        <Input value={value} onChange={(e) => onChange(e.target.value)} className="min-w-0 flex-1 font-mono text-sm" />
       </div>
     </div>
   );
@@ -456,10 +456,10 @@ export default function BrandKitPage() {
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.2 }}
           >
-            <Card className="glass p-6">
-              <div className="mb-4 flex items-center gap-2">
+            <Card className="glass p-4 sm:p-6">
+              <div className="mb-4 flex flex-wrap items-center gap-2">
                 <Palette className="h-5 w-5 text-primary" />
-                <h2 className="font-display text-lg font-semibold">
+                <h2 className="min-w-0 font-display text-lg font-semibold">
                   {editingId ? 'Edit Brand Kit' : 'Create New Brand Kit'}
                 </h2>
               </div>
@@ -568,8 +568,8 @@ export default function BrandKitPage() {
                 {/* Logo upload */}
                 <div className="space-y-2">
                   <Label>Logo</Label>
-                  <div className="flex items-center gap-2">
-                    <Button variant="outline" size="sm" onClick={() => logoInputRef.current?.click()} disabled={uploadingLogo}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9" onClick={() => logoInputRef.current?.click()} disabled={uploadingLogo}>
                       {uploadingLogo ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Upload className="mr-1.5 h-3.5 w-3.5" />}
                       Upload Logo
                     </Button>
@@ -578,7 +578,7 @@ export default function BrandKitPage() {
                         <div className="h-10 w-10 overflow-hidden rounded-lg border border-border">
                           <RemoteImage src={form.logo_url} alt="Logo" className="h-full w-full object-contain" />
                         </div>
-                        <Button variant="ghost" size="sm" onClick={() => setForm({ ...form, logo_url: null })}>
+                        <Button variant="ghost" size="sm" className="min-h-10 min-w-10 sm:min-h-9 sm:min-w-9" onClick={() => setForm({ ...form, logo_url: null })}>
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </>
@@ -590,8 +590,8 @@ export default function BrandKitPage() {
                 {/* Watermark upload */}
                 <div className="space-y-2">
                   <Label>Watermark</Label>
-                  <div className="flex items-center gap-2">
-                    <Button variant="outline" size="sm" onClick={() => watermarkInputRef.current?.click()} disabled={uploadingWatermark}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9" onClick={() => watermarkInputRef.current?.click()} disabled={uploadingWatermark}>
                       {uploadingWatermark ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Upload className="mr-1.5 h-3.5 w-3.5" />}
                       Upload Watermark
                     </Button>
@@ -600,7 +600,7 @@ export default function BrandKitPage() {
                         <div className="h-10 w-10 overflow-hidden rounded-lg border border-border">
                           <RemoteImage src={form.watermark_url} alt="Watermark" className="h-full w-full object-contain" />
                         </div>
-                        <Button variant="ghost" size="sm" onClick={() => setForm({ ...form, watermark_url: null })}>
+                        <Button variant="ghost" size="sm" className="min-h-10 min-w-10 sm:min-h-9 sm:min-w-9" onClick={() => setForm({ ...form, watermark_url: null })}>
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </>
@@ -626,7 +626,7 @@ export default function BrandKitPage() {
               <div className="mt-6">
                 <Label className="mb-2 block">Live Preview</Label>
                 <div
-                  className="relative flex items-center justify-center overflow-hidden rounded-xl"
+                  className="relative flex items-center justify-center overflow-hidden rounded-xl px-4 text-center"
                   style={{
                     background: `linear-gradient(135deg, ${form.primary_color}, ${form.secondary_color})`,
                     height: 160,
@@ -673,11 +673,11 @@ export default function BrandKitPage() {
               </div>
 
               {/* Actions */}
-              <div className="mt-4 flex justify-end gap-2">
-                <Button variant="outline" onClick={resetForm}>
+              <div className="mt-4 flex flex-wrap justify-end gap-2">
+                <Button variant="outline" className="min-h-10" onClick={resetForm}>
                   Cancel
                 </Button>
-                <Button onClick={handleSave} disabled={saving} className="bg-gradient-to-r from-primary to-accent text-white">
+                <Button onClick={handleSave} disabled={saving} className="h-auto min-h-10 whitespace-normal bg-gradient-to-r from-primary to-accent text-white">
                   {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
                   {editingId ? 'Update Brand Kit' : 'Create Brand Kit'}
                 </Button>
@@ -689,7 +689,7 @@ export default function BrandKitPage() {
 
       {/* Search */}
       {brandKits.length > 0 && (
-        <div className="max-w-md">
+        <div className="w-full max-w-md">
           <SearchInput value={search} onChange={setSearch} placeholder="Search brand kits..." />
         </div>
       )}
@@ -769,13 +769,13 @@ export default function BrandKitPage() {
 
                 {/* Info */}
                 <div className="p-4">
-                  <div className="mb-2 flex items-center justify-between">
-                    <h3 className="truncate font-display text-base font-semibold">{kit.name}</h3>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <h3 className="min-w-0 flex-1 truncate font-display text-base font-semibold">{kit.name}</h3>
                     <Badge variant="secondary" className="capitalize">{kit.style_preset}</Badge>
                   </div>
 
                   {/* Color swatches */}
-                  <div className="mb-3 flex items-center gap-1.5">
+                  <div className="mb-3 flex flex-wrap items-center gap-1.5">
                     <Droplet className="h-3.5 w-3.5 text-muted-foreground" />
                     {[
                       kit.primary_color,
@@ -811,7 +811,7 @@ export default function BrandKitPage() {
                       </Button>
                     )}
                   </div>
-                  <div className="mt-2 flex gap-1.5">
+                  <div className="mt-2 flex flex-wrap gap-1.5">
                     <Button variant="ghost" size="sm" onClick={() => handleEdit(kit)}>
                       <Edit3 className="mr-1 h-3.5 w-3.5" /> Edit
                     </Button>
@@ -820,7 +820,7 @@ export default function BrandKitPage() {
                     </Button>
                     {deleteConfirm === kit.id ? (
                       <>
-                        <Button variant="destructive" size="sm" onClick={() => handleDelete(kit.id)}>
+                        <Button variant="destructive" size="sm" className="min-h-10 sm:min-h-9" onClick={() => handleDelete(kit.id)}>
                           <Check className="mr-1 h-3.5 w-3.5" /> Confirm
                         </Button>
                         <Button variant="ghost" size="sm" onClick={() => setDeleteConfirm(null)}>
@@ -828,7 +828,7 @@ export default function BrandKitPage() {
                         </Button>
                       </>
                     ) : (
-                      <Button variant="ghost" size="sm" onClick={() => setDeleteConfirm(kit.id)}>
+                      <Button variant="ghost" size="sm" className="min-h-10 sm:min-h-9" onClick={() => setDeleteConfirm(kit.id)}>
                         <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete
                       </Button>
                     )}
@@ -855,19 +855,19 @@ export default function BrandKitPage() {
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-2xl"
+              className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto"
             >
-              <Card className="glass p-6">
-                <div className="mb-4 flex items-center justify-between">
-                  <h2 className="font-display text-xl font-bold">{previewKit.name}</h2>
-                  <Button variant="ghost" size="sm" onClick={() => setPreviewKit(null)}>
+              <Card className="glass p-4 sm:p-6">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="min-w-0 flex-1 truncate font-display text-xl font-bold" title={previewKit.name}>{previewKit.name}</h2>
+                  <Button variant="ghost" size="sm" className="min-h-10 min-w-10 shrink-0 sm:min-h-9 sm:min-w-9" onClick={() => setPreviewKit(null)}>
                     ✕
                   </Button>
                 </div>
 
                 {/* Large preview */}
                 <div
-                  className="relative mb-4 flex h-48 items-center justify-center overflow-hidden rounded-xl"
+                  className="relative mb-4 flex h-48 items-center justify-center overflow-hidden rounded-xl px-4 text-center"
                   style={{
                     background: `linear-gradient(135deg, ${previewKit.primary_color}, ${previewKit.secondary_color})`,
                   }}
@@ -908,7 +908,7 @@ export default function BrandKitPage() {
                 </div>
 
                 {/* Details */}
-                <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="grid grid-cols-1 gap-3 text-sm min-[480px]:grid-cols-2">
                   <div>
                     <Label className="text-xs text-muted-foreground">Style Preset</Label>
                     <p className="font-medium capitalize">{previewKit.style_preset}</p>
@@ -955,15 +955,15 @@ export default function BrandKitPage() {
                   </div>
                 </div>
 
-                <div className="mt-4 flex justify-end gap-2">
-                  <Button variant="outline" onClick={() => setPreviewKit(null)}>
+                <div className="mt-4 flex flex-wrap justify-end gap-2">
+                  <Button variant="outline" className="min-h-10" onClick={() => setPreviewKit(null)}>
                     Close
                   </Button>
                   <Button
                     onClick={() => {
                       handleApplyToEditor(previewKit);
                     }}
-                    className="bg-gradient-to-r from-primary to-accent text-white"
+                    className="h-auto min-h-10 whitespace-normal bg-gradient-to-r from-primary to-accent text-white"
                   >
                     <Wand2 className="mr-2 h-4 w-4" /> Apply to Editor
                   </Button>

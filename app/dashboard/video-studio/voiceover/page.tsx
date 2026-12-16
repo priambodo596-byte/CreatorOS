@@ -434,7 +434,7 @@ export default function VoiceoverPage() {
 
   // ─── Render ─────────────────────────────────────────────────────────────────
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Voice Over Studio"
         description="Voiceover belum tersedia di CreatorOS (belum ada provider TTS terhubung). Tulis naskah + preferensi suara, lalu kirim ke antrean AI Studio untuk dikerjakan Muse."
@@ -448,11 +448,11 @@ export default function VoiceoverPage() {
 
       <ProviderStatusCard capability="tts" />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
         {/* ═══════════════════════════════════════════════════════════════════════
             LEFT COLUMN — Script + Provider + Voice Settings
            ═══════════════════════════════════════════════════════════════════════ */}
-        <div className="space-y-6 lg:col-span-3">
+        <div className="min-w-0 space-y-6 xl:col-span-3">
           {/* Script Input */}
           <Card className="glass p-5">
             <div className="space-y-4">
@@ -471,7 +471,7 @@ export default function VoiceoverPage() {
                   size="sm"
                   onClick={handleCopyScript}
                   disabled={!text}
-                  className="h-8 gap-1.5 text-xs"
+                  className="h-10 gap-1.5 text-xs sm:h-8"
                 >
                   <Copy className="h-3.5 w-3.5" />
                   Copy
@@ -553,7 +553,7 @@ export default function VoiceoverPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 {PROVIDERS.map((p) => {
                   const isActive = provider === p.id;
                   const Icon = p.icon;
@@ -671,7 +671,7 @@ export default function VoiceoverPage() {
                       <button
                         key={em.value}
                         onClick={() => setEmotion(em.value)}
-                        className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${
+                        className={`flex min-h-10 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all sm:min-h-9 ${
                           isActive
                             ? `${em.color} ring-1 ring-primary/30`
                             : 'border-border bg-muted/20 text-muted-foreground hover:bg-muted/30'
@@ -784,7 +784,7 @@ export default function VoiceoverPage() {
                     <Button
                       variant="ghost"
                       size="icon" aria-label="Hapus"
-                      className="h-8 w-8 shrink-0"
+                      className="h-10 w-10 shrink-0 sm:h-8 sm:w-8"
                       onClick={() => {
                         setCloneFile(null);
                         if (fileInputRef.current) fileInputRef.current.value = '';
@@ -822,7 +822,7 @@ export default function VoiceoverPage() {
             onClick={handleGenerate}
             disabled={generating || !text.trim()}
             size="lg"
-            className="w-full gap-2"
+            className="h-auto min-h-10 w-full gap-2 whitespace-normal"
           >
             {generating ? (
               <>
@@ -841,7 +841,7 @@ export default function VoiceoverPage() {
         {/* ═══════════════════════════════════════════════════════════════════════
             RIGHT COLUMN — Preview Player + History
            ═══════════════════════════════════════════════════════════════════════ */}
-        <div className="space-y-6 lg:col-span-2">
+        <div className="min-w-0 space-y-6 xl:col-span-2">
           {/* Preview Player */}
           <Card className="glass p-5">
             <div className="mb-4 flex items-center gap-2">
@@ -909,7 +909,7 @@ export default function VoiceoverPage() {
                   className="space-y-4"
                 >
                   {/* Result header */}
-                  <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/20 p-3">
+                  <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-muted/20 p-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/15">
                       <AudioLines className="h-5 w-5 text-primary" />
                     </div>
@@ -926,7 +926,7 @@ export default function VoiceoverPage() {
 
                   {/* Audio player */}
                   <div className="rounded-xl border border-border bg-muted/10 p-4">
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-3 sm:gap-4">
                       <Button
                         size="icon" aria-label="Putar atau jeda"
                         onClick={togglePlay}
@@ -939,7 +939,7 @@ export default function VoiceoverPage() {
                         )}
                       </Button>
 
-                      <div className="flex-1">
+                      <div className="min-w-0 flex-1">
                         {/* Progress bar */}
                         <div className="relative h-2 overflow-hidden rounded-full bg-muted">
                           <motion.div
@@ -960,7 +960,7 @@ export default function VoiceoverPage() {
                     </div>
 
                     {/* Waveform visualization (decorative) */}
-                    <div className="mt-4 flex h-10 items-center justify-center gap-0.5">
+                    <div className="mt-4 flex h-10 items-center justify-center gap-0.5 overflow-hidden">
                       {Array.from({ length: 40 }).map((_, i) => {
                         const height = isPlaying
                           ? 20 + Math.sin(i * 0.5 + progress * 0.1) * 15
@@ -1019,7 +1019,7 @@ export default function VoiceoverPage() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-8 gap-1.5 text-xs text-muted-foreground"
+                  className="h-10 gap-1.5 text-xs text-muted-foreground sm:h-8"
                   onClick={() => {
                     setHistory([]);
                     toast({ title: 'History cleared' });
@@ -1053,7 +1053,7 @@ export default function VoiceoverPage() {
                       <div className="flex items-start gap-3">
                         <button
                           onClick={() => handleHistoryPlay(item)}
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 transition-colors hover:bg-primary/20"
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 transition-colors hover:bg-primary/20 sm:h-9 sm:w-9"
                         >
                           <Play className="h-4 w-4 translate-x-0.5 text-primary" />
                         </button>
@@ -1082,7 +1082,7 @@ export default function VoiceoverPage() {
                           <Button
                             variant="ghost"
                             size="icon" aria-label="Unduh"
-                            className="h-7 w-7 opacity-0 transition-opacity group-hover:opacity-100"
+                            className="h-10 w-10 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition-opacity sm:h-7 sm:w-7"
                             onClick={() => handleHistoryDownload(item)}
                           >
                             <Download className="h-3.5 w-3.5" />
@@ -1090,7 +1090,7 @@ export default function VoiceoverPage() {
                           <Button
                             variant="ghost"
                             size="icon" aria-label="Hapus"
-                            className="h-7 w-7 opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
+                            className="h-10 w-10 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition-opacity hover:text-destructive sm:h-7 sm:w-7"
                             onClick={() => handleHistoryDelete(item.id)}
                           >
                             <Trash2 className="h-3.5 w-3.5" />

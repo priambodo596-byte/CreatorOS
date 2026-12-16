@@ -273,7 +273,7 @@ export default function DescriptionGeneratorPage() {
   }, [editedDescription, title, topic, keywords, tone, result, toast, loadSavedContent]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Description Generator (Template)"
         description="Build a YouTube description from a local template using your title, topic, and keywords"
@@ -401,7 +401,7 @@ export default function DescriptionGeneratorPage() {
 
               {/* Editable description */}
               <Card className="glass p-5">
-                <div className="mb-3 flex items-center justify-between">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                   <h3 className="font-display text-lg font-semibold">Template Description — edit before publishing</h3>
                   <div className="flex flex-wrap gap-2">
                     <ApplyToDraftButton
@@ -478,7 +478,7 @@ export default function DescriptionGeneratorPage() {
               {/* Suggestions */}
               {result.suggestions.length > 0 && (
                 <Card className="glass p-5">
-                  <div className="mb-3 flex items-center gap-2">
+                  <div className="mb-3 flex flex-wrap items-center gap-2">
                     <TrendingUp className="h-4 w-4 text-primary" />
                     <h3 className="font-display text-sm font-semibold">SEO Suggestions</h3>
                   </div>
@@ -513,7 +513,7 @@ export default function DescriptionGeneratorPage() {
 
       {/* Hasil SEO tersimpan (seo_saved_content) */}
       <Card className="glass p-5">
-        <div className="mb-3 flex items-center gap-2">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
           <History className="h-4 w-4 text-primary" />
           <h3 className="font-display text-lg font-semibold">Hasil SEO Tersimpan</h3>
           <Badge variant="secondary">{savedContent.length}</Badge>

@@ -693,17 +693,17 @@ export default function TrendingVideosPage() {
   // ─── Render ───────────────────────────────────────────────────────────────
   if (loading) {
     return (
-      <div className="min-h-screen space-y-6 p-6">
+      <div className="space-y-6 p-4 md:p-6 lg:p-8">
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-500/20 to-orange-500/20">
             <Flame className="h-6 w-6 text-rose-400" />
           </div>
           <div>
-            <div className="h-7 w-48 animate-pulse rounded bg-muted/40" />
-            <div className="mt-2 h-4 w-64 animate-pulse rounded bg-muted/30" />
+            <div className="h-7 w-48 max-w-full animate-pulse rounded bg-muted/40" />
+            <div className="mt-2 h-4 w-64 max-w-full animate-pulse rounded bg-muted/30" />
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
           {Array.from({ length: 6 }).map((_, i) => (
             <Card key={i} className="glass p-5">
               <div className="mb-3 h-10 w-10 animate-pulse rounded-xl bg-muted/40" />
@@ -732,19 +732,19 @@ export default function TrendingVideosPage() {
   }
 
   return (
-    <div className="min-h-screen space-y-6 p-6">
+    <div className="space-y-6 p-4 md:p-6 lg:p-8">
       {/* ─── Header ─── */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between"
       >
-        <div className="flex items-center gap-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-500/20 to-orange-500/20 ring-1 ring-rose-500/20">
+        <div className="flex min-w-0 items-center gap-4">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-500/20 to-orange-500/20 ring-1 ring-rose-500/20">
             <Flame className="h-6 w-6 text-rose-400" />
           </div>
-          <div>
-            <h1 className="font-display text-2xl font-bold tracking-tight md:text-3xl">
+          <div className="min-w-0">
+            <h1 className="truncate font-display text-2xl font-bold tracking-tight md:text-3xl">
               Trending Videos
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -758,7 +758,7 @@ export default function TrendingVideosPage() {
             size="sm"
             onClick={handleRefresh}
             disabled={refreshing}
-            className="glass"
+            className="glass min-h-10 sm:min-h-9"
           >
             {refreshing ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -771,7 +771,7 @@ export default function TrendingVideosPage() {
       </motion.div>
 
       {/* ─── Dashboard Cards ─── */}
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
           <Card className="glass glass-hover p-4">
             <div className="flex items-center justify-between">
@@ -1014,7 +1014,7 @@ export default function TrendingVideosPage() {
                   size="sm"
                   onClick={() => setViewMode('grid')}
                   className={cn(
-                    'h-8 px-3',
+                    'h-10 min-w-10 px-3 sm:h-8 sm:min-w-8',
                     viewMode === 'grid' && 'bg-primary/15 text-primary',
                   )}
                 >
@@ -1025,7 +1025,7 @@ export default function TrendingVideosPage() {
                   size="sm"
                   onClick={() => setViewMode('list')}
                   className={cn(
-                    'h-8 px-3',
+                    'h-10 min-w-10 px-3 sm:h-8 sm:min-w-8',
                     viewMode === 'list' && 'bg-primary/15 text-primary',
                   )}
                 >
@@ -1038,8 +1038,8 @@ export default function TrendingVideosPage() {
       </Card>
 
       {/* ─── Results count ─── */}
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="min-w-0 text-sm text-muted-foreground">
           Showing <span className="font-medium text-foreground">{visibleVideos.length}</span> of{' '}
           <span className="font-medium text-foreground">{filtered.length}</span> videos
         </p>
@@ -1189,7 +1189,7 @@ function VideoCardGrid({
           {/* Favorite button */}
           <button
             onClick={onToggleFavorite}
-            className="absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/50 backdrop-blur-sm transition hover:bg-black/70"
+            className="absolute top-2 right-2 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 backdrop-blur-sm transition hover:bg-black/70 sm:h-8 sm:w-8"
             aria-label="Toggle favorite"
           >
             <Heart
@@ -1200,7 +1200,7 @@ function VideoCardGrid({
             />
           </button>
           {/* Play overlay */}
-          <div className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition group-hover:bg-black/20 group-hover:opacity-100">
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition lg:group-hover:bg-black/20">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20 backdrop-blur-md">
               <Play className="h-6 w-6 fill-white text-white" />
             </div>
@@ -1232,7 +1232,7 @@ function VideoCardGrid({
           </div>
 
           {/* Stats row */}
-          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="flex items-center gap-1">
               <Eye className="h-3 w-3" /> {formatNumber(video.view_count)}
             </span>
@@ -1275,7 +1275,7 @@ function VideoCardGrid({
             <Button
               variant="outline"
               size="sm"
-              className="h-7 gap-1 px-2 text-xs"
+              className="h-10 gap-1 px-2 text-xs sm:h-7"
               onClick={() => window.open(`/dashboard/video-studio/analyzer?video=${video.video_id}`, '_self')}
             >
               <BarChart3 className="h-3 w-3" /> Analyze
@@ -1283,7 +1283,7 @@ function VideoCardGrid({
             <Button
               variant="outline"
               size="sm"
-              className="h-7 gap-1 px-2 text-xs"
+              className="h-10 gap-1 px-2 text-xs sm:h-7"
               onClick={onImport}
             >
               <Bookmark className="h-3 w-3" /> Import
@@ -1291,7 +1291,7 @@ function VideoCardGrid({
             <Button
               variant="outline"
               size="sm"
-              className="h-7 gap-1 px-2 text-xs"
+              className="h-10 gap-1 px-2 text-xs sm:h-7"
               onClick={() => window.open(`/dashboard/ai-studio?mode=script`, '_self')}
             >
               <PenLine className="h-3 w-3" /> Script
@@ -1299,7 +1299,7 @@ function VideoCardGrid({
             <Button
               variant="outline"
               size="sm"
-              className="h-7 gap-1 px-2 text-xs"
+              className="h-10 gap-1 px-2 text-xs sm:h-7"
               onClick={() => window.open(`/dashboard/thumbnail-studio`, '_self')}
             >
               <ImageIcon className="h-3 w-3" /> Thumb
@@ -1307,7 +1307,7 @@ function VideoCardGrid({
             <Button
               variant="outline"
               size="sm"
-              className="h-7 gap-1 px-2 text-xs"
+              className="h-10 gap-1 px-2 text-xs sm:h-7"
               onClick={() => window.open(`/dashboard/video-studio/clipper?video=${video.video_id}`, '_self')}
             >
               <Scissors className="h-3 w-3" /> Shorts
@@ -1315,7 +1315,7 @@ function VideoCardGrid({
             <Button
               variant="outline"
               size="sm"
-              className="h-7 gap-1 px-2 text-xs"
+              className="h-10 gap-1 px-2 text-xs sm:h-7"
               onClick={() => window.open(`https://www.youtube.com/watch?v=${video.video_id}`, '_blank')}
             >
               <Youtube className="h-3 w-3" /> YouTube
@@ -1323,7 +1323,7 @@ function VideoCardGrid({
             <Button
               variant="outline"
               size="sm"
-              className="h-7 gap-1 px-2 text-xs"
+              className="h-10 gap-1 px-2 text-xs sm:h-7"
               onClick={onSave}
             >
               <ExternalLink className="h-3 w-3" /> Library
@@ -1366,9 +1366,9 @@ function VideoCardList({
       transition={{ delay: Math.min(index * 0.02, 0.2) }}
     >
       <Card className="glass glass-hover group overflow-hidden p-0">
-        <div className="flex gap-4 p-3">
+        <div className="flex flex-col gap-4 p-3 sm:flex-row">
           {/* Thumbnail */}
-          <div className="relative aspect-video w-40 shrink-0 overflow-hidden rounded-lg sm:w-48">
+          <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-lg sm:w-48">
             {video.thumbnail_url ? (
               // eslint-disable-next-line @next/next/no-img-element
               <RemoteImage
@@ -1396,7 +1396,7 @@ function VideoCardList({
               </h3>
               <button
                 onClick={onToggleFavorite}
-                className="shrink-0 rounded-full p-1 transition hover:bg-muted/40"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full p-2 transition hover:bg-muted/40 sm:h-8 sm:w-8"
                 aria-label="Toggle favorite"
               >
                 <Heart
@@ -1469,7 +1469,7 @@ function VideoCardList({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-7 gap-1 px-2 text-xs"
+                className="h-10 gap-1 px-2 text-xs sm:h-7"
                 onClick={() => window.open(`/dashboard/video-studio/analyzer?video=${video.video_id}`, '_self')}
               >
                 <BarChart3 className="h-3 w-3" /> Analyze
@@ -1477,7 +1477,7 @@ function VideoCardList({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-7 gap-1 px-2 text-xs"
+                className="h-10 gap-1 px-2 text-xs sm:h-7"
                 onClick={onImport}
               >
                 <Bookmark className="h-3 w-3" /> Import
@@ -1485,7 +1485,7 @@ function VideoCardList({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-7 gap-1 px-2 text-xs"
+                className="h-10 gap-1 px-2 text-xs sm:h-7"
                 onClick={() => window.open(`/dashboard/ai-studio?mode=script`, '_self')}
               >
                 <PenLine className="h-3 w-3" /> Script
@@ -1493,7 +1493,7 @@ function VideoCardList({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-7 gap-1 px-2 text-xs"
+                className="h-10 gap-1 px-2 text-xs sm:h-7"
                 onClick={() => window.open(`/dashboard/thumbnail-studio`, '_self')}
               >
                 <ImageIcon className="h-3 w-3" /> Thumb
@@ -1501,7 +1501,7 @@ function VideoCardList({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-7 gap-1 px-2 text-xs"
+                className="h-10 gap-1 px-2 text-xs sm:h-7"
                 onClick={() => window.open(`/dashboard/video-studio/clipper?video=${video.video_id}`, '_self')}
               >
                 <Scissors className="h-3 w-3" /> Shorts
@@ -1509,7 +1509,7 @@ function VideoCardList({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-7 gap-1 px-2 text-xs"
+                className="h-10 gap-1 px-2 text-xs sm:h-7"
                 onClick={() => window.open(`https://www.youtube.com/watch?v=${video.video_id}`, '_blank')}
               >
                 <Youtube className="h-3 w-3" /> YouTube
@@ -1517,7 +1517,7 @@ function VideoCardList({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-7 gap-1 px-2 text-xs"
+                className="h-10 gap-1 px-2 text-xs sm:h-7"
                 onClick={onSave}
               >
                 <ExternalLink className="h-3 w-3" /> Library
