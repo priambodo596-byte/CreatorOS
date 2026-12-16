@@ -325,6 +325,39 @@ def scene_export(job_id):
         raise
 
 
+def frame_extract(job_id):
+    """Upload Center Processing: extract thumbnail candidate frames."""
+    job = get_job(job_id)
+    if job["status"] == "pending":
+        claim(job_id)
+    params = job.get("params") or {}
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = download_source(job, tmp)
+            duration, width, height, _ = vc.probe(src)
+            points = sorted({round(duration * f, 2) for f in (0.1, 0.35, 0.6, 0.85)})
+            frames = []
+            for i, at in enumerate(points, 1):
+                out = os.path.join(tmp, f"frame-{i}.jpg")
+                extract_frame(src, min(at, max(0.0, duration - 0.1)), out, width=1280)
+                url, _ = upload_public(out, f"{job['user_id']}/{job_id}/frame-{i}.jpg", "image/jpeg")
+                frames.append({"index": i, "at_seconds": at, "thumbnail_url": url, "url": url})
+        lines = [f"Ekstraksi frame selesai: {len(frames)} kandidat thumbnail dari "
+                 f"\"{params.get('file_name') or 'video'}\" ({duration:.1f} detik). "
+                 "Pilih satu di langkah Thumbnail Upload Center."]
+        result = {"worker": "muse-ffmpeg", "duration_seconds": round(duration, 2),
+                  "width": width, "height": height, "frames": frames}
+        vc.api_json("PATCH", f"/rest/v1/ai_studio_jobs?id=eq.{job_id}",
+                    {"status": "done", "result_text": "\n".join(lines), "result": result,
+                     "completed_at": now(), "error_message": None}, prefer="return=minimal")
+        print(json.dumps({"job": job_id, "status": "done", "frames": len(frames)}))
+    except SystemExit:
+        raise
+    except Exception as e:
+        fail(job_id, f"Worker frame-extract gagal: {e}")
+        raise
+
+
 def main():
     for tool in ("ffmpeg", "ffprobe"):
         if not shutil.which(tool):
@@ -333,9 +366,9 @@ def main():
     if not args:
         raise SystemExit("usage: video-worker.py [prepare-hook|complete-hook|scene-detect|scene-export] <job-id> [--file result.md]")
     cmd = args[0]
-    if cmd in ("prepare-hook", "scene-detect", "scene-export"):
+    if cmd in ("prepare-hook", "scene-detect", "scene-export", "frame-extract"):
         {"prepare-hook": prepare_hook, "scene-detect": scene_detect,
-         "scene-export": scene_export}[cmd](args[1])
+         "scene-export": scene_export, "frame-extract": frame_extract}[cmd](args[1])
     elif cmd == "complete-hook":
         result_file = args[args.index("--file") + 1]
         complete_hook(args[1], result_file)
@@ -347,6 +380,8 @@ def main():
             scene_detect(cmd)
         elif feature == "scene-export":
             scene_export(cmd)
+        elif feature == "frame-extract":
+            frame_extract(cmd)
         elif feature == "hook-analyzer":
             prepare_hook(cmd)
         else:

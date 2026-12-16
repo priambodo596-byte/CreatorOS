@@ -50,8 +50,12 @@ const MONETARY_SCOPE =
   "https://www.googleapis.com/auth/yt-analytics-monetary.readonly";
 const ANALYTICS_SCOPE =
   "https://www.googleapis.com/auth/yt-analytics.readonly";
+// youtube.force-ssl dibutuhkan playlistItems.insert, playlists.insert, dan
+// captions.insert (Upload Center: tambah ke playlist + upload subtitle SRT).
+// Token lama tanpa scope ini: fitur itu gagal jujur 403 sampai user reconnect.
 const SCOPES = [
   "https://www.googleapis.com/auth/youtube.readonly",
+  "https://www.googleapis.com/auth/youtube.force-ssl",
   ANALYTICS_SCOPE,
   MONETARY_SCOPE,
   "https://www.googleapis.com/auth/youtube.upload",

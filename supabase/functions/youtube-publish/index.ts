@@ -66,6 +66,7 @@ interface DraftRow {
   scheduled: boolean | null;
   scheduled_at: string | null;
   status: string;
+  metadata: Record<string, unknown> | null;
 }
 
 interface ConnectionRow {
@@ -308,7 +309,12 @@ async function uploadToYouTube(
     status: {
       // publishAt hanya diterima YouTube bila privacyStatus=private.
       privacyStatus: scheduled ? "private" : (draft.visibility || "public"),
-      selfDeclaredMadeForKids: false,
+      selfDeclaredMadeForKids: Boolean((draft.metadata || {}).made_for_kids),
+      // Pengungkapan konten AI/sintetis resmi YouTube (status.containsSyntheticMedia).
+      containsSyntheticMedia: Boolean((draft.metadata || {}).ai_disclosure),
+      license: (draft.metadata || {}).license === "creativeCommon" ? "creativeCommon" : "youtube",
+      embeddable: (draft.metadata || {}).embeddable !== false,
+      publicStatsViewable: (draft.metadata || {}).public_stats !== false,
       ...(scheduled
         ? { publishAt: new Date(draft.scheduled_at as string).toISOString() }
         : {}),
@@ -316,8 +322,9 @@ async function uploadToYouTube(
   };
 
   // Resumable upload: multipart tidak andal untuk file belasan MB ke atas.
+  const notify = (draft.metadata || {}).notify_subscribers !== false;
   const initRes = await fetch(
-    "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+    `https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status&notifySubscribers=${notify}`,
     {
       method: "POST",
       headers: {
@@ -357,35 +364,166 @@ async function uploadToYouTube(
   return uploadData.id as string;
 }
 
+interface ExtraResult { ok: boolean; detail: string }
+
+// thumbnails.set: upload media mentah ke endpoint upload (bukan FormData ke
+// endpoint JSON — cara lama selalu gagal diam-diam).
 async function setThumbnail(
   accessToken: string,
   youtubeVideoId: string,
   thumbnailUrl: string,
-): Promise<void> {
+): Promise<ExtraResult> {
   try {
     const thumbRes = await fetch(thumbnailUrl);
-    if (!thumbRes.ok) return;
-    const thumbBuffer = await thumbRes.arrayBuffer();
-
-    const formData = new FormData();
-    formData.append("videoId", youtubeVideoId);
-    formData.append("image", new Blob([thumbBuffer], { type: "image/jpeg" }));
-
+    if (!thumbRes.ok) return { ok: false, detail: `Thumbnail tidak bisa diunduh dari Storage (HTTP ${thumbRes.status}).` };
+    const buf = await thumbRes.arrayBuffer();
+    if (buf.byteLength > 2 * 1024 * 1024) {
+      return { ok: false, detail: `Thumbnail ${(buf.byteLength / 1048576).toFixed(1)} MB, batas YouTube 2 MB.` };
+    }
+    const type = thumbRes.headers.get("content-type") || "image/jpeg";
     const res = await fetch(
-      "https://www.googleapis.com/youtube/v3/thumbnails/set",
+      `https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${encodeURIComponent(youtubeVideoId)}&uploadType=media`,
+      { method: "POST", headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": type }, body: buf },
+    );
+    if (!res.ok) {
+      const body = (await res.text()).slice(0, 300);
+      return { ok: false, detail: `YouTube menolak thumbnail (HTTP ${res.status}): ${body}` };
+    }
+    return { ok: true, detail: "Thumbnail custom terpasang di YouTube." };
+  } catch (err) {
+    return { ok: false, detail: `Thumbnail gagal: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
+const SCOPE_HINT =
+  " Butuh scope youtube.force-ssl: reconnect YouTube di Integrations (consent ulang), lalu pakai tombol 'Terapkan ke video terbit' di Upload Center.";
+
+async function addToPlaylists(
+  accessToken: string,
+  youtubeVideoId: string,
+  playlistIds: string[],
+): Promise<ExtraResult[]> {
+  const out: ExtraResult[] = [];
+  for (const playlistId of playlistIds) {
+    try {
+      const res = await fetch(
+        "https://www.googleapis.com/youtube/v3/playlistItems?part=snippet",
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            snippet: {
+              playlistId,
+              resourceId: { kind: "youtube#video", videoId: youtubeVideoId },
+            },
+          }),
+        },
+      );
+      if (res.ok) out.push({ ok: true, detail: `Masuk playlist ${playlistId}.` });
+      else {
+        const body = (await res.text()).slice(0, 300);
+        out.push({ ok: false, detail: `Playlist ${playlistId} gagal (HTTP ${res.status}): ${body}${res.status === 403 ? SCOPE_HINT : ""}` });
+      }
+    } catch (err) {
+      out.push({ ok: false, detail: `Playlist ${playlistId} gagal: ${err instanceof Error ? err.message : String(err)}` });
+    }
+  }
+  return out;
+}
+
+// captions.insert: multipart/related snippet + file SRT/VTT dari Asset Library.
+async function uploadCaption(
+  accessToken: string,
+  youtubeVideoId: string,
+  captionUrl: string,
+  language: string,
+  name: string,
+): Promise<ExtraResult> {
+  try {
+    const capRes = await fetch(captionUrl);
+    if (!capRes.ok) return { ok: false, detail: `File subtitle tidak bisa diunduh (HTTP ${capRes.status}).` };
+    const capText = await capRes.text();
+    if (!capText.trim()) return { ok: false, detail: "File subtitle kosong." };
+    const boundary = `creatoros-${crypto.randomUUID()}`;
+    const snippet = JSON.stringify({
+      snippet: { videoId: youtubeVideoId, language, name, isDraft: false },
+    });
+    const body =
+      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${snippet}\r\n` +
+      `--${boundary}\r\nContent-Type: application/octet-stream\r\n\r\n${capText}\r\n` +
+      `--${boundary}--`;
+    const res = await fetch(
+      "https://www.googleapis.com/upload/youtube/v3/captions?part=snippet&uploadType=multipart",
       {
         method: "POST",
-        headers: { Authorization: `Bearer ${accessToken}` },
-        body: formData,
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": `multipart/related; boundary=${boundary}`,
+        },
+        body,
       },
     );
-
-    if (!res.ok) {
-      console.warn("[youtube-publish] Thumbnail upload failed:", res.status);
-    }
+    if (res.ok) return { ok: true, detail: `Subtitle ${language} terupload ke YouTube.` };
+    const errBody = (await res.text()).slice(0, 300);
+    return { ok: false, detail: `Subtitle gagal (HTTP ${res.status}): ${errBody}${res.status === 403 ? SCOPE_HINT : ""}` };
   } catch (err) {
-    console.warn("[youtube-publish] Thumbnail upload error:", err);
+    return { ok: false, detail: `Subtitle gagal: ${err instanceof Error ? err.message : String(err)}` };
   }
+}
+
+async function createPlaylist(
+  accessToken: string,
+  title: string,
+  privacy: string,
+): Promise<{ id?: string; error?: string }> {
+  const res = await fetch(
+    "https://www.googleapis.com/youtube/v3/playlists?part=snippet,status",
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        snippet: { title, description: "Dibuat dari CreatorOS Upload Center." },
+        status: { privacyStatus: ["public", "unlisted", "private"].includes(privacy) ? privacy : "public" },
+      }),
+    },
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.id) {
+    return { error: `Buat playlist gagal (HTTP ${res.status}): ${(data?.error?.message || JSON.stringify(data)).slice(0, 300)}${res.status === 403 ? SCOPE_HINT : ""}` };
+  }
+  return { id: data.id as string };
+}
+
+// Terapkan thumbnail/playlist/subtitle pilihan draft ke video YouTube yang
+// sudah ada (baru terbit atau terbit sebelumnya). Kegagalan sebagian
+// dilaporkan jujur, tidak menggagalkan publish yang sudah berhasil.
+async function applyExtras(
+  accessToken: string,
+  youtubeVideoId: string,
+  draft: DraftRow,
+): Promise<Record<string, unknown>> {
+  const meta = draft.metadata || {};
+  const details: Record<string, unknown> = {};
+  if (draft.thumbnail_url) {
+    details.thumbnail = await setThumbnail(accessToken, youtubeVideoId, draft.thumbnail_url);
+  }
+  const playlistIds = Array.isArray(meta.playlist_ids)
+    ? (meta.playlist_ids as unknown[]).filter((x): x is string => typeof x === "string" && !!x)
+    : [];
+  if (playlistIds.length > 0) {
+    details.playlists = await addToPlaylists(accessToken, youtubeVideoId, playlistIds);
+  }
+  if (typeof meta.caption_url === "string" && meta.caption_url) {
+    details.caption = await uploadCaption(
+      accessToken,
+      youtubeVideoId,
+      meta.caption_url,
+      typeof meta.caption_language === "string" ? meta.caption_language : "id",
+      typeof meta.caption_name === "string" ? meta.caption_name : "Bahasa Indonesia",
+    );
+  }
+  details.applied_at = new Date().toISOString();
+  return details;
 }
 
 Deno.serve(async (req: Request) => {
@@ -409,7 +547,7 @@ Deno.serve(async (req: Request) => {
     }
     verifiedUserId = userId;
 
-    const { draftId } = await req.json();
+    const { draftId, action, playlistTitle, playlistPrivacy } = await req.json();
     if (!draftId) {
       return new Response(
         JSON.stringify({ error: "draftId is required" }),
@@ -438,6 +576,73 @@ Deno.serve(async (req: Request) => {
       // Worker internal bertindak untuk pemilik draft.
       userId = draft.user_id;
       verifiedUserId = userId;
+    }
+
+    // Aksi non-publish: terapkan thumbnail/playlist/subtitle ke video yang
+    // sudah terbit, atau buat playlist baru. Tidak mengupload video apa pun.
+    if (action === "apply-extras" || action === "create-playlist") {
+      const { data: connection, error: connErr } = await supabase
+        .from("youtube_connections")
+        .select("channel_id, access_token, refresh_token, token_expires_at")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (connErr || !connection) {
+        throw new Error("No YouTube connection found. Please connect your YouTube account first.");
+      }
+      let accessToken = connection.access_token;
+      const expiresAt = connection.token_expires_at ? new Date(connection.token_expires_at) : null;
+      if (!expiresAt || expiresAt.getTime() < Date.now() + 60_000) {
+        accessToken = await refreshAccessToken(connection as ConnectionRow);
+        await supabase
+          .from("youtube_connections")
+          .update({
+            access_token: accessToken,
+            token_expires_at: new Date(Date.now() + 3600_000).toISOString(),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("user_id", userId)
+          .eq("channel_id", connection.channel_id);
+      }
+      if (action === "create-playlist") {
+        const title = String(playlistTitle || "").trim();
+        if (!title) {
+          return new Response(
+            JSON.stringify({ error: "Judul playlist kosong." }),
+            { status: 400, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } },
+          );
+        }
+        const created = await createPlaylist(accessToken, title, String(playlistPrivacy || "public"));
+        if (created.error) {
+          return new Response(
+            JSON.stringify({ error: created.error }),
+            { status: 403, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } },
+          );
+        }
+        await supabase.from("youtube_playlists").upsert(
+          { user_id: userId, channel_id: connection.channel_id, playlist_id: created.id, title, item_count: 0 },
+          { onConflict: "user_id,playlist_id" },
+        );
+        return new Response(
+          JSON.stringify({ success: true, playlistId: created.id, title }),
+          { status: 200, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } },
+        );
+      }
+      if (!draft.youtube_video_id) {
+        return new Response(
+          JSON.stringify({ error: "Draft belum punya video YouTube; publish dulu, baru terapkan thumbnail/playlist/subtitle." }),
+          { status: 409, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } },
+        );
+      }
+      const details = await applyExtras(accessToken, draft.youtube_video_id, draft as DraftRow);
+      await supabase
+        .from("publishing_drafts")
+        .update({ metadata: { ...(draft.metadata || {}), publish_details: details } })
+        .eq("id", draftId)
+        .eq("user_id", userId);
+      return new Response(
+        JSON.stringify({ success: true, videoId: draft.youtube_video_id, details }),
+        { status: 200, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } },
+      );
     }
 
     // 1a. Guard anti-publish-ulang di server (UI saja tidak cukup):
@@ -515,10 +720,9 @@ Deno.serve(async (req: Request) => {
     // 6. Upload to YouTube
     const youtubeVideoId = await uploadToYouTube(accessToken, videoBuffer, draft as DraftRow);
 
-    // 7. Set thumbnail if available
-    if (draft.thumbnail_url) {
-      await setThumbnail(accessToken, youtubeVideoId, draft.thumbnail_url);
-    }
+    // 7. Thumbnail + playlist + subtitle pilihan draft. Kegagalan sebagian
+    // dicatat di publish_details dan dikembalikan ke UI, bukan disembunyikan.
+    const details = await applyExtras(accessToken, youtubeVideoId, draft as DraftRow);
 
     // 8. Mark as published
     await supabase
@@ -527,6 +731,7 @@ Deno.serve(async (req: Request) => {
         status: "published",
         youtube_video_id: youtubeVideoId,
         publish_error: null,
+        metadata: { ...(draft.metadata || {}), publish_details: details },
       })
       .eq("id", draftId)
       .eq("user_id", userId);
@@ -541,7 +746,7 @@ Deno.serve(async (req: Request) => {
     }
 
     return new Response(
-      JSON.stringify({ success: true, videoId: youtubeVideoId }),
+      JSON.stringify({ success: true, videoId: youtubeVideoId, details }),
       { status: 200, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } },
     );
   } catch (err) {

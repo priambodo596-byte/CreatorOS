@@ -195,7 +195,7 @@ export default function SchedulePage() {
     <div className="space-y-6">
       <PageHeader
         title="Schedule"
-        description="Read-only list of synced private/upcoming YouTube videos and calendar events. Scheduling is set in Publishing (Upload Center); nothing can be edited or published from this page."
+        description="Daftar video private/upcoming tersinkron, calendar events, dan draft terjadwal. Jadwal draft bisa dibatalkan di sini; mengatur jadwal upload tetap di Upload Center."
         actions={
           <Button onClick={handleSync} disabled={syncing || !user}>
             {syncing ? (

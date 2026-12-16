@@ -47,6 +47,8 @@ import {
 import { supabase } from '@/lib/supabase-client';
 import { PageHeader, EmptyState, ErrorState, LoadingState, formatNumber, parseDuration } from '@/components/dashboard/shared';
 import { VideoUpload } from '@/components/youtube/video-upload';
+import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
+import { JobQueue } from '@/components/ai-studio/job-queue';
 import type { UploadedVideo } from '@/hooks/use-video-upload';
 import { cn } from '@/lib/utils';
 
@@ -86,6 +88,7 @@ interface UploadDraft {
   status: 'draft' | 'ready' | 'publishing' | 'published' | 'failed';
   youtube_video_id: string | null;
   publish_error: string | null;
+  metadata: Record<string, any>;
   created_at: string;
   updated_at: string;
 }
@@ -102,7 +105,6 @@ export default function PublishingPage() {
   const [currentDraft, setCurrentDraft] = useState<UploadDraft | null>(null);
   const [loadingDrafts, setLoadingDrafts] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedPlaylistIds, setSelectedPlaylistIds] = useState<string[]>([]);
   const [playlists, setPlaylists] = useState<{ id: string; title: string; item_count: number }[]>([]);
   const [libraryVideos, setLibraryVideos] = useState<{ id: string; name: string; storage_path: string; size_bytes: number | null; duration_seconds: number | null }[]>([]);
   const [saving, setSaving] = useState(false);
@@ -110,6 +112,14 @@ export default function PublishingPage() {
   const [downloading, setDownloading] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [savedThumbs, setSavedThumbs] = useState<{ id: string; name: string; url: string }[]>([]);
+  const [subtitleAssets, setSubtitleAssets] = useState<{ id: string; name: string; url: string }[]>([]);
+  const [frameCandidates, setFrameCandidates] = useState<{ url: string; at_seconds?: number }[]>([]);
+  const [queueRefresh, setQueueRefresh] = useState(0);
+  const [applying, setApplying] = useState(false);
+  const [newPlaylistTitle, setNewPlaylistTitle] = useState('');
+  const [creatingPlaylist, setCreatingPlaylist] = useState(false);
+  const [publishDetails, setPublishDetails] = useState<any>(null);
   const router = useRouter();
   const currentDraftRef = useRef<UploadDraft | null>(null);
   currentDraftRef.current = currentDraft;
@@ -149,6 +159,7 @@ export default function PublishingPage() {
         status: row.status || 'draft',
         youtube_video_id: row.youtube_video_id ?? null,
         publish_error: row.publish_error ?? null,
+        metadata: row.metadata || {},
         created_at: row.created_at,
         updated_at: row.updated_at,
       }));
@@ -201,6 +212,14 @@ export default function PublishingPage() {
       .order('created_at', { ascending: false })
       .limit(20)
       .then(({ data }) => setLibraryVideos((data || []) as typeof libraryVideos));
+    supabase.from('assets').select('id, name, url, category')
+      .in('category', ['thumbnails', 'subtitles']).not('url', 'is', null)
+      .order('created_at', { ascending: false }).limit(40)
+      .then(({ data }) => {
+        const rows = (data || []) as any[];
+        setSavedThumbs(rows.filter((r) => r.category === 'thumbnails'));
+        setSubtitleAssets(rows.filter((r) => r.category === 'subtitles' && /\.(srt|vtt)(\?|$)/i.test(r.url)));
+      });
   }, [loadDrafts, loadPlaylists]);
 
   const isPublishedDraft = !!currentDraft && (currentDraft.status === 'published' || !!currentDraft.youtube_video_id);
@@ -212,8 +231,8 @@ export default function PublishingPage() {
     { item: 'Description added', done: currentDraft.description.length >= 100 },
     { item: 'Tags added', done: currentDraft.tags.length >= 3 },
     { item: 'Hashtags added', done: currentDraft.hashtags.length >= 2 },
-    { item: 'Subtitles (belum tersedia)', done: false },
-    { item: 'End screen (belum tersedia)', done: false },
+    { item: 'Subtitle SRT dipilih', done: !!currentDraft.metadata?.caption_url },
+    { item: 'Playlist dipilih', done: (currentDraft.metadata?.playlist_ids || []).length > 0 },
   ] : [];
 
   const completedCount = checklist.filter((c) => c.done).length;
@@ -319,6 +338,7 @@ export default function PublishingPage() {
       status: 'draft',
       youtube_video_id: null,
       publish_error: null,
+      metadata: {},
       created_at: draftData.created_at,
       updated_at: draftData.created_at,
     };
@@ -331,7 +351,7 @@ export default function PublishingPage() {
   }, [toast]);
 
   const handleThumbnailUpload = async (file: File) => {
-    if (!currentDraft || isPublishedDraft) return;
+    if (!currentDraft) return;
     const { data: userData } = await supabase.auth.getUser();
     if (!userData.user) return;
     const filePath = `${userData.user.id}/${currentDraft.id}_thumbnail_${file.name}`;
@@ -346,7 +366,10 @@ export default function PublishingPage() {
   };
 
   const updateDraft = (updates: Partial<UploadDraft>) => {
-    if (!currentDraft || isPublishedDraft) return;
+    if (!currentDraft) return;
+    // Draft published: hanya thumbnail/metadata extras yang boleh diubah
+    // (untuk tombol Terapkan), judul/file tidak bisa diubah lagi di sini.
+    if (isPublishedDraft && !('thumbnail_url' in updates) && !('metadata' in updates)) return;
     const updated = { ...currentDraft, ...updates, updated_at: new Date().toISOString() };
     setCurrentDraft(updated);
     setDrafts((prev) => prev.map((d) => d.id === updated.id ? updated : d));
@@ -358,8 +381,13 @@ export default function PublishingPage() {
   const persistDraft = async (): Promise<boolean> => {
     if (!currentDraft) return false;
     if (isPublishedDraft) {
-      toast({ title: 'Draft sudah published', description: 'Draft yang sudah tayang di YouTube tidak bisa disimpan/dipublish ulang dari sini.', variant: 'destructive' });
-      return false;
+      // Simpan hanya pilihan extras (thumbnail/playlist/subtitle) untuk
+      // diterapkan ke video terbit; tidak pernah publish ulang.
+      const { error } = await supabase.from('publishing_drafts')
+        .update({ thumbnail_url: currentDraft.thumbnail_url, metadata: currentDraft.metadata })
+        .eq('id', currentDraft.id);
+      if (error) { toast({ title: 'Save failed', description: error.message, variant: 'destructive' }); return false; }
+      return true;
     }
     const scheduledAt = currentDraft.scheduled && currentDraft.scheduled_date
       ? new Date(`${currentDraft.scheduled_date}T${currentDraft.scheduled_time}:00`).toISOString()
@@ -387,6 +415,7 @@ export default function PublishingPage() {
         visibility: scheduledAt ? 'private' : currentDraft.visibility,
         scheduled: currentDraft.scheduled,
         scheduled_at: scheduledAt,
+        metadata: currentDraft.metadata,
         status: 'ready',
       })
       .eq('id', currentDraft.id);
@@ -523,6 +552,7 @@ export default function PublishingPage() {
             : 'Your video has been published.',
       });
 
+      if (result.details) setPublishDetails(result.details);
       await loadDrafts();
     } catch (err) {
       toast({
@@ -533,6 +563,84 @@ export default function PublishingPage() {
     } finally {
       setPublishing(false);
     }
+  };
+
+
+  const setMeta = (patch: Record<string, any>) => {
+    if (!currentDraft) return;
+    updateDraft({ metadata: { ...(currentDraft.metadata || {}), ...patch } });
+  };
+
+  const callPublishFunction = async (body: Record<string, unknown>) => {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData.session?.access_token;
+    if (!accessToken) throw new Error('Not authenticated');
+    const response = await fetch(
+      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/youtube-publish`,
+      { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` }, body: JSON.stringify(body) },
+    );
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || `Gagal (${response.status})`);
+    return result;
+  };
+
+  const handleApplyExtras = async () => {
+    if (!currentDraft?.youtube_video_id) return;
+    setApplying(true);
+    try {
+      if (!(await persistDraft())) return;
+      const result = await callPublishFunction({ draftId: currentDraft.id, action: 'apply-extras' });
+      setPublishDetails(result.details);
+      toast({ title: 'Extras diterapkan', description: 'Lihat status thumbnail/playlist/subtitle di bawah tombol.' });
+      await loadDrafts();
+    } catch (err) {
+      toast({ title: 'Gagal menerapkan extras', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
+    } finally { setApplying(false); }
+  };
+
+  const handleCreatePlaylist = async () => {
+    if (!currentDraft || !newPlaylistTitle.trim()) return;
+    setCreatingPlaylist(true);
+    try {
+      const result = await callPublishFunction({ draftId: currentDraft.id, action: 'create-playlist', playlistTitle: newPlaylistTitle.trim(), playlistPrivacy: 'public' });
+      setPlaylists((prev) => [...prev, { id: result.playlistId, title: result.title, item_count: 0 }]);
+      setMeta({ playlist_ids: [...(currentDraft.metadata?.playlist_ids || []), result.playlistId] });
+      setNewPlaylistTitle('');
+      toast({ title: 'Playlist dibuat', description: result.title });
+    } catch (err) {
+      toast({ title: 'Gagal membuat playlist', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
+    } finally { setCreatingPlaylist(false); }
+  };
+
+  const enqueueFeatureJob = async (feature: string, prompt: string, extra: Record<string, unknown> = {}) => {
+    if (!currentDraft?.video_storage_path) {
+      toast({ title: 'Belum ada file video', description: 'Upload atau pilih video dari Library dulu.', variant: 'destructive' });
+      return;
+    }
+    try {
+      await enqueueAIStudioJob({
+        kind: 'chat', prompt,
+        params: { feature, storage_bucket: 'videos', storage_path: currentDraft.video_storage_path,
+          file_name: currentDraft.video_name || currentDraft.title, title: currentDraft.title,
+          draft_id: currentDraft.id, ...extra },
+      });
+      setQueueRefresh((n) => n + 1);
+      toast({ title: 'Masuk antrean Muse', description: 'Hasilnya tampil di panel antrean halaman ini.' });
+    } catch (err) {
+      toast({ title: 'Gagal mengirim ke antrean', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
+    }
+  };
+
+  const handleSubtitleUpload = async (file: File) => {
+    if (!currentDraft) return;
+    const { data: userData } = await supabase.auth.getUser();
+    if (!userData.user) return;
+    const filePath = `${userData.user.id}/${currentDraft.id}_subtitle_${file.name}`;
+    const { error } = await supabase.storage.from('clips').upload(filePath, file, { upsert: true });
+    if (error) { toast({ title: 'Upload subtitle gagal', description: error.message, variant: 'destructive' }); return; }
+    const { data: urlData } = supabase.storage.from('clips').getPublicUrl(filePath);
+    setMeta({ caption_url: urlData.publicUrl, caption_name: file.name });
+    toast({ title: 'Subtitle dipilih', description: file.name });
   };
 
   const handleDeleteDraft = async () => {
@@ -600,7 +708,7 @@ export default function PublishingPage() {
         description="Upload, optimize, and publish your video to YouTube."
         actions={
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={handleSaveDraft} disabled={!currentDraft || saving || isPublishedDraft}>
+            <Button variant="outline" size="sm" onClick={handleSaveDraft} disabled={!currentDraft || saving}>
               {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Save Draft
             </Button>
@@ -775,9 +883,21 @@ export default function PublishingPage() {
                     <p className={currentDraft?.video_storage_path ? 'text-success' : ''}>
                       {currentDraft?.video_storage_path ? '✓ Video file uploaded to Supabase Storage' : '○ No video file in Storage yet'}
                     </p>
-                    <p>○ Frame extraction — belum tersedia</p>
-                    <p>○ AI captions — belum tersedia (minta Muse via antrean AI Studio bila perlu)</p>
-                    <p>○ Thumbnail suggestions — belum tersedia, upload thumbnail manual di langkah berikutnya</p>
+                    <p>Frame extraction, subtitle AssemblyAI, dan thumbnail render dikerjakan Muse lewat antrean (cek tiap 2 menit); hasilnya tampil di panel antrean di bawah.</p>
+                  </div>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Button variant="outline" size="sm" disabled={!currentDraft?.video_storage_path}
+                      onClick={() => enqueueFeatureJob('frame-extract', `Ekstrak kandidat frame thumbnail dari video draft Upload Center "${currentDraft?.title}". Worker: python3 ~/workspace/creatoros/scripts/video-worker.py <job-id>`)}>
+                      Ekstrak Frame Thumbnail
+                    </Button>
+                    <Button variant="outline" size="sm" disabled={!currentDraft?.video_storage_path}
+                      onClick={() => enqueueFeatureJob('subtitles', `Transkrip video draft Upload Center "${currentDraft?.title}" via AssemblyAI, hasilkan SRT untuk subtitle YouTube.`)}>
+                      Buat Subtitle (AssemblyAI)
+                    </Button>
+                    <Button variant="outline" size="sm" disabled={!currentDraft?.video_storage_path}
+                      onClick={() => enqueueFeatureJob('thumbnail-generate', `Render thumbnail 1280x720 untuk draft Upload Center "${currentDraft?.title}".`, { hook_text: currentDraft?.title })}>
+                      Render Thumbnail
+                    </Button>
                   </div>
                 </Card>
               )}
@@ -815,12 +935,40 @@ export default function PublishingPage() {
                     </label>
                   </div>
                   <div className="mt-4 flex flex-wrap items-center gap-3">
-                    <Button variant="outline" size="sm" disabled>
+                    <Button variant="outline" size="sm" disabled={!currentDraft?.video_storage_path}
+                      onClick={() => enqueueFeatureJob('thumbnail-generate', `Render thumbnail 1280x720 untuk draft Upload Center "${currentDraft?.title}".`, { hook_text: currentDraft?.title })}>
                       <Sparkles className="mr-2 h-4 w-4 text-primary" />
-                      Generate AI Thumbnail (belum tersedia)
+                      Render Thumbnail (antrean Muse)
                     </Button>
-                    <span className="text-xs text-muted-foreground">Upload thumbnail manual di atas.</span>
+                    <span className="text-xs text-muted-foreground">Render lokal dari frame video + teks judul, tersimpan ke Saved Thumbnails. Atau upload manual / pilih di bawah.</span>
                   </div>
+                  {frameCandidates.length > 0 && (
+                    <div className="mt-4">
+                      <p className="mb-2 text-sm text-muted-foreground">Kandidat frame hasil ekstraksi</p>
+                      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                        {frameCandidates.map((f) => (
+                          <button key={f.url} onClick={() => updateDraft({ thumbnail_url: f.url })}
+                            className="relative aspect-video overflow-hidden rounded-lg border border-border hover:border-primary">
+                            <RemoteImage src={f.url} alt="Frame kandidat" className="h-full w-full object-cover" />
+                            <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1 text-[10px] text-white">{f.at_seconds ?? ''} dtk</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {savedThumbs.length > 0 && (
+                    <div className="mt-4">
+                      <p className="mb-2 text-sm text-muted-foreground">Saved Thumbnails (Asset Library)</p>
+                      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                        {savedThumbs.map((t) => (
+                          <button key={t.id} onClick={() => updateDraft({ thumbnail_url: t.url })} title={t.name}
+                            className={cn('relative aspect-video overflow-hidden rounded-lg border hover:border-primary', currentDraft?.thumbnail_url === t.url ? 'border-2 border-primary' : 'border-border')}>
+                            <RemoteImage src={t.url} alt={t.name} className="h-full w-full object-cover" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </Card>
               )}
 
@@ -879,6 +1027,35 @@ export default function PublishingPage() {
                           <option>German</option>
                           <option>Japanese</option>
                           <option>Portuguese</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                      {[
+                        { key: 'made_for_kids', label: 'Penonton anak-anak (made for kids)', desc: 'Wajib dinyatakan ke YouTube; aktif membatasi komentar/fitur.' },
+                        { key: 'ai_disclosure', label: 'Pengungkapan konten AI', desc: 'Menandai containsSyntheticMedia resmi YouTube.' },
+                        { key: 'notify_subscribers', label: 'Notifikasi subscriber', desc: 'Kirim notifikasi ke subscriber saat tayang.', def: true },
+                        { key: 'embeddable', label: 'Bisa di-embed', desc: 'Izinkan video diputar di situs lain.', def: true },
+                        { key: 'public_stats', label: 'Statistik publik', desc: 'Jumlah like terlihat publik.', def: true },
+                      ].map((opt: any) => (
+                        <div key={opt.key} className="flex items-center justify-between rounded-lg glass p-3">
+                          <div>
+                            <p className="text-sm font-medium">{opt.label}</p>
+                            <p className="text-xs text-muted-foreground">{opt.desc}</p>
+                          </div>
+                          <Switch
+                            checked={opt.def ? currentDraft.metadata?.[opt.key] !== false : !!currentDraft.metadata?.[opt.key]}
+                            onCheckedChange={(checked) => setMeta({ [opt.key]: checked })}
+                          />
+                        </div>
+                      ))}
+                      <div>
+                        <label className="mb-1.5 block text-sm text-muted-foreground">Lisensi</label>
+                        <select value={currentDraft.metadata?.license || 'youtube'}
+                          onChange={(e) => setMeta({ license: e.target.value })}
+                          className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm">
+                          <option value="youtube">Lisensi YouTube standar</option>
+                          <option value="creativeCommon">Creative Commons (CC BY)</option>
                         </select>
                       </div>
                     </div>
@@ -958,7 +1135,7 @@ export default function PublishingPage() {
                     <div>
                       <label className="mb-1.5 block text-sm text-muted-foreground">Add to Playlist</label>
                       <p className="mb-2 rounded-lg border border-border bg-muted/20 p-2 text-xs text-muted-foreground">
-                        Belum tersedia: pilihan playlist belum dikirim ke YouTube saat publish, jadi dinonaktifkan agar tidak menyesatkan.
+                        Playlist terpilih ditambahkan otomatis setelah video terbit. Butuh izin youtube.force-ssl: bila token lamamu belum punya, hasilnya gagal jujur dan perlu reconnect YouTube di Integrations, lalu tombol Terapkan di langkah Publish.
                       </p>
                       {playlists.length === 0 ? (
                         <p className="rounded-lg glass p-3 text-xs text-muted-foreground">
@@ -971,11 +1148,10 @@ export default function PublishingPage() {
                               <input
                                 type="checkbox"
                                 className="h-4 w-4 rounded border-border"
-                                checked={selectedPlaylistIds.includes(p.id)}
-                                disabled
+                                checked={(currentDraft?.metadata?.playlist_ids || []).includes(p.id)}
                                 onChange={(e) => {
-                                  if (e.target.checked) setSelectedPlaylistIds((prev) => [...prev, p.id]);
-                                  else setSelectedPlaylistIds((prev) => prev.filter((id) => id !== p.id));
+                                  const cur: string[] = currentDraft?.metadata?.playlist_ids || [];
+                                  setMeta({ playlist_ids: e.target.checked ? [...cur, p.id] : cur.filter((id) => id !== p.id) });
                                 }}
                               />
                               <span className="text-sm">{p.title}</span>
@@ -985,16 +1161,59 @@ export default function PublishingPage() {
                         </div>
                       )}
                     </div>
+                    <div className="flex gap-2">
+                      <Input placeholder="Judul playlist baru…" value={newPlaylistTitle}
+                        onChange={(e) => setNewPlaylistTitle(e.target.value)} />
+                      <Button variant="outline" onClick={handleCreatePlaylist}
+                        disabled={creatingPlaylist || !newPlaylistTitle.trim() || !currentDraft}>
+                        {creatingPlaylist ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                        Buat Playlist
+                      </Button>
+                    </div>
                     <div>
-                      <label className="mb-1.5 block text-sm text-muted-foreground">End Screen</label>
-                      <p className="mb-2 rounded-lg border border-border bg-muted/20 p-2 text-xs text-muted-foreground">
-                        Belum tersedia: end screen belum bisa dipasang dari CreatorOS (atur di YouTube Studio setelah upload).
+                      <label className="mb-1.5 block text-sm text-muted-foreground">Subtitle / Caption (SRT/VTT)</label>
+                      <p className="mb-2 text-xs text-muted-foreground">
+                        Dipilih dari Asset Library (hasil AssemblyAI) atau upload file SRT. Di-upload ke YouTube setelah video terbit; butuh izin youtube.force-ssl (reconnect bila gagal 403).
+                        {currentDraft?.metadata?.caption_url ? ` Terpilih: ${currentDraft.metadata.caption_name || 'subtitle'}` : ' Belum ada subtitle terpilih.'}
                       </p>
-                      <div className="grid grid-cols-2 gap-3">
-                        {['Subscribe Button', 'Best For Viewer', 'Last Video', 'Playlist'].map((es) => (
-                          <button key={es} disabled className="rounded-lg glass p-3 text-sm opacity-50">{es}</button>
-                        ))}
+                      <div className="flex flex-wrap gap-2">
+                        <select value={currentDraft?.metadata?.caption_url || ''}
+                          onChange={(e) => {
+                            const found = subtitleAssets.find((a) => a.url === e.target.value);
+                            setMeta({ caption_url: e.target.value || null, caption_name: found?.name || null });
+                          }}
+                          className="min-w-56 flex-1 rounded-lg border border-border bg-transparent px-3 py-2 text-sm">
+                          <option value="">Tanpa subtitle</option>
+                          {subtitleAssets.map((a) => <option key={a.id} value={a.url}>{a.name}</option>)}
+                        </select>
+                        <select value={currentDraft?.metadata?.caption_language || 'id'}
+                          onChange={(e) => setMeta({ caption_language: e.target.value })}
+                          className="rounded-lg border border-border bg-transparent px-3 py-2 text-sm">
+                          <option value="id">Bahasa Indonesia</option>
+                          <option value="en">English</option>
+                        </select>
+                        <label className="flex cursor-pointer items-center rounded-lg border border-border px-3 py-2 text-sm hover:border-primary/30">
+                          Upload SRT
+                          <input type="file" accept=".srt,.vtt" className="hidden"
+                            onChange={(e) => { const f = e.target.files?.[0]; if (f) handleSubtitleUpload(f); }} />
+                        </label>
+                        <Button variant="outline" size="sm" disabled={!currentDraft?.video_storage_path}
+                          onClick={() => enqueueFeatureJob('subtitles', `Transkrip video draft Upload Center "${currentDraft?.title}" via AssemblyAI, hasilkan SRT untuk subtitle YouTube.`)}>
+                          Buat via AssemblyAI
+                        </Button>
                       </div>
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-sm text-muted-foreground">End Screen &amp; Cards</label>
+                      <p className="mb-2 rounded-lg border border-border bg-muted/20 p-2 text-xs text-muted-foreground">
+                        YouTube Data API tidak menyediakan pemasangan end screen/cards dari aplikasi pihak ketiga, jadi ini satu-satunya yang memang tidak bisa diaktifkan di sini. Atur di YouTube Studio setelah video terbit.
+                      </p>
+                      {currentDraft?.youtube_video_id && (
+                        <a className="text-sm font-medium text-primary hover:underline" target="_blank" rel="noreferrer"
+                          href={`https://studio.youtube.com/video/${currentDraft.youtube_video_id}/editor`}>
+                          Buka editor YouTube Studio untuk end screen
+                        </a>
+                      )}
                     </div>
                   </div>
                 </Card>
@@ -1133,11 +1352,50 @@ export default function PublishingPage() {
                       </>
                     )}
                   </Button>
+                  {currentDraft.youtube_video_id && (
+                    <Button className="mt-3 w-full" variant="outline" onClick={handleApplyExtras} disabled={applying}>
+                      {applying ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                      Terapkan Thumbnail/Playlist/Subtitle ke Video Terbit
+                    </Button>
+                  )}
+                  {(publishDetails || currentDraft.metadata?.publish_details) && (
+                    <div className="mt-4 space-y-1 rounded-xl glass p-4 text-left text-xs">
+                      <p className="text-sm font-medium">Status extras YouTube</p>
+                      {(() => {
+                        const d = publishDetails || currentDraft.metadata.publish_details;
+                        const rows: any[] = [];
+                        if (d.thumbnail) rows.push(['Thumbnail', d.thumbnail]);
+                        (d.playlists || []).forEach((r: any, i: number) => rows.push([`Playlist ${i + 1}`, r]));
+                        if (d.caption) rows.push(['Subtitle', d.caption]);
+                        if (rows.length === 0) return <p className="text-muted-foreground">Tidak ada extras dipilih.</p>;
+                        return rows.map(([label, r]: any) => (
+                          <p key={label} className={r.ok ? 'text-success' : 'text-destructive'}>
+                            {r.ok ? '✓' : '✗'} {label}: {r.detail}
+                          </p>
+                        ));
+                      })()}
+                    </div>
+                  )}
+                  <p className="mt-4 rounded-lg border border-border bg-muted/20 p-2 text-left text-xs text-muted-foreground">
+                    Facebook/Instagram: belum ada jalur publish dari Upload Center ini (Upload Center khusus YouTube). Video yang sama bisa dipublish ke Facebook/Instagram lewat alur konten terjadwal dengan persetujuanmu.
+                  </p>
                 </Card>
               )}
             </motion.div>
           </AnimatePresence>
 
+          <JobQueue feature={['frame-extract', 'subtitles', 'thumbnail-generate']} refreshSignal={queueRefresh}
+            title="Hasil Processing Upload Center dari Muse"
+            onUseResult={(job) => {
+              const frames = (job.result as any)?.frames;
+              if (Array.isArray(frames)) {
+                setFrameCandidates(frames);
+                setStep(2);
+                toast({ title: 'Kandidat frame siap', description: 'Pilih satu sebagai thumbnail.' });
+              }
+              const thumbUrl = (job.result as any)?.thumbnail?.public_url;
+              if (thumbUrl) { updateDraft({ thumbnail_url: thumbUrl }); setStep(2); }
+            }} />
           {/* Navigation */}
           <div className="flex items-center justify-between">
             <Button

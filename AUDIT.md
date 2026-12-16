@@ -687,3 +687,41 @@ Team/Billing/Developer API multi-user, integrasi eksternal berikutnya.
   menyentuh draft/akunnya sendiri.
 - Catatan: sync analytics masih error 400 dari YouTube Analytics API
   (sudah ada sebelum pekerjaan ini); video/channel sync sendiri sukses.
+
+## Upload Center: semua fitur diaktifkan (2026-12-16)
+
+- **Inventarisasi**: Upload (file chunked + library), Processing, Thumbnail,
+  Details, SEO (tag/hashtag), Playlist, Visibility/Schedule, Publish,
+  draft simpan/edit/hapus, riwayat draft, halaman Schedule.
+- **Diaktifkan**: Processing nyata lewat antrean (frame-extract 4 kandidat
+  frame via ffmpeg, subtitle AssemblyAI, render thumbnail); Thumbnail
+  upload manual + Saved Thumbnails + kandidat frame + render antrean, dan
+  `thumbnails.set` diperbaiki (upload media mentah; cara lama FormData
+  selalu gagal diam-diam); Details lengkap (made for kids, pengungkapan AI
+  `containsSyntheticMedia`, lisensi, embeddable, statistik publik,
+  notifikasi subscriber); Playlist dipilih/dibuat dan ditambahkan setelah
+  publish (`playlistItems.insert`/`playlists.insert`); subtitle SRT/VTT
+  dari Asset Library/upload/AssemblyAI di-upload via `captions.insert`;
+  tombol "Terapkan ke video terbit" untuk thumbnail/playlist/subtitle
+  tanpa publish ulang; status extras per item ditampilkan jujur di UI dan
+  disimpan di `metadata.publish_details`; halaman Schedule bisa
+  membatalkan jadwal draft. Pilihan extras disimpan di
+  `publishing_drafts.metadata` (tanpa migrasi baru).
+- **Scope**: `youtube.force-ssl` ditambahkan ke OAuth (playlist + captions).
+  Token Rio saat ini belum punya scope itu (sudah termasuk monetary):
+  playlist/subtitle gagal 403 jujur sampai Rio reconnect YouTube di
+  Integrations (consent ulang), lalu klik Terapkan di Upload Center.
+- **Bukti uji**: apply-extras pada video terbit `jmasMmb1yJ8`: thumbnail
+  custom "KAMU BUKAN MALAS!" berhasil terpasang di YouTube; playlist
+  "film" dan subtitle SRT AssemblyAI ditolak 403 insufficient scopes
+  (sesuai prediksi, tercatat di publish_details). Job frame-extract
+  b1ed82a1 done dengan 4 frame. Draft uji jadwal dibuat lalu dibatalkan
+  dan dihapus; tidak ada video publik baru, privasi video Rio tidak diubah.
+- **Tetap tidak bisa via API**: end screen/cards (YouTube Data API tidak
+  menyediakannya) — dilabeli jujur + tautan YouTube Studio editor.
+  Facebook/Instagram tidak ada jalur publish dari Upload Center (khusus
+  YouTube), dinyatakan di UI.
+- Verifikasi: tsc bersih, eslint file publishing bersih (error lint lama
+  di lib/automation-engine.d.mts bukan dari pekerjaan ini), build sukses,
+  Edge Function youtube-publish + youtube-oauth ACTIVE, Netlify ready dan
+  bundle baru terverifikasi live di /dashboard/publishing (200).
