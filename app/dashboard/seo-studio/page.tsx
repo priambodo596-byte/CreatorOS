@@ -42,6 +42,7 @@ import {
   type TagGenerationResult,
 } from '@/lib/seo-tools';
 import { getSyncedVideos, type SyncedVideo } from '@/lib/youtube';
+import { ApplyToDraftButton } from '@/components/seo-studio/apply-to-draft-button';
 
 interface TimestampEntry {
   time: string;
@@ -284,6 +285,22 @@ export default function SEOStudioPage() {
           </div>
         </Card>
       </motion.div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <ApplyToDraftButton
+          disabled={!titleResult && !description && !tagResult && hashtags.length === 0 && !topic.trim()}
+          getPayload={() => ({
+            title: titleResult?.titles?.[0]?.title || topic.trim() || undefined,
+            description: description || undefined,
+            tags: tagResult?.tags.map((t) => t.tag),
+            hashtags,
+            source: 'seo-optimizer',
+          })}
+        />
+        <p className="text-xs text-muted-foreground">
+          Menggabungkan judul teratas, deskripsi, tags, dan hashtags hasil optimizer ke satu draft publishing.
+        </p>
+      </div>
 
       <Tabs defaultValue="titles">
         <TabsList className="glass">

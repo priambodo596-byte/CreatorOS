@@ -31,8 +31,10 @@ export interface AnalyticsRow {
   likes: number;
   comments: number;
   shares: number;
-  /** Real estimatedRevenue from YouTube Analytics sync (USD); 0 when the
-   *  monetization scope/data is unavailable. Never fabricate from RPM. */
+  /** estimatedRevenue dari sync (USD). Scope monetary
+   *  (yt-analytics-monetary.readonly) BELUM diminta saat connect, jadi nilai
+   *  ini belum bisa diambil dan 0 di sini BUKAN bukti revenue $0 / channel
+   *  belum monetisasi. Never fabricate from RPM. */
   estimatedRevenue: number;
 }
 
@@ -445,13 +447,37 @@ export async function getSyncedComments(videoId?: string, limit = 50): Promise<S
   return (data || []) as SyncedComment[];
 }
 
+/**
+ * Analytics harian tersync. Tanpa rentang eksplisit, default-nya 28 hari
+ * terakhir DARI DATA TERSYNC (dihitung dari tanggal terbaru di tabel, bukan
+ * hari ini, supaya sync lama tidak tampil kosong) — label UI harus "28 hari
+ * terakhir", bukan 30d/all-time. Sync menyimpan sejak 2000-01-01, jadi
+ * tanpa filter ini total all-time akan salah dilabeli rentang pendek.
+ * Beri startDate/endDate eksplisit untuk rentang lain.
+ */
 export async function getSyncedAnalytics(startDate?: string, endDate?: string): Promise<AnalyticsRow[]> {
+  let effectiveStart = startDate;
+  if (!effectiveStart && !endDate) {
+    const { data: latest, error: latestError } = await supabase
+      .from('youtube_analytics_daily')
+      .select('date')
+      .order('date', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (latestError) throw latestError;
+    if (latest?.date) {
+      const start = new Date(`${latest.date}T00:00:00Z`);
+      start.setUTCDate(start.getUTCDate() - 27);
+      effectiveStart = start.toISOString().split('T')[0];
+    }
+  }
+
   let query = supabase
     .from('youtube_analytics_daily')
     .select('*')
     .order('date', { ascending: true });
 
-  if (startDate) query = query.gte('date', startDate);
+  if (effectiveStart) query = query.gte('date', effectiveStart);
   if (endDate) query = query.lte('date', endDate);
 
   const { data, error } = await query;

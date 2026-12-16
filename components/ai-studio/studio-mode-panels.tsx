@@ -14,7 +14,10 @@ import {
   Loader2,
   Inbox,
   Clock,
+  Save,
+  ExternalLink,
 } from 'lucide-react';
+import Link from 'next/link';
 
 import {
   StudioMode,
@@ -51,6 +54,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
+import { createContent } from '@/lib/content';
 import { cn } from '@/lib/utils';
 
 /**
@@ -62,6 +66,7 @@ import { cn } from '@/lib/utils';
 
 export interface ModePanelProps {
   mode: StudioMode;
+  title?: string;
   content: string;
   setContent: (c: string) => void;
   onGenerate: () => void;
@@ -160,6 +165,82 @@ function ErrorNote({ error }: { error: string | null }) {
   );
 }
 
+// ─── Simpan hasil ke Content ─────────────────────────────────────────────────
+
+/**
+ * Setelah hasil job dipakai (tombol di antrean mengisi editor), teks editor
+ * bisa disimpan sebagai content item draft. Ini jembatan AI Studio -> Content
+ * -> Publishing; tidak ada yang dipublish otomatis.
+ */
+function SaveResultToContent({
+  content,
+  title,
+  kind,
+}: {
+  content: string;
+  title?: string;
+  kind: string;
+}) {
+  const { toast } = useToast();
+  const [saving, setSaving] = React.useState(false);
+  const [savedId, setSavedId] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    setSavedId(null);
+  }, [content]);
+
+  if (!content.trim()) return null;
+
+  const handleSave = async () => {
+    if (saving || savedId) return;
+    setSaving(true);
+    try {
+      const firstLine = content.trim().split('\n').find((l) => l.trim())?.trim() || '';
+      const item = await createContent({
+        title: (title?.trim() || firstLine.replace(/^#+\s*/, '').slice(0, 90) || `Hasil AI Studio (${kind})`),
+        description: content,
+        content_type: 'video',
+        status: 'draft',
+        visibility: 'private',
+        tags: ['ai-studio', kind],
+      });
+      setSavedId(item.id);
+      toast({ title: 'Tersimpan ke Content', description: 'Berstatus draft; kirim ke Publishing dari halaman Content bila siap.' });
+    } catch (e) {
+      toast({
+        title: 'Gagal menyimpan ke Content',
+        description: e instanceof Error ? e.message : 'Coba lagi.',
+        variant: 'destructive',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card className="glass p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium">Teks di editor</p>
+          <p className="line-clamp-2 text-xs text-muted-foreground">{content.trim().slice(0, 200)}</p>
+        </div>
+        {savedId ? (
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/dashboard/content/${savedId}`}>
+              Buka di Content <ExternalLink className="ml-2 h-3.5 w-3.5" />
+            </Link>
+          </Button>
+        ) : (
+          <Button size="sm" onClick={handleSave} disabled={saving}>
+            {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+            Simpan hasil ke Content
+          </Button>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 // ─── Chat ────────────────────────────────────────────────────────────────────
 
 function ChatPanel({
@@ -167,11 +248,17 @@ function ChatPanel({
   onSendMessage,
   isGenerating,
   jobsRefreshSignal,
+  content,
+  setContent,
+  title,
 }: {
   messages: ChatMessage[];
   onSendMessage: (text: string) => void;
   isGenerating: boolean;
   jobsRefreshSignal?: number;
+  content: string;
+  setContent: (c: string) => void;
+  title?: string;
 }) {
   const [input, setInput] = React.useState('');
   const scrollRef = React.useRef<HTMLDivElement>(null);
@@ -244,7 +331,12 @@ function ChatPanel({
           </div>
         </div>
       </Card>
-      <JobQueue kind="chat" refreshSignal={jobsRefreshSignal} />
+      <SaveResultToContent content={content} title={title} kind="chat" />
+      <JobQueue
+        kind="chat"
+        refreshSignal={jobsRefreshSignal}
+        onUseResult={(job) => job.result_text && setContent(job.result_text)}
+      />
     </PanelShell>
   );
 }
@@ -326,6 +418,7 @@ function ScriptPanel(props: ModePanelProps) {
         </form>
       </FormCard>
       <ErrorNote error={error} />
+      <SaveResultToContent content={props.content} title={props.title} kind="script" />
       <JobQueue
         kind="script"
         refreshSignal={refreshSignal + (props.jobsRefreshSignal ?? 0)}
@@ -363,6 +456,7 @@ function StoryboardPanel(props: ModePanelProps) {
         </form>
       </FormCard>
       <ErrorNote error={error} />
+      <SaveResultToContent content={props.content} title={props.title} kind="storyboard" />
       <JobQueue
         kind="storyboard"
         refreshSignal={refreshSignal + (props.jobsRefreshSignal ?? 0)}
@@ -410,6 +504,7 @@ function HookPanel(props: ModePanelProps) {
         </form>
       </FormCard>
       <ErrorNote error={error} />
+      <SaveResultToContent content={props.content} title={props.title} kind="hook" />
       <JobQueue
         kind="hook"
         refreshSignal={refreshSignal + (props.jobsRefreshSignal ?? 0)}
@@ -467,6 +562,7 @@ function CTAPanel(props: ModePanelProps) {
         </form>
       </FormCard>
       <ErrorNote error={error} />
+      <SaveResultToContent content={props.content} title={props.title} kind="cta" />
       <JobQueue
         kind="cta"
         refreshSignal={refreshSignal + (props.jobsRefreshSignal ?? 0)}
@@ -518,6 +614,7 @@ function RewritePanel(props: ModePanelProps) {
         </form>
       </FormCard>
       <ErrorNote error={error} />
+      <SaveResultToContent content={props.content} title={props.title} kind="rewrite" />
       <JobQueue
         kind="rewrite"
         refreshSignal={refreshSignal + (props.jobsRefreshSignal ?? 0)}
@@ -569,6 +666,7 @@ function TranslatePanel(props: ModePanelProps) {
         </form>
       </FormCard>
       <ErrorNote error={error} />
+      <SaveResultToContent content={props.content} title={props.title} kind="translate" />
       <JobQueue
         kind="translate"
         refreshSignal={refreshSignal + (props.jobsRefreshSignal ?? 0)}
@@ -589,6 +687,9 @@ export function ModePanel(props: ModePanelProps) {
           onSendMessage={props.onSendMessage}
           isGenerating={props.isGenerating}
           jobsRefreshSignal={props.jobsRefreshSignal}
+          content={props.content}
+          setContent={props.setContent}
+          title={props.title}
         />
       );
     case 'script':

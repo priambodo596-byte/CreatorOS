@@ -80,6 +80,7 @@ function formatDuration(seconds?: number): string {
 }
 
 function getCategory(asset: AssetItem): string {
+  if (asset.category && asset.category !== 'general') return asset.category.toLowerCase();
   const meta = asset.metadata as Record<string, unknown> | undefined;
   const cat = (meta?.category as string) || (meta?.genre as string) || 'background';
   return cat.toLowerCase();
@@ -93,6 +94,8 @@ export default function MusicPage() {
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<SortBy>('newest');
   const [activeCategory, setActiveCategory] = useState('all');
+  // Kategori yang ditulis ke asset saat upload (assets.category + metadata).
+  const [uploadCategory, setUploadCategory] = useState('background');
   const [uploading, setUploading] = useState(false);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
@@ -143,7 +146,7 @@ export default function MusicPage() {
           toast({ title: 'Invalid file type', description: file.name, variant: 'destructive' });
           continue;
         }
-        await uploadAsset(file, 'audio');
+        await uploadAsset(file, 'audio', uploadCategory);
       }
       toast({ title: 'Upload complete', description: `${files.length} file(s) uploaded` });
       await loadAssets();
@@ -218,7 +221,10 @@ export default function MusicPage() {
       setPlayingId(null);
     }
     try {
-      await deleteAsset(asset.id, asset.metadata?.storage_path as string | undefined);
+      await deleteAsset(
+        asset.id,
+        asset.storage_path ?? (asset.metadata?.storage_path as string | undefined),
+      );
       setAssets((prev) => prev.filter((a) => a.id !== asset.id));
       toast({ title: 'Asset deleted' });
     } catch (err) {
@@ -254,13 +260,30 @@ export default function MusicPage() {
         title="Music Library"
         description="Library musik dari upload kamu sendiri. Rekomendasi AI & stock library belum tersedia; kartu di bawah hanya contoh kategori statis."
         actions={
-          <Button onClick={() => fileInputRef.current?.click()} disabled={uploading}>
-            {uploading ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />Uploading...</>) : (<><Upload className="mr-2 h-4 w-4" />Upload Audio</>)}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={uploadCategory} onValueChange={setUploadCategory}>
+              <SelectTrigger className="w-44" aria-label="Kategori upload">
+                <SelectValue placeholder="Kategori upload" />
+              </SelectTrigger>
+              <SelectContent>
+                {MUSIC_CATEGORIES.filter((c) => c.id !== 'all').map((c) => (
+                  <SelectItem key={c.id} value={c.id}>{c.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+              {uploading ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />Uploading...</>) : (<><Upload className="mr-2 h-4 w-4" />Upload Audio</>)}
+            </Button>
+          </div>
         }
       />
 
       <input ref={fileInputRef} type="file" accept="audio/*" multiple className="hidden" onChange={handleUpload} />
+      <p className="-mt-3 text-xs text-muted-foreground">
+        Upload masuk kategori{' '}
+        <span className="font-medium capitalize text-foreground">{uploadCategory}</span>{' '}
+        (tersimpan di assets.category). Ganti pemilih di atas sebelum upload.
+      </p>
 
       {/* Contoh kategori (statis, bukan AI) */}
       <Card className="glass p-5">
@@ -501,7 +524,10 @@ export default function MusicPage() {
                   </div>
 
                   {/* Actions */}
-                  <div className="flex shrink-0 gap-1">
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Button size="sm" variant="secondary" className="h-8 px-2 text-[11px]" asChild>
+                      <a href={`/dashboard/video-studio?asset=${asset.id}`}>Pakai di Editor</a>
+                    </Button>
                     <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={() => handleDownload(asset)}>
                       <Download className="h-3.5 w-3.5" />
                     </Button>

@@ -80,7 +80,7 @@ export default function DashboardPage() {
 
   const stats = yt.channelStats
     ? [
-        { label: 'Total Views', value: formatNumber(Number(yt.channelStats.viewCount)), change: '30d', trend: 'up', icon: Eye, color: 'text-primary', bg: 'bg-primary/10' },
+        { label: 'Total Views (semua waktu)', value: formatNumber(Number(yt.channelStats.viewCount)), change: 'total', trend: 'up', icon: Eye, color: 'text-primary', bg: 'bg-primary/10' },
         { label: 'Subscribers', value: formatNumber(Number(yt.channelStats.subscriberCount)), change: 'live', trend: 'up', icon: Youtube, color: 'text-accent', bg: 'bg-accent/10' },
         { label: 'Videos', value: yt.channelStats.videoCount, change: 'total', trend: 'up', icon: Video, color: 'text-info', bg: 'bg-info/10' },
         {
@@ -508,7 +508,7 @@ export default function DashboardPage() {
             ) : dash.upcoming.length > 0 ? (
               <div className="space-y-3">
                 {dash.upcoming.map((item) => (
-                  <div key={item.id} className="flex items-center gap-3 rounded-lg p-2 hover:bg-muted/30">
+                  <Link key={item.id} href={item.href} className="flex items-center gap-3 rounded-lg p-2 hover:bg-muted/30">
                     <div className="flex h-10 w-10 flex-col items-center justify-center rounded-lg bg-gradient-to-br from-primary/20 to-accent/20">
                       <span className="text-[10px] font-bold text-primary">
                         {item.scheduled_date ? new Date(item.scheduled_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—'}
@@ -520,7 +520,7 @@ export default function DashboardPage() {
                         {item.scheduled_date ? new Date(item.scheduled_date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''} · {item.type}
                       </p>
                     </div>
-                  </div>
+                  </Link>
                 ))}
               </div>
             ) : (
@@ -537,17 +537,39 @@ export default function DashboardPage() {
             </div>
             {dash.aiUsage ? (
               <div className="space-y-4">
+                <Link
+                  href="/dashboard/ai-studio"
+                  className="flex items-center justify-between rounded-lg bg-primary/10 p-3 text-sm hover:bg-primary/15"
+                >
+                  <span className="font-medium">Antrean menunggu Muse</span>
+                  <span className="font-display text-lg font-bold text-primary">
+                    {formatNumber(dash.aiUsage.pending)}
+                  </span>
+                </Link>
                 {[
-                  { label: 'Script Generations', used: dash.aiUsage.scriptGenerations },
-                  { label: 'Thumbnail Generations', used: dash.aiUsage.thumbnailGenerations },
-                  { label: 'SEO Optimizations', used: dash.aiUsage.seoOptimizations },
-                  { label: 'AI Messages Sent', used: dash.aiUsage.totalApiCalls },
+                  { label: 'Sedang dikerjakan', used: dash.aiUsage.inProgress },
+                  { label: 'Selesai', used: dash.aiUsage.done },
+                  { label: 'Gagal', used: dash.aiUsage.failed },
+                  { label: 'Total job AI Studio', used: dash.aiUsage.total },
                 ].map((usage) => (
                   <div key={usage.label} className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground">{usage.label}</span>
                     <span className="font-medium">{formatNumber(usage.used)}</span>
                   </div>
                 ))}
+                {dash.aiUsage.byKind.length > 0 && (
+                  <div className="border-t border-border/40 pt-3">
+                    <p className="mb-2 text-xs font-medium text-muted-foreground">Per jenis job</p>
+                    <div className="space-y-1.5">
+                      {dash.aiUsage.byKind.map((k) => (
+                        <div key={k.kind} className="flex items-center justify-between text-sm">
+                          <span className="capitalize text-muted-foreground">{k.kind}</span>
+                          <span className="font-medium">{formatNumber(k.count)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <p className="py-8 text-center text-sm text-muted-foreground">No AI usage yet.</p>
@@ -563,29 +585,39 @@ export default function DashboardPage() {
             </div>
             {dash.storage && dash.storage.totalBytes > 0 ? (
               <>
-                <div className="mb-4">
-                  <div className="mb-2 flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Used Storage</span>
-                    <span className="font-medium">{formatBytes(dash.storage.totalBytes)}</span>
-                  </div>
-                  <Progress value={100} className="h-2" />
+                <div className="mb-4 flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Total aset tercatat</span>
+                  <span className="font-medium">{formatBytes(dash.storage.totalBytes)}</span>
                 </div>
-                <div className="space-y-2 text-sm">
+                <div className="space-y-3 text-sm">
                   {[
                     { label: 'Videos', size: dash.storage.video, color: 'bg-primary' },
                     { label: 'Images', size: dash.storage.image, color: 'bg-accent' },
                     { label: 'Audio', size: dash.storage.audio, color: 'bg-info' },
                     { label: 'Other', size: dash.storage.other, color: 'bg-success' },
-                  ].map((item) => (
-                    <div key={item.label} className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className={`h-2.5 w-2.5 rounded-full ${item.color}`} />
-                        <span className="text-muted-foreground">{item.label}</span>
+                  ].map((item) => {
+                    const share = Math.round((item.size / dash.storage!.totalBytes) * 100);
+                    return (
+                      <div key={item.label}>
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <span className={`h-2.5 w-2.5 rounded-full ${item.color}`} />
+                            <span className="text-muted-foreground">{item.label}</span>
+                          </div>
+                          <span className="font-medium">
+                            {formatBytes(item.size)} <span className="text-xs text-muted-foreground">({share}%)</span>
+                          </span>
+                        </div>
+                        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted/40">
+                          <div className={`h-full rounded-full ${item.color}`} style={{ width: `${share}%` }} />
+                        </div>
                       </div>
-                      <span className="font-medium">{formatBytes(item.size)}</span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
+                <p className="mt-3 text-xs text-muted-foreground">
+                  Bar menunjukkan porsi dari total aset tercatat, bukan kuota storage (kuota tidak diketahui dari data ini).
+                </p>
               </>
             ) : (
               <p className="py-8 text-center text-sm text-muted-foreground">No assets uploaded yet.</p>

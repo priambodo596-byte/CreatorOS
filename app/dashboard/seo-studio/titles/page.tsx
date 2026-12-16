@@ -29,6 +29,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
+import { ApplyToDraftButton } from '@/components/seo-studio/apply-to-draft-button';
 import {
   generateTitles,
   getScoreColor,
@@ -195,6 +196,10 @@ export default function TitlesPage() {
                           </ul>
                         )}
                       </div>
+                      <ApplyToDraftButton
+                        variant="outline"
+                        getPayload={() => ({ title: item.title, source: 'seo-titles' })}
+                      />
                       <Button
                         size="icon" aria-label="Salin"
                         variant="ghost"

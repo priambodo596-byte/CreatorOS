@@ -51,7 +51,6 @@ export default function AIStudioPage() {
   const [title, setTitle] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [canContinue, setCanContinue] = useState(false);
 
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [leftSidebarOpen, setLeftSidebarOpen] = useState(true);
@@ -61,6 +60,11 @@ export default function AIStudioPage() {
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [jobsRefreshSignal, setJobsRefreshSignal] = useState(0);
   const [showVersionHistory, setShowVersionHistory] = useState(false);
+  const [savedDocs, setSavedDocs] = useState<
+    { id: string; title: string; type: string; content: string; version: number | null; updated_at: string }[]
+  >([]);
+  const [savedDocsLoading, setSavedDocsLoading] = useState(false);
+  const [savedDocsError, setSavedDocsError] = useState<string | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -311,6 +315,25 @@ export default function AIStudioPage() {
     toast({ title: `Loaded: ${doc.title}` });
   }, [mode, toast]);
 
+  useEffect(() => {
+    if (!showVersionHistory) return;
+    let cancelled = false;
+    setSavedDocsLoading(true);
+    setSavedDocsError(null);
+    supabase
+      .from('ai_documents')
+      .select('id, title, type, content, version, updated_at')
+      .order('updated_at', { ascending: false })
+      .limit(30)
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) setSavedDocsError(error.message);
+        else setSavedDocs(data || []);
+        setSavedDocsLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [showVersionHistory]);
+
   const currentModel = getModelById(model);
   const currentMode = getModeById(mode);
 
@@ -391,7 +414,7 @@ export default function AIStudioPage() {
               size="sm"
               className="h-8 w-8 p-0"
               onClick={() => setShowVersionHistory((prev) => !prev)}
-              title="Version History"
+              title="Riwayat dokumen tersimpan"
             >
               <History className="h-4 w-4" />
             </Button>
@@ -415,6 +438,48 @@ export default function AIStudioPage() {
           </div>
         </div>
 
+        {showVersionHistory && (
+          <div className="border-b border-border/50 bg-muted/10 px-4 py-3">
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-sm font-medium">Riwayat dokumen tersimpan</p>
+              <Button variant="ghost" size="sm" onClick={() => setShowVersionHistory(false)}>Tutup</Button>
+            </div>
+            <p className="mb-2 text-xs text-muted-foreground">
+              Ini daftar dokumen yang pernah disimpan (tombol Save / Ctrl+S), bukan versioning otomatis per perubahan.
+              Klik untuk memuatnya ke editor.
+            </p>
+            {savedDocsLoading ? (
+              <p className="text-sm text-muted-foreground">Memuat…</p>
+            ) : savedDocsError ? (
+              <p className="text-sm text-destructive">Gagal memuat riwayat: {savedDocsError}</p>
+            ) : savedDocs.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Belum ada dokumen tersimpan.</p>
+            ) : (
+              <div className="flex max-h-40 flex-col gap-1 overflow-y-auto scrollbar-thin">
+                {savedDocs.map((doc) => (
+                  <button
+                    key={doc.id}
+                    onClick={() => {
+                      setContent(doc.content);
+                      setTitle(doc.title);
+                      if (STUDIO_MODES.some((m) => m.id === doc.type)) setMode(doc.type as StudioMode);
+                      setShowVersionHistory(false);
+                      toast({ title: `Dimuat: ${doc.title}` });
+                    }}
+                    className="flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted/50"
+                  >
+                    <History className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    <span className="flex-1 truncate font-medium">{doc.title}</span>
+                    <Badge variant="outline" className="text-xs capitalize">{doc.type}</Badge>
+                    {doc.version != null && <span className="text-xs text-muted-foreground">v{doc.version}</span>}
+                    <span className="text-xs text-muted-foreground">{new Date(doc.updated_at).toLocaleString()}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Editor area */}
         <div className="relative flex flex-1 flex-col overflow-hidden">
           {/* Title input */}
@@ -434,6 +499,7 @@ export default function AIStudioPage() {
           <div className="flex-1 overflow-hidden">
             <ModePanel
               mode={mode}
+              title={title}
               content={content}
               setContent={setContent}
               onGenerate={handleGenerate}
@@ -467,7 +533,7 @@ export default function AIStudioPage() {
             onStop={handleStop}
             onContinue={handleContinue}
             isGenerating={isGenerating}
-            canContinue={canContinue}
+            canContinue={mode !== 'chat' && !!content.trim()}
             canGenerate={!!content.trim() || mode === 'chat'}
           />
         </div>

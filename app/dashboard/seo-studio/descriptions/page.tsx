@@ -15,6 +15,8 @@ import {
   Clock,
   TrendingUp,
   AlertCircle,
+  Trash2,
+  History,
 } from 'lucide-react';
 import {
   PageHeader,
@@ -39,6 +41,7 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase-client';
 import { generateDescription, SEO_TEMPLATE_NOTE } from '@/lib/seo-tools';
+import { ApplyToDraftButton } from '@/components/seo-studio/apply-to-draft-button';
 
 const YOUTUBE_CHAR_LIMIT = 5000;
 
@@ -51,6 +54,15 @@ const TONES = [
   { value: 'informative', label: 'Informative' },
   { value: 'inspirational', label: 'Inspirational' },
 ];
+
+interface SavedSeoContent {
+  id: string;
+  content_type: string;
+  title: string;
+  content: string;
+  seo_score: number | null;
+  created_at: string;
+}
 
 interface DescriptionResult {
   description: string;
@@ -94,6 +106,9 @@ export default function DescriptionGeneratorPage() {
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editedDescription, setEditedDescription] = useState('');
+  const [savedContent, setSavedContent] = useState<SavedSeoContent[]>([]);
+  const [loadingSaved, setLoadingSaved] = useState(true);
+  const [savedError, setSavedError] = useState<string | null>(null);
 
   const charCount = editedDescription.length;
   const charPercentage = Math.min((charCount / YOUTUBE_CHAR_LIMIT) * 100, 100);
@@ -104,6 +119,57 @@ export default function DescriptionGeneratorPage() {
       setEditedDescription(result.description);
     }
   }, [result]);
+
+  // Daftar hasil SEO tersimpan (seo_saved_content) — sebelumnya hanya bisa
+  // disimpan, tidak pernah ditampilkan lagi.
+  const loadSavedContent = useCallback(async () => {
+    setLoadingSaved(true);
+    setSavedError(null);
+    const { data, error: loadError } = await supabase
+      .from('seo_saved_content')
+      .select('id, content_type, title, content, seo_score, created_at')
+      .order('created_at', { ascending: false })
+      .limit(20);
+    if (loadError) {
+      setSavedError(loadError.message);
+    } else {
+      setSavedContent((data || []) as SavedSeoContent[]);
+    }
+    setLoadingSaved(false);
+  }, []);
+
+  useEffect(() => {
+    loadSavedContent();
+  }, [loadSavedContent]);
+
+  const handleLoadSaved = useCallback((saved: SavedSeoContent) => {
+    if (saved.title) setTitle(saved.title);
+    setEditedDescription(saved.content);
+    setResult({
+      description: saved.content,
+      seoScore: saved.seo_score ?? 0,
+      hasTimestamps: /\d{1,2}:\d{2}/.test(saved.content),
+      hasLinks: /https?:\/\//.test(saved.content),
+      hasHashtags: /#\w+/.test(saved.content),
+      characterCount: saved.content.length,
+      wordCount: saved.content.trim().split(/\s+/).filter(Boolean).length,
+      suggestions: [],
+    });
+    toast({ title: 'Hasil SEO tersimpan dimuat ke editor' });
+  }, [toast]);
+
+  const handleDeleteSaved = useCallback(async (saved: SavedSeoContent) => {
+    const { error: deleteError } = await supabase
+      .from('seo_saved_content')
+      .delete()
+      .eq('id', saved.id);
+    if (deleteError) {
+      toast({ title: 'Hapus gagal', description: deleteError.message, variant: 'destructive' });
+      return;
+    }
+    setSavedContent((prev) => prev.filter((s) => s.id !== saved.id));
+    toast({ title: 'Hasil SEO tersimpan dihapus' });
+  }, [toast]);
 
   const handleGenerate = useCallback(async () => {
     if (!title.trim() || !topic.trim()) {
@@ -196,14 +262,15 @@ export default function DescriptionGeneratorPage() {
         });
 
       if (saveError) throw saveError;
-      toast({ title: 'Description saved to Supabase', description: 'Find it in your saved content library' });
+      toast({ title: 'Description saved to Supabase', description: 'Tampil di daftar Hasil SEO Tersimpan di bawah' });
+      loadSavedContent();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unknown error';
       toast({ title: 'Save failed', description: msg, variant: 'destructive' });
     } finally {
       setSaving(false);
     }
-  }, [editedDescription, title, topic, keywords, tone, result, toast]);
+  }, [editedDescription, title, topic, keywords, tone, result, toast, loadSavedContent]);
 
   return (
     <div className="space-y-6">
@@ -337,6 +404,15 @@ export default function DescriptionGeneratorPage() {
                 <div className="mb-3 flex items-center justify-between">
                   <h3 className="font-display text-lg font-semibold">Template Description — edit before publishing</h3>
                   <div className="flex flex-wrap gap-2">
+                    <ApplyToDraftButton
+                      disabled={!editedDescription}
+                      getPayload={() => ({
+                        title: title.trim() || undefined,
+                        description: editedDescription,
+                        tags: keywords.split(',').map((k) => k.trim()).filter(Boolean),
+                        source: 'seo-descriptions',
+                      })}
+                    />
                     <Button variant="outline" size="sm" onClick={handleCopy} disabled={!editedDescription}>
                       {copied ? (
                         <>
@@ -434,6 +510,68 @@ export default function DescriptionGeneratorPage() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Hasil SEO tersimpan (seo_saved_content) */}
+      <Card className="glass p-5">
+        <div className="mb-3 flex items-center gap-2">
+          <History className="h-4 w-4 text-primary" />
+          <h3 className="font-display text-lg font-semibold">Hasil SEO Tersimpan</h3>
+          <Badge variant="secondary">{savedContent.length}</Badge>
+        </div>
+        {loadingSaved ? (
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Memuat hasil tersimpan…
+          </div>
+        ) : savedError ? (
+          <p className="text-sm text-destructive">Gagal memuat hasil tersimpan: {savedError}</p>
+        ) : savedContent.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Belum ada hasil SEO tersimpan. Buat deskripsi di atas lalu klik Save to Supabase.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {savedContent.map((saved) => (
+              <div key={saved.id} className="rounded-xl border border-border bg-muted/20 p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium">{saved.title || '(tanpa judul)'}</span>
+                  <Badge variant="outline">{saved.content_type}</Badge>
+                  {saved.seo_score != null && (
+                    <Badge variant="secondary">Checklist {saved.seo_score}/100</Badge>
+                  )}
+                  <span className="text-xs text-muted-foreground">
+                    {new Date(saved.created_at).toLocaleString('id-ID')}
+                  </span>
+                </div>
+                <p className="mt-1 line-clamp-2 whitespace-pre-line text-xs text-muted-foreground">
+                  {saved.content}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <ApplyToDraftButton
+                    variant="outline"
+                    getPayload={() => ({
+                      title: saved.title || undefined,
+                      description: saved.content,
+                      source: 'seo-saved-content',
+                    })}
+                  />
+                  <Button variant="outline" size="sm" onClick={() => handleLoadSaved(saved)}>
+                    Muat ke editor
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => handleDeleteSaved(saved)}
+                  >
+                    <Trash2 className="mr-1 h-3.5 w-3.5" />
+                    Hapus
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
     </div>
   );
 }

@@ -103,19 +103,24 @@ const LANGUAGES = [
   { value: 'hi', label: 'Hindi' },
 ];
 
+// value = kode kategori numerik YouTube Data API (yang dikirim ke Edge
+// Function youtube-trending); label hanya untuk tampilan. Mengirim nama
+// kategori membuat API menolak / mengembalikan hasil kosong.
 const CATEGORIES = [
-  'All',
-  'Music',
-  'Gaming',
-  'Sports',
-  'Comedy',
-  'Education',
-  'Entertainment',
-  'News',
-  'Tech',
-  'Beauty',
-  'Food',
-  'Travel',
+  { value: '0', label: 'All' },
+  { value: '10', label: 'Music' },
+  { value: '20', label: 'Gaming' },
+  { value: '17', label: 'Sports' },
+  { value: '23', label: 'Comedy' },
+  { value: '27', label: 'Education' },
+  { value: '24', label: 'Entertainment' },
+  { value: '25', label: 'News & Politics' },
+  { value: '28', label: 'Science & Tech' },
+  { value: '26', label: 'Howto & Style' },
+  { value: '22', label: 'People & Blogs' },
+  { value: '19', label: 'Travel & Events' },
+  { value: '1', label: 'Film & Animation' },
+  { value: '15', label: 'Pets & Animals' },
 ];
 
 const PUBLISHED_TIMES = ['Today', 'This Week', 'This Month', 'All Time'] as const;
@@ -289,7 +294,7 @@ export default function TrendingVideosPage() {
   // Filter state
   const [country, setCountry] = useState('US');
   const [language, setLanguage] = useState('en');
-  const [category, setCategory] = useState('All');
+  const [category, setCategory] = useState('0'); // kode kategori YouTube, '0' = semua
   const [publishedTime, setPublishedTime] = useState<string>('All Time');
   const [durationFilter, setDurationFilter] = useState<string>('All');
   const [viewFilter, setViewFilter] = useState<string>('All');
@@ -343,7 +348,7 @@ export default function TrendingVideosPage() {
       },
       body: JSON.stringify({
         country: ctry,
-        category: cat === 'All' ? '0' : cat,
+        category: cat, // sudah kode numerik YouTube
         language: lang,
       }),
     });
@@ -436,10 +441,14 @@ export default function TrendingVideosPage() {
   const filteredVideos = useCallback(() => {
     let result = [...allVideos];
 
-    // Category filter
-    if (category !== 'All') {
-      result = result.filter((v) =>
-        v.category?.toLowerCase() === category.toLowerCase(),
+    // Category filter lokal: cocokkan category_id numerik; baris cache lama
+    // yang category_id-nya kosong dicocokkan lewat nama kategorinya.
+    if (category !== '0') {
+      const label = CATEGORIES.find((c) => c.value === category)?.label ?? '';
+      result = result.filter(
+        (v) =>
+          String(v.category_id ?? '') === category ||
+          (!v.category_id && v.category?.toLowerCase() === label.toLowerCase()),
       );
     }
 
@@ -537,13 +546,32 @@ export default function TrendingVideosPage() {
   const s = stats();
 
   // ─── Actions ──────────────────────────────────────────────────────────────
-  const handleImportToProject = useCallback(async (video: TrendingVideo) => {
-    try {
+
+  // Simpan ke video_imports tanpa duplikat: cek dulu per (user_id, video_id).
+  const saveToVideoImports = useCallback(
+    async (video: TrendingVideo, favorite: boolean): Promise<'saved' | 'exists'> => {
       const { data: session } = await supabase.auth.getSession();
       const userId = session?.session?.user?.id;
       if (!userId) throw new Error('Not authenticated');
-
-      const { error: importError } = await supabase.from('video_imports').insert({
+      const { data: existing, error: checkError } = await supabase
+        .from('video_imports')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('video_id', video.video_id)
+        .limit(1)
+        .maybeSingle();
+      if (checkError) throw checkError;
+      if (existing) {
+        if (favorite) {
+          const { error: favError } = await supabase
+            .from('video_imports')
+            .update({ favorite: true })
+            .eq('id', existing.id);
+          if (favError) throw favError;
+        }
+        return 'exists';
+      }
+      const { error: insertError } = await supabase.from('video_imports').insert({
         user_id: userId,
         source: 'trending',
         name: video.title,
@@ -551,20 +579,33 @@ export default function TrendingVideosPage() {
         thumbnail_url: video.thumbnail_url,
         video_id: video.video_id,
         channel_id: video.channel_id || null,
+        favorite,
         metadata: {
           channel_title: video.channel_title,
           view_count: video.view_count,
           like_count: video.like_count,
           comment_count: video.comment_count,
           duration: video.duration,
+          category_id: video.category_id,
+          category: video.category,
           trend_score: video.trend_score,
           virality_score: video.virality_score,
           growth_rate: video.growth_rate,
         },
       });
+      if (insertError) throw insertError;
+      return 'saved';
+    },
+    [],
+  );
 
-      if (importError) throw importError;
-      toast({ title: 'Imported to project', description: video.title.slice(0, 60) });
+  const handleImportToProject = useCallback(async (video: TrendingVideo) => {
+    try {
+      const result = await saveToVideoImports(video, false);
+      toast({
+        title: result === 'exists' ? 'Sudah ada di library' : 'Imported to project',
+        description: video.title.slice(0, 60),
+      });
     } catch (err) {
       toast({
         title: 'Import failed',
@@ -572,37 +613,15 @@ export default function TrendingVideosPage() {
         variant: 'destructive',
       });
     }
-  }, [toast]);
+  }, [toast, saveToVideoImports]);
 
   const handleSaveToLibrary = useCallback(async (video: TrendingVideo) => {
     try {
-      const { data: session } = await supabase.auth.getSession();
-      const userId = session?.session?.user?.id;
-      if (!userId) throw new Error('Not authenticated');
-
-      const { error: saveError } = await supabase.from('video_imports').insert({
-        user_id: userId,
-        source: 'trending',
-        name: video.title,
-        url: `https://youtube.com/watch?v=${video.video_id}`,
-        thumbnail_url: video.thumbnail_url,
-        video_id: video.video_id,
-        channel_id: video.channel_id || null,
-        favorite: true,
-        metadata: {
-          channel_title: video.channel_title,
-          view_count: video.view_count,
-          like_count: video.like_count,
-          comment_count: video.comment_count,
-          duration: video.duration,
-          trend_score: video.trend_score,
-          virality_score: video.virality_score,
-          growth_rate: video.growth_rate,
-        },
+      const result = await saveToVideoImports(video, true);
+      toast({
+        title: result === 'exists' ? 'Sudah ada di library (ditandai favorit)' : 'Saved to library',
+        description: video.title.slice(0, 60),
       });
-
-      if (saveError) throw saveError;
-      toast({ title: 'Saved to library', description: video.title.slice(0, 60) });
     } catch (err) {
       toast({
         title: 'Save failed',
@@ -610,7 +629,7 @@ export default function TrendingVideosPage() {
         variant: 'destructive',
       });
     }
-  }, [toast]);
+  }, [toast, saveToVideoImports]);
 
   const toggleFavorite = useCallback((videoId: string) => {
     setFavorites((prev) => {
@@ -849,7 +868,7 @@ export default function TrendingVideosPage() {
                 </SelectTrigger>
                 <SelectContent>
                   {CATEGORIES.map((c) => (
-                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                    <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>

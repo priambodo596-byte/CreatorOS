@@ -524,3 +524,37 @@ gambar remote dan pemecahan bundle recharts bila nanti terasa lambat.
   `video_clips` + hasil job; UI menampilkan player + unduh. Teruji
   end-to-end dengan video orisinal Rio. Worker siap diganti
   provider/Composio Platform saat launching.
+
+## Peta keterhubungan menu (audit menyeluruh 16 Des 2026)
+
+Rio benar: sebelumnya dinyatakan selesai padahal banyak menu belum benar-benar
+saling terhubung. Audit per menu + perbaikan dilakukan 16 Des 2026.
+Status jujur setelah perbaikan (nyata = jalur kode + data nyata, sebagian =
+bekerja tapi terbatas, placeholder = dilabeli belum tersedia, menunggu
+keputusan = butuh pilihan Rio/provider):
+
+| Menu | Status | Keterhubungan |
+|---|---|---|
+| Dashboard | Nyata | YT sync/live, workspace, antrean ai_studio_jobs, upcoming gabungan calendar+content+draft |
+| AI Studio/AI Chat | Nyata (antrean Muse) | Hasil per mode, simpan ke Content; model = preferensi |
+| Video Editor | Sebagian | Library bersama, upload chunked, job Shorts bawa storage_path; timeline edit/export belum nyata |
+| Trending/Viral Finder | Sebagian nyata | Cache trending, kategori numerik, save dedupe ke video_imports |
+| Video Analyzer/Hook/Scene | Nyata (antrean+ffmpeg) | Video library bersama, job bawa storage_path |
+| AI Clipper | Nyata | Upload chunked, ffmpeg, klip MP4, hasil di halaman |
+| Subtitles/Voice Over | Sebagian (antrean) | Pemilih library, job bawa konteks; hasil teks/file dari worker |
+| B-Roll/Music | Sebagian | Assets bersama, kategori tertulis, pakai di Clipper/Editor |
+| Thumbnail Generator | Sebagian | Job antrean, panel Saved baca assets; simpan otomatis hasil gambar menunggu worker |
+| Thumbnail Editor/Brand Kit/Asset Library | Nyata sebagian | Export simpan ke assets/Exports, brand kit apply + default, pakai di editor |
+| SEO Studio | Sebagian nyata | Template lokal jujur, hasil -> draft publishing, saved library, keywords kontrak diperbaiki |
+| SEO Analytics | Sebagian nyata | Ringkasan metadata youtube_videos; ranking menunggu search terms |
+| Content/Calendar/Projects/Tasks | Nyata internal | Content -> Publishing draft, calendar gabungan sumber, tags filter |
+| Publishing/Schedule | Nyata | Draft dari content/SEO/upload, guard published, jadwal tampil |
+| Analytics | Sebagian nyata | Sync youtube_*, rentang 28 hari jujur, retention berbobot; revenue menunggu scope monetary |
+| Automation | Placeholder jujur | CRUD rancangan, belum ada executor/cron (menunggu keputusan) |
+| Integrations | Sebagian | YouTube OAuth/sync nyata; lain catatan manual |
+| Settings | Sebagian | Profile/API keys persist; workspace/billing/notifications placeholder |
+| Research | Sebagian nyata | Data YouTube nyata, label cakupan jujur |
+
+Menunggu keputusan Rio: executor automation, provider berbayar
+(TTS/transkripsi/gambar/render), scope monetary revenue + reconnect,
+Team/Billing/Developer API multi-user, integrasi eksternal berikutnya.

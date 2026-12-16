@@ -69,6 +69,7 @@ export interface CompetitorChannel {
   engagementRate: number;
   uploadFrequencyPerWeek: number;
   avgDurationSeconds: number;
+  /** Terlaris di antara 50 upload terakhir saja, bukan all-time. */
   mostViewedVideo: {
     videoId: string;
     title: string;
@@ -202,7 +203,14 @@ export async function fetchTrendingVideos(
       1,
       (Date.now() - new Date(publishedAt).getTime()) / (1000 * 60 * 60 * 24),
     );
-    const viewsPerDay = Number(v.viewsPerDay ?? v.view_velocity ?? (viewCount / ageDays));
+    // view_velocity dari backend/DB adalah views PER JAM (lihat
+    // youtube-trending: Math.round(viewsPerHour)); konversi x24 agar
+    // benar-benar per hari. viewsPerDay eksplisit dipakai apa adanya.
+    const viewsPerDay = v.viewsPerDay != null
+      ? Number(v.viewsPerDay)
+      : v.view_velocity != null
+        ? Number(v.view_velocity) * 24
+        : viewCount / ageDays;
     const engagementRate = viewCount > 0
       ? ((likeCount + commentCount) / viewCount) * 100
       : Number(v.engagementRate ?? 0);
@@ -326,15 +334,17 @@ export function calculateViralScore(
   const totalLikes = analytics.reduce((s, a) => s + a.likes, 0);
   const totalComments = analytics.reduce((s, a) => s + a.comments, 0);
   const totalWatchMinutes = analytics.reduce((s, a) => s + a.estimatedMinutesWatched, 0);
-  const totalAvgViewDuration = analytics.length > 0
-    ? analytics.reduce((s, a) => s + a.averageViewDuration, 0) / analytics.length
+  // Berbobot views, sama seperti halaman retention.
+  const totalAvgViewDuration = totalViews > 0
+    ? analytics.reduce((s, a) => s + a.averageViewDuration * a.views, 0) / totalViews
     : 0;
   const netSubs = analytics.reduce((s, a) => s + a.subscribersGained - a.subscribersLost, 0);
 
   // 1. CTR Score (30% weight)
   // YouTube average CTR is ~2-10%; >8% is excellent
+  // Berbobot impressions, bukan rata-rata polos antar hari.
   const avgCTR = totalImpressions > 0
-    ? (analytics.reduce((s, a) => s + a.impressionsClickThroughRate, 0) / analytics.length)
+    ? analytics.reduce((s, a) => s + a.impressionsClickThroughRate * a.impressions, 0) / totalImpressions
     : 0;
   const ctrScore = Math.min(100, (avgCTR / 10) * 100);
 

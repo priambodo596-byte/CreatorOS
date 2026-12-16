@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useEffect, useMemo } from 'react';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
   CalendarDays,
@@ -37,12 +38,24 @@ interface CalendarEvent {
   scheduled_date: string;
   video_id: string | null;
   project_id: string | null;
+  /** Sumber item: calendar_events, content terjadwal, draft publishing, atau YouTube tersinkron. */
+  source?: 'calendar' | 'content' | 'publishing' | 'youtube';
+  href?: string;
 }
 
 const TYPE_COLORS: Record<string, string> = {
   draft: 'bg-muted/30 text-muted-foreground border-muted/40',
   scheduled: 'bg-primary/15 text-primary border-primary/30',
   published: 'bg-success/15 text-success border-success/30',
+  content: 'bg-info/15 text-info border-info/30',
+  publishing: 'bg-warning/15 text-warning border-warning/30',
+};
+
+const SOURCE_LABELS: Record<string, string> = {
+  calendar: 'Kalender',
+  content: 'Content terjadwal',
+  publishing: 'Draft publishing',
+  youtube: 'YouTube',
 };
 
 type ViewMode = 'month' | 'week' | 'day';
@@ -63,12 +76,52 @@ export default function CalendarPage() {
     setLoading(true);
     setError(null);
     try {
-      const { data, error: err } = await supabase
-        .from('calendar_events')
-        .select('*')
-        .order('scheduled_date', { ascending: true });
-      if (err) throw err;
-      setEvents(data || []);
+      const [eventsRes, contentRes, draftsRes] = await Promise.all([
+        supabase
+          .from('calendar_events')
+          .select('id, title, type, scheduled_date, video_id, project_id')
+          .order('scheduled_date', { ascending: true }),
+        supabase
+          .from('content_items')
+          .select('id, title, scheduled_at')
+          .is('deleted_at', null)
+          .eq('status', 'scheduled')
+          .not('scheduled_at', 'is', null)
+          .order('scheduled_at', { ascending: true }),
+        supabase
+          .from('publishing_drafts')
+          .select('id, title, status, scheduled_at')
+          .eq('scheduled', true)
+          .neq('status', 'published')
+          .not('scheduled_at', 'is', null)
+          .order('scheduled_at', { ascending: true }),
+      ]);
+      if (eventsRes.error) throw eventsRes.error;
+      if (contentRes.error) throw contentRes.error;
+      if (draftsRes.error) throw draftsRes.error;
+      setEvents([
+        ...(eventsRes.data || []).map((e: any) => ({ ...e, source: 'calendar' as const })),
+        ...(contentRes.data || []).map((c: any) => ({
+          id: `content-${c.id}`,
+          title: c.title,
+          type: 'content',
+          scheduled_date: c.scheduled_at,
+          video_id: null,
+          project_id: null,
+          source: 'content' as const,
+          href: `/dashboard/content/${c.id}`,
+        })),
+        ...(draftsRes.data || []).map((d: any) => ({
+          id: `publishing-${d.id}`,
+          title: d.title,
+          type: 'publishing',
+          scheduled_date: d.scheduled_at,
+          video_id: null,
+          project_id: null,
+          source: 'publishing' as const,
+          href: `/dashboard/publishing?draft=${d.id}`,
+        })),
+      ]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load events');
     } finally {
@@ -89,6 +142,7 @@ export default function CalendarPage() {
       scheduled_date: v.published_at,
       video_id: v.video_id,
       project_id: null,
+      source: 'youtube' as const,
     }));
     return [...events, ...syncedVideoEvents];
   }, [events, sync.videos]);
@@ -160,7 +214,7 @@ export default function CalendarPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Content Calendar"
-        description="Plan and schedule your content across draft, scheduled, and published videos."
+        description="Calendar events, content terjadwal, draft publishing terjadwal, dan video YouTube tersinkron dalam satu kalender."
         actions={
           <Dialog open={createOpen} onOpenChange={setCreateOpen}>
             <DialogTrigger asChild>
@@ -273,14 +327,19 @@ export default function CalendarPage() {
                     {day}
                   </span>
                   <div className="mt-1 space-y-1">
-                    {dayEvents.slice(0, 3).map((e) => (
-                      <div
-                        key={e.id}
-                        className={`truncate rounded px-1.5 py-0.5 text-[10px] font-medium border ${TYPE_COLORS[e.type] || TYPE_COLORS.draft}`}
-                      >
-                        {e.title}
-                      </div>
-                    ))}
+                    {dayEvents.slice(0, 3).map((e) => {
+                      const chipClass = `block truncate rounded px-1.5 py-0.5 text-[10px] font-medium border ${TYPE_COLORS[e.type] || TYPE_COLORS.draft}`;
+                      const chipTitle = `${e.title} · ${SOURCE_LABELS[e.source || 'calendar']}`;
+                      return e.href ? (
+                        <Link key={e.id} href={e.href} title={chipTitle} className={chipClass}>
+                          {e.title}
+                        </Link>
+                      ) : (
+                        <div key={e.id} title={chipTitle} className={chipClass}>
+                          {e.title}
+                        </div>
+                      );
+                    })}
                     {dayEvents.length > 3 && (
                       <p className="text-[10px] text-muted-foreground px-1">+{dayEvents.length - 3} more</p>
                     )}
@@ -301,11 +360,16 @@ export default function CalendarPage() {
                     {dayNames[d.getDay()]} {d.getDate()}
                   </div>
                   <div className="space-y-1">
-                    {dayEvents.map((e) => (
-                      <div key={e.id} className={`truncate rounded px-1.5 py-1 text-xs border ${TYPE_COLORS[e.type] || TYPE_COLORS.draft}`}>
-                        {e.title}
-                      </div>
-                    ))}
+                    {dayEvents.map((e) => {
+                      const chipClass = `block truncate rounded px-1.5 py-1 text-xs border ${TYPE_COLORS[e.type] || TYPE_COLORS.draft}`;
+                      return e.href ? (
+                        <Link key={e.id} href={e.href} title={`${e.title} · ${SOURCE_LABELS[e.source || 'calendar']}`} className={chipClass}>
+                          {e.title}
+                        </Link>
+                      ) : (
+                        <div key={e.id} className={chipClass}>{e.title}</div>
+                      );
+                    })}
                   </div>
                 </div>
               );
@@ -321,9 +385,14 @@ export default function CalendarPage() {
                 <div key={e.id} className="flex items-center gap-3 rounded-lg glass p-3">
                   <Clock className="h-4 w-4 text-muted-foreground" />
                   <div className="flex-1">
-                    <p className="text-sm font-medium">{e.title}</p>
+                    {e.href ? (
+                      <Link href={e.href} className="text-sm font-medium hover:underline">{e.title}</Link>
+                    ) : (
+                      <p className="text-sm font-medium">{e.title}</p>
+                    )}
                     <p className="text-xs text-muted-foreground">
                       {new Date(e.scheduled_date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {' · '}{SOURCE_LABELS[e.source || 'calendar']}
                     </p>
                   </div>
                   <Badge variant="secondary" className={TYPE_COLORS[e.type] || ''}>{e.type}</Badge>
@@ -338,10 +407,12 @@ export default function CalendarPage() {
 
       {/* Summary */}
       {!loading && !error && (
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
           {[
             { label: 'Drafts', count: allEvents.filter((e) => e.type === 'draft').length, color: 'text-muted-foreground' },
             { label: 'Scheduled', count: allEvents.filter((e) => e.type === 'scheduled').length, color: 'text-primary' },
+            { label: 'Content Terjadwal', count: allEvents.filter((e) => e.source === 'content').length, color: 'text-info' },
+            { label: 'Draft Publishing', count: allEvents.filter((e) => e.source === 'publishing').length, color: 'text-warning' },
             { label: 'Published', count: allEvents.filter((e) => e.type === 'published').length, color: 'text-success' },
           ].map((s) => (
             <Card key={s.label} className="glass p-4 text-center">

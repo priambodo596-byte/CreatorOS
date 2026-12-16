@@ -81,8 +81,9 @@ function getTags(asset: AssetItem): string[] {
 }
 
 function getCategory(asset: AssetItem): string {
+  if (asset.category && asset.category !== 'general') return asset.category;
   const cat = asset.metadata?.category;
-  return typeof cat === 'string' ? cat : 'Abstract';
+  return typeof cat === 'string' && cat !== 'general' ? cat : 'Abstract';
 }
 
 export default function BRollPage() {
@@ -92,6 +93,8 @@ export default function BRollPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<Category>('All');
+  // Kategori yang ditulis ke asset saat upload (assets.category + metadata).
+  const [uploadCategory, setUploadCategory] = useState<Exclude<Category, 'All'>>('Nature');
   const [sortBy, setSortBy] = useState<SortBy>('newest');
   const [uploading, setUploading] = useState(false);
   const [previewAsset, setPreviewAsset] = useState<AssetItem | null>(null);
@@ -177,7 +180,7 @@ export default function BRollPage() {
             });
             continue;
           }
-          await uploadAsset(file, 'video');
+          await uploadAsset(file, 'video', uploadCategory);
           success++;
         }
         if (success > 0) {
@@ -198,7 +201,7 @@ export default function BRollPage() {
         if (fileInputRef.current) fileInputRef.current.value = '';
       }
     },
-    [loadAssets, toast],
+    [loadAssets, toast, uploadCategory],
   );
 
   const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -240,7 +243,10 @@ export default function BRollPage() {
   // ─── Asset actions ──────────────────────────────────────────────────────────
   const handleDelete = async (asset: AssetItem) => {
     try {
-      await deleteAsset(asset.id, asset.metadata?.storage_path as string | undefined);
+      await deleteAsset(
+        asset.id,
+        asset.storage_path ?? (asset.metadata?.storage_path as string | undefined),
+      );
       setAssets((prev) => prev.filter((a) => a.id !== asset.id));
       toast({ title: 'Asset deleted' });
     } catch (err) {
@@ -287,7 +293,21 @@ export default function BRollPage() {
         title="B-Roll Library"
         description="Library B-roll dari upload kamu sendiri. Stock library & rekomendasi AI belum tersedia; kartu kategori di bawah hanya contoh statis untuk filter."
         actions={
-          <Button onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              value={uploadCategory}
+              onValueChange={(v) => setUploadCategory(v as Exclude<Category, 'All'>)}
+            >
+              <SelectTrigger className="w-44" aria-label="Kategori upload">
+                <SelectValue placeholder="Kategori upload" />
+              </SelectTrigger>
+              <SelectContent>
+                {CATEGORIES.filter((c) => c !== 'All').map((c) => (
+                  <SelectItem key={c} value={c}>{c}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button onClick={() => fileInputRef.current?.click()} disabled={uploading}>
             {uploading ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -299,9 +319,14 @@ export default function BRollPage() {
                 Upload Video
               </>
             )}
-          </Button>
+            </Button>
+          </div>
         }
       />
+      <p className="-mt-3 text-xs text-muted-foreground">
+        Upload masuk kategori <span className="font-medium text-foreground">{uploadCategory}</span>{' '}
+        (tersimpan di assets.category). Ganti pemilih di atas sebelum upload / drag &amp; drop.
+      </p>
 
       <input
         ref={fileInputRef}
@@ -600,6 +625,15 @@ export default function BRollPage() {
                       {new Date(asset.created_at).toLocaleDateString()}
                     </span>
                   </div>
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    <Badge variant="outline" className="text-[10px]">{getCategory(asset)}</Badge>
+                    <Button size="sm" variant="secondary" className="h-6 px-2 text-[11px]" asChild>
+                      <a href={`/dashboard/video-studio/clipper?asset=${asset.id}`}>Pakai di Clipper</a>
+                    </Button>
+                    <Button size="sm" variant="outline" className="h-6 px-2 text-[11px]" asChild>
+                      <a href={`/dashboard/video-studio?asset=${asset.id}`}>Pakai di Editor</a>
+                    </Button>
+                  </div>
                   {/* Tags */}
                   {getTags(asset).length > 0 && (
                     <div className="mt-2.5 flex flex-wrap items-center gap-1">
@@ -689,6 +723,12 @@ export default function BRollPage() {
                     <Button size="sm" variant="outline" onClick={() => handleDownload(previewAsset)}>
                       <Download className="mr-2 h-3.5 w-3.5" />
                       Download
+                    </Button>
+                    <Button size="sm" variant="secondary" asChild>
+                      <a href={`/dashboard/video-studio/clipper?asset=${previewAsset.id}`}>Pakai di Clipper</a>
+                    </Button>
+                    <Button size="sm" variant="outline" asChild>
+                      <a href={`/dashboard/video-studio?asset=${previewAsset.id}`}>Pakai di Editor</a>
                     </Button>
                     <Button
                       size="sm"

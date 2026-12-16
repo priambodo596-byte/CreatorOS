@@ -6,7 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
-  ArrowLeft, Video, Edit, Copy, Archive, Trash2, Gauge, ImageIcon,
+  ArrowLeft, Video, Edit, Copy, Archive, Trash2, Gauge, ImageIcon, Send,
   Calendar, User, Tag, Clock, Loader2,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
@@ -20,6 +20,7 @@ import { useToast } from '@/hooks/use-toast';
 import { ErrorState, LoadingState } from '@/components/dashboard/shared';
 import {
   getContentById, getContentActivities, deleteContent, duplicateContent, archiveContent,
+  sendContentToPublishing,
   type ContentItem, type ContentActivity,
 } from '@/lib/content';
 
@@ -42,6 +43,7 @@ export default function ContentDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [sending, setSending] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -61,6 +63,26 @@ export default function ContentDetailPage() {
   }, [id]);
 
   useEffect(() => { if (id) load(); }, [id, load]);
+
+  async function handleSendToPublishing() {
+    if (!item || sending) return;
+    setSending(true);
+    try {
+      const { draftId, reused } = await sendContentToPublishing(item);
+      toast({
+        title: reused ? 'Draft publishing sudah ada' : 'Dikirim ke Publishing',
+        description: 'Title/description/tags tersalin. Upload file video di Publishing untuk melanjutkan.',
+      });
+      router.push(`/dashboard/publishing?draft=${draftId}`);
+    } catch (err) {
+      toast({
+        title: 'Gagal mengirim ke Publishing',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'destructive',
+      });
+      setSending(false);
+    }
+  }
 
   async function handleDuplicate() {
     if (!item) return;
@@ -118,9 +140,13 @@ export default function ContentDetailPage() {
         <Link href="/dashboard/content" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Back to Content
         </Link>
-        <div className="flex gap-2">
-          <Link href="/dashboard/content">
-            <Button variant="outline" size="sm"><Edit className="mr-2 h-4 w-4" />Edit in List</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={handleSendToPublishing} disabled={sending} className="bg-gradient-to-r from-primary to-accent text-white">
+            {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
+            Kirim ke Publishing
+          </Button>
+          <Link href={`/dashboard/content?edit=${item.id}`}>
+            <Button variant="outline" size="sm"><Edit className="mr-2 h-4 w-4" />Edit</Button>
           </Link>
           <Button variant="outline" size="sm" onClick={handleDuplicate}><Copy className="mr-2 h-4 w-4" />Duplicate</Button>
           <Button variant="outline" size="sm" onClick={() => setArchiveOpen(true)}><Archive className="mr-2 h-4 w-4" />Archive</Button>
@@ -150,9 +176,13 @@ export default function ContentDetailPage() {
                 {item.tags?.length > 0 && (
                   <div className="mt-4 flex flex-wrap gap-2">
                     {item.tags.map((tag) => (
-                      <span key={tag} className="flex items-center gap-1 rounded-full bg-muted/50 px-2.5 py-1 text-xs text-muted-foreground">
+                      <Link
+                        key={tag}
+                        href={`/dashboard/content?tag=${encodeURIComponent(tag)}`}
+                        className="flex items-center gap-1 rounded-full bg-muted/50 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      >
                         <Tag className="h-3 w-3" />{tag}
-                      </span>
+                      </Link>
                     ))}
                   </div>
                 )}

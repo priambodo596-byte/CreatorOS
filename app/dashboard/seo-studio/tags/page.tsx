@@ -28,6 +28,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
+import { ApplyToDraftButton } from '@/components/seo-studio/apply-to-draft-button';
 import {
   generateTags,
   type TagGenerationResult,
@@ -173,6 +174,14 @@ export default function TagsPage() {
                   <Hash className="h-5 w-5 text-primary" />
                   <span className="font-display text-lg font-semibold">{result.tags.length} Tags Generated</span>
                 </div>
+                <div className="flex flex-wrap gap-2">
+                <ApplyToDraftButton
+                  getPayload={() => ({
+                    title: videoTitle.trim() || undefined,
+                    tags: result.tags.map((t) => t.tag),
+                    source: 'seo-tags',
+                  })}
+                />
                 <Button variant="outline" onClick={handleCopyAll}>
                   {copiedAll ? (
                     <>
@@ -186,6 +195,7 @@ export default function TagsPage() {
                     </>
                   )}
                 </Button>
+                </div>
               </div>
 
               {/* Category legend */}

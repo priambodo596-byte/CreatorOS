@@ -43,6 +43,12 @@ import { getSyncedVideos, type SyncedVideo } from '@/lib/youtube';
 import { type SubtitleResult } from '@/lib/video-tools';
 import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
 import { JobQueue } from '@/components/ai-studio/job-queue';
+import { supabase } from '@/lib/supabase-client';
+import {
+  videoJobParams,
+  VIDEO_IMPORT_COLUMNS,
+  type VideoImportRow as LibraryVideo,
+} from '@/lib/video-library';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -209,6 +215,10 @@ export default function SubtitlesPage() {
   const [videosError, setVideosError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [selectedVideoId, setSelectedVideoId] = useState<string | null>(null);
+  // Video dari library sendiri (video_imports, mis. hasil upload Clipper),
+  // bukan cuma video YouTube yang ter-sync.
+  const [libraryVideos, setLibraryVideos] = useState<LibraryVideo[]>([]);
+  const [selectedLibraryId, setSelectedLibraryId] = useState<string | null>(null);
 
   // Options
   const [language, setLanguage] = useState('en');
@@ -235,8 +245,17 @@ export default function SubtitlesPage() {
     setLoadingVideos(true);
     setVideosError(null);
     try {
-      const data = await getSyncedVideos(50);
+      const [data, libraryRes] = await Promise.all([
+        getSyncedVideos(50).catch(() => [] as SyncedVideo[]),
+        supabase
+          .from('video_imports')
+          .select(VIDEO_IMPORT_COLUMNS)
+          .order('created_at', { ascending: false })
+          .limit(100),
+      ]);
       setVideos(data);
+      if (libraryRes.error) throw libraryRes.error;
+      setLibraryVideos((libraryRes.data ?? []) as LibraryVideo[]);
     } catch (err) {
       setVideosError(err instanceof Error ? err.message : 'Failed to load videos');
     } finally {
@@ -249,9 +268,14 @@ export default function SubtitlesPage() {
   }, [loadVideos]);
 
   const selectedVideo = videos.find((v) => v.video_id === selectedVideoId) ?? null;
+  const selectedLibrary =
+    libraryVideos.find((v) => v.id === selectedLibraryId) ?? null;
 
   const filteredVideos = videos.filter((v) =>
     v.title.toLowerCase().includes(search.toLowerCase()),
+  );
+  const filteredLibrary = libraryVideos.filter((v) =>
+    v.name.toLowerCase().includes(search.toLowerCase()),
   );
 
   // ─── Actions ───────────────────────────────────────────────────────────────
@@ -261,19 +285,31 @@ export default function SubtitlesPage() {
   // the personal ai_studio_jobs queue for Muse; styling options below are
   // preferences for that request. No subtitle file is produced here.
   const handleGenerate = async () => {
-    if (!selectedVideoId) return;
+    if (!selectedVideoId && !selectedLibrary) return;
     setGenerating(true);
     setResult(null);
     try {
       const job = await enqueueAIStudioJob({
         kind: 'chat',
         prompt:
-          `Permintaan subtitle/transkripsi untuk video YouTube ${selectedVideoId}` +
-          (selectedVideo ? ` ("${selectedVideo.title}")` : '') +
+          (selectedLibrary
+            ? `Permintaan subtitle/transkripsi untuk video library "${selectedLibrary.name}"` +
+              (selectedLibrary.storage_path
+                ? ' (file-nya ada di storage, lihat params.storage_path)'
+                : '')
+            : `Permintaan subtitle/transkripsi untuk video YouTube ${selectedVideoId}` +
+              (selectedVideo ? ` ("${selectedVideo.title}")` : '')) +
           `, bahasa ${LANGUAGES.find((l) => l.code === language)?.label ?? language}. ` +
           'Buatkan subtitle SRT/VTT dari transkripsi nyata bila bisa; kalau isi video tidak bisa diakses, katakan terus terang. Jangan mengarang isi ucapan.' +
           ` Preferensi gaya: font=${fontFamily}, ukuran=${fontSize}, posisi=${position}, animasi=${animationStyle}, speakerDetection=${speakerDetection}, autoTiming=${autoTiming}.`,
-        params: { feature: 'subtitles', video_id: selectedVideoId, language, fontFamily, fontSize, fontColor, bgColor, animationStyle, position, speakerDetection, autoTiming },
+        params: {
+          feature: 'subtitles',
+          // Library: bawa storage_path/chunked parts; YouTube sync: video_id.
+          ...(selectedLibrary
+            ? videoJobParams(selectedLibrary)
+            : { video_id: selectedVideoId }),
+          language, fontFamily, fontSize, fontColor, bgColor, animationStyle, position, speakerDetection, autoTiming,
+        },
       });
       toast({
         title: 'Masuk antrean Muse',
@@ -300,7 +336,7 @@ export default function SubtitlesPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${selectedVideo?.title ?? 'subtitles'}.${fmt.extension}`;
+    a.download = `${selectedVideo?.title ?? selectedLibrary?.name ?? 'subtitles'}.${fmt.extension}`;
     a.click();
     URL.revokeObjectURL(url);
     toast({ title: `Downloaded ${fmt.label}`, description: `File saved as ${fmt.extension.toUpperCase()}` });
@@ -357,11 +393,11 @@ export default function SubtitlesPage() {
         <LoadingState message="Loading synced videos..." />
       ) : videosError ? (
         <ErrorState message={videosError} onRetry={loadVideos} />
-      ) : videos.length === 0 ? (
+      ) : videos.length === 0 && libraryVideos.length === 0 ? (
         <EmptyState
           icon={Youtube}
-          title="No synced videos"
-          description="Sync channel YouTube kamu agar videonya bisa dipilih untuk permintaan subtitle via antrean."
+          title="Belum ada video"
+          description="Upload video lewat AI Clipper / Video Studio, atau sync channel YouTube, agar videonya bisa dipilih untuk permintaan subtitle via antrean."
         />
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -398,7 +434,45 @@ export default function SubtitlesPage() {
               </div>
             </Card>
 
-            {/* Video grid */}
+            {/* Video library sendiri (video_imports) */}
+            {filteredLibrary.length > 0 && (
+              <Card className="glass space-y-2 p-4">
+                <h3 className="text-sm font-semibold">Video dari Library Kamu</h3>
+                <p className="text-xs text-muted-foreground">
+                  File upload sendiri (mis. dari AI Clipper). Job subtitle membawa storage_path-nya
+                  supaya Muse bisa membuka file-nya.
+                </p>
+                <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+                  {filteredLibrary.map((video) => (
+                    <button
+                      key={video.id}
+                      type="button"
+                      onClick={() => { setSelectedLibraryId(video.id); setSelectedVideoId(null); }}
+                      className={`flex w-full items-center gap-3 rounded-lg border p-2 text-left transition-colors ${
+                        selectedLibraryId === video.id
+                          ? 'border-primary bg-primary/10'
+                          : 'border-border/50 hover:bg-muted/30'
+                      }`}
+                    >
+                      {video.thumbnail_url && (
+                        <RemoteImage src={video.thumbnail_url} alt={video.name} className="h-10 w-16 shrink-0 rounded object-cover" />
+                      )}
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium">{video.name}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {video.source}
+                          {video.duration_seconds ? ` · ${formatDuration(video.duration_seconds)}` : ''}
+                          {video.storage_path ? ' · file tersimpan' : ' · tanpa file (metadata saja)'}
+                        </span>
+                      </span>
+                      {selectedLibraryId === video.id && <Check className="ml-auto h-4 w-4 shrink-0 text-primary" />}
+                    </button>
+                  ))}
+                </div>
+              </Card>
+            )}
+
+            {/* Video grid (YouTube sync) */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {filteredVideos.map((video, i) => (
                 <motion.button
@@ -407,7 +481,7 @@ export default function SubtitlesPage() {
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: i * 0.03 }}
                   whileHover={{ y: -2 }}
-                  onClick={() => setSelectedVideoId(video.video_id)}
+                  onClick={() => { setSelectedVideoId(video.video_id); setSelectedLibraryId(null); }}
                   className={`text-left transition-all ${
                     selectedVideoId === video.video_id
                       ? 'ring-2 ring-primary'
@@ -462,7 +536,7 @@ export default function SubtitlesPage() {
               ))}
             </div>
 
-            {filteredVideos.length === 0 && (
+            {filteredVideos.length === 0 && filteredLibrary.length === 0 && (
               <EmptyState
                 icon={FileText}
                 title="No matching videos"
@@ -500,7 +574,7 @@ export default function SubtitlesPage() {
               ═══════════════════════════════════════════════════════════════════════ */}
           <div className="space-y-4 lg:col-span-5">
             <AnimatePresence mode="wait">
-              {selectedVideo ? (
+              {selectedVideo || selectedLibrary ? (
                 <motion.div
                   key="selected"
                   initial={{ opacity: 0, x: 20 }}
@@ -512,17 +586,34 @@ export default function SubtitlesPage() {
                   <Card className="glass p-5">
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 flex-1">
-                        <h3 className="font-display text-lg font-semibold line-clamp-2">{selectedVideo.title}</h3>
+                        <h3 className="font-display text-lg font-semibold line-clamp-2">
+                          {selectedVideo?.title ?? selectedLibrary?.name}
+                        </h3>
                         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                          <Badge variant="secondary" className="text-xs">
-                            {selectedVideo.caption_status === 'true' ? 'Captions Available' : 'No Captions'}
-                          </Badge>
-                          <Badge variant="outline" className="text-xs">
-                            {LANGUAGES.find((l) => l.code === (selectedVideo.default_language || selectedVideo.default_audio_language))?.label
-                              ?? selectedVideo.default_language
-                              ?? 'Unknown'}
-                          </Badge>
-                          <span>{selectedVideo.view_count.toLocaleString()} views</span>
+                          {selectedVideo ? (
+                            <>
+                              <Badge variant="secondary" className="text-xs">
+                                {selectedVideo.caption_status === 'true' ? 'Captions Available' : 'No Captions'}
+                              </Badge>
+                              <Badge variant="outline" className="text-xs">
+                                {LANGUAGES.find((l) => l.code === (selectedVideo.default_language || selectedVideo.default_audio_language))?.label
+                                  ?? selectedVideo.default_language
+                                  ?? 'Unknown'}
+                              </Badge>
+                              <span>{selectedVideo.view_count.toLocaleString()} views</span>
+                            </>
+                          ) : (
+                            <>
+                              <Badge variant="secondary" className="text-xs">
+                                Library · {selectedLibrary?.source}
+                              </Badge>
+                              <span>
+                                {selectedLibrary?.storage_path
+                                  ? 'File tersimpan — job membawa storage_path'
+                                  : 'Tanpa file tersimpan — hanya metadata'}
+                              </span>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>

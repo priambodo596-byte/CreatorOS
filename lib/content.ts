@@ -57,6 +57,8 @@ export interface ContentActivity {
 
 export interface ContentListFilters {
   search?: string;
+  /** Filter persis satu tag (tags contains). */
+  tag?: string;
   status?: ContentStatus | 'all';
   categoryId?: string | 'all';
   playlistId?: string | 'all';
@@ -90,7 +92,7 @@ async function logActivity(contentId: string, action: string, detail?: string) {
 
 export async function listContent(filters: ContentListFilters = {}): Promise<ContentListResult> {
   const {
-    search, status = 'all', categoryId = 'all', playlistId = 'all',
+    search, tag, status = 'all', categoryId = 'all', playlistId = 'all',
     channelId = 'all', dateFrom, dateTo,
     sortBy = 'created_at', sortDir = 'desc',
     page = 1, pageSize = 20, trashOnly = false,
@@ -106,7 +108,20 @@ export async function listContent(filters: ContentListFilters = {}): Promise<Con
   if (channelId !== 'all') query = query.eq('channel_id', channelId);
   if (dateFrom) query = query.gte('created_at', dateFrom);
   if (dateTo) query = query.lte('created_at', dateTo);
-  if (search) query = query.ilike('title', `%${search}%`);
+  if (tag) query = query.contains('tags', [tag]);
+  if (search) {
+    // Cari di judul + deskripsi + tag persis (tags contains), supaya link
+    // dari halaman Tags (?search=<tag>) benar-benar menemukan itemnya.
+    // Karakter khusus PostgREST di-escape agar tidak merusak filter or().
+    const term = search.replace(/[%_]/g, ' ').trim();
+    const orSafe = term.replace(/[,()"*]/g, ' ').trim();
+    if (orSafe) {
+      const tagLiteral = `{"${orSafe.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"}`;
+      query = query.or(
+        `title.ilike.%${orSafe}%,description.ilike.%${orSafe}%,tags.cs.${tagLiteral}`,
+      );
+    }
+  }
 
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
@@ -314,4 +329,55 @@ export async function getAllTags(): Promise<{ tag: string; count: number }[]> {
   return Array.from(counts.entries())
     .map(([tag, count]) => ({ tag, count }))
     .sort((a, b) => b.count - a.count);
+}
+
+// ─── Jembatan ke Publishing ───────────────────────────────────────────────────
+
+/**
+ * Buat (atau pakai ulang) publishing_drafts dari sebuah content item,
+ * menyalin title/description/tags/thumbnail/visibility/jadwal internal.
+ * File video tidak ikut: publishing butuh file di Storage, jadi user upload
+ * di Publishing dan file itu menempel ke draft ini (metadata tetap utuh).
+ * Draft lama dari content yang sama yang belum published dipakai ulang
+ * supaya klik berulang tidak membuat duplikat.
+ */
+export async function sendContentToPublishing(
+  item: ContentItem,
+): Promise<{ draftId: string; reused: boolean }> {
+  const { data: existing, error: lookupError } = await supabase
+    .from('publishing_drafts')
+    .select('id, status')
+    .eq('metadata->>source_content_id', item.id)
+    .neq('status', 'published')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (lookupError) throw lookupError;
+  if (existing) return { draftId: existing.id, reused: true };
+
+  const scheduledAt =
+    item.scheduled_at && new Date(item.scheduled_at).getTime() > Date.now()
+      ? item.scheduled_at
+      : null;
+  const tags = item.tags || [];
+  const { data, error } = await supabase
+    .from('publishing_drafts')
+    .insert({
+      title: item.title || 'Untitled',
+      description: item.description || '',
+      tags,
+      hashtags: tags.filter((t) => t.startsWith('#')),
+      thumbnail_url: item.thumbnail_url,
+      visibility: scheduledAt ? 'private' : item.visibility,
+      scheduled: !!scheduledAt,
+      scheduled_at: scheduledAt,
+      status: 'draft',
+      metadata: { source_content_id: item.id, source: 'content' },
+    })
+    .select('id')
+    .single();
+  if (error) throw error;
+
+  await logActivity(item.id, 'sent_to_publishing', 'Dikirim ke Publishing sebagai draft');
+  return { draftId: data.id, reused: false };
 }

@@ -202,6 +202,7 @@ export interface AssetRow {
   thumbnail_url: string | null;
   is_favorite: boolean;
   is_deleted: boolean;
+  metadata?: Record<string, unknown> | null;
   created_at: string;
   updated_at: string;
 }
@@ -835,13 +836,20 @@ async function hashString(str: string): Promise<string> {
 
 // ─── Assets ──────────────────────────────────────────────────────────────────
 
-export async function fetchAssets(category?: string, includeDeleted = false): Promise<AssetRow[]> {
+export async function fetchAssets(
+  category?: string | string[],
+  includeDeleted = false,
+): Promise<AssetRow[]> {
   let query = supabase
     .from('assets')
     .select('*')
     .order('created_at', { ascending: false });
   if (!includeDeleted) query = query.eq('is_deleted', false);
-  if (category && category !== 'all') query = query.eq('category', category);
+  const categories = (Array.isArray(category) ? category : category ? [category] : []).filter(
+    (c) => c && c !== 'all',
+  );
+  if (categories.length === 1) query = query.eq('category', categories[0]);
+  else if (categories.length > 1) query = query.in('category', categories);
   const { data, error } = await query;
   if (error) throw new Error(error.message);
   return (data ?? []) as AssetRow[];
@@ -855,6 +863,7 @@ export async function insertAsset(row: {
   category?: string;
   storage_path?: string;
   thumbnail_url?: string;
+  metadata?: Record<string, unknown>;
 }): Promise<AssetRow> {
   const { data, error } = await supabase
     .from('assets')
@@ -866,6 +875,7 @@ export async function insertAsset(row: {
       category: row.category ?? 'general',
       storage_path: row.storage_path ?? null,
       thumbnail_url: row.thumbnail_url ?? null,
+      metadata: row.metadata ?? {},
     })
     .select('*')
     .single();
@@ -933,9 +943,22 @@ export async function uploadAssetFile(
   return { url: data.publicUrl, path };
 }
 
-export async function deleteStorageFile(path: string): Promise<void> {
-  const { error } = await supabase.storage.from(BUCKET).remove([path]);
+export async function deleteStorageFile(path: string, bucket: string = BUCKET): Promise<void> {
+  const { error } = await supabase.storage.from(bucket).remove([path]);
   if (error) throw new Error(error.message);
+}
+
+/** Bucket an assets row actually lives in: metadata.bucket/storage_bucket
+ * first, then the bucket segment of its public URL, else 'assets' (the
+ * bucket B-Roll/Music/thumbnail-editor uploads use). */
+export function assetStorageBucket(asset: {
+  url?: string | null;
+  metadata?: Record<string, unknown> | null;
+}): string {
+  const metaBucket = asset.metadata?.bucket ?? asset.metadata?.storage_bucket;
+  if (typeof metaBucket === 'string' && metaBucket) return metaBucket;
+  const match = asset.url?.match(/\/storage\/v1\/object\/public\/([^/]+)\//);
+  return match?.[1] ?? 'assets';
 }
 
 export async function getStorageUsage(): Promise<{

@@ -1,7 +1,7 @@
 'use client';
 import { RemoteImage } from '@/components/ui/remote-image';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Scissors, Loader2, Clock, Heart, Youtube, AlertCircle, Send, Upload } from 'lucide-react';
 import { Card } from '@/components/ui/card';
@@ -33,6 +33,11 @@ interface VideoImportRow {
   thumbnail_url: string | null; duration_seconds: number | null;
   size_bytes: number | null; video_id: string | null;
   metadata: Record<string, unknown> | null; favorite: boolean; created_at: string; storage_path: string | null;
+}
+interface LibraryAssetRow {
+  id: string; name: string; type: string; url: string | null;
+  category: string | null; storage_path: string | null;
+  metadata: Record<string, unknown> | null;
 }
 interface VideoClipRow {
   id: string; title: string; platform: string | null;
@@ -102,6 +107,38 @@ export default function ClipperPage() {
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
   const selectedVideo = imports.find((v) => v.id === selectedVideoId) || null;
+  // Asset B-Roll yang dikirim dari halaman B-Roll (?asset=<id>).
+  const [linkedAsset, setLinkedAsset] = useState<LibraryAssetRow | null>(null);
+  useEffect(() => {
+    const assetId = searchParams.get('asset');
+    if (!assetId) return;
+    supabase
+      .from('assets')
+      .select('id, name, type, url, category, storage_path, metadata')
+      .eq('id', assetId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!error && data) setLinkedAsset(data as LibraryAssetRow);
+      });
+  }, [searchParams]);
+  const linkedAssetParams = useMemo(
+    () =>
+      linkedAsset
+        ? {
+            asset_id: linkedAsset.id,
+            asset_name: linkedAsset.name,
+            asset_type: linkedAsset.type,
+            asset_category: linkedAsset.category,
+            asset_url: linkedAsset.url,
+            asset_storage_bucket: 'assets',
+            asset_storage_path:
+              linkedAsset.storage_path ??
+              (linkedAsset.metadata?.storage_path as string | undefined) ??
+              null,
+          }
+        : {},
+    [linkedAsset],
+  );
 
   const loadData = useCallback(async () => {
     setLoading(true); setError(null);
@@ -136,7 +173,7 @@ export default function ClipperPage() {
   }, [searchParams, imports, selectedVideoId]);
 
   const handleQueueRequest = useCallback(async () => {
-    if (!selectedVideo && !youtubeUrl.trim()) {
+    if (!selectedVideo && !youtubeUrl.trim() && !linkedAsset) {
       toast({ title: 'Pilih video dulu', description: 'Pilih video dari library atau tempel URL YouTube.', variant: 'destructive' });
       return;
     }
@@ -144,7 +181,9 @@ export default function ClipperPage() {
     try {
       const sourceLabel = selectedVideo
         ? `"${selectedVideo.name}" (durasi ${formatDuration(selectedVideo.duration_seconds)}, sumber ${selectedVideo.source}${selectedVideo.url ? `, URL ${selectedVideo.url}` : ''})`
-        : `URL YouTube ${youtubeUrl.trim()}`;
+        : youtubeUrl.trim()
+          ? `URL YouTube ${youtubeUrl.trim()}`
+          : `asset B-Roll "${linkedAsset?.name}" (file di params.asset_storage_path, bucket assets)`;
       const job = await enqueueAIStudioJob({
         kind: 'chat',
         prompt:
@@ -169,6 +208,7 @@ export default function ClipperPage() {
                 parts: (selectedVideo.metadata.parts as UploadPart[] | undefined) ?? [],
               }
             : {}),
+          ...linkedAssetParams,
         },
       });
       setQueuedJobId(job.id);
@@ -176,7 +216,7 @@ export default function ClipperPage() {
     } catch (err) {
       toast({ title: 'Gagal masuk antrean', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
     } finally { setQueueing(false); }
-  }, [selectedVideo, youtubeUrl, requestNote, toast]);
+  }, [selectedVideo, youtubeUrl, requestNote, toast, linkedAsset, linkedAssetParams]);
 
   // Upload jalur nyata: file milik user -> bucket privat "videos/<user-id>/"
   // dengan progress, baris video_imports, lalu job antrean video-clipper
@@ -308,6 +348,16 @@ export default function ClipperPage() {
 
       {error ? <ErrorState message={error} onRetry={loadData} /> : (
         <>
+          {linkedAsset && (
+            <Card className="glass border-primary/30 p-4 text-sm">
+              <p className="font-medium">Asset B-Roll terhubung: {linkedAsset.name}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Kategori {linkedAsset.category ?? '-'} · permintaan klip di bawah akan membawa
+                asset ini (params.asset_id + asset_storage_path). Kamu bisa langsung minta klip
+                dari asset ini, atau pilih video library lain sebagai sumber utama.
+              </p>
+            </Card>
+          )}
           <Card className="glass space-y-4 p-5">
             <div className="space-y-3 rounded-lg border border-border/50 p-4">
               <Label className="block">Upload video milikmu (MP4, maks {formatBytes(MAX_UPLOAD_BYTES)})</Label>
@@ -378,7 +428,7 @@ export default function ClipperPage() {
               <Textarea value={requestNote} onChange={(e) => setRequestNote(e.target.value)} placeholder="Mis. fokus momen lucu, target TikTok 30-45 detik..." rows={2} />
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button onClick={handleQueueRequest} disabled={queueing || (!selectedVideo && !youtubeUrl.trim())} className="bg-gradient-to-r from-primary to-accent text-white">
+              <Button onClick={handleQueueRequest} disabled={queueing || (!selectedVideo && !youtubeUrl.trim() && !linkedAsset)} className="bg-gradient-to-r from-primary to-accent text-white">
                 {queueing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengirim ke antrean...</> : <><Send className="mr-2 h-4 w-4" /> Minta Klip via Antrean AI Studio</>}
               </Button>
             </div>

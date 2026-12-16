@@ -112,9 +112,12 @@ export default function RetentionAnalyticsPage() {
       };
     }
 
-    // Average view duration across all days
-    const totalDuration = analytics.reduce((s, r) => s + r.averageViewDuration, 0);
-    const avgViewDuration = totalDuration / analytics.length;
+    // Rata-rata durasi tonton BERBOBOT VIEWS (bukan rata-rata polos antar
+    // hari): hari dengan views besar harus lebih berpengaruh.
+    const totalViews = analytics.reduce((s, r) => s + r.views, 0);
+    const avgViewDuration = totalViews > 0
+      ? analytics.reduce((s, r) => s + r.averageViewDuration * r.views, 0) / totalViews
+      : 0;
 
     // Highest daily average view duration (for relative bar widths only)
     const maxDuration = Math.max(...analytics.map((r) => r.averageViewDuration));
@@ -167,7 +170,7 @@ export default function RetentionAnalyticsPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Retention Analytics"
-        description="Durasi tonton rata-rata harian asli dari sync. Kurva retention per detik & drop-off belum ada datanya di CreatorOS (lihat YouTube Studio per video)."
+        description="Durasi tonton rata-rata harian asli dari sync (28 hari terakhir data sync; rata-rata keseluruhan berbobot views). Kurva retention per detik & drop-off belum ada datanya di CreatorOS (lihat YouTube Studio per video)."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={handleRefresh} disabled={loading}>
@@ -216,7 +219,7 @@ export default function RetentionAnalyticsPage() {
           {/* Stats grid */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
-              label="Avg View Duration"
+              label="Avg View Duration (berbobot views, 28 hari terakhir)"
               value={formatDuration(computed.avgViewDuration)}
               icon={Clock}
               color="text-primary"

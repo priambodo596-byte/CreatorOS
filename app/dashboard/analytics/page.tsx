@@ -96,17 +96,31 @@ export default function AnalyticsPage() {
         isShort: false,
       }));
 
-  const totalViews = analytics.reduce((sum, a) => sum + a.views, 0);
-  const totalImpressions = analytics.reduce((sum, a) => sum + a.impressions, 0);
+  // Jendela 28 hari terakhir dari tanggal data terbaru, apa pun sumbernya
+  // (sync sudah difilter getSyncedAnalytics; fallback live API ~31 hari),
+  // supaya label "28 hari terakhir" selalu sesuai data yang dijumlahkan.
+  const sortedAnalytics = [...analytics].sort((a, b) => a.day.localeCompare(b.day));
+  const latestDay = sortedAnalytics[sortedAnalytics.length - 1]?.day;
+  const windowStart = latestDay
+    ? new Date(new Date(`${latestDay}T00:00:00Z`).getTime() - 27 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .split('T')[0]
+    : '';
+  const windowAnalytics = windowStart
+    ? sortedAnalytics.filter((a) => a.day >= windowStart)
+    : sortedAnalytics;
+
+  const totalViews = windowAnalytics.reduce((sum, a) => sum + a.views, 0);
+  const totalImpressions = windowAnalytics.reduce((sum, a) => sum + a.impressions, 0);
   // Real impressions CTR from sync, impression-weighted (not like/view).
   const avgCTR = totalImpressions > 0
-    ? (analytics.reduce((sum, a) => sum + a.impressionsClickThroughRate * a.impressions, 0) / totalImpressions).toFixed(1)
+    ? (windowAnalytics.reduce((sum, a) => sum + a.impressionsClickThroughRate * a.impressions, 0) / totalImpressions).toFixed(1)
     : '0';
-  const totalWatchMinutes = analytics.reduce((sum, a) => sum + a.estimatedMinutesWatched, 0);
-  const totalLikes = analytics.reduce((sum, a) => sum + a.likes, 0);
-  const totalComments = analytics.reduce((sum, a) => sum + a.comments, 0);
-  const totalShares = analytics.reduce((sum, a) => sum + a.shares, 0);
-  const netSubs = analytics.reduce((sum, a) => sum + a.subscribersGained - a.subscribersLost, 0);
+  const totalWatchMinutes = windowAnalytics.reduce((sum, a) => sum + a.estimatedMinutesWatched, 0);
+  const totalLikes = windowAnalytics.reduce((sum, a) => sum + a.likes, 0);
+  const totalComments = windowAnalytics.reduce((sum, a) => sum + a.comments, 0);
+  const totalShares = windowAnalytics.reduce((sum, a) => sum + a.shares, 0);
+  const netSubs = windowAnalytics.reduce((sum, a) => sum + a.subscribersGained - a.subscribersLost, 0);
 
   const channelSubs = channel ? Number(channel.subscriber_count) : 0;
   const channelViews = channel ? Number(channel.view_count) : 0;
@@ -123,7 +137,7 @@ export default function AnalyticsPage() {
     {
       label: 'Total Views',
       value: formatNumber(channelViews),
-      change: `${formatNumber(totalViews)} (30d)`,
+      change: `${formatNumber(totalViews)} (28 hari terakhir)`,
       trend: 'up',
       icon: Eye, color: 'text-primary', bg: 'bg-primary/10',
     },
@@ -135,33 +149,42 @@ export default function AnalyticsPage() {
       icon: Video, color: 'text-accent', bg: 'bg-accent/10',
     },
     {
-      label: 'Watch Time (30d)',
+      label: 'Watch Time (28 hari terakhir)',
       value: `${formatNumber(totalWatchMinutes)} min`,
-      change: 'data sync 30 hari',
+      change: 'data sync 28 hari terakhir',
       trend: 'up',
       icon: Clock, color: 'text-info', bg: 'bg-info/10',
     },
   ];
 
-  const chartData = analytics.map((a) => ({
+  const chartData = windowAnalytics.map((a) => ({
     name: new Date(a.day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
     views: a.views,
     watchTime: a.estimatedMinutesWatched,
   }));
 
-  const subGrowthData = analytics.map((a) => ({
+  const subGrowthData = windowAnalytics.map((a) => ({
     name: new Date(a.day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
     subs: a.subscribersGained - a.subscribersLost,
   }));
 
+  // sync.videos terurut terbaru dulu; kunci bulan harus YYYY-MM yang bisa
+  // diurutkan kronologis (label "Jan 2026" tidak), lalu ambil 12 bulan
+  // terakhir dalam urutan lama -> baru untuk grafik.
   const monthlyUploadData = sync.videos.length > 0
     ? Object.entries(
         sync.videos.reduce((acc: Record<string, number>, v) => {
-          const month = new Date(v.published_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-          acc[month] = (acc[month] || 0) + 1;
+          const key = (v.published_at || '').slice(0, 7); // YYYY-MM
+          if (/^\d{4}-\d{2}$/.test(key)) acc[key] = (acc[key] || 0) + 1;
           return acc;
         }, {}),
-      ).map(([month, count]) => ({ name: month, uploads: count })).slice(-12)
+      )
+        .sort(([a], [b]) => a.localeCompare(b))
+        .slice(-12)
+        .map(([key, count]) => ({
+          name: new Date(`${key}-01T00:00:00`).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
+          uploads: count,
+        }))
     : [];
 
   // P1: kurva retention sintetis lama dihapus; tidak ada data retention per detik di sini.
@@ -393,7 +416,7 @@ export default function AnalyticsPage() {
               {/* Monthly Uploads */}
               {monthlyUploadData.length > 0 && (
                 <Card className="glass p-5">
-                  <h2 className="mb-4 font-display text-lg font-semibold">Monthly Uploads</h2>
+                  <h2 className="mb-4 font-display text-lg font-semibold">Monthly Uploads <span className="text-sm font-normal text-muted-foreground">(dari {sync.videos.length} video tersync terakhir)</span></h2>
                   <ResponsiveContainer width="100%" height={250}>
                     <BarChart data={monthlyUploadData}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 4% 16%)" />
@@ -409,10 +432,10 @@ export default function AnalyticsPage() {
               {/* Engagement */}
               <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
                 {[
-                  { metric: 'Likes (30d)', value: formatNumber(totalLikes), icon: ThumbsUp, color: 'text-success' },
-                  { metric: 'Comments (30d)', value: formatNumber(totalComments), icon: MessageCircle, color: 'text-primary' },
-                  { metric: 'Shares (30d)', value: formatNumber(totalShares), icon: Share2, color: 'text-accent' },
-                  { metric: 'Net Subs (30d)', value: formatNumber(netSubs), icon: Repeat, color: 'text-info' },
+                  { metric: 'Likes (28 hari terakhir)', value: formatNumber(totalLikes), icon: ThumbsUp, color: 'text-success' },
+                  { metric: 'Comments (28 hari terakhir)', value: formatNumber(totalComments), icon: MessageCircle, color: 'text-primary' },
+                  { metric: 'Shares (28 hari terakhir)', value: formatNumber(totalShares), icon: Share2, color: 'text-accent' },
+                  { metric: 'Net Subs (28 hari terakhir)', value: formatNumber(netSubs), icon: Repeat, color: 'text-info' },
                 ].map((item, i) => (
                   <motion.div key={item.metric} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.1 }}>
                     <Card className="glass glass-hover p-5 text-center">

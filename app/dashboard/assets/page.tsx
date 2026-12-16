@@ -66,6 +66,9 @@ interface Asset {
   type: string;
   url: string;
   size_bytes: number;
+  category?: string;
+  storage_path?: string | null;
+  metadata?: Record<string, unknown> | null;
   created_at: string;
 }
 
@@ -203,7 +206,12 @@ export default function AssetsPage() {
           name: file.name,
           type: assetType,
           url: urlData.publicUrl,
+          size: file.size,
           size_bytes: file.size,
+          category: 'general',
+          storage_path: filePath,
+          mime_type: file.type,
+          metadata: { storage_bucket: STORAGE_BUCKET, storage_path: filePath },
         });
 
         if (insertError) throw insertError;
@@ -239,15 +247,35 @@ export default function AssetsPage() {
 
     setDeleting(true);
     try {
-      // Attempt to remove from storage (extract path from URL)
-      try {
-        const url = new URL(deleteTarget.url);
-        const pathMatch = url.pathname.match(/\/storage\/v1\/object\/public\/[^/]+\/(.+)$/);
-        if (pathMatch) {
-          await supabase.storage.from(STORAGE_BUCKET).remove([pathMatch[1]]);
+      // Hapus file storage memakai kolom storage_path + bucket dari
+      // metadata/URL (fallback path URL untuk baris lama).
+      let storagePath =
+        deleteTarget.storage_path ??
+        (deleteTarget.metadata?.storage_path as string | undefined) ??
+        null;
+      let bucket =
+        (deleteTarget.metadata?.storage_bucket as string | undefined) ??
+        (deleteTarget.metadata?.bucket as string | undefined) ??
+        STORAGE_BUCKET;
+      if (deleteTarget.url) {
+        try {
+          const url = new URL(deleteTarget.url);
+          const pathMatch = url.pathname.match(
+            /\/storage\/v1\/object\/public\/([^/]+)\/(.+)$/,
+          );
+          if (pathMatch) {
+            bucket = pathMatch[1];
+            storagePath = storagePath ?? decodeURIComponent(pathMatch[2]);
+          }
+        } catch {
+          // URL tidak valid — tetap coba hapus record DB di bawah
         }
-      } catch {
-        // URL parsing failed — still try to delete the DB record
+      }
+      if (storagePath) {
+        const { error: storageError } = await supabase.storage
+          .from(bucket)
+          .remove([storagePath]);
+        if (storageError) throw storageError;
       }
 
       const { error: deleteError } = await supabase

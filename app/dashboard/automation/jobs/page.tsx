@@ -722,7 +722,7 @@ export default function ScheduledJobsPage() {
                                   <Zap className="h-3 w-3" />
                                   Workflow:{' '}
                                   <a
-                                    href={`/dashboard/automation/workflows`}
+                                    href={`/dashboard/automation`}
                                     className="font-medium text-primary hover:underline"
                                   >
                                     {wf.name}

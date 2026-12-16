@@ -97,6 +97,43 @@ interface FilterLayer extends BaseLayer {
 
 type Layer = TextLayer | ImageLayer | ShapeLayer | FilterLayer;
 
+// Baris brand_kits apa adanya (snake_case). Versi lama editor membaca
+// primaryColor/bgColor/font_size:number yang tidak pernah ada, jadi apply
+// brand kit hampir tidak berpengaruh.
+interface BrandKitRow {
+  name?: string;
+  logo_url?: string | null;
+  primary_color?: string;
+  secondary_color?: string;
+  accent_color?: string;
+  background_color?: string;
+  text_color?: string;
+  font_family?: string;
+  font_size?: string | number;
+  logo_position?: string;
+  watermark_url?: string | null;
+  watermark_opacity?: number;
+  is_default?: boolean;
+}
+
+function brandFontSizePx(value: string | number | undefined): number {
+  if (typeof value === 'number' && value > 0) return value;
+  if (value === 'small') return 36;
+  if (value === 'large') return 72;
+  return 54; // medium
+}
+
+function logoCoords(position: string | undefined): { x: number; y: number } {
+  const w = 220; const h = 140; const m = 32;
+  switch (position) {
+    case 'top-right': return { x: CANVAS_W - w - m, y: m };
+    case 'bottom-left': return { x: m, y: CANVAS_H - h - m };
+    case 'bottom-right': return { x: CANVAS_W - w - m, y: CANVAS_H - h - m };
+    case 'center': return { x: (CANVAS_W - w) / 2, y: (CANVAS_H - h) / 2 };
+    default: return { x: m, y: m }; // top-left
+  }
+}
+
 interface Template {
   id: string;
   name: string;
@@ -394,6 +431,12 @@ export default function ThumbnailEditorPage() {
   const [exporting, setExporting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  const hasDraftRef = useRef(false);
+  const initialApplyRef = useRef(false);
+  const [brandTextDefaults, setBrandTextDefaults] = useState<{
+    color: string; fontFamily: string; fontSize: number; strokeColor: string;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeTool, setActiveTool] = useState<LayerType>('text');
   const [dragInfo, setDragInfo] = useState<{
@@ -446,6 +489,7 @@ export default function ThumbnailEditorPage() {
         if (userErr) throw userErr;
         if (!userData.user) {
           setLoading(false);
+          setDraftLoaded(true);
           return;
         }
         const { data, error: fetchErr } = await supabase
@@ -459,6 +503,7 @@ export default function ThumbnailEditorPage() {
 
         if (fetchErr) throw fetchErr;
         if (!cancelled && data?.metadata) {
+          hasDraftRef.current = true;
           const meta = data.metadata as { layers?: Layer[]; bgColor?: string; bgImage?: string };
           if (meta.layers) setLayers(meta.layers);
           if (meta.bgColor) setBgColor(meta.bgColor);
@@ -470,7 +515,10 @@ export default function ThumbnailEditorPage() {
           setError(msg);
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          setDraftLoaded(true);
+        }
       }
     }
     loadDraft();
@@ -517,38 +565,122 @@ export default function ThumbnailEditorPage() {
     [layers, selectedId, pushHistory, toast],
   );
 
-  // Apply brand kit from sessionStorage (set by Brand Kit page) on mount
+  // Terapkan sekali setelah draft dimuat:
+  // 1) asset dari Asset Library (sessionStorage selectedThumbnailAsset),
+  // 2) brand kit pilihan dari halaman Brand Kit (selectedBrandKit), atau
+  //    brand kit default (is_default) bila tidak ada pilihan eksplisit.
   useEffect(() => {
-    try {
-      const stored = sessionStorage.getItem('selectedBrandKit');
-      if (!stored) return;
-      const kit = JSON.parse(stored) as {
-        primaryColor?: string;
-        bgColor?: string;
-        text_color?: string;
-        font_family?: string;
-        font_size?: number;
-        logo_url?: string;
-      };
-      if (kit.bgColor) setBgColor(kit.bgColor);
-      if (kit.logo_url) {
-        addLayer(createImageLayer(kit.logo_url, { name: 'Brand Logo' }));
+    if (!draftLoaded || initialApplyRef.current) return;
+    initialApplyRef.current = true;
+    let cancelled = false;
+    (async () => {
+      const newLayers: Layer[] = [];
+      const notes: string[] = [];
+
+      try {
+        const storedAsset = sessionStorage.getItem('selectedThumbnailAsset');
+        if (storedAsset) {
+          const asset = JSON.parse(storedAsset) as {
+            name?: string; url?: string; category?: string;
+          };
+          sessionStorage.removeItem('selectedThumbnailAsset');
+          if (asset.url) {
+            if ((asset.category ?? '').toLowerCase() === 'backgrounds') {
+              setBgImage(asset.url);
+              notes.push(`Background "${asset.name ?? 'asset'}" dipakai`);
+            } else {
+              newLayers.push(createImageLayer(asset.url, { name: asset.name || 'Library Asset' }));
+              notes.push(`Asset "${asset.name ?? 'library'}" ditambahkan sebagai layer`);
+            }
+          }
+        }
+      } catch { /* abaikan asset session yang rusak */ }
+
+      let kit: BrandKitRow | null = null;
+      let explicit = false;
+      try {
+        const storedKit = sessionStorage.getItem('selectedBrandKit');
+        if (storedKit) {
+          kit = JSON.parse(storedKit) as BrandKitRow;
+          explicit = true;
+          sessionStorage.removeItem('selectedBrandKit');
+        }
+      } catch { /* abaikan */ }
+      if (!kit) {
+        try {
+          const { data: userData } = await supabase.auth.getUser();
+          if (userData.user) {
+            const { data } = await supabase
+              .from('brand_kits')
+              .select('*')
+              .eq('user_id', userData.user.id)
+              .eq('is_default', true)
+              .limit(1)
+              .maybeSingle();
+            kit = (data as BrandKitRow | null) ?? null;
+          }
+        } catch { /* default kit opsional */ }
       }
-      if (kit.primaryColor || kit.text_color || kit.font_family) {
-        const textLayer = createTextLayer();
-        if (kit.text_color) textLayer.color = kit.text_color;
-        else if (kit.primaryColor) textLayer.color = kit.primaryColor;
-        if (kit.font_family) textLayer.fontFamily = kit.font_family;
-        if (kit.font_size) textLayer.fontSize = kit.font_size;
-        addLayer(textLayer);
+
+      if (kit && !cancelled) {
+        const textColor = kit.text_color || kit.primary_color || '#FFFFFF';
+        setBrandTextDefaults({
+          color: textColor,
+          fontFamily: kit.font_family || 'Inter, sans-serif',
+          fontSize: brandFontSizePx(kit.font_size),
+          strokeColor: kit.secondary_color || kit.accent_color || '#000000',
+        });
+        // Warna background brand: terapkan bila eksplisit atau belum ada draft
+        // (draft yang sudah ada tidak ditimpa diam-diam).
+        if (kit.background_color && (explicit || !hasDraftRef.current)) {
+          setBgColor(kit.background_color);
+          if (!explicit) setBgImage(null);
+        }
+        const addBrandImages = explicit || !hasDraftRef.current;
+        if (addBrandImages && kit.logo_url) {
+          const { x, y } = logoCoords(kit.logo_position);
+          newLayers.push(createImageLayer(kit.logo_url, {
+            name: 'Brand Logo', x, y, width: 220, height: 140,
+          }));
+        }
+        if (addBrandImages && kit.watermark_url) {
+          newLayers.push(createImageLayer(kit.watermark_url, {
+            name: 'Brand Watermark',
+            x: CANVAS_W - 252, y: CANVAS_H - 172, width: 220, height: 140,
+            opacity: Math.min(1, Math.max(0.05, (kit.watermark_opacity ?? 30) / 100)),
+          }));
+        }
+        if (explicit) {
+          newLayers.push(createTextLayer({
+            name: 'Brand Text',
+            text: 'Your Text Here',
+            color: textColor,
+            fontFamily: kit.font_family || 'Inter, sans-serif',
+            fontSize: brandFontSizePx(kit.font_size),
+            strokeColor: kit.secondary_color || kit.accent_color || '#000000',
+          }));
+        }
+        notes.push(
+          explicit
+            ? `Brand kit "${kit.name ?? ''}" diterapkan`
+            : `Brand kit default "${kit.name ?? ''}" dimuat (warna/font untuk teks baru${addBrandImages ? ' + logo/watermark' : ''})`,
+        );
       }
-      sessionStorage.removeItem('selectedBrandKit');
-      toast({ title: 'Brand kit applied', description: 'Brand colors and assets loaded into the editor.' });
-    } catch {
-      // ignore parse errors
-    }
+
+      if (!cancelled && newLayers.length > 0) {
+        // layers di sini = layer draft yang baru selesai dimuat.
+        const next = [...layers, ...newLayers];
+        setLayers(next);
+        pushHistory(next);
+        setSelectedId(newLayers[newLayers.length - 1].id);
+      }
+      if (!cancelled && notes.length > 0) {
+        toast({ title: 'Editor siap', description: notes.join(' · ') });
+      }
+    })();
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [addLayer]);
+  }, [draftLoaded]);
 
   const duplicateLayer = useCallback(
     (id: string) => {
@@ -579,7 +711,19 @@ export default function ThumbnailEditorPage() {
   );
 
   // ─── Tool actions ──────────────────────────────────────────────────────────
-  const handleAddText = () => addLayer(createTextLayer());
+  const handleAddText = () =>
+    addLayer(
+      createTextLayer(
+        brandTextDefaults
+          ? {
+              color: brandTextDefaults.color,
+              fontFamily: brandTextDefaults.fontFamily,
+              fontSize: brandTextDefaults.fontSize,
+              strokeColor: brandTextDefaults.strokeColor,
+            }
+          : undefined,
+      ),
+    );
   const handleAddShape = (shape: ShapeKind) => {
     const partial: Partial<ShapeLayer> = { shape, name: `${shape} shape` };
     if (shape === 'arrow') partial.width = 300;
@@ -770,12 +914,56 @@ export default function ThumbnailEditorPage() {
     try {
       const canvas = await renderCanvas();
       const mime = format === 'png' ? 'image/png' : 'image/jpeg';
-      const dataUrl = canvas.toDataURL(mime, 0.92);
+      const fileName = `thumbnail-${Date.now()}.${format}`;
+      const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, mime, 0.92));
       const link = document.createElement('a');
-      link.download = `thumbnail-${Date.now()}.${format}`;
-      link.href = dataUrl;
+      link.download = fileName;
+      link.href = canvas.toDataURL(mime, 0.92);
       link.click();
-      toast({ title: 'Exported', description: `Thumbnail exported as ${format.toUpperCase()} (background + semua layer terlihat)` });
+
+      // Simpan juga ke library assets (type image, category thumbnails)
+      // supaya muncul di Saved Thumbnails + halaman Exports.
+      let savedNote = '';
+      try {
+        const { data: userData } = await supabase.auth.getUser();
+        if (!userData.user) throw new Error('belum login');
+        if (!blob) throw new Error('gagal membuat file gambar');
+        const storagePath = `${userData.user.id}/thumbnails/exports/${fileName}`;
+        const { error: upErr } = await supabase.storage
+          .from('assets')
+          .upload(storagePath, blob, { contentType: mime });
+        if (upErr) throw upErr;
+        const { data: urlData } = supabase.storage.from('assets').getPublicUrl(storagePath);
+        const { error: insertErr } = await supabase.from('assets').insert({
+          user_id: userData.user.id,
+          name: fileName,
+          type: 'image',
+          category: 'thumbnails',
+          url: urlData.publicUrl,
+          thumbnail_url: urlData.publicUrl,
+          size: blob.size,
+          size_bytes: blob.size,
+          mime_type: mime,
+          storage_path: storagePath,
+          metadata: {
+            source: 'thumbnail-editor-export',
+            export_category: 'exports',
+            storage_bucket: 'assets',
+            storage_path: storagePath,
+            format,
+            width: CANVAS_W,
+            height: CANVAS_H,
+          },
+        });
+        if (insertErr) throw insertErr;
+        savedNote = ' Tersimpan juga ke library (Saved Thumbnails / Exports).';
+      } catch (saveErr) {
+        savedNote = ` File terunduh, tapi gagal simpan ke library: ${saveErr instanceof Error ? saveErr.message : 'unknown error'}.`;
+      }
+      toast({
+        title: 'Exported',
+        description: `Thumbnail exported as ${format.toUpperCase()} (background + semua layer terlihat).${savedNote}`,
+      });
     } catch (err) {
       toast({
         title: 'Export failed',
@@ -812,9 +1000,14 @@ export default function ThumbnailEditorPage() {
       const draftRecord = {
         user_id: userId,
         type: 'thumbnail_draft',
+        category: 'thumbnail-drafts',
         name: `Thumbnail Draft ${new Date().toLocaleDateString()}`,
         url: previewPath ? supabase.storage.from('assets').getPublicUrl(previewPath).data.publicUrl : null,
-        metadata: { layers, bgColor, bgImage },
+        storage_path: previewPath,
+        size: previewBlob?.size ?? 0,
+        size_bytes: previewBlob?.size ?? 0,
+        mime_type: 'image/png',
+        metadata: { layers, bgColor, bgImage, storage_bucket: 'assets', storage_path: previewPath },
       };
 
       // Upsert: check if draft exists

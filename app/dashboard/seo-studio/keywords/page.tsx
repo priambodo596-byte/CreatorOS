@@ -48,17 +48,28 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { supabase, supabaseUrl, supabaseAnonKey } from '@/lib/supabase-client';
 
-type CompetitionLevel = 'Low' | 'Medium' | 'High';
 type TrendDirection = 'up' | 'down' | 'stable';
-type SortField = 'volume' | 'opportunity' | 'score' | 'competition';
+type SortField = 'volume' | 'difficulty' | 'competition' | 'avgViews';
+type DifficultyBand = 'Easy' | 'Medium' | 'Hard';
 
+// Kontrak Edge Function youtube-keywords:
+//   request  { keyword, region, language }
+//   response { keyword, suggestions: [{ keyword, searchVolume, competition,
+//              difficulty, trend, avgViews, topVideoTitle, topVideoId,
+//              relatedKeywords }], fetchedAt }
+// searchVolume = total views video teratas terkait (estimasi, BUKAN volume
+// pencarian resmi); competition = jumlah hasil pencarian YouTube;
+// difficulty = rumus lokal dari kompetisi + rata-rata views. Backend tidak
+// menyediakan CPC/opportunity, jadi keduanya tidak ditampilkan/dikarang.
 interface KeywordIdea {
   keyword: string;
   searchVolume: number;
-  competition: CompetitionLevel;
-  cpc: number;
+  competition: number;
+  difficulty: number;
   trendDirection: TrendDirection;
-  opportunityScore: number;
+  avgViews: number;
+  topVideoTitle: string;
+  topVideoId: string;
 }
 
 interface SearchHistoryEntry {
@@ -70,6 +81,7 @@ interface SearchHistoryEntry {
 }
 
 const COUNTRIES = [
+  { value: 'ID', label: 'Indonesia' },
   { value: 'US', label: 'United States' },
   { value: 'GB', label: 'United Kingdom' },
   { value: 'CA', label: 'Canada' },
@@ -84,10 +96,10 @@ const COUNTRIES = [
   { value: 'IT', label: 'Italy' },
   { value: 'KR', label: 'South Korea' },
   { value: 'NL', label: 'Netherlands' },
-  { value: 'global', label: 'Global' },
 ];
 
 const LANGUAGES = [
+  { value: 'id', label: 'Bahasa Indonesia' },
   { value: 'en', label: 'English' },
   { value: 'es', label: 'Spanish' },
   { value: 'fr', label: 'French' },
@@ -100,11 +112,17 @@ const LANGUAGES = [
   { value: 'zh', label: 'Chinese' },
 ];
 
-const COMPETITION_COLORS: Record<CompetitionLevel, string> = {
-  Low: 'bg-success/15 text-success border-success/30',
+const DIFFICULTY_COLORS: Record<DifficultyBand, string> = {
+  Easy: 'bg-success/15 text-success border-success/30',
   Medium: 'bg-yellow-500/15 text-yellow-600 border-yellow-500/30',
-  High: 'bg-destructive/15 text-destructive border-destructive/30',
+  Hard: 'bg-destructive/15 text-destructive border-destructive/30',
 };
+
+function difficultyBand(difficulty: number): DifficultyBand {
+  if (difficulty >= 70) return 'Hard';
+  if (difficulty >= 40) return 'Medium';
+  return 'Easy';
+}
 
 function getTrendIcon(direction: TrendDirection) {
   if (direction === 'up') return <TrendingUp className="h-3.5 w-3.5 text-success" />;
@@ -118,16 +136,10 @@ function formatVolume(n: number): string {
   return n.toString();
 }
 
-function formatCPC(cpc: number): string {
-  if (cpc === 0) return '--';
-  return `$${cpc.toFixed(2)}`;
-}
-
-function getOpportunityColor(score: number): string {
-  if (score >= 80) return 'text-success';
-  if (score >= 60) return 'text-primary';
+function getDifficultyColor(score: number): string {
+  if (score >= 70) return 'text-destructive';
   if (score >= 40) return 'text-yellow-500';
-  return 'text-destructive';
+  return 'text-success';
 }
 
 export default function KeywordResearchPage() {
@@ -140,7 +152,7 @@ export default function KeywordResearchPage() {
   const [results, setResults] = useState<KeywordIdea[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [competitionFilter, setCompetitionFilter] = useState<CompetitionLevel | 'All'>('All');
+  const [difficultyFilter, setDifficultyFilter] = useState<DifficultyBand | 'All'>('All');
   const [sortField, setSortField] = useState<SortField>('volume');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
   const [history, setHistory] = useState<SearchHistoryEntry[]>([]);
@@ -179,16 +191,18 @@ export default function KeywordResearchPage() {
       const { data: session } = await supabase.auth.getSession();
       const token = session?.session?.access_token;
 
+      if (!token) throw new Error('Authentication required: sign in before keyword research.');
       const res = await fetch(`${supabaseUrl}/functions/v1/youtube-keywords`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           apikey: supabaseAnonKey,
-          Authorization: `Bearer ${token || supabaseAnonKey}`,
+          Authorization: `Bearer ${token}`,
         },
+        // Backend membaca `region` (bukan country) + `language`.
         body: JSON.stringify({
           keyword: keyword.trim(),
-          country,
+          region: country,
           language,
         }),
       });
@@ -199,14 +213,17 @@ export default function KeywordResearchPage() {
       }
 
       const data = await res.json();
-      const ideas: KeywordIdea[] = (data.keywords || data.results || []).map(
+      // Backend mengembalikan `suggestions`, bukan keywords/results.
+      const ideas: KeywordIdea[] = (Array.isArray(data.suggestions) ? data.suggestions : []).map(
         (k: Record<string, unknown>) => ({
-          keyword: String(k.keyword || k.text || ''),
-          searchVolume: Number(k.searchVolume ?? k.volume ?? 0),
-          competition: (k.competition as CompetitionLevel) || 'Medium',
-          cpc: Number(k.cpc ?? 0),
-          trendDirection: (k.trendDirection as TrendDirection) || 'stable',
-          opportunityScore: Number(k.opportunityScore ?? k.score ?? 50),
+          keyword: String(k.keyword || ''),
+          searchVolume: Number(k.searchVolume ?? 0),
+          competition: Number(k.competition ?? 0),
+          difficulty: Number(k.difficulty ?? 0),
+          trendDirection: (k.trend as TrendDirection) || 'stable',
+          avgViews: Number(k.avgViews ?? 0),
+          topVideoTitle: String(k.topVideoTitle || ''),
+          topVideoId: String(k.topVideoId || ''),
         })
       );
 
@@ -235,35 +252,32 @@ export default function KeywordResearchPage() {
   }, [keyword, country, language, history, saveHistory, toast]);
 
   const filteredAndSorted = useMemo(() => {
-    let filtered = results.filter((k) => {
+    const filtered = results.filter((k) => {
       const matchesSearch = !searchQuery || k.keyword.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesCompetition = competitionFilter === 'All' || k.competition === competitionFilter;
-      return matchesSearch && matchesCompetition;
+      const matchesDifficulty =
+        difficultyFilter === 'All' || difficultyBand(k.difficulty) === difficultyFilter;
+      return matchesSearch && matchesDifficulty;
     });
 
-    const competitionOrder: Record<CompetitionLevel, number> = { Low: 1, Medium: 2, High: 3 };
-
-    filtered = filtered.sort((a, b) => {
+    return filtered.sort((a, b) => {
       let cmp = 0;
       switch (sortField) {
         case 'volume':
           cmp = a.searchVolume - b.searchVolume;
           break;
-        case 'opportunity':
-          cmp = a.opportunityScore - b.opportunityScore;
-          break;
-        case 'score':
-          cmp = a.opportunityScore - b.opportunityScore;
+        case 'difficulty':
+          cmp = a.difficulty - b.difficulty;
           break;
         case 'competition':
-          cmp = competitionOrder[a.competition] - competitionOrder[b.competition];
+          cmp = a.competition - b.competition;
+          break;
+        case 'avgViews':
+          cmp = a.avgViews - b.avgViews;
           break;
       }
       return sortDirection === 'desc' ? -cmp : cmp;
     });
-
-    return filtered;
-  }, [results, searchQuery, competitionFilter, sortField, sortDirection]);
+  }, [results, searchQuery, difficultyFilter, sortField, sortDirection]);
 
   const handleSort = useCallback((field: SortField) => {
     if (sortField === field) {
@@ -276,14 +290,23 @@ export default function KeywordResearchPage() {
 
   const handleExportCSV = useCallback(() => {
     if (!filteredAndSorted.length) return;
-    const headers = ['Keyword', 'Search Volume', 'Competition', 'CPC', 'Trend', 'Opportunity Score'];
+    const headers = [
+      'Keyword',
+      'Estimasi volume (total views video teratas terkait)',
+      'Hasil pencarian (kompetisi)',
+      'Kesulitan (estimasi lokal 0-100)',
+      'Trend (estimasi)',
+      'Rata-rata views video teratas',
+      'Video teratas',
+    ];
     const rows = filteredAndSorted.map((k) => [
       k.keyword,
       k.searchVolume,
       k.competition,
-      formatCPC(k.cpc),
+      k.difficulty,
       k.trendDirection,
-      k.opportunityScore,
+      k.avgViews,
+      k.topVideoTitle,
     ]);
     const csv = [headers, ...rows].map((row) => row.map((c) => `"${c}"`).join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
@@ -309,11 +332,13 @@ export default function KeywordResearchPage() {
       const inserts = filteredAndSorted.map((k) => ({
         user_id: userId,
         keyword: k.keyword,
+        // Estimasi total views video teratas, bukan volume pencarian resmi.
         search_volume: k.searchVolume,
-        competition: k.competition,
-        cpc: k.cpc,
+        competition: String(k.competition),
+        // Backend tidak menyediakan CPC/opportunity: simpan null, jangan karang.
+        cpc: null,
         trend_direction: k.trendDirection,
-        opportunity_score: k.opportunityScore,
+        opportunity_score: null,
         country,
         language,
       }));
@@ -347,7 +372,7 @@ export default function KeywordResearchPage() {
     <div className="space-y-6">
       <PageHeader
         title="Keyword Research"
-        description="Keyword ideas from real YouTube data. Volume/competition/opportunity are local estimates derived from that data, not official YouTube metrics."
+        description="Ide keyword dari data YouTube asli. 'Estimasi volume' = total views video teratas terkait (bukan volume pencarian resmi); kompetisi = jumlah hasil pencarian; kesulitan & trend adalah estimasi rumus lokal. CPC/opportunity tidak tersedia dari backend, jadi tidak ditampilkan."
       />
 
       {/* Input form */}
@@ -452,7 +477,7 @@ export default function KeywordResearchPage() {
                 <Loader2 className="h-10 w-10 animate-spin text-primary" />
                 <p className="mt-4 text-sm font-medium">Searching for keyword ideas...</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Analyzing search volume, competition, and trends for &quot;{keyword}&quot;
+                  Mengambil video terkait, jumlah hasil pencarian, dan estimasi kesulitan untuk &quot;{keyword}&quot;
                 </p>
               </div>
             </Card>
@@ -505,15 +530,15 @@ export default function KeywordResearchPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     <Filter className="h-4 w-4 text-muted-foreground" />
-                    <Select value={competitionFilter} onValueChange={(v) => setCompetitionFilter(v as CompetitionLevel | 'All')}>
-                      <SelectTrigger className="w-[140px]">
+                    <Select value={difficultyFilter} onValueChange={(v) => setDifficultyFilter(v as DifficultyBand | 'All')}>
+                      <SelectTrigger className="w-[170px]">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="All">All Competition</SelectItem>
-                        <SelectItem value="Low">Low Competition</SelectItem>
-                        <SelectItem value="Medium">Medium Competition</SelectItem>
-                        <SelectItem value="High">High Competition</SelectItem>
+                        <SelectItem value="All">Semua kesulitan (estimasi)</SelectItem>
+                        <SelectItem value="Easy">Easy (&lt;40)</SelectItem>
+                        <SelectItem value="Medium">Medium (40-69)</SelectItem>
+                        <SelectItem value="Hard">Hard (70+)</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -526,42 +551,33 @@ export default function KeywordResearchPage() {
                   <Table>
                     <TableHeader>
                       <TableRow className="hover:bg-transparent">
-                        <TableHead className="w-[40%]">Keyword</TableHead>
+                        <TableHead className="w-[28%]">Keyword</TableHead>
                         <TableHead>
-                          <button
-                            className="flex items-center gap-1 hover:text-foreground"
-                            onClick={() => handleSort('volume')}
-                          >
-                            Volume
-                            {sortField === 'volume' && (
-                              sortDirection === 'desc' ? <ArrowDown className="h-3 w-3" /> : <ArrowUp className="h-3 w-3" />
-                            )}
+                          <button className="flex items-center gap-1 hover:text-foreground" onClick={() => handleSort('volume')}>
+                            Estimasi volume*
+                            {sortField === 'volume' && (sortDirection === 'desc' ? <ArrowDown className="h-3 w-3" /> : <ArrowUp className="h-3 w-3" />)}
                           </button>
                         </TableHead>
                         <TableHead>
-                          <button
-                            className="flex items-center gap-1 hover:text-foreground"
-                            onClick={() => handleSort('competition')}
-                          >
-                            Competition
-                            {sortField === 'competition' && (
-                              sortDirection === 'desc' ? <ArrowDown className="h-3 w-3" /> : <ArrowUp className="h-3 w-3" />
-                            )}
+                          <button className="flex items-center gap-1 hover:text-foreground" onClick={() => handleSort('competition')}>
+                            Hasil pencarian
+                            {sortField === 'competition' && (sortDirection === 'desc' ? <ArrowDown className="h-3 w-3" /> : <ArrowUp className="h-3 w-3" />)}
                           </button>
                         </TableHead>
-                        <TableHead>CPC</TableHead>
-                        <TableHead>Trend</TableHead>
                         <TableHead>
-                          <button
-                            className="flex items-center gap-1 hover:text-foreground"
-                            onClick={() => handleSort('opportunity')}
-                          >
-                            Opportunity
-                            {sortField === 'opportunity' && (
-                              sortDirection === 'desc' ? <ArrowDown className="h-3 w-3" /> : <ArrowUp className="h-3 w-3" />
-                            )}
+                          <button className="flex items-center gap-1 hover:text-foreground" onClick={() => handleSort('difficulty')}>
+                            Kesulitan (estimasi)
+                            {sortField === 'difficulty' && (sortDirection === 'desc' ? <ArrowDown className="h-3 w-3" /> : <ArrowUp className="h-3 w-3" />)}
                           </button>
                         </TableHead>
+                        <TableHead>Trend (estimasi)</TableHead>
+                        <TableHead>
+                          <button className="flex items-center gap-1 hover:text-foreground" onClick={() => handleSort('avgViews')}>
+                            Rata-rata views teratas
+                            {sortField === 'avgViews' && (sortDirection === 'desc' ? <ArrowDown className="h-3 w-3" /> : <ArrowUp className="h-3 w-3" />)}
+                          </button>
+                        </TableHead>
+                        <TableHead>Video teratas</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -575,37 +591,41 @@ export default function KeywordResearchPage() {
                         >
                           <TableCell className="font-medium">{k.keyword}</TableCell>
                           <TableCell className="font-mono text-sm">{formatVolume(k.searchVolume)}</TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className={cn('border', COMPETITION_COLORS[k.competition])}>
-                              {k.competition}
-                            </Badge>
-                          </TableCell>
                           <TableCell className="font-mono text-sm text-muted-foreground">
-                            {formatCPC(k.cpc)}
+                            {formatVolume(k.competition)}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <Badge variant="outline" className={cn('border', DIFFICULTY_COLORS[difficultyBand(k.difficulty)])}>
+                                {difficultyBand(k.difficulty)}
+                              </Badge>
+                              <span className={cn('font-display text-sm font-bold', getDifficultyColor(k.difficulty))}>
+                                {k.difficulty}
+                              </span>
+                            </div>
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-1.5">
                               {getTrendIcon(k.trendDirection)}
-                              <span className="text-xs capitalize text-muted-foreground">
-                                {k.trendDirection}
-                              </span>
+                              <span className="text-xs capitalize text-muted-foreground">{k.trendDirection}</span>
                             </div>
                           </TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-2">
-                              <span className={cn('font-display text-sm font-bold', getOpportunityColor(k.opportunityScore))}>
-                                {k.opportunityScore}
-                              </span>
-                              <div className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-muted sm:block">
-                                <div
-                                  className={cn(
-                                    'h-full rounded-full',
-                                    k.opportunityScore >= 80 ? 'bg-success' : k.opportunityScore >= 60 ? 'bg-primary' : k.opportunityScore >= 40 ? 'bg-yellow-500' : 'bg-destructive'
-                                  )}
-                                  style={{ width: `${k.opportunityScore}%` }}
-                                />
-                              </div>
-                            </div>
+                          <TableCell className="font-mono text-sm text-muted-foreground">
+                            {formatVolume(k.avgViews)}
+                          </TableCell>
+                          <TableCell className="max-w-[220px]">
+                            {k.topVideoId ? (
+                              <a
+                                href={`https://www.youtube.com/watch?v=${k.topVideoId}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="line-clamp-2 text-xs text-muted-foreground hover:text-primary hover:underline"
+                              >
+                                {k.topVideoTitle || k.topVideoId}
+                              </a>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">—</span>
+                            )}
                           </TableCell>
                         </motion.tr>
                       ))}
@@ -613,6 +633,11 @@ export default function KeywordResearchPage() {
                   </Table>
                 </div>
               </Card>
+              <p className="text-xs text-muted-foreground">
+                * Estimasi volume = total views video teratas terkait dari YouTube, bukan volume
+                pencarian resmi. Kesulitan &amp; trend adalah estimasi rumus lokal dari jumlah hasil
+                pencarian dan views video terkait.
+              </p>
             </div>
           </motion.div>
         ) : hasSearched && results.length === 0 ? (

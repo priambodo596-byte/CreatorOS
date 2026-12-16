@@ -57,6 +57,7 @@ interface TrendingVideo {
   comment_count: number;
   duration: string;
   category_id: string | null;
+  category?: string | null;
   country: string;
   language: string;
   growth_rate: number;
@@ -105,7 +106,36 @@ const TIME_RANGES = [
   { value: '7d', label: 'Last 7 days' },
   { value: '30d', label: 'Last 30 days' },
   { value: '90d', label: 'Last 90 days' },
+  { value: 'all', label: 'All time' },
 ];
+
+// Niche -> kode kategori YouTube + kata kunci judul/channel. Filter lokal:
+// video lolos bila category_id cocok ATAU judul/channel mengandung kata
+// kunci niche-nya (niche seperti food/fitness tidak punya kategori YouTube
+// sendiri, jadi kata kunci yang menentukan di sana).
+const NICHE_FILTERS: Record<string, { categoryIds: string[]; keywords: string[] }> = {
+  gaming: { categoryIds: ['20'], keywords: ['game', 'gaming', 'gameplay', 'minecraft', 'roblox', 'fortnite'] },
+  beauty: { categoryIds: ['26'], keywords: ['beauty', 'makeup', 'skincare', 'hair', 'nails'] },
+  tech: { categoryIds: ['28'], keywords: ['tech', 'iphone', 'android', 'ai ', 'gadget', 'review hp'] },
+  food: { categoryIds: [], keywords: ['food', 'recipe', 'cooking', 'masak', 'kuliner', 'makanan', 'chef'] },
+  travel: { categoryIds: ['19'], keywords: ['travel', 'trip', 'wisata', 'liburan', 'hotel', 'flight'] },
+  fitness: { categoryIds: ['17'], keywords: ['fitness', 'workout', 'gym', 'olahraga', 'yoga', 'lari'] },
+  education: { categoryIds: ['27'], keywords: ['learn', 'tutorial', 'belajar', 'education', 'how to'] },
+  entertainment: { categoryIds: ['24'], keywords: ['entertainment', 'viral', 'funny', 'lucu'] },
+  music: { categoryIds: ['10'], keywords: ['music', 'song', 'lagu', 'official audio', 'cover'] },
+  comedy: { categoryIds: ['23'], keywords: ['comedy', 'funny', 'lucu', 'komedi', 'prank'] },
+  finance: { categoryIds: [], keywords: ['finance', 'money', 'invest', 'saham', 'bisnis', 'trading', 'crypto'] },
+  lifestyle: { categoryIds: ['22'], keywords: ['vlog', 'lifestyle', 'daily', 'routine', 'sehari'] },
+  diy: { categoryIds: ['26'], keywords: ['diy', 'craft', 'kerajinan', 'how to make', 'tutorial'] },
+  sports: { categoryIds: ['17'], keywords: ['sport', 'football', 'soccer', 'bola', 'basket', 'motogp'] },
+};
+
+const TIME_RANGE_MS: Record<string, number> = {
+  '24h': 24 * 60 * 60 * 1000,
+  '7d': 7 * 24 * 60 * 60 * 1000,
+  '30d': 30 * 24 * 60 * 60 * 1000,
+  '90d': 90 * 24 * 60 * 60 * 1000,
+};
 
 function formatRelativeTime(date: string): string {
   const now = Date.now();
@@ -185,11 +215,33 @@ export default function ViralFinderPage() {
 
   const handleSearch = () => {
     setHasSearched(true);
-    toast({ title: 'Searching for viral videos...', description: `Niche: ${niche}, Country: ${country}` });
+    // Filter niche/waktu/negara diterapkan lokal pada cache trending yang
+    // sudah dimuat; tombol ini memuat ulang cache-nya dari server.
+    loadVideos();
+    toast({
+      title: 'Filter diterapkan',
+      description: `Niche: ${niche}, rentang: ${timeRange}, negara: ${country} (filter lokal pada data trending tersimpan)`,
+    });
   };
 
   const filteredVideos = videos
     .filter((v) => country === 'all' || v.country === country)
+    .filter((v) => {
+      // Rentang waktu nyata dari published_at.
+      const windowMs = TIME_RANGE_MS[timeRange];
+      if (!windowMs) return true;
+      const published = new Date(v.published_at).getTime();
+      return Number.isFinite(published) && Date.now() - published <= windowMs;
+    })
+    .filter((v) => {
+      // Niche nyata: category_id YouTube atau kata kunci niche.
+      if (niche === 'all') return true;
+      const rule = NICHE_FILTERS[niche];
+      if (!rule) return true;
+      if (v.category_id && rule.categoryIds.includes(String(v.category_id))) return true;
+      const haystack = `${v.title} ${v.channel_title} ${v.category ?? ''}`.toLowerCase();
+      return rule.keywords.some((k) => haystack.includes(k));
+    })
     .filter((v) => {
       if (!search.trim()) return true;
       return v.title.toLowerCase().includes(search.toLowerCase()) ||
@@ -216,7 +268,20 @@ export default function ViralFinderPage() {
       const userId = session?.session?.user?.id;
       if (!userId) throw new Error('Not authenticated');
 
-      await supabase.from('video_imports').insert({
+      const { data: existing, error: checkError } = await supabase
+        .from('video_imports')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('video_id', video.video_id)
+        .limit(1)
+        .maybeSingle();
+      if (checkError) throw checkError;
+      if (existing) {
+        setSavedIds((prev) => new Set(prev).add(video.id));
+        toast({ title: 'Sudah ada di library', description: video.title.slice(0, 50) });
+        return;
+      }
+      const { error: insertError } = await supabase.from('video_imports').insert({
         user_id: userId,
         source: 'viral-finder',
         name: video.title,
@@ -224,8 +289,15 @@ export default function ViralFinderPage() {
         thumbnail_url: video.thumbnail_url,
         video_id: video.video_id,
         channel_id: video.channel_id,
-        metadata: { growth_rate: video.growth_rate, virality_score: video.virality_score, trend_score: video.trend_score },
+        metadata: {
+          growth_rate: video.growth_rate,
+          virality_score: video.virality_score,
+          trend_score: video.trend_score,
+          category_id: video.category_id,
+          category: video.category ?? null,
+        },
       });
+      if (insertError) throw insertError;
       setSavedIds((prev) => new Set(prev).add(video.id));
       toast({ title: 'Saved to library', description: video.title.slice(0, 50) });
     } catch (err) {

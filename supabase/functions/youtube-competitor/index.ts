@@ -58,8 +58,6 @@ interface ChannelItem {
     country?: string;
     publishedAt?: string;
     thumbnails?: { default?: { url?: string }; medium?: { url?: string }; high?: { url?: string } };
-    keywords?: string;
-    topicDetails?: { topicCategories?: string[] };
   };
   statistics?: {
     subscriberCount?: string;
@@ -72,7 +70,12 @@ interface ChannelItem {
   };
   brandingSettings?: {
     image?: { bannerExternalUrl?: string };
+    // Channel keywords live at brandingSettings.channel.keywords
+    // (space-separated, quoted phrases), NOT snippet.keywords.
+    channel?: { keywords?: string };
   };
+  // topicDetails is a top-level part, NOT snippet.topicDetails.
+  topicDetails?: { topicCategories?: string[] };
 }
 
 interface VideoItem {
@@ -175,9 +178,11 @@ Deno.serve(async (req: Request) => {
     } else {
       // Use the 'forHandle' endpoint for @handles, or 'search' for custom names
       if (parsed.type === "handle") {
+        // YouTube Data API channels.list parameter is `forHandle`
+        // (there is no `handle` parameter).
         const handleParams = buildParams({
           part: "id",
-          handle: parsed.value,
+          forHandle: parsed.value,
         }, accessToken);
         const handleRes = await fetch(
           `https://www.googleapis.com/youtube/v3/channels?${handleParams.toString()}`,
@@ -294,7 +299,8 @@ Deno.serve(async (req: Request) => {
               parseDurationToSeconds(v.contentDetails?.duration || ""),
             );
 
-            // Find most viewed
+            // Find most viewed AMONG THE 50 MOST RECENT UPLOADS ONLY (not all-time);
+    // the UI must label it that way.
             let topIdx = 0;
             const viewCounts = recentUploads.map((v) =>
               parseInt(v.statistics?.viewCount || "0", 10),
@@ -367,13 +373,14 @@ Deno.serve(async (req: Request) => {
       ? Math.round(allDurations.reduce((a, b) => a + b, 0) / allDurations.length)
       : 0;
 
-    // Parse keywords from brandingSettings or snippet
-    const keywordsStr = channelItem.snippet?.keywords || "";
-    const keywords = keywordsStr
-      ? keywordsStr.split(",").map((k) => k.trim()).filter(Boolean)
-      : [];
+    // Channel keywords: brandingSettings.channel.keywords, a
+    // space-separated string where multi-word phrases are double-quoted.
+    const keywordsStr = channelItem.brandingSettings?.channel?.keywords || "";
+    const keywords = (keywordsStr.match(/"([^"]+)"|(\S+)/g) || [])
+      .map((k) => k.replace(/^"|"$/g, "").trim())
+      .filter(Boolean);
 
-    const topicCategories = channelItem.snippet?.topicDetails?.topicCategories || [];
+    const topicCategories = channelItem.topicDetails?.topicCategories || [];
 
     // Build recent uploads output
     const recentUploadsOutput = recentUploads.slice(0, 10).map((v) => ({

@@ -3,6 +3,7 @@ import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Plus,
   Search,
@@ -78,6 +79,7 @@ import {
   bulkArchive,
   bulkDelete,
   bulkSchedule,
+  sendContentToPublishing,
   listCategories,
   listPlaylists,
   type ContentItem,
@@ -97,6 +99,8 @@ type ViewMode = "table" | "grid" | "card";
 
 export default function DraftContentPage() {
   const { toast } = useToast();
+  const router = useRouter();
+  const [sendingId, setSendingId] = useState<string | null>(null);
 
   const [items, setItems] = useState<ContentItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -169,6 +173,26 @@ export default function DraftContentPage() {
     setSelectedIds((prev) =>
       prev.length === items.length ? [] : items.map((i) => i.id)
     );
+  }
+
+  async function handleSendToPublishing(item: ContentItem) {
+    if (sendingId) return;
+    setSendingId(item.id);
+    try {
+      const { draftId, reused } = await sendContentToPublishing(item);
+      toast({
+        title: reused ? "Draft publishing sudah ada" : "Dikirim ke Publishing",
+        description: "Title/description/tags tersalin. Upload file video di Publishing untuk melanjutkan.",
+      });
+      router.push(`/dashboard/publishing?draft=${draftId}`);
+    } catch (err) {
+      toast({
+        title: "Gagal mengirim ke Publishing",
+        description: err instanceof Error ? err.message : undefined,
+        variant: "destructive",
+      });
+      setSendingId(null);
+    }
   }
 
   async function handlePublish(id: string) {
@@ -506,6 +530,8 @@ export default function DraftContentPage() {
                     <DraftRowActions
                       item={item}
                       onPublish={setPublishTarget}
+                      onSendPublishing={handleSendToPublishing}
+                      sendingId={sendingId}
                       onSchedule={setScheduleTarget}
                       onDuplicate={handleDuplicate}
                       onArchive={setArchiveTarget}
@@ -527,6 +553,8 @@ export default function DraftContentPage() {
               selected={selectedIds.includes(item.id)}
               onToggle={() => toggleSelect(item.id)}
               onPublish={setPublishTarget}
+                      onSendPublishing={handleSendToPublishing}
+                      sendingId={sendingId}
               onSchedule={setScheduleTarget}
               onDuplicate={handleDuplicate}
               onArchive={setArchiveTarget}
@@ -544,6 +572,8 @@ export default function DraftContentPage() {
               selected={selectedIds.includes(item.id)}
               onToggle={() => toggleSelect(item.id)}
               onPublish={setPublishTarget}
+                      onSendPublishing={handleSendToPublishing}
+                      sendingId={sendingId}
               onSchedule={setScheduleTarget}
               onDuplicate={handleDuplicate}
               onArchive={setArchiveTarget}
@@ -693,6 +723,8 @@ export default function DraftContentPage() {
 function DraftRowActions({
   item,
   onPublish,
+  onSendPublishing,
+  sendingId,
   onSchedule,
   onDuplicate,
   onArchive,
@@ -700,6 +732,8 @@ function DraftRowActions({
 }: {
   item: ContentItem;
   onPublish: (item: ContentItem) => void;
+  onSendPublishing: (item: ContentItem) => void;
+  sendingId: string | null;
   onSchedule: (item: ContentItem) => void;
   onDuplicate: (item: ContentItem) => void;
   onArchive: (item: ContentItem) => void;
@@ -717,7 +751,11 @@ function DraftRowActions({
           <Link href={`/dashboard/content/${item.id}`}>Preview</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link href={`/dashboard/content`}>Edit</Link>
+          <Link href={`/dashboard/content?edit=${item.id}`}>Edit</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => onSendPublishing(item)} disabled={sendingId === item.id}>
+          <Send className="mr-2 h-3.5 w-3.5" />
+          Kirim ke Publishing
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onPublish(item)}>
           <Send className="mr-2 h-3.5 w-3.5" />
@@ -756,6 +794,8 @@ function DraftCard({
   selected,
   onToggle,
   onPublish,
+  onSendPublishing,
+  sendingId,
   onSchedule,
   onDuplicate,
   onArchive,
@@ -766,6 +806,8 @@ function DraftCard({
   selected: boolean;
   onToggle: () => void;
   onPublish: (item: ContentItem) => void;
+  onSendPublishing: (item: ContentItem) => void;
+  sendingId: string | null;
   onSchedule: (item: ContentItem) => void;
   onDuplicate: (item: ContentItem) => void;
   onArchive: (item: ContentItem) => void;
@@ -797,6 +839,8 @@ function DraftCard({
             {...{
               item,
               onPublish,
+              onSendPublishing,
+              sendingId,
               onSchedule,
               onDuplicate,
               onArchive,
@@ -825,10 +869,11 @@ function DraftCard({
             size="sm"
             variant="default"
             className="flex-1 h-8 text-xs"
-            onClick={() => onPublish(item)}
+            onClick={() => onSendPublishing(item)}
+            disabled={sendingId === item.id}
           >
             <Send className="mr-1 h-3 w-3" />
-            Mark Published
+            Kirim ke Publishing
           </Button>
           <Button
             size="sm"
@@ -853,6 +898,8 @@ function DraftRow({
   selected,
   onToggle,
   onPublish,
+  onSendPublishing,
+  sendingId,
   onSchedule,
   onDuplicate,
   onArchive,
@@ -863,6 +910,8 @@ function DraftRow({
   selected: boolean;
   onToggle: () => void;
   onPublish: (item: ContentItem) => void;
+  onSendPublishing: (item: ContentItem) => void;
+  sendingId: string | null;
   onSchedule: (item: ContentItem) => void;
   onDuplicate: (item: ContentItem) => void;
   onArchive: (item: ContentItem) => void;
@@ -908,10 +957,11 @@ function DraftRow({
           size="sm"
           variant="default"
           className="h-8 text-xs"
-          onClick={() => onPublish(item)}
+          onClick={() => onSendPublishing(item)}
+          disabled={sendingId === item.id}
         >
           <Send className="mr-1 h-3 w-3" />
-          Mark Published
+          Kirim ke Publishing
         </Button>
         <Button
           size="sm"
@@ -922,7 +972,7 @@ function DraftRow({
           <Clock className="mr-1 h-3 w-3" />
         </Button>
         <DraftRowActions
-          {...{ item, onPublish, onSchedule, onDuplicate, onArchive, onDelete }}
+          {...{ item, onPublish, onSendPublishing, sendingId, onSchedule, onDuplicate, onArchive, onDelete }}
         />
       </div>
     </Card>

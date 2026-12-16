@@ -67,6 +67,7 @@ function getTrendIcon(trend: KeywordSuggestion['trend']) {
 
 export default function KeywordResearchPage() {
   const [keyword, setKeyword] = useState('');
+  const [region, setRegion] = useState<'ID' | 'US'>('ID');
   const [activeKeyword, setActiveKeyword] = useState('');
   const [suggestions, setSuggestions] = useState<KeywordSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
@@ -84,7 +85,7 @@ export default function KeywordResearchPage() {
     setActiveKeyword(trimmed);
 
     try {
-      const result = await fetchKeywordSuggestions(trimmed);
+      const result = await fetchKeywordSuggestions(trimmed, region);
       setSuggestions(result.suggestions);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch keyword data');
@@ -92,7 +93,7 @@ export default function KeywordResearchPage() {
     } finally {
       setLoading(false);
     }
-  }, [keyword]);
+  }, [keyword, region]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') handleSearch();
@@ -144,6 +145,15 @@ export default function KeywordResearchPage() {
               className="pl-9"
             />
           </div>
+          <Select value={region} onValueChange={(v) => setRegion(v as 'ID' | 'US')}>
+            <SelectTrigger className="w-full sm:w-44" aria-label="Region">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ID">Indonesia (ID)</SelectItem>
+              <SelectItem value="US">United States (US)</SelectItem>
+            </SelectContent>
+          </Select>
           <Button onClick={handleSearch} disabled={loading || !keyword.trim()}>
             {loading ? (
               <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
@@ -244,7 +254,7 @@ export default function KeywordResearchPage() {
           {/* Sort Controls */}
           <div className="flex items-center justify-between">
             <p className="text-sm text-muted-foreground">
-              {sortedSuggestions.length} keyword suggestions for{' '}
+              {sortedSuggestions.length} keyword suggestions (region {region}) for{' '}
               <span className="font-medium text-foreground">&quot;{activeKeyword}&quot;</span>
             </p>
             <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortKey)}>

@@ -36,7 +36,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { fetchThumbnails, type ThumbnailRow } from '@/lib/thumbnail-studio';
+import { supabase } from '@/lib/supabase-client';
 import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
 import { JobQueue } from '@/components/ai-studio/job-queue';
 
@@ -45,6 +45,19 @@ const CATEGORIES = [
 ];
 const EMOTIONS = ['exciting', 'shocking', 'curious', 'happy', 'serious', 'dramatic', 'inspiring'];
 const BRAND_STYLES = ['Bold', 'Minimal', 'Cinematic', 'Neon', 'Clean', 'Vibrant', 'Dark'];
+
+// Thumbnail tersimpan hidup di tabel assets (type image, category
+// thumbnails/exports) — jalur yang sama dengan export dari editor canvas
+// dan hasil job generator yang disimpan worker ke sana.
+interface SavedThumbnailAsset {
+  id: string;
+  name: string;
+  url: string | null;
+  category: string;
+  storage_path: string | null;
+  metadata: Record<string, unknown> | null;
+  created_at: string;
+}
 
 export default function ThumbnailStudioPage() {
   const { toast } = useToast();
@@ -59,7 +72,7 @@ export default function ThumbnailStudioPage() {
 
   const [generating, setGenerating] = useState(false);
   const [queuedJobId, setQueuedJobId] = useState<string | null>(null);
-  const [savedThumbnails, setSavedThumbnails] = useState<ThumbnailRow[]>([]);
+  const [savedThumbnails, setSavedThumbnails] = useState<SavedThumbnailAsset[]>([]);
   const [loadingSaved, setLoadingSaved] = useState(true);
   const [savedError, setSavedError] = useState<string | null>(null);
 
@@ -67,8 +80,16 @@ export default function ThumbnailStudioPage() {
     setLoadingSaved(true);
     setSavedError(null);
     try {
-      const rows = await fetchThumbnails();
-      setSavedThumbnails(rows);
+      const { data, error } = await supabase
+        .from('assets')
+        .select('id, name, url, category, storage_path, metadata, created_at')
+        .eq('type', 'image')
+        .in('category', ['thumbnails', 'exports'])
+        .eq('is_deleted', false)
+        .order('created_at', { ascending: false })
+        .limit(60);
+      if (error) throw error;
+      setSavedThumbnails((data ?? []) as SavedThumbnailAsset[]);
     } catch (err) {
       setSavedError(err instanceof Error ? err.message : 'Unknown error');
     } finally {
@@ -102,8 +123,15 @@ export default function ThumbnailStudioPage() {
           (keywords ? `, kata kunci=${keywords}` : '') +
           (description ? `\nDeskripsi: ${description}` : '') +
           (script ? `\nKonteks naskah: ${script.slice(0, 1000)}` : '') +
-          '\nBuatkan thumbnailnya bila alat gambar tersedia, atau beri konsep + teks thumbnail yang siap dibuat di editor. Jangan mengarang skor CTR/visual/SEO.',
-        params: { feature: 'thumbnail-generate', title, category, emotion, brandStyle, audience, keywords },
+          '\nBuatkan thumbnailnya bila alat gambar tersedia, atau beri konsep + teks thumbnail yang siap dibuat di editor. Jangan mengarang skor CTR/visual/SEO.' +
+          '\nKalau gambar benar-benar dibuat, simpan hasilnya ke library: upload ke bucket assets lalu insert baris assets (type=image, category=thumbnails, storage_path terisi, metadata.source=thumbnail-generate, metadata.job_title=judul video) supaya muncul di panel Saved Thumbnails halaman ini.',
+        params: {
+          feature: 'thumbnail-generate', title, category, emotion, brandStyle, audience, keywords,
+          save_to: {
+            table: 'assets', type: 'image', category: 'thumbnails',
+            storage_bucket: 'assets', metadata_source: 'thumbnail-generate',
+          },
+        },
       });
       setQueuedJobId(job.id);
       toast({ title: 'Masuk antrean Muse', description: 'Thumbnail belum dibuat; permintaan menunggu dikerjakan Muse di antrean AI Studio.' });
@@ -227,7 +255,17 @@ export default function ThumbnailStudioPage() {
 
       {/* Saved Thumbnails */}
       <div className="space-y-4">
-        <h2 className="font-display text-lg font-semibold">Saved Thumbnails</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display text-lg font-semibold">Saved Thumbnails</h2>
+          <Button variant="outline" size="sm" onClick={loadSaved} disabled={loadingSaved}>
+            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loadingSaved ? 'animate-spin' : ''}`} />
+            Muat Ulang
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Dari library assets (category thumbnails/exports): hasil export editor canvas dan hasil
+          job generator yang disimpan worker muncul di sini.
+        </p>
         {loadingSaved ? (
           <LoadingState message="Loading saved thumbnails..." />
         ) : savedError ? (
@@ -236,30 +274,39 @@ export default function ThumbnailStudioPage() {
           <EmptyState
             icon={ImageIcon}
             title="No saved thumbnails yet"
-            description="Thumbnail yang benar-benar tersimpan akan muncul di sini. Skor CTR lama tidak ditampilkan karena dulu hasil hash/simulasi."
+            description="Belum ada thumbnail di library assets. Export dari editor canvas akan tersimpan otomatis ke sini; hasil job generator muncul setelah worker menyimpannya ke assets category thumbnails."
           />
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {savedThumbnails.map((thumb) => (
               <Card key={thumb.id} className="glass glass-hover overflow-hidden">
-                <div className="relative aspect-video">
-                  {thumb.image_url && (
+                <div className="relative aspect-video bg-muted/30">
+                  {thumb.url && (
                     /* eslint-disable-next-line @next/next/no-img-element */
-                    <RemoteImage src={thumb.image_url} alt={thumb.title} className="h-full w-full object-cover" />
-                  )}
-                  {thumb.is_favorite && (
-                    <div className="absolute left-2 top-2">
-                      <Heart className="h-4 w-4 fill-destructive text-destructive" />
-                    </div>
+                    <RemoteImage src={thumb.url} alt={thumb.name} className="h-full w-full object-cover" />
                   )}
                 </div>
                 <div className="p-3">
-                  <p className="truncate text-sm font-medium">{thumb.title}</p>
-                  <div className="mt-1 flex items-center gap-2">
-                    <Badge variant="secondary" className="text-xs">{thumb.status}</Badge>
+                  <p className="truncate text-sm font-medium">{thumb.name}</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <Badge variant="secondary" className="text-xs">{thumb.category}</Badge>
+                    {typeof thumb.metadata?.source === 'string' && (
+                      <Badge variant="outline" className="text-xs">{thumb.metadata.source}</Badge>
+                    )}
                     <span className="text-xs text-muted-foreground">
                       {new Date(thumb.created_at).toLocaleDateString()}
                     </span>
+                    {thumb.url && (
+                      <a
+                        href={thumb.url}
+                        download={thumb.name}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ml-auto inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                      >
+                        <Download className="h-3.5 w-3.5" /> Unduh
+                      </a>
+                    )}
                   </div>
                 </div>
               </Card>

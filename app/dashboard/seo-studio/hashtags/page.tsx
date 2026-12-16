@@ -33,6 +33,7 @@ import {
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { generateHashtags, SEO_TEMPLATE_NOTE, type GeneratedHashtag } from '@/lib/seo-tools';
+import { ApplyToDraftButton } from '@/components/seo-studio/apply-to-draft-button';
 
 type RelevanceLevel = 'High' | 'Medium' | 'Low';
 
@@ -238,6 +239,16 @@ export default function HashtagGeneratorPage() {
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    <ApplyToDraftButton
+                      disabled={!filteredHashtags.length && !selectedTags.size}
+                      getPayload={() => ({
+                        title: title.trim() || undefined,
+                        hashtags: selectedTags.size
+                          ? Array.from(selectedTags)
+                          : filteredHashtags.map((h) => h.tag),
+                        source: 'seo-hashtags',
+                      })}
+                    />
                     <Button variant="outline" size="sm" onClick={handleCopyAll} disabled={!filteredHashtags.length}>
                       {copiedAll ? (
                         <>

@@ -72,6 +72,13 @@ import { useYouTubeSync } from '@/hooks/use-youtube-sync';
 import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
 import { JobQueue } from '@/components/ai-studio/job-queue';
 import {
+  uploadVideoToLibrary,
+  videoJobParams,
+  MAX_UPLOAD_BYTES,
+  CHUNK_THRESHOLD_BYTES,
+  type VideoImportRow as LibraryVideo,
+} from '@/lib/video-library';
+import {
   EmptyState,
   ErrorState,
   LoadingState,
@@ -91,7 +98,8 @@ interface VideoImportRow {
   video_id?: string;
   favorite?: boolean;
   created_at?: string;
-  metadata?: Record<string, unknown>;
+  storage_path?: string | null;
+  metadata?: Record<string, unknown> | null;
 }
 
 interface VideoProjectRow {
@@ -108,11 +116,13 @@ interface AssetRow {
   name: string;
   type: string;
   url?: string;
+  category?: string;
+  storage_path?: string | null;
   thumbnail_url?: string;
   duration?: number;
   size?: number;
   created_at?: string;
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, unknown> | null;
 }
 
 interface TimelineClip {
@@ -143,7 +153,11 @@ interface EditorVideo {
   commentCount?: number;
   tags?: string[];
   description?: string;
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, unknown> | null;
+  // Konteks file nyata untuk job antrean (Shorts dll).
+  importRow?: LibraryVideo;
+  youtubeVideoId?: string;
+  asset?: AssetRow;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -225,6 +239,8 @@ export default function VideoStudioPage() {
   const [queueingShorts, setQueueingShorts] = useState(false);
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [fetchingYoutube, setFetchingYoutube] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const linkedAssetHandledRef = useRef(false);
 
   // History state
   const [history, setHistory] = useState<string[]>([]);
@@ -291,6 +307,7 @@ export default function VideoStudioPage() {
         duration: row.duration_seconds || 0,
         source: row.source || 'upload',
         metadata: row.metadata,
+        importRow: row as LibraryVideo,
       };
       selectVideo(video);
     },
@@ -324,11 +341,58 @@ export default function VideoStudioPage() {
         commentCount: ytVideo.comment_count,
         tags: ytVideo.tags,
         description: ytVideo.description,
+        youtubeVideoId: ytVideo.video_id,
       };
       selectVideo(video);
     },
     [selectVideo],
   );
+
+  const selectFromAsset = useCallback(
+    (asset: AssetRow) => {
+      selectVideo({
+        id: asset.id,
+        title: asset.name,
+        url: asset.type === 'video' ? asset.url : undefined,
+        thumbnailUrl: asset.thumbnail_url,
+        duration: asset.duration || 0,
+        source: `asset-${asset.type}`,
+        metadata: asset.metadata,
+        asset,
+      });
+      toast({
+        title: 'Asset terhubung ke Editor',
+        description:
+          asset.type === 'audio'
+            ? `Musik "${asset.name}" dipilih; permintaan Shorts akan membawa asset ini.`
+            : `B-Roll "${asset.name}" dipilih sebagai video Editor.`,
+      });
+    },
+    [selectVideo, toast],
+  );
+
+  useEffect(() => {
+    // Baca query langsung dari URL (tanpa useSearchParams agar tidak butuh
+    // Suspense boundary tambahan di route ini).
+    const assetId = new URLSearchParams(window.location.search).get('asset');
+    if (!assetId || linkedAssetHandledRef.current || dataLoading) return;
+    const found = assets.find((a) => a.id === assetId);
+    if (found) {
+      linkedAssetHandledRef.current = true;
+      selectFromAsset(found);
+      return;
+    }
+    // Asset mungkin di luar 50 teratas yang dimuat: ambil langsung by id.
+    linkedAssetHandledRef.current = true;
+    supabase
+      .from('assets')
+      .select('*')
+      .eq('id', assetId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!error && data) selectFromAsset(data as AssetRow);
+      });
+  }, [assets, dataLoading, selectFromAsset]);
 
   // ─── Playback ────────────────────────────────────────────────────────────────
 
@@ -441,42 +505,30 @@ export default function VideoStudioPage() {
       const file = e.target.files?.[0];
       e.target.value = '';
       if (!file) return;
-      // Real upload: Storage bucket "videos" + video_imports row.
-      // Duration is read from the file itself via a metadata probe.
-      toast({ title: 'Uploading...', description: `${file.name} is being uploaded.` });
+      // Upload ke library bersama (bucket videos + video_imports) dengan
+      // chunking otomatis di atas ambang 40 MB — pola yang sama dengan AI
+      // Clipper, jadi file >50 MB tidak lagi gagal di batas satu file
+      // Supabase. Batas total 500 MB.
+      setUploadProgress(0);
+      toast({
+        title: 'Uploading...',
+        description:
+          file.size > CHUNK_THRESHOLD_BYTES
+            ? `${file.name} diupload terpotong (chunking) karena di atas 40 MB.`
+            : `${file.name} is being uploaded.`,
+      });
       try {
-        const { data: authData } = await supabase.auth.getUser();
-        const userId = authData.user?.id;
-        if (!userId) throw new Error('Kamu harus login dulu untuk upload.');
-        const durationSeconds = await new Promise<number>((resolve) => {
-          const probe = document.createElement('video');
-          probe.preload = 'metadata';
-          probe.onloadedmetadata = () => { URL.revokeObjectURL(probe.src); resolve(Math.round(probe.duration) || 0); };
-          probe.onerror = () => resolve(0);
-          probe.src = URL.createObjectURL(file);
-        });
-        const storagePath = `${userId}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]+/g, '-')}`;
-        const { error: uploadError } = await supabase.storage.from('videos').upload(storagePath, file);
-        if (uploadError) throw new Error(uploadError.message);
-        const { data: urlData } = supabase.storage.from('videos').getPublicUrl(storagePath);
-        const { error: insertError } = await supabase.from('video_imports').insert({
-          user_id: userId,
-          source: 'local',
-          name: file.name,
-          url: urlData.publicUrl,
-          duration_seconds: durationSeconds,
-          size_bytes: file.size,
-          storage_path: storagePath,
-          metadata: { mime_type: file.type },
-        });
-        if (insertError) throw new Error(insertError.message);
+        const row = await uploadVideoToLibrary(file, setUploadProgress);
         toast({ title: 'Upload complete', description: `${file.name} uploaded and added to your library.` });
         await loadData();
+        selectFromImports(row as VideoImportRow);
       } catch (err) {
         toast({ title: 'Upload failed', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
+      } finally {
+        setUploadProgress(null);
       }
     },
-    [toast, loadData],
+    [toast, loadData, selectFromImports],
   );
 
   const handleFetchYoutube = useCallback(async () => {
@@ -523,7 +575,29 @@ export default function VideoStudioPage() {
         prompt:
           `Permintaan klip pendek dari video "${selectedVideo.title}" (durasi ${formatTimecode(duration)}, sumber ${selectedVideo.source}). ` +
           'Usulkan segmen terbaik + judul/caption. Jangan mengarang skor viral/engagement; kalau isi video tidak bisa dilihat, katakan terus terang.',
-        params: { feature: 'video-studio-shorts', video_id: selectedVideo.id, duration_seconds: duration },
+        params: {
+          feature: 'video-studio-shorts',
+          duration_seconds: duration,
+          // File library: storage_bucket/storage_path/chunked parts.
+          ...videoJobParams(selectedVideo.importRow ?? null),
+          ...(selectedVideo.youtubeVideoId
+            ? { video_id: selectedVideo.youtubeVideoId }
+            : {}),
+          ...(selectedVideo.asset
+            ? {
+                asset_id: selectedVideo.asset.id,
+                asset_name: selectedVideo.asset.name,
+                asset_type: selectedVideo.asset.type,
+                asset_category: selectedVideo.asset.category ?? null,
+                asset_url: selectedVideo.asset.url ?? null,
+                asset_storage_bucket: 'assets',
+                asset_storage_path:
+                  selectedVideo.asset.storage_path ??
+                  (selectedVideo.asset.metadata?.storage_path as string | undefined) ??
+                  null,
+              }
+            : {}),
+        },
       });
       toast({ title: 'Masuk antrean Muse', description: `Shorts belum dibuat; permintaan menunggu dikerjakan Muse (job ${job.id.slice(0, 8)}…).` });
     } catch (err) {
@@ -820,7 +894,11 @@ export default function VideoStudioPage() {
                         </div>
                         <div>
                           <p className="text-sm font-medium">Local Computer</p>
-                          <p className="text-xs text-muted-foreground">Upload from your device</p>
+                          <p className="text-xs text-muted-foreground">
+                            Upload dari device (maks {Math.round(MAX_UPLOAD_BYTES / 1024 / 1024)} MB;
+                            di atas {Math.round(CHUNK_THRESHOLD_BYTES / 1024 / 1024)} MB otomatis
+                            terpotong/chunking)
+                          </p>
                         </div>
                       </div>
                     </label>
@@ -831,9 +909,20 @@ export default function VideoStudioPage() {
                       <div className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border/60 glass p-6 transition-colors hover:border-primary/50">
                         <Upload className="h-6 w-6 text-muted-foreground" />
                         <p className="text-xs font-medium">Drag & Drop video here</p>
-                        <p className="text-[10px] text-muted-foreground">MP4, MOV, AVI, MKV</p>
+                        <p className="text-[10px] text-muted-foreground">
+                          MP4, MOV, AVI, MKV · maks {Math.round(MAX_UPLOAD_BYTES / 1024 / 1024)} MB (chunking otomatis)
+                        </p>
                       </div>
                     </label>
+
+                    {uploadProgress !== null && (
+                      <div className="rounded-lg glass p-3">
+                        <p className="mb-1.5 text-xs text-muted-foreground">
+                          Mengupload… {uploadProgress}%
+                        </p>
+                        <Progress value={uploadProgress} />
+                      </div>
+                    )}
 
                     {/* YouTube URL */}
                     <div className="rounded-lg glass p-3">

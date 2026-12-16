@@ -148,7 +148,12 @@ Deno.serve(async (req: Request) => {
 
     const payload = await req.json();
     const keyword: string = (payload.keyword || "").trim();
-    const region: string = payload.region || "US";
+    // Contract with the frontend: { keyword, region, language }.
+    // region = ISO country code for regionCode; language = relevanceLanguage.
+    const regionRaw: string = String(payload.region || payload.country || "US").toUpperCase();
+    const region: string = /^[A-Z]{2}$/.test(regionRaw) ? regionRaw : "US";
+    const languageRaw: string = String(payload.language || "en").toLowerCase();
+    const language: string = /^[a-z]{2}(-[a-z]{2})?$/.test(languageRaw) ? languageRaw : "en";
     // accessToken dari body tidak diterima; hanya YOUTUBE_API_KEY server.
     const accessToken: string | undefined = undefined;
 
@@ -175,7 +180,7 @@ Deno.serve(async (req: Request) => {
       maxResults: "10",
       order: "relevance",
       regionCode: region,
-      relevanceLanguage: "en",
+      relevanceLanguage: language,
     }, accessToken);
 
     const searchRes = await fetch(
@@ -257,7 +262,7 @@ Deno.serve(async (req: Request) => {
         maxResults: "5",
         order: "viewCount",
         regionCode: region,
-        relevanceLanguage: "en",
+        relevanceLanguage: language,
       }, accessToken);
 
       const variantRes = await fetch(

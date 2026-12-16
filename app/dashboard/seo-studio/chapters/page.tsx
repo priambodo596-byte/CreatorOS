@@ -36,6 +36,7 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { fetchChapters } from '@/lib/seo-tools';
 import { getSyncedVideos, type SyncedVideo } from '@/lib/youtube';
+import { ApplyToDraftButton } from '@/components/seo-studio/apply-to-draft-button';
 
 interface Chapter {
   id: string;
@@ -352,6 +353,16 @@ export default function ChaptersGeneratorPage() {
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  <ApplyToDraftButton
+                    disabled={!sortedChapters.length}
+                    getPayload={() => ({
+                      title: videoTitle || undefined,
+                      appendDescription: sortedChapters
+                        .map((c) => `${c.timestamp} ${c.label}`)
+                        .join('\n'),
+                      source: 'seo-chapters',
+                    })}
+                  />
                   <Button variant="outline" size="sm" onClick={handleAddChapter}>
                     <Plus className="mr-2 h-3.5 w-3.5" />
                     Add Chapter

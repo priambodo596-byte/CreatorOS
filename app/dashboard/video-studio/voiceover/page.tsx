@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Mic,
@@ -41,6 +41,12 @@ import { useToast } from '@/hooks/use-toast';
 import { type VoiceoverResult } from '@/lib/video-tools';
 import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
 import { JobQueue } from '@/components/ai-studio/job-queue';
+import { supabase } from '@/lib/supabase-client';
+import {
+  videoJobParams,
+  VIDEO_IMPORT_COLUMNS,
+  type VideoImportRow as LibraryVideo,
+} from '@/lib/video-library';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -232,6 +238,23 @@ export default function VoiceoverPage() {
   // History
   const [history, setHistory] = useState<HistoryItem[]>([]);
 
+  // Video tujuan (opsional): voiceover untuk video library tertentu.
+  const [libraryVideos, setLibraryVideos] = useState<LibraryVideo[]>([]);
+  const [selectedLibraryId, setSelectedLibraryId] = useState<string>('none');
+  const selectedLibrary =
+    libraryVideos.find((v) => v.id === selectedLibraryId) ?? null;
+
+  useEffect(() => {
+    supabase
+      .from('video_imports')
+      .select(VIDEO_IMPORT_COLUMNS)
+      .order('created_at', { ascending: false })
+      .limit(100)
+      .then(({ data, error }) => {
+        if (!error && data) setLibraryVideos(data as LibraryVideo[]);
+      });
+  }, []);
+
   // Derived
   const wordCount = text.trim() ? text.trim().split(/\s+/).length : 0;
   const estimatedDuration = Math.ceil((wordCount / (2.5 * speed)) || 0);
@@ -270,8 +293,17 @@ export default function VoiceoverPage() {
         prompt:
           'Permintaan voiceover. Buatkan audio voiceover dari naskah berikut bila alat TTS tersedia; ' +
           'kalau tidak bisa, katakan terus terang dan beri saran alternatif. Jangan mengklaim audio sudah dibuat kalau belum.\n\n' +
-          `Preferensi (bukan provider terhubung): provider=${getProviderName(provider)}, suara=${getVoiceLabel(provider, voiceModel)}, bahasa=${language}, emosi=${emotion}, speed=${speed}, pitch=${pitch}.\n\nNaskah:\n${text}`,
-        params: { feature: 'voiceover', provider_preference: provider, voice_preference: voiceModel, language, emotion, speed, pitch },
+          `Preferensi (bukan provider terhubung): provider=${getProviderName(provider)}, suara=${getVoiceLabel(provider, voiceModel)}, bahasa=${language}, emosi=${emotion}, speed=${speed}, pitch=${pitch}.` +
+          (selectedLibrary
+            ? `\nVideo tujuan: "${selectedLibrary.name}" (konteks file di params, termasuk storage_path bila ada). Sesuaikan durasi/tempo naskah dengan video itu bila memungkinkan.`
+            : '') +
+          `\n\nNaskah:\n${text}`,
+        params: {
+          feature: 'voiceover',
+          provider_preference: provider, voice_preference: voiceModel, language, emotion, speed, pitch,
+          script: text,
+          ...(selectedLibrary ? videoJobParams(selectedLibrary) : {}),
+        },
       });
       toast({
         title: 'Masuk antrean Muse',
@@ -469,6 +501,37 @@ export default function VoiceoverPage() {
                   </Badge>
                 )}
               </div>
+            </div>
+          </Card>
+
+          {/* Video tujuan (opsional) */}
+          <Card className="glass p-5">
+            <div className="space-y-3">
+              <div>
+                <h3 className="font-display text-sm font-semibold">Video Tujuan (opsional)</h3>
+                <p className="text-xs text-muted-foreground">
+                  Pilih video dari library kalau voiceover ini untuk video tertentu; job akan
+                  membawa storage_path-nya. Kosongkan untuk voiceover lepas dari naskah saja.
+                </p>
+              </div>
+              <Select value={selectedLibraryId} onValueChange={setSelectedLibraryId}>
+                <SelectTrigger className="h-10">
+                  <SelectValue placeholder="Tanpa video (naskah saja)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Tanpa video (naskah saja)</SelectItem>
+                  {libraryVideos.map((v) => (
+                    <SelectItem key={v.id} value={v.id}>
+                      {v.name}{v.storage_path ? ' · file tersimpan' : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {libraryVideos.length === 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Library video kosong — upload dulu lewat AI Clipper / Video Studio.
+                </p>
+              )}
             </div>
           </Card>
 

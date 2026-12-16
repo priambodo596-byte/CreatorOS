@@ -1,8 +1,8 @@
 'use client';
 import { RemoteImage } from '@/components/ui/remote-image';
 
-import { useState, useEffect, useCallback, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useState, useEffect, useCallback, Suspense, useRef } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   Plus,
@@ -49,7 +49,7 @@ import { useDebounce } from '@/hooks/use-supabase-query';
 import { PageHeader, EmptyState, ErrorState, SkeletonTable } from '@/components/dashboard/shared';
 import { ContentStatusNotice } from '@/components/dashboard/content-status-notice';
 import {
-  listContent, createContent, updateContent, deleteContent, duplicateContent,
+  listContent, getContentById, createContent, updateContent, deleteContent, duplicateContent,
   archiveContent, bulkDelete, bulkPublish, bulkArchive, listCategories, listPlaylists,
   type ContentItem, type ContentStatus, type ContentCategory, type ContentPlaylist,
 } from '@/lib/content';
@@ -87,15 +87,20 @@ const EMPTY_FORM: ContentFormState = {
 
 function ContentPageInner() {
   const { toast } = useToast();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const initialStatus = (searchParams.get('status') as ContentStatus | null) || 'all';
+  const initialSearch = searchParams.get('search') || '';
+  const initialTag = searchParams.get('tag') || '';
+  const editId = searchParams.get('edit');
 
   const [items, setItems] = useState<ContentItem[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch);
+  const [tag, setTag] = useState(initialTag);
   const debouncedSearch = useDebounce(search, 350);
   const [status, setStatus] = useState<ContentStatus | 'all'>(initialStatus);
   const [categoryId, setCategoryId] = useState<string>('all');
@@ -127,6 +132,7 @@ function ContentPageInner() {
     try {
       const res = await listContent({
         search: debouncedSearch || undefined,
+        tag: tag || undefined,
         status,
         categoryId,
         playlistId,
@@ -142,12 +148,26 @@ function ContentPageInner() {
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, status, categoryId, playlistId, sortBy, page]);
+  }, [debouncedSearch, tag, status, categoryId, playlistId, sortBy, page]);
 
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { setPage(1); }, [debouncedSearch, status, categoryId, playlistId]);
+  useEffect(() => { setPage(1); }, [debouncedSearch, tag, status, categoryId, playlistId]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  const editHandledRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!editId || editHandledRef.current === editId) return;
+    editHandledRef.current = editId;
+    getContentById(editId)
+      .then((item) => {
+        if (item) openEdit(item);
+        else toast({ title: 'Content tidak ditemukan', variant: 'destructive' });
+      })
+      .catch(() => toast({ title: 'Gagal memuat content untuk diedit', variant: 'destructive' }));
+    // openEdit stabil secara perilaku; cukup jalankan saat editId berubah.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editId]);
 
   function openCreate() {
     setForm(EMPTY_FORM);
@@ -297,6 +317,16 @@ function ContentPageInner() {
           <div className="relative w-full md:max-w-xs">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search content..." className="pl-9" />
+            {tag && (
+              <button
+                type="button"
+                onClick={() => setTag('')}
+                className="mt-2 flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"
+                title="Hapus filter tag"
+              >
+                Tag: {tag} ×
+              </button>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Select value={status} onValueChange={(v) => setStatus(v as ContentStatus | 'all')}>
@@ -426,7 +456,13 @@ function ContentPageInner() {
       )}
 
       {/* Create / Edit modal */}
-      <Dialog open={formOpen} onOpenChange={setFormOpen}>
+      <Dialog
+        open={formOpen}
+        onOpenChange={(open) => {
+          setFormOpen(open);
+          if (!open && editId) router.replace('/dashboard/content', { scroll: false });
+        }}
+      >
         <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{form.id ? 'Edit Content' : 'Create Content'}</DialogTitle>

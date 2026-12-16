@@ -39,10 +39,14 @@ export interface ABTestResult {
 
 export interface AssetItem {
   id: string;
+  user_id?: string;
   name: string;
   type: 'video' | 'audio' | 'image';
   url: string;
   size: number;
+  size_bytes?: number;
+  category?: string;
+  storage_path?: string | null;
   duration?: number;
   thumbnail_url?: string;
   created_at: string;
@@ -174,7 +178,11 @@ export async function fetchAssets(type: 'video' | 'audio'): Promise<AssetItem[]>
   return (data || []) as AssetItem[];
 }
 
-export async function uploadAsset(file: File, type: 'video' | 'audio'): Promise<AssetItem> {
+export async function uploadAsset(
+  file: File,
+  type: 'video' | 'audio',
+  category?: string,
+): Promise<AssetItem> {
   const { data: session } = await supabase.auth.getSession();
   const userId = session?.session?.user?.id;
   if (!userId) throw new Error('User not authenticated');
@@ -192,26 +200,39 @@ export async function uploadAsset(file: File, type: 'video' | 'audio'): Promise<
     .from('assets')
     .getPublicUrl(fileName);
 
+  const chosenCategory = category?.trim() || 'general';
   const { data, error: insertError } = await supabase
     .from('assets')
     .insert({
+      user_id: userId,
       name: file.name,
       type,
       url: publicUrlData.publicUrl,
       size: file.size,
+      size_bytes: file.size,
+      category: chosenCategory,
       storage_path: fileName,
-      metadata: { mime_type: file.type },
+      metadata: {
+        mime_type: file.type,
+        category: chosenCategory,
+        storage_bucket: 'assets',
+        storage_path: fileName,
+      },
     })
     .select('*')
     .single();
 
-  if (insertError) throw new Error(`Database insert failed: ${insertError.message}`);
+  if (insertError) {
+    await supabase.storage.from('assets').remove([fileName]).catch(() => undefined);
+    throw new Error(`Database insert failed: ${insertError.message}`);
+  }
   return data as AssetItem;
 }
 
-export async function deleteAsset(id: string, storagePath?: string): Promise<void> {
+export async function deleteAsset(id: string, storagePath?: string | null): Promise<void> {
   if (storagePath) {
-    await supabase.storage.from('assets').remove([storagePath]);
+    const { error: storageError } = await supabase.storage.from('assets').remove([storagePath]);
+    if (storageError) throw new Error(`Storage delete failed: ${storageError.message}`);
   }
   const { error } = await supabase.from('assets').delete().eq('id', id);
   if (error) throw new Error(`Delete failed: ${error.message}`);

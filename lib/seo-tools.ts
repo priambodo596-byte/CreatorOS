@@ -199,3 +199,119 @@ export function getScoreLabel(score: number): string {
   if (score >= 40) return 'Weak';
   return 'Poor';
 }
+
+// ─── SEO hasil -> draft publishing ───────────────────────────────────────────
+
+export interface SeoDraftPayload {
+  title?: string;
+  description?: string;
+  /** Teks yang ditempel di akhir deskripsi draft (mis. daftar chapters),
+   *  bukan mengganti deskripsi yang sudah ada. */
+  appendDescription?: string;
+  tags?: string[];
+  hashtags?: string[];
+  /** Asal hasil SEO, disimpan di metadata draft. */
+  source: string;
+}
+
+export interface SeoDraftResult {
+  id: string;
+  created: boolean;
+}
+
+function cleanList(values: string[] | undefined, stripHash = false): string[] {
+  if (!values) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const v of values) {
+    const cleaned = (stripHash ? v.replace(/^#+/, '') : v).trim();
+    const key = cleaned.toLowerCase();
+    if (cleaned && !seen.has(key)) {
+      seen.add(key);
+      out.push(cleaned);
+    }
+  }
+  return out;
+}
+
+/**
+ * Pakai hasil SEO Studio di draft publishing.
+ *
+ * Kalau ada draft SEO (metadata.source='seo-studio', status='draft') yang
+ * diubah dalam 24 jam terakhir, draft itu diperbarui (judul/deskripsi
+ * diganti bila diberikan, tags/hashtags digabung tanpa duplikat) supaya
+ * hasil Titles -> Descriptions -> Tags bisa dirangkai jadi satu draft.
+ * Draft publishing biasa milik user tidak pernah ditimpa. Kalau tidak ada,
+ * draft baru dibuat. Kembalikan id untuk redirect
+ * /dashboard/publishing?draft=<id>.
+ */
+export async function applySeoToPublishingDraft(
+  payload: SeoDraftPayload,
+): Promise<SeoDraftResult> {
+  const { data: userData } = await supabase.auth.getUser();
+  const userId = userData?.user?.id;
+  if (!userId) throw new Error('Not authenticated: sign in before using a publishing draft.');
+
+  const tags = cleanList(payload.tags);
+  const hashtags = cleanList(payload.hashtags, true);
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+
+  const { data: existing, error: findError } = await supabase
+    .from('publishing_drafts')
+    .select('id, title, description, tags, hashtags, metadata')
+    .eq('user_id', userId)
+    .eq('status', 'draft')
+    .eq('metadata->>source', 'seo-studio')
+    .gte('updated_at', since)
+    .order('updated_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (findError) throw findError;
+
+  if (existing) {
+    const prevDescription = String(existing.description || '');
+    let description = payload.description ?? prevDescription;
+    if (payload.appendDescription && !description.includes(payload.appendDescription)) {
+      description = description.trim()
+        ? `${description.trim()}\n\n${payload.appendDescription}`
+        : payload.appendDescription;
+    }
+    const { error } = await supabase
+      .from('publishing_drafts')
+      .update({
+        ...(payload.title?.trim() ? { title: payload.title.trim() } : {}),
+        description,
+        tags: cleanList([...(existing.tags || []), ...tags]),
+        hashtags: cleanList([...(existing.hashtags || []), ...hashtags], true),
+        metadata: {
+          ...((existing.metadata as Record<string, unknown>) || {}),
+          source: 'seo-studio',
+          lastSeoTool: payload.source,
+        },
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', existing.id)
+      .eq('user_id', userId);
+    if (error) throw error;
+    return { id: existing.id, created: false };
+  }
+
+  const description = [payload.description?.trim(), payload.appendDescription]
+    .filter(Boolean)
+    .join('\n\n');
+  const { data, error } = await supabase
+    .from('publishing_drafts')
+    .insert({
+      user_id: userId,
+      title: payload.title?.trim() || 'Untitled',
+      description,
+      tags,
+      hashtags,
+      status: 'draft',
+      metadata: { source: 'seo-studio', lastSeoTool: payload.source },
+    })
+    .select('id')
+    .single();
+  if (error) throw error;
+  return { id: data.id, created: true };
+}

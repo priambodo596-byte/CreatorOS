@@ -2,6 +2,7 @@
 import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Calendar,
@@ -32,14 +33,24 @@ import { useAuth } from '@/lib/auth-context';
 import { getSyncedVideos, triggerFullSync, type SyncedVideo } from '@/lib/youtube';
 import { supabase } from '@/lib/supabase-client';
 
+// Kolom asli calendar_events: scheduled_date + type (bukan scheduled_at/status).
 interface CalendarEvent {
   id: string;
   title: string;
-  description: string | null;
-  scheduled_at: string;
+  type: string;
+  scheduled_date: string | null;
   video_id: string | null;
-  status: string;
   created_at: string;
+}
+
+interface PublishingDraftRow {
+  id: string;
+  title: string;
+  description: string | null;
+  status: string;
+  platform: string | null;
+  scheduled: boolean;
+  scheduled_at: string | null;
 }
 
 export default function SchedulePage() {
@@ -47,6 +58,7 @@ export default function SchedulePage() {
   const { user } = useAuth();
   const [videos, setVideos] = useState<SyncedVideo[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [drafts, setDrafts] = useState<PublishingDraftRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
@@ -56,19 +68,30 @@ export default function SchedulePage() {
     setLoading(true);
     setError(null);
     try {
-      const [videosData, eventsData] = await Promise.all([
+      const [videosData, eventsData, draftsData] = await Promise.all([
         getSyncedVideos(50),
         supabase
           .from('calendar_events')
-          .select('*')
-          .order('scheduled_at', { ascending: true })
+          .select('id, title, type, scheduled_date, video_id, created_at')
+          .order('scheduled_date', { ascending: true })
           .then(({ data, error: e }) => {
             if (e) throw e;
             return (data || []) as CalendarEvent[];
           }),
+        supabase
+          .from('publishing_drafts')
+          .select('id, title, description, status, platform, scheduled, scheduled_at')
+          .eq('scheduled', true)
+          .not('scheduled_at', 'is', null)
+          .order('scheduled_at', { ascending: true })
+          .then(({ data, error: e }) => {
+            if (e) throw e;
+            return (data || []) as PublishingDraftRow[];
+          }),
       ]);
       setVideos(videosData);
       setEvents(eventsData);
+      setDrafts(draftsData);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load scheduled content');
     } finally {
@@ -114,14 +137,32 @@ export default function SchedulePage() {
     e.title.toLowerCase().includes(search.toLowerCase()),
   );
 
+  const filteredDrafts = drafts.filter((d) =>
+    d.title.toLowerCase().includes(search.toLowerCase()),
+  );
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'scheduled':
-      case 'published':
         return (
           <Badge className="bg-green-500 text-white">
             <CheckCircle2 className="mr-1 h-3 w-3" />
             Scheduled
+          </Badge>
+        );
+      case 'published':
+        return (
+          <Badge className="bg-green-500 text-white">
+            <CheckCircle2 className="mr-1 h-3 w-3" />
+            Published
+          </Badge>
+        );
+      case 'ready':
+      case 'publishing':
+        return (
+          <Badge variant="secondary">
+            <Clock className="mr-1 h-3 w-3" />
+            {status === 'ready' ? 'Ready' : 'Publishing'}
           </Badge>
         );
       case 'private':
@@ -189,11 +230,11 @@ export default function SchedulePage() {
         </Card>
       ) : error ? (
         <ErrorState message={error} onRetry={loadData} />
-      ) : scheduledVideos.length === 0 && events.length === 0 ? (
+      ) : scheduledVideos.length === 0 && events.length === 0 && drafts.length === 0 ? (
         <EmptyState
           icon={CalendarClock}
           title="No scheduled content"
-          description="Synced private/upcoming YouTube videos and calendar events will appear here (read-only). Schedule an upload from Publishing (Upload Center)."
+          description="Synced private/upcoming YouTube videos, calendar events, and scheduled publishing drafts will appear here (read-only). Schedule an upload from Publishing (Upload Center)."
           action={
             <Button onClick={handleSync} disabled={syncing}>
               <Youtube className="mr-2 h-4 w-4" />
@@ -202,7 +243,7 @@ export default function SchedulePage() {
           }
         />
       ) : (
-        <Tabs defaultValue="videos">
+        <Tabs defaultValue={scheduledVideos.length > 0 ? 'videos' : drafts.length > 0 ? 'drafts' : 'events'}>
           <TabsList>
             <TabsTrigger value="videos" className="gap-2">
               <Video className="h-4 w-4" />
@@ -211,6 +252,10 @@ export default function SchedulePage() {
             <TabsTrigger value="events" className="gap-2">
               <Calendar className="h-4 w-4" />
               Calendar Events ({filteredEvents.length})
+            </TabsTrigger>
+            <TabsTrigger value="drafts" className="gap-2">
+              <CalendarClock className="h-4 w-4" />
+              Draft Publishing ({filteredDrafts.length})
             </TabsTrigger>
           </TabsList>
 
@@ -324,15 +369,11 @@ export default function SchedulePage() {
                             <h3 className="truncate text-sm font-medium" title={event.title}>
                               {event.title}
                             </h3>
-                            {event.description && (
-                              <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-                                {event.description}
-                              </p>
-                            )}
+                            <p className="mt-1 text-xs capitalize text-muted-foreground">{event.type}</p>
                             <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                               <span className="flex items-center gap-1">
                                 <Clock className="h-3 w-3" />
-                                {new Date(event.scheduled_at).toLocaleString()}
+                                {event.scheduled_date ? new Date(event.scheduled_date).toLocaleString() : 'Belum ada tanggal'}
                               </span>
                               {event.video_id && (
                                 <span className="flex items-center gap-1">
@@ -345,13 +386,62 @@ export default function SchedulePage() {
 
                           {/* Status */}
                           <div className="flex shrink-0 flex-col items-end gap-2">
-                            {getStatusBadge(event.status)}
+                            {getStatusBadge(event.type)}
                           </div>
                         </div>
                       </Card>
                     </motion.div>
                   ))}
                 </AnimatePresence>
+              </div>
+            )}
+          </TabsContent>
+
+          {/* Scheduled publishing drafts tab */}
+          <TabsContent value="drafts">
+            {filteredDrafts.length === 0 ? (
+              <EmptyState
+                icon={CalendarClock}
+                title={search ? 'No matching drafts' : 'No scheduled publishing drafts'}
+                description={
+                  search
+                    ? 'Try a different search term.'
+                    : 'Draft di Publishing yang dijadwalkan (scheduled) akan muncul di sini.'
+                }
+              />
+            ) : (
+              <div className="space-y-3">
+                {filteredDrafts.map((draft) => (
+                  <Card key={draft.id} className="glass glass-hover p-4">
+                    <div className="flex items-start gap-4">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+                        <CalendarClock className="h-5 w-5 text-primary" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <Link
+                          href={`/dashboard/publishing?draft=${draft.id}`}
+                          className="truncate text-sm font-medium hover:underline"
+                          title={draft.title}
+                        >
+                          {draft.title}
+                        </Link>
+                        {draft.description && (
+                          <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{draft.description}</p>
+                        )}
+                        <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            {draft.scheduled_at ? new Date(draft.scheduled_at).toLocaleString() : 'Belum ada tanggal'}
+                          </span>
+                          {draft.platform && <span>{draft.platform}</span>}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-2">
+                        {getStatusBadge(draft.status)}
+                      </div>
+                    </div>
+                  </Card>
+                ))}
               </div>
             )}
           </TabsContent>

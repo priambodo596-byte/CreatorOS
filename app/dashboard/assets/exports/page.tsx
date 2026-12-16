@@ -27,9 +27,13 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { fetchAssets, deleteAsset, deleteStorageFile, insertActivityLog, type AssetRow } from '@/lib/automation';
+import { fetchAssets, deleteAsset, deleteStorageFile, assetStorageBucket, insertActivityLog, type AssetRow } from '@/lib/automation';
 
-const EXPORT_CATEGORIES = ['all', 'videos', 'images', 'thumbnails', 'audio', 'voice_overs', 'subtitles', 'documents'];
+const EXPORT_CATEGORIES = ['all', 'exports', 'videos', 'images', 'thumbnails', 'audio', 'voice_overs', 'subtitles', 'documents'];
+// Kategori assets yang dianggap hasil export. Query lama hanya mengambil
+// category='exports', padahal export editor thumbnail tersimpan sebagai
+// category='thumbnails' sehingga halaman ini selalu kosong.
+const EXPORT_QUERY_CATEGORIES = EXPORT_CATEGORIES.filter((c) => c !== 'all');
 
 function formatBytes(bytes: number): string {
   if (bytes === 0) return '0 B';
@@ -64,7 +68,7 @@ export default function ExportsPage() {
     setLoading(true);
     setError(null);
     try {
-      const rows = await fetchAssets('exports');
+      const rows = await fetchAssets(EXPORT_QUERY_CATEGORIES);
       setAssets(rows);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unknown error');
@@ -81,7 +85,9 @@ export default function ExportsPage() {
     setBusyId(asset.id);
     try {
       if (asset.storage_path) {
-        await deleteStorageFile(asset.storage_path).catch(() => {});
+        // Bucket yang benar per baris (metadata/URL), bukan selalu
+        // creatoros-assets: export editor & B-Roll/Music ada di bucket assets.
+        await deleteStorageFile(asset.storage_path, assetStorageBucket(asset));
       }
       await deleteAsset(asset.id, true);
       await insertActivityLog({
@@ -131,7 +137,7 @@ export default function ExportsPage() {
             <StatCard label="Total Exports" value={assets.length} icon={FileOutput} color="text-primary" bg="bg-primary/10" delay={0} />
             <StatCard label="Total Size" value={formatBytes(totalSize)} icon={Archive} color="text-accent" bg="bg-accent/10" delay={0.1} />
             <StatCard label="Videos" value={assets.filter((a) => a.category === 'videos').length} icon={Video} color="text-destructive" bg="bg-destructive/10" delay={0.2} />
-            <StatCard label="Documents" value={assets.filter((a) => a.category === 'documents').length} icon={FileText} color="text-warning" bg="bg-warning/10" delay={0.3} />
+            <StatCard label="Thumbnails" value={assets.filter((a) => a.category === 'thumbnails').length} icon={ImageIcon} color="text-warning" bg="bg-warning/10" delay={0.3} />
           </div>
 
           {/* Filter */}

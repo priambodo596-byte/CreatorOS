@@ -44,6 +44,8 @@ interface Asset {
   tags: string[];
   favorite: boolean;
   used_count: number;
+  storage_path?: string | null;
+  metadata?: Record<string, unknown> | null;
   created_at: string;
   user_id: string;
 }
@@ -166,7 +168,10 @@ export default function AssetLibraryPage() {
           type: 'image',
           category,
           size: file.size,
+          size_bytes: file.size,
           mime_type: file.type,
+          storage_path: path,
+          metadata: { storage_bucket: 'assets', storage_path: path, category },
           tags: [],
           favorite: false,
           used_count: 0,
@@ -247,13 +252,22 @@ export default function AssetLibraryPage() {
   const handleDelete = async (id: string) => {
     try {
       const asset = assets.find((a) => a.id === id);
-      // Delete from storage if we can extract the path
-      if (asset?.url) {
+      // Hapus file storage memakai kolom storage_path (fallback: metadata,
+      // lalu path dari URL publik untuk baris lama).
+      let storagePath =
+        asset?.storage_path ??
+        (asset?.metadata?.storage_path as string | undefined) ??
+        null;
+      if (!storagePath && asset?.url) {
         const url = new URL(asset.url);
-        const pathMatch = url.pathname.match(/\/assets\/(.+)$/);
-        if (pathMatch) {
-          await supabase.storage.from('assets').remove([pathMatch[1]]);
-        }
+        const pathMatch = url.pathname.match(/\/storage\/v1\/object\/public\/assets\/(.+)$/);
+        storagePath = pathMatch ? decodeURIComponent(pathMatch[1]) : null;
+      }
+      if (storagePath) {
+        const { error: storageErr } = await supabase.storage
+          .from('assets')
+          .remove([storagePath]);
+        if (storageErr) throw storageErr;
       }
       const { error: delErr } = await supabase.from('assets').delete().eq('id', id);
       if (delErr) throw delErr;
@@ -267,6 +281,25 @@ export default function AssetLibraryPage() {
         variant: 'destructive',
       });
     }
+  };
+
+  const handleUseInEditor = async (asset: Asset) => {
+    sessionStorage.setItem(
+      'selectedThumbnailAsset',
+      JSON.stringify({
+        id: asset.id,
+        name: asset.name,
+        url: asset.url,
+        category: asset.category,
+      }),
+    );
+    // Catat pemakaian (best-effort; kegagalan tidak menghalangi editor).
+    const { error } = await supabase
+      .from('assets')
+      .update({ used_count: (asset.used_count ?? 0) + 1 })
+      .eq('id', asset.id);
+    if (error) console.warn('used_count update failed:', error.message);
+    window.location.href = '/dashboard/thumbnail-studio/editor';
   };
 
   const toggleFavorite = async (asset: Asset) => {
@@ -635,6 +668,14 @@ export default function AssetLibraryPage() {
                     )}
                   </div>
 
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="mt-2.5 h-7 w-full text-xs"
+                    onClick={() => handleUseInEditor(asset)}
+                  >
+                    Pakai di Editor
+                  </Button>
                   {/* Tag editor toggle */}
                   <button
                     onClick={() => setShowTagEditor(showTagEditor === asset.id ? null : asset.id)}
@@ -748,6 +789,9 @@ export default function AssetLibraryPage() {
                       </Button>
                       <Button variant="outline" size="sm" onClick={() => handleDownload(previewAsset)}>
                         <Download className="mr-1.5 h-3.5 w-3.5" /> Download
+                      </Button>
+                      <Button size="sm" onClick={() => handleUseInEditor(previewAsset)}>
+                        Pakai di Editor
                       </Button>
                     </div>
                   </div>

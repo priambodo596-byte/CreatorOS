@@ -42,14 +42,14 @@ import {
 import { Inbox } from 'lucide-react';
 
 // ---------------------------------------------------------------------------
-// Revenue: real estimatedRevenue from YouTube Analytics sync only.
-// P1 honesty fix: this page previously invented revenue with a made-up
-// $3/1k-views RPM (+ engagement boost) even though sync already stores
-// the real estimated_revenue. Now: if no row has estimatedRevenue > 0,
-// revenue is labelled unavailable (channel not monetized / monetization
-// scope missing) instead of showing fabricated dollars. RPM below is
-// derived from real revenue / real views; CPM is not available from this
-// data and is not shown as if it were RPM.
+// Revenue: estimatedRevenue dari YouTube Analytics sync saja, tidak dikarang
+// dari RPM. PENTING: scope monetary (yt-analytics-monetary.readonly) BELUM
+// diminta saat connect YouTube (keputusan scope belum diambil), jadi
+// CreatorOS saat ini belum bisa mengambil estimatedRevenue. estimatedRevenue
+// 0/kosong di sini BUKAN bukti channel belum monetisasi atau revenue $0, dan
+// sync ulang tidak akan mengubahnya sampai scope itu diminta + reconnect.
+// RPM di bawah diturunkan dari revenue asli / views asli bila datanya ada;
+// CPM tidak tersedia dari data ini.
 function rowRevenue(row: { estimatedRevenue?: number }): number {
   return typeof row.estimatedRevenue === 'number' && row.estimatedRevenue > 0
     ? row.estimatedRevenue
@@ -133,7 +133,7 @@ export default function RevenueAnalyticsPage() {
         weekly: [],
         monthly: [],
         yearly: [],
-        total30d: 0,
+        total28d: 0,
         avgRpm: 0,
         avgCpm: 0,
         revenuePerDay: 0,
@@ -198,10 +198,11 @@ export default function RevenueAnalyticsPage() {
     }
     const yearly = Array.from(yearlyMap.values());
 
-    // Total revenue (last 30 days of available data)
+    // Total revenue 28 hari terakhir data sync (getSyncedAnalytics sudah
+    // memfilter rentang itu; slice(-28) menjaga label tetap benar).
     const sorted = [...analytics].sort((a, b) => a.day.localeCompare(b.day));
-    const last30 = sorted.slice(-30);
-    const total30d = last30.reduce((sum, r) => sum + rowRevenue(r), 0);
+    const last28 = sorted.slice(-28);
+    const total28d = last28.reduce((sum, r) => sum + rowRevenue(r), 0);
 
     // Average RPM derived from real revenue / real views (CPM unavailable)
     const totalViews = analytics.reduce((s, r) => s + r.views, 0);
@@ -220,7 +221,7 @@ export default function RevenueAnalyticsPage() {
       }
     }
 
-    return { daily, weekly, monthly, yearly, total30d, avgRpm, avgCpm, revenuePerDay, bestDay };
+    return { daily, weekly, monthly, yearly, total28d, avgRpm, avgCpm, revenuePerDay, bestDay };
   }, [analytics]);
 
   // -------------------------------------------------------------------------
@@ -251,7 +252,7 @@ export default function RevenueAnalyticsPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Revenue Analytics"
-        description="Revenue asli (estimatedRevenue) dari YouTube Analytics hasil sync. Kalau belum ada datanya, halaman ini bilang belum tersedia — bukan mengarang dari RPM."
+        description="Revenue (estimatedRevenue) dari YouTube Analytics hasil sync, 28 hari terakhir. Scope monetary belum diminta saat connect, jadi data revenue belum bisa diambil — halaman ini tidak mengarang angka dari RPM dan tidak menyimpulkan channel belum monetisasi."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={handleRefresh} disabled={loading}>
@@ -299,8 +300,8 @@ export default function RevenueAnalyticsPage() {
       {!loading && !error && analytics.length > 0 && !hasRevenue && (
         <EmptyState
           icon={Wallet}
-          title="Revenue belum tersedia"
-          description="Data analytics tersync ada, tapi estimatedRevenue semuanya 0/kosong. Kemungkinan channel belum monetisasi atau scope monetisasi YouTube Analytics belum diberikan saat connect. Angka revenue tidak dikarang dari RPM di halaman ini."
+          title="Revenue belum bisa diambil: scope monetary belum diminta"
+          description="Data analytics tersync ada, tapi estimatedRevenue semuanya 0/kosong karena scope monetary YouTube Analytics (yt-analytics-monetary.readonly) belum diminta saat connect YouTube. Ini bukan bukti channel belum monetisasi atau revenue $0. Sync ulang tidak akan mengisinya; perlu keputusan menambah scope itu lalu reconnect. Angka revenue tidak dikarang dari RPM di halaman ini."
           action={
             <Button size="sm" onClick={handleSync} disabled={sync.syncing}>
               {sync.syncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
@@ -316,8 +317,8 @@ export default function RevenueAnalyticsPage() {
           {/* Stats grid */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
-              label="Total Revenue Asli (30d, estimatedRevenue)"
-              value={formatCurrency(computed.total30d)}
+              label="Total Revenue (28 hari terakhir, estimatedRevenue)"
+              value={formatCurrency(computed.total28d)}
               icon={Wallet}
               color="text-success"
               bg="bg-success/10"

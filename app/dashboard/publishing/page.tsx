@@ -29,6 +29,8 @@ import {
   Inbox,
   Youtube,
   Download,
+  Trash2,
+  ExternalLink,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -38,6 +40,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { Progress } from '@/components/ui/progress';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
+import {
+  AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
+} from '@/components/ui/alert-dialog';
 import { supabase } from '@/lib/supabase-client';
 import { PageHeader, EmptyState, ErrorState, LoadingState, formatNumber, parseDuration } from '@/components/dashboard/shared';
 import { VideoUpload } from '@/components/youtube/video-upload';
@@ -77,7 +83,9 @@ interface UploadDraft {
   scheduled: boolean;
   scheduled_date: string;
   scheduled_time: string;
-  status: 'draft' | 'ready';
+  status: 'draft' | 'ready' | 'publishing' | 'published' | 'failed';
+  youtube_video_id: string | null;
+  publish_error: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -99,6 +107,8 @@ export default function PublishingPage() {
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const router = useRouter();
   const currentDraftRef = useRef<UploadDraft | null>(null);
   currentDraftRef.current = currentDraft;
@@ -136,11 +146,19 @@ export default function PublishingPage() {
         scheduled_date: row.scheduled_at ? row.scheduled_at.split('T')[0] : '',
         scheduled_time: row.scheduled_at ? row.scheduled_at.split('T')[1]?.substring(0, 5) || '15:00' : '15:00',
         status: row.status || 'draft',
+        youtube_video_id: row.youtube_video_id ?? null,
+        publish_error: row.publish_error ?? null,
         created_at: row.created_at,
         updated_at: row.updated_at,
       }));
       setDrafts(mapped);
-      if (mapped.length > 0 && !currentDraftRef.current) {
+      const currentId = currentDraftRef.current?.id;
+      const freshCurrent = currentId ? mapped.find((d) => d.id === currentId) : undefined;
+      if (freshCurrent) {
+        // Ambil versi segar dari DB (mis. status published + youtube_video_id
+        // setelah publish) supaya draft yang sama tidak bisa dipublish ulang.
+        setCurrentDraft(freshCurrent);
+      } else if (mapped.length > 0 && !currentDraftRef.current) {
         setCurrentDraft(mapped[0]);
       }
     }
@@ -166,7 +184,7 @@ export default function PublishingPage() {
           const found = prev.find((d) => d.id === draftId);
           if (found) {
             setCurrentDraft(found);
-            setStep(1);
+            setStep(found.video_storage_path ? 1 : 0);
           }
           return prev;
         });
@@ -175,8 +193,10 @@ export default function PublishingPage() {
     loadPlaylists();
   }, [loadDrafts, loadPlaylists]);
 
+  const isPublishedDraft = !!currentDraft && (currentDraft.status === 'published' || !!currentDraft.youtube_video_id);
+
   const checklist: ChecklistItem[] = currentDraft ? [
-    { item: 'Video uploaded', done: !!currentDraft.video_url },
+    { item: 'Video uploaded', done: !!currentDraft.video_storage_path },
     { item: 'Thumbnail selected', done: !!currentDraft.thumbnail_url },
     { item: 'Title optimized', done: currentDraft.title.length >= 20 && currentDraft.title.length <= 70 },
     { item: 'Description added', done: currentDraft.description.length >= 100 },
@@ -207,6 +227,40 @@ export default function PublishingPage() {
   const viralChance = currentDraft ? (seoScore > 70 ? 'High' : seoScore > 40 ? 'Medium' : 'Low') : 'Low';
 
   const handleVideoUploaded = useCallback(async (video: UploadedVideo) => {
+    // Draft aktif yang belum punya file (mis. dikirim dari Content) menerima
+    // file ini, supaya title/description/tags yang sudah disiapkan tidak hilang.
+    const active = currentDraftRef.current;
+    if (active && !active.video_storage_path && active.status !== 'published' && !active.youtube_video_id) {
+      const { error: updErr } = await supabase
+        .from('publishing_drafts')
+        .update({
+          video_storage_path: video.storagePath,
+          video_url: video.publicUrl,
+          storage_size: video.filesize,
+          storage_mime: video.mimeType,
+        })
+        .eq('id', active.id);
+      if (updErr) {
+        toast({ title: 'Gagal menempelkan video ke draft', description: updErr.message, variant: 'destructive' });
+        return;
+      }
+      await supabase.from('uploaded_videos').update({ status: 'READY' }).eq('id', video.id);
+      const updated: UploadDraft = {
+        ...active,
+        video_url: video.publicUrl,
+        video_storage_path: video.storagePath,
+        video_name: video.filename,
+        video_size: video.filesize,
+        storage_size: video.filesize,
+        storage_mime: video.mimeType,
+      };
+      setDrafts((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+      setCurrentDraft(updated);
+      setStep(1);
+      toast({ title: 'Video menempel ke draft', description: 'Metadata draft tetap utuh.' });
+      return;
+    }
+
     const title = video.filename.replace(/\.[^/.]+$/, '');
     const { data: draftData, error: insErr } = await supabase
       .from('publishing_drafts')
@@ -253,6 +307,8 @@ export default function PublishingPage() {
       scheduled_date: '',
       scheduled_time: '15:00',
       status: 'draft',
+      youtube_video_id: null,
+      publish_error: null,
       created_at: draftData.created_at,
       updated_at: draftData.created_at,
     };
@@ -265,7 +321,7 @@ export default function PublishingPage() {
   }, [toast]);
 
   const handleThumbnailUpload = async (file: File) => {
-    if (!currentDraft) return;
+    if (!currentDraft || isPublishedDraft) return;
     const { data: userData } = await supabase.auth.getUser();
     if (!userData.user) return;
     const filePath = `${userData.user.id}/${currentDraft.id}_thumbnail_${file.name}`;
@@ -280,7 +336,7 @@ export default function PublishingPage() {
   };
 
   const updateDraft = (updates: Partial<UploadDraft>) => {
-    if (!currentDraft) return;
+    if (!currentDraft || isPublishedDraft) return;
     const updated = { ...currentDraft, ...updates, updated_at: new Date().toISOString() };
     setCurrentDraft(updated);
     setDrafts((prev) => prev.map((d) => d.id === updated.id ? updated : d));
@@ -291,6 +347,10 @@ export default function PublishingPage() {
   // would silently not reach YouTube.
   const persistDraft = async (): Promise<boolean> => {
     if (!currentDraft) return false;
+    if (isPublishedDraft) {
+      toast({ title: 'Draft sudah published', description: 'Draft yang sudah tayang di YouTube tidak bisa disimpan/dipublish ulang dari sini.', variant: 'destructive' });
+      return false;
+    }
     const scheduledAt = currentDraft.scheduled && currentDraft.scheduled_date
       ? new Date(`${currentDraft.scheduled_date}T${currentDraft.scheduled_time}:00`).toISOString()
       : null;
@@ -382,6 +442,10 @@ export default function PublishingPage() {
 
   const handlePublish = async () => {
     if (!currentDraft) return;
+    if (isPublishedDraft) {
+      toast({ title: 'Sudah published', description: 'Draft ini sudah tayang di YouTube dan tidak bisa dipublish ulang.', variant: 'destructive' });
+      return;
+    }
 
     const ytPatterns = ['youtube.com', 'youtu.be', 'm.youtube.com', 'music.youtube.com'];
     const isYouTubeUrl = (url: string) => {
@@ -461,6 +525,23 @@ export default function PublishingPage() {
     }
   };
 
+  const handleDeleteDraft = async () => {
+    if (!currentDraft || isPublishedDraft || currentDraft.status === 'publishing') return;
+    setDeleting(true);
+    const { error } = await supabase.from('publishing_drafts').delete().eq('id', currentDraft.id);
+    setDeleting(false);
+    if (error) {
+      toast({ title: 'Gagal menghapus draft', description: error.message, variant: 'destructive' });
+      return;
+    }
+    const remaining = drafts.filter((d) => d.id !== currentDraft.id);
+    setDrafts(remaining);
+    setCurrentDraft(remaining[0] ?? null);
+    setStep(0);
+    setDeleteOpen(false);
+    toast({ title: 'Draft dihapus', description: 'Baris draft dihapus; file video di Storage tidak ikut dihapus.' });
+  };
+
   const handleAddTag = (tag: string) => {
     if (!tag.trim() || !currentDraft) return;
     if (currentDraft.tags.includes(tag.trim())) return;
@@ -508,12 +589,45 @@ export default function PublishingPage() {
         title="Upload Center"
         description="Upload, optimize, and publish your video to YouTube."
         actions={
-          <Button variant="outline" size="sm" onClick={handleSaveDraft} disabled={!currentDraft || saving}>
-            {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            Save Draft
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={handleSaveDraft} disabled={!currentDraft || saving || isPublishedDraft}>
+              {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Save Draft
+            </Button>
+            {currentDraft && !isPublishedDraft && currentDraft.status !== 'publishing' && (
+              <Button variant="outline" size="sm" className="text-destructive" onClick={() => setDeleteOpen(true)}>
+                <Trash2 className="mr-2 h-4 w-4" />
+                Hapus Draft
+              </Button>
+            )}
+          </div>
         }
       />
+
+      {isPublishedDraft && currentDraft && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-success/30 bg-success/10 p-4 text-sm">
+          <Check className="h-5 w-5 text-success" />
+          <span className="flex-1">
+            Draft ini <strong>sudah published</strong> ke YouTube dan tidak bisa dipublish ulang.
+            Untuk video baru, upload file baru (draft baru akan dibuat).
+          </span>
+          {currentDraft.youtube_video_id && (
+            <a
+              href={`https://www.youtube.com/watch?v=${currentDraft.youtube_video_id}`}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-1 font-medium text-primary hover:underline"
+            >
+              Lihat di YouTube <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          )}
+        </div>
+      )}
+      {currentDraft?.status === 'failed' && currentDraft.publish_error && (
+        <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm">
+          Publish terakhir gagal: {currentDraft.publish_error}
+        </div>
+      )}
 
       {/* Draft selector */}
       {drafts.length > 0 && (
@@ -521,7 +635,7 @@ export default function PublishingPage() {
           {drafts.map((draft) => (
             <button
               key={draft.id}
-              onClick={() => { setCurrentDraft(draft); setStep(0); }}
+              onClick={() => { setCurrentDraft(draft); setStep(draft.video_storage_path ? 1 : 0); }}
               className={cn(
                 'flex shrink-0 items-center gap-2 rounded-lg border p-2 transition-colors',
                 currentDraft?.id === draft.id ? 'border-primary/50 bg-primary/5' : 'border-border/30 hover:border-primary/30'
@@ -955,7 +1069,7 @@ export default function PublishingPage() {
                   <Button
                     className="mt-6 w-full bg-gradient-to-r from-primary to-accent text-white"
                     onClick={handlePublish}
-                    disabled={publishing || !currentDraft?.video_storage_path}
+                    disabled={publishing || !currentDraft?.video_storage_path || isPublishedDraft}
                   >
                     {publishing ? (
                       <>
@@ -965,7 +1079,7 @@ export default function PublishingPage() {
                     ) : (
                       <>
                         <Upload className="mr-2 h-4 w-4" />
-                        Publish to YouTube
+                        {isPublishedDraft ? 'Sudah Published' : 'Publish to YouTube'}
                       </>
                     )}
                   </Button>
@@ -1082,6 +1196,27 @@ export default function PublishingPage() {
           )}
         </div>
       </div>
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus draft publishing?</AlertDialogTitle>
+            <AlertDialogDescription>
+              &quot;{currentDraft?.title}&quot; akan dihapus dari daftar draft. File video di
+              Storage tidak ikut dihapus. Draft yang sudah published tidak bisa dihapus dari sini.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteDraft}
+              disabled={deleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleting ? 'Menghapus…' : 'Hapus Draft'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

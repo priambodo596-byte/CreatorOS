@@ -608,7 +608,7 @@ export default function SettingsPage() {
                   <p className="text-sm font-medium">YouTube</p>
                   <p className="mt-1 text-xs text-muted-foreground">Sync channel data and analytics</p>
                   <Button variant={ytConnected ? 'outline' : 'default'} size="sm" className="mt-3 w-full" asChild>
-                    <a href="/dashboard">{ytConnected ? 'Manage' : 'Connect'}</a>
+                    <a href="/dashboard/automation/integrations">{ytConnected ? 'Manage' : 'Connect'}</a>
                   </Button>
                 </div>
                 {[

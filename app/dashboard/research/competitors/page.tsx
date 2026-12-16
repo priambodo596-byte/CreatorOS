@@ -227,21 +227,21 @@ export default function CompetitorAnalysisPage() {
                 bg: 'bg-primary/10',
               },
               {
-                label: 'Engagement Rate',
+                label: 'Engagement Rate (50 upload terakhir)',
                 value: `${channel.engagementRate.toFixed(2)}%`,
                 icon: Activity,
                 color: engagementColor,
                 bg: 'bg-success/10',
               },
               {
-                label: 'Uploads / Week',
+                label: 'Uploads / Week (dari 50 upload terakhir)',
                 value: channel.uploadFrequencyPerWeek.toFixed(1),
                 icon: Calendar,
                 color: 'text-accent',
                 bg: 'bg-accent/10',
               },
               {
-                label: 'Avg Duration',
+                label: 'Avg Duration (50 upload terakhir)',
                 value: formatDuration(channel.avgDurationSeconds),
                 icon: Clock,
                 color: 'text-info',
@@ -266,7 +266,8 @@ export default function CompetitorAnalysisPage() {
               <Card className="glass p-5">
                 <div className="mb-4 flex items-center gap-2">
                   <TrendingUp className="h-5 w-5 text-warning" />
-                  <h2 className="font-display text-lg font-semibold">Most Viewed Video</h2>
+                  <h2 className="font-display text-lg font-semibold">Video Terlaris dari 50 Upload Terakhir</h2>
+                  <Badge variant="outline" className="text-xs">bukan all-time</Badge>
                 </div>
                 <div className="flex flex-col gap-4 sm:flex-row">
                   {channel.mostViewedVideo.thumbnail && (
@@ -327,7 +328,7 @@ export default function CompetitorAnalysisPage() {
                 <div className="mb-4 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Video className="h-5 w-5 text-primary" />
-                    <h2 className="font-display text-lg font-semibold">Recent Uploads</h2>
+                    <h2 className="font-display text-lg font-semibold">Recent Uploads (10 dari 50 upload terakhir yang dianalisis)</h2>
                   </div>
                   <Badge variant="outline">{channel.recentUploads.length} videos</Badge>
                 </div>

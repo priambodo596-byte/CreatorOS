@@ -14,6 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase-client';
 import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
 import { JobQueue } from '@/components/ai-studio/job-queue';
+import { videoJobParams, VIDEO_IMPORT_COLUMNS, type VideoImportRow as LibraryVideo } from '@/lib/video-library';
 import { EmptyState, ErrorState, PageHeader, formatNumber } from '@/components/dashboard/shared';
 
 // P1 honesty fix: the previous analyzer fabricated scene/speaker/face/
@@ -25,22 +26,18 @@ import { EmptyState, ErrorState, PageHeader, formatNumber } from '@/components/d
 // Old video_analyses rows are intentionally not displayed: they are
 // simulation output, not measurements.
 
-interface VideoImportRow {
-  id: string; source: string; name: string; url?: string;
-  thumbnail_url?: string; duration_seconds?: number; size_bytes?: number;
-  video_id?: string; metadata?: Record<string, unknown>; created_at?: string;
-}
+type VideoImportRow = LibraryVideo;
 
 function formatDuration(seconds?: number): string {
   if (!seconds || seconds <= 0) return 'durasi tidak diketahui';
   const m = Math.floor(seconds / 60); const s = Math.floor(seconds % 60);
   return m > 0 ? `${m}m ${s}s` : `${s}s`;
 }
-function metaNumber(meta: Record<string, unknown> | undefined, ...keys: string[]): number | undefined {
+function metaNumber(meta: Record<string, unknown> | null | undefined, ...keys: string[]): number | undefined {
   for (const k of keys) { const v = meta?.[k]; if (typeof v === 'number') return v; }
   return undefined;
 }
-function metaTags(meta: Record<string, unknown> | undefined): string[] {
+function metaTags(meta: Record<string, unknown> | null | undefined): string[] {
   const t = meta?.tags;
   return Array.isArray(t) ? t.filter((x): x is string => typeof x === 'string') : [];
 }
@@ -63,7 +60,7 @@ export default function VideoAnalyzerPage() {
     try {
       const { data, error: queryError } = await supabase
         .from('video_imports')
-        .select('id, source, name, url, thumbnail_url, duration_seconds, size_bytes, video_id, metadata, created_at')
+        .select(VIDEO_IMPORT_COLUMNS)
         .order('created_at', { ascending: false }).limit(100);
       if (queryError) throw queryError;
       setVideoImports((data || []) as VideoImportRow[]);
@@ -94,7 +91,7 @@ export default function VideoAnalyzerPage() {
     setQueueing(true); setQueuedJobId(null);
     try {
       const label = selected
-        ? `"${selected.name}" (durasi ${formatDuration(selected.duration_seconds)}, sumber ${selected.source}${selected.url ? `, URL ${selected.url}` : ''})`
+        ? `"${selected.name}" (durasi ${formatDuration(selected.duration_seconds ?? undefined)}, sumber ${selected.source}${selected.url ? `, URL ${selected.url}` : ''})`
         : `URL YouTube ${urlInput.trim()}`;
       const job = await enqueueAIStudioJob({
         kind: 'chat',
@@ -104,10 +101,10 @@ export default function VideoAnalyzerPage() {
           (requestNote.trim() ? `\nCatatan Rio: ${requestNote.trim()}` : ''),
         params: {
           feature: 'video-analyzer',
-          video_import_id: selected?.id ?? null,
-          video_id: selected?.video_id ?? null,
-          youtube_url: urlInput.trim() || null,
-          duration_seconds: selected?.duration_seconds ?? null,
+          // Konteks file nyata (storage_bucket/storage_path/chunked parts)
+          // supaya worker bisa membuka videonya, bukan cuma nama file.
+          ...videoJobParams(selected),
+          youtube_url: urlInput.trim() || selected?.url || null,
         },
       });
       setQueuedJobId(job.id);
@@ -167,7 +164,7 @@ export default function VideoAnalyzerPage() {
                     )}
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{v.name}</span>
-                      <span className="block text-xs text-muted-foreground">{formatDuration(v.duration_seconds)} · {v.source}</span>
+                      <span className="block text-xs text-muted-foreground">{formatDuration(v.duration_seconds ?? undefined)} · {v.source}{v.storage_path ? ' · file tersimpan' : ''}</span>
                     </span>
                   </button>
                 ))}
@@ -180,7 +177,7 @@ export default function VideoAnalyzerPage() {
               <div className="space-y-2 text-sm">
                 <p className="font-medium">{selected.name}</p>
                 <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {formatDuration(selected.duration_seconds)}</span>
+                  <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {formatDuration(selected.duration_seconds ?? undefined)}</span>
                   <span>Sumber: {selected.source}</span>
                   {views !== undefined && <span className="flex items-center gap-1"><Eye className="h-3 w-3" /> {formatNumber(views)} views</span>}
                   {likes !== undefined && <span className="flex items-center gap-1"><ThumbsUp className="h-3 w-3" /> {formatNumber(likes)} likes</span>}
