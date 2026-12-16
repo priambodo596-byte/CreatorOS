@@ -9,6 +9,30 @@ const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 // Verifikasi JWT user dari Authorization header. userId HANYA diambil dari
 // token yang terverifikasi auth server (auth.getUser), tidak pernah dari body
 // request. Anon key bukan JWT user, jadi ditolak -> pemanggil balas 401.
+// Jalur worker internal: pemanggil yang membawa service-role key persis
+// (hanya Muse, worker pribadi Rio, lewat connector aman) dipercaya dan
+// userId diambil dari pemilik draft. Pemegang service-role key memang
+// sudah punya akses penuh DB, jadi ini tidak membuka celah baru.
+function isInternalWorker(req: Request): boolean {
+  const authHeader = req.headers.get("Authorization") ?? "";
+  if (!authHeader.startsWith("Bearer ")) return false;
+  const token = authHeader.slice("Bearer ".length).trim();
+  if (token === SERVICE_KEY) return true;
+  // Kunci service-role terdaftar bisa beda format dari env SERVICE_ROLE_KEY
+  // (JWT legacy vs sb_secret_). Gateway Supabase (verify_jwt=true) sudah
+  // memverifikasi tanda tangan JWT sebelum request sampai sini, jadi klaim
+  // role=service_role pada JWT yang lolos gateway bisa dipercaya; anon key
+  // role=anon dan JWT user role=authenticated, keduanya bukan worker.
+  try {
+    const payload = JSON.parse(
+      atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
+    );
+    return payload.role === "service_role";
+  } catch {
+    return false;
+  }
+}
+
 async function requireUserId(req: Request): Promise<string | null> {
   const authHeader = req.headers.get("Authorization") ?? "";
   if (!authHeader.startsWith("Bearer ")) return null;
@@ -166,6 +190,41 @@ async function fetchVideoFile(supabase: ReturnType<typeof createClient>, draft: 
   let mimeType = "unknown";
   let lastError: string | null = null;
 
+  // File besar di library disimpan terpotong: video_storage_path berakhiran
+  // ".parts" dan potongannya di "<path>/part-0000", dst. Gabungkan kembali
+  // berurutan sebelum upload; tanpa ini yang terupload bukan videonya.
+  if (draft.video_storage_path.endsWith(".parts")) {
+    const prefix = draft.video_storage_path;
+    const { data: partList, error: listErr } = await supabase.storage
+      .from("videos")
+      .list(prefix, { limit: 1000, sortBy: { column: "name", order: "asc" } });
+    if (listErr || !partList || partList.length === 0) {
+      throw new Error(
+        `Potongan file chunked tidak ditemukan di Storage (${prefix}): ${listErr?.message || "kosong"}`,
+      );
+    }
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (const part of partList.filter((f) => f.name.startsWith("part-"))) {
+      const { data, error } = await supabase.storage
+        .from("videos")
+        .download(`${prefix}/${part.name}`);
+      if (error || !data) {
+        throw new Error(`Gagal mengunduh potongan ${part.name}: ${error?.message || "no data"}`);
+      }
+      const buf = new Uint8Array(await data.arrayBuffer());
+      chunks.push(buf);
+      total += buf.byteLength;
+    }
+    if (chunks.length === 0 || total === 0) {
+      throw new Error("File chunked kosong (0 bytes). Re-upload the video file.");
+    }
+    const joined = new Uint8Array(total);
+    let offset = 0;
+    for (const c of chunks) { joined.set(c, offset); offset += c.byteLength; }
+    return joined.buffer;
+  }
+
   for (const bucket of buckets) {
     const { data, error } = await supabase.storage
       .from(bucket)
@@ -207,69 +266,87 @@ async function fetchVideoFile(supabase: ReturnType<typeof createClient>, draft: 
   return videoData;
 }
 
+const CATEGORY_IDS: Record<string, string> = {
+  "Film & Animation": "1", "Autos & Vehicles": "2", "Music": "10",
+  "Pets & Animals": "15", "Sports": "17", "Travel & Events": "19",
+  "Gaming": "20", "People & Blogs": "22", "Comedy": "23",
+  "Entertainment": "24", "News & Politics": "25", "Howto & Style": "26",
+  "Education": "27", "Science & Technology": "28",
+};
+
+// YouTube menolak defaultLanguage berupa nama bahasa; harus kode BCP-47.
+const LANGUAGE_CODES: Record<string, string> = {
+  "Indonesian": "id", "Bahasa Indonesia": "id", "English": "en",
+  "Spanish": "es", "French": "fr", "German": "de", "Japanese": "ja",
+  "Portuguese": "pt",
+};
+
 async function uploadToYouTube(
   accessToken: string,
   videoBuffer: ArrayBuffer,
   draft: DraftRow,
 ): Promise<string> {
+  const title = (draft.title || "").trim();
+  if (!title) throw new Error("Judul video kosong; isi judul draft sebelum publish.");
+  if (title.length > 100) {
+    throw new Error(`Judul ${title.length} karakter, batas YouTube 100. Pendekkan judul draft.`);
+  }
+  const language = LANGUAGE_CODES[draft.language || ""] ||
+    (/^[a-z]{2}(-[A-Za-z]{2})?$/.test(draft.language || "") ? draft.language : "id");
+  const scheduled = Boolean(draft.scheduled && draft.scheduled_at);
   const metadata: Record<string, unknown> = {
     snippet: {
-      title: draft.title,
+      title,
       description: draft.description || "",
-      categoryId: "28",
-      tags: [...(draft.tags || []), ...(draft.hashtags || [])],
-      defaultLanguage: draft.language || "English",
+      // Kategori dari draft, bukan hardcoded; default People & Blogs.
+      categoryId: CATEGORY_IDS[draft.category || ""] || "22",
+      tags: [...(draft.tags || []), ...(draft.hashtags || [])]
+        .map((t) => t.replace(/^#/, "").trim()).filter(Boolean),
+      defaultLanguage: language,
+      defaultAudioLanguage: language,
     },
     status: {
-      privacyStatus: draft.visibility || "public",
+      // publishAt hanya diterima YouTube bila privacyStatus=private.
+      privacyStatus: scheduled ? "private" : (draft.visibility || "public"),
       selfDeclaredMadeForKids: false,
+      ...(scheduled
+        ? { publishAt: new Date(draft.scheduled_at as string).toISOString() }
+        : {}),
     },
   };
 
-  if (draft.scheduled && draft.scheduled_at) {
-    const publishAt = new Date(draft.scheduled_at).toISOString();
-    (metadata.status as Record<string, unknown>).publishAt = publishAt;
-  }
-
-  const boundary = "-------" + Math.random().toString(36).slice(2);
-  const delimiter = `--${boundary}\r\n`;
-  const closeDelimiter = `\r\n--${boundary}--`;
-
-  const metadataPart =
-    delimiter +
-    "Content-Type: application/json; charset=UTF-8\r\n\r\n" +
-    JSON.stringify(metadata) +
-    "\r\n" +
-    delimiter +
-    "Content-Type: video/*\r\n" +
-    "Content-Transfer-Encoding: binary\r\n\r\n";
-
-  const footer = closeDelimiter;
-
-  const encoder = new TextEncoder();
-  const headerBytes = encoder.encode(metadataPart);
-  const footerBytes = encoder.encode(footer);
-  const bodyBytes = new Uint8Array(headerBytes.length + videoBuffer.byteLength + footerBytes.length);
-  bodyBytes.set(headerBytes, 0);
-  bodyBytes.set(new Uint8Array(videoBuffer), headerBytes.length);
-  bodyBytes.set(footerBytes, headerBytes.length + videoBuffer.byteLength);
-
-  const uploadRes = await fetch(
-    "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=multipart&part=snippet,status",
+  // Resumable upload: multipart tidak andal untuk file belasan MB ke atas.
+  const initRes = await fetch(
+    "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
     {
       method: "POST",
       headers: {
         Authorization: `Bearer ${accessToken}`,
-        "Content-Type": `multipart/related; boundary=${boundary}`,
-        "Content-Length": String(bodyBytes.length),
+        "Content-Type": "application/json; charset=UTF-8",
+        "X-Upload-Content-Type": "video/mp4",
+        "X-Upload-Content-Length": String(videoBuffer.byteLength),
       },
-      body: bodyBytes,
+      body: JSON.stringify(metadata),
     },
   );
+  if (!initRes.ok) {
+    const errBody = await initRes.text();
+    console.error("[youtube-publish] Resumable init failed:", initRes.status, errBody);
+    throw new Error(`YouTube upload init failed (${initRes.status}): ${errBody.slice(0, 400)}`);
+  }
+  const sessionUrl = initRes.headers.get("Location");
+  if (!sessionUrl) throw new Error("YouTube tidak memberi URL sesi upload resumable.");
 
-  const uploadData = await uploadRes.json();
-
-  if (!uploadRes.ok) {
+  const uploadRes = await fetch(sessionUrl, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "video/mp4",
+      "Content-Length": String(videoBuffer.byteLength),
+    },
+    body: videoBuffer,
+  });
+  const uploadData = await uploadRes.json().catch(() => ({}));
+  if (!uploadRes.ok || !uploadData.id) {
     const errMsg = uploadData?.error?.message || JSON.stringify(uploadData);
     console.error("[youtube-publish] YouTube upload failed:", {
       httpStatus: uploadRes.status,
@@ -277,7 +354,6 @@ async function uploadToYouTube(
     });
     throw new Error(`YouTube upload failed (${uploadRes.status}): ${errMsg}`);
   }
-
   return uploadData.id as string;
 }
 
@@ -323,8 +399,9 @@ Deno.serve(async (req: Request) => {
   let verifiedDraftId: string | null = null;
 
   try {
-    const userId = await requireUserId(req);
-    if (!userId) {
+    const internalWorker = isInternalWorker(req);
+    let userId = internalWorker ? null : await requireUserId(req);
+    if (!internalWorker && !userId) {
       return new Response(
         JSON.stringify({ error: "Unauthorized" }),
         { status: 401, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } },
@@ -350,20 +427,47 @@ Deno.serve(async (req: Request) => {
       .eq("id", draftId)
       .single();
 
-    if (draftErr || !draft || draft.user_id !== userId) {
+    if (draftErr || !draft || (!internalWorker && draft.user_id !== userId)) {
       return new Response(
         JSON.stringify({ error: "Draft not found" }),
         { status: 404, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } },
       );
     }
     verifiedDraftId = draftId;
+    if (internalWorker) {
+      // Worker internal bertindak untuk pemilik draft.
+      userId = draft.user_id;
+      verifiedUserId = userId;
+    }
 
-    // 2. Mark as publishing
-    await supabase
+    // 1a. Guard anti-publish-ulang di server (UI saja tidak cukup):
+    // draft yang sudah tayang tidak boleh terupload lagi jadi video dobel.
+    if (draft.status === "published" || draft.youtube_video_id) {
+      return new Response(
+        JSON.stringify({
+          error: "Draft ini sudah published ke YouTube dan tidak bisa dipublish ulang.",
+          videoId: draft.youtube_video_id,
+        }),
+        { status: 409, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } },
+      );
+    }
+
+    // 2. Klaim atomik: hanya draft/ready/failed yang boleh masuk publishing.
+    // Klik ganda / dua pemanggil bersamaan: yang kedua kena 409, bukan dobel.
+    const { data: claimed, error: claimErr } = await supabase
       .from("publishing_drafts")
       .update({ status: "publishing", publish_error: null })
       .eq("id", draftId)
-      .eq("user_id", userId);
+      .eq("user_id", userId)
+      .in("status", ["draft", "ready", "failed"])
+      .select("id");
+    if (claimErr) throw new Error(`Gagal mengklaim draft: ${claimErr.message}`);
+    if (!claimed || claimed.length === 0) {
+      return new Response(
+        JSON.stringify({ error: `Draft sedang diproses atau statusnya '${draft.status}'; publish tidak diulang.` }),
+        { status: 409, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } },
+      );
+    }
 
     // 2a. Sync uploaded_videos status to PUBLISHING if linked
     if (draft.video_storage_path) {

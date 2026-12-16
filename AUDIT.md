@@ -654,3 +654,36 @@ Team/Billing/Developer API multi-user, integrasi eksternal berikutnya.
 - **Rute antrean**: cron cek-antrean 2 menit diperbarui mengarahkan job
   youtube-download-own ke worker ini; batas tetapnya menyebut worker ini
   satu-satunya jalur unduh YouTube.
+
+## Upload Center publish nyata — 2026-12-16
+
+- **Bukti publish end-to-end**: draft 42fd5930 dari file library
+  `kamu-bukan-malas.mp4` diterbitkan lewat Edge Function youtube-publish ke
+  Pridev sebagai video publik `jmasMmb1yJ8`
+  (https://www.youtube.com/watch?v=jmasMmb1yJ8), judul/deskripsi/tag yang
+  disetujui Rio + baris pengungkapan AI. Sebelum publish diverifikasi video
+  itu belum ada di channel (sync + daftar publik) agar tidak dobel; hanya
+  1 video diterbitkan. Setelah sync (33 baris video), video tampil di
+  CreatorOS dengan category_id 22 dan default_language id.
+- **Bug alur yang diperbaiki**: (1) kategori draft diabaikan (hardcoded 28)
+  -> pemetaan nama kategori ke ID YouTube, default People & Blogs;
+  (2) defaultLanguage berupa nama bahasa ("English") yang ditolak YouTube
+  -> pemetaan ke kode BCP-47, UI default Indonesian; (3) tidak ada guard
+  server anti-publish-ulang -> 409 untuk draft published + klaim atomik
+  draft/ready/failed -> publishing (teruji: publish ulang ditolak 409);
+  (4) file chunked ".parts" belum digabung -> youtube-publish menggabungkan
+  potongan berurutan sebelum upload; (5) upload multipart -> resumable;
+  scheduled dipaksa private sesuai syarat publishAt; judul >100 ditolak
+  jujur; tag dibersihkan dari "#".
+- **Upload Center terhubung library**: langkah Upload kini menampilkan
+  video library bersama (video_imports) untuk dijadikan draft tanpa upload
+  ulang; upload file baru lewat uploadVideoToLibrary (chunked >40 MB,
+  tercatat di video_imports) menggantikan jalur lama yang mengklaim 2 GB
+  padahal batas global Supabase 50 MiB/file; batas jujur UI 500 MB.
+- **Jalur worker internal**: youtube-publish dan youtube-sync menerima
+  pemanggil service-role (Muse, worker pribadi Rio; gateway verify_jwt
+  memverifikasi tanda tangan, klaim role=service_role) agar antrean bisa
+  publish/sync untuk pemilik draft/akun. JWT user biasa tetap hanya bisa
+  menyentuh draft/akunnya sendiri.
+- Catatan: sync analytics masih error 400 dari YouTube Analytics API
+  (sudah ada sebelum pekerjaan ini); video/channel sync sendiri sukses.

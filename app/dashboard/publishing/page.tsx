@@ -104,6 +104,7 @@ export default function PublishingPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectedPlaylistIds, setSelectedPlaylistIds] = useState<string[]>([]);
   const [playlists, setPlaylists] = useState<{ id: string; title: string; item_count: number }[]>([]);
+  const [libraryVideos, setLibraryVideos] = useState<{ id: string; name: string; storage_path: string; size_bytes: number | null; duration_seconds: number | null }[]>([]);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -127,8 +128,8 @@ export default function PublishingPage() {
         id: row.id,
         title: row.title || '',
         description: row.description || '',
-        category: row.category || 'Science & Technology',
-        language: row.language || 'English',
+        category: row.category || 'People & Blogs',
+        language: row.language || 'Indonesian',
         tags: row.tags || [],
         hashtags: row.hashtags || [],
         thumbnail_url: row.thumbnail_url,
@@ -191,6 +192,15 @@ export default function PublishingPage() {
       }
     });
     loadPlaylists();
+    // Video library bersama (upload Clipper/Scene/download sendiri) bisa
+    // langsung dijadikan draft publish tanpa upload ulang.
+    supabase
+      .from('video_imports')
+      .select('id, name, storage_path, size_bytes, duration_seconds')
+      .not('storage_path', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(20)
+      .then(({ data }) => setLibraryVideos((data || []) as typeof libraryVideos));
   }, [loadDrafts, loadPlaylists]);
 
   const isPublishedDraft = !!currentDraft && (currentDraft.status === 'published' || !!currentDraft.youtube_video_id);
@@ -288,8 +298,8 @@ export default function PublishingPage() {
       id: draftData.id,
       title: draftData.title,
       description: '',
-      category: 'Science & Technology',
-      language: 'English',
+      category: 'People & Blogs',
+      language: 'Indonesian',
       tags: [],
       hashtags: [],
       thumbnail_url: null,
@@ -697,7 +707,46 @@ export default function PublishingPage() {
               exit={{ opacity: 0, x: -20 }}
             >
               {step === 0 && (
-                <VideoUpload onUploaded={handleVideoUploaded} />
+                <div className="space-y-4">
+                  <VideoUpload onUploaded={handleVideoUploaded} />
+                  {libraryVideos.length > 0 && (
+                    <Card className="glass p-6">
+                      <h2 className="mb-1 font-display text-lg font-semibold">Atau pakai video dari Library</h2>
+                      <p className="mb-4 text-sm text-muted-foreground">
+                        Video yang sudah kamu upload/unduh di fitur lain, tanpa upload ulang.
+                      </p>
+                      <div className="space-y-2">
+                        {libraryVideos.map((v) => (
+                          <div key={v.id} className="flex items-center gap-3 rounded-lg glass p-3">
+                            <Video className="h-4 w-4 shrink-0 text-muted-foreground" />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-medium">{v.name}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {v.duration_seconds ? `${v.duration_seconds} dtk` : ''}
+                                {v.size_bytes ? ` · ${(v.size_bytes / 1024 / 1024).toFixed(1)} MB` : ''}
+                              </p>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleVideoUploaded({
+                                id: v.id,
+                                storagePath: v.storage_path,
+                                publicUrl: '',
+                                filename: v.name,
+                                filesize: v.size_bytes || 0,
+                                mimeType: 'video/mp4',
+                                status: 'ready',
+                              })}
+                            >
+                              Pakai video ini
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    </Card>
+                  )}
+                </div>
               )}
 
               {step === 1 && (
@@ -823,6 +872,7 @@ export default function PublishingPage() {
                           onChange={(e) => updateDraft({ language: e.target.value })}
                           className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm"
                         >
+                          <option>Indonesian</option>
                           <option>English</option>
                           <option>Spanish</option>
                           <option>French</option>

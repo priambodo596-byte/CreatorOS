@@ -113,7 +113,7 @@ export function VideoUpload({ onUploaded, disabled }: VideoUploadProps) {
                 Drag and drop your video
               </h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                Or click to browse · MP4 only · up to 2 GB
+                Or click to browse · MP4 only · up to 500 MB (file besar otomatis terpotong)
               </p>
               <Button
                 type="button"

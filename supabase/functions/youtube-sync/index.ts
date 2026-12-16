@@ -34,6 +34,24 @@ const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 // Verifikasi JWT user dari Authorization header. userId HANYA diambil dari
 // token yang terverifikasi auth server (auth.getUser), tidak pernah dari body
 // request. Anon key bukan JWT user, jadi ditolak -> pemanggil balas 401.
+// Worker internal Muse (service-role, gateway verify_jwt sudah memverifikasi
+// tanda tangan): boleh menyebut userId di body, mis. sync setelah publish
+// dari antrean. Pemegang service-role memang sudah berakses penuh DB.
+function isInternalWorker(req: Request): boolean {
+  const authHeader = req.headers.get("Authorization") ?? "";
+  if (!authHeader.startsWith("Bearer ")) return false;
+  const token = authHeader.slice("Bearer ".length).trim();
+  if (token === SERVICE_KEY) return true;
+  try {
+    const payload = JSON.parse(
+      atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
+    );
+    return payload.role === "service_role";
+  } catch {
+    return false;
+  }
+}
+
 async function requireUserId(req: Request): Promise<string | null> {
   const authHeader = req.headers.get("Authorization") ?? "";
   if (!authHeader.startsWith("Bearer ")) return null;
@@ -590,14 +608,17 @@ Deno.serve(async (req: Request) => {
   let syncLogId: string | undefined;
   let verifiedUserId: string | null = null;
   try {
-    // userId hanya dari JWT terverifikasi; userId di body diabaikan.
-    const userId = await requireUserId(req);
+    const payload = await req.json().catch(() => ({}));
+    // userId hanya dari JWT terverifikasi; userId di body diabaikan, kecuali
+    // worker internal service-role yang memang bertindak untuk pemilik akun.
+    const userId = isInternalWorker(req)
+      ? (typeof payload.userId === "string" ? payload.userId : null)
+      : await requireUserId(req);
     if (!userId) {
       return json(req, { error: "Unauthorized" }, 401);
     }
     verifiedUserId = userId;
 
-    const payload = await req.json().catch(() => ({}));
     const shouldSyncComments: boolean = payload.syncComments !== false;
     const shouldSyncAnalytics: boolean = payload.syncAnalytics !== false;
     const analyticsStartDate: string = payload.analyticsStartDate || "2000-01-01";

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useCallback, useRef } from 'react';
-import { supabase, supabaseUrl, supabaseAnonKey } from '@/lib/supabase-client';
+import { uploadVideoToLibrary, MAX_UPLOAD_BYTES } from '@/lib/video-library';
 import { useToast } from '@/hooks/use-toast';
 
 export type UploadStatus = 'idle' | 'uploading' | 'ready' | 'failed';
@@ -21,7 +21,8 @@ interface UseVideoUploadOptions {
   onSuccess?: (video: UploadedVideo) => void;
 }
 
-const MAX_FILE_SIZE = 2 * 1024 * 1024 * 1024; // 2 GB
+// Batas jujur: publish memuat file di Edge Function; library chunked maks 500 MB.
+const MAX_FILE_SIZE = MAX_UPLOAD_BYTES;
 const ALLOWED_MIME = ['video/mp4'];
 
 export function useVideoUpload(options?: UseVideoUploadOptions) {
@@ -53,7 +54,7 @@ export function useVideoUpload(options?: UseVideoUploadOptions) {
     if (file.size > MAX_FILE_SIZE) {
       toast({
         title: 'File too large',
-        description: 'Maximum file size is 2 GB.',
+        description: 'Maximum file size is 500 MB.',
         variant: 'destructive',
       });
       return null;
@@ -66,97 +67,27 @@ export function useVideoUpload(options?: UseVideoUploadOptions) {
     setProgress(0);
 
     try {
-      // Get authenticated user
-      const { data: userData, error: userErr } = await supabase.auth.getUser();
-      if (userErr || !userData.user) {
-        throw new Error('Authentication required. Please sign in.');
-      }
-      const userId = userData.user.id;
-
-      // Generate storage path: <user-id>/<uuid>.mp4
-      const fileExt = file.name.split('.').pop() || 'mp4';
-      const fileId = crypto.randomUUID();
-      const storagePath = `${userId}/${fileId}.${fileExt}`;
-
-      // Upload to Supabase Storage with progress tracking via XHR
-      const uploadUrl = `${supabaseUrl}/storage/v1/object/videos/${storagePath}`;
-      const { data: sessionData } = await supabase.auth.getSession();
-      const accessToken = sessionData.session?.access_token;
-
-      await new Promise<void>((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open('POST', uploadUrl);
-        xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
-        xhr.setRequestHeader('Content-Type', file.type);
-        xhr.setRequestHeader('x-upsert', 'false');
-
-        xhr.upload.onprogress = (e: ProgressEvent) => {
-          if (e.lengthComputable) {
-            const pct = Math.round((e.loaded / e.total) * 100);
-            setProgress(pct);
-          }
-        };
-
-        xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            resolve();
-          } else {
-            let errMsg = `Upload failed (${xhr.status})`;
-            try {
-              const errBody = JSON.parse(xhr.responseText);
-              errMsg = errBody.message || errBody.error || errMsg;
-            } catch { /* ignore parse error */ }
-            reject(new Error(errMsg));
-          }
-        };
-
-        xhr.onerror = () => reject(new Error('Network error during upload'));
-        xhr.onabort = () => reject(new Error('Upload cancelled'));
-
-        abortControllerRef.current!.signal.addEventListener('abort', () => xhr.abort());
-        xhr.send(file);
-      });
-
-
-      // Notify edge function to validate and insert metadata
-      const response = await fetch(`${supabaseUrl}/functions/v1/video-upload`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${accessToken}`,
-          apikey: supabaseAnonKey,
-        },
-        body: JSON.stringify({
-          filename: file.name,
-          filesize: file.size,
-          mimeType: file.type,
-          storagePath,
-        }),
-        signal: abortControllerRef.current!.signal,
-      });
-
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(result.error || `Upload failed (${response.status})`);
-      }
-
+      // Upload lewat library bersama: file >40 MB otomatis terpotong per
+      // 40 MB (batas global Supabase 50 MiB/file) dan tercatat di
+      // video_imports, jadi video yang sama langsung tersedia di
+      // Clipper/Analyzer/Hook/Scene/Subtitles. youtube-publish menggabungkan
+      // kembali potongan ".parts" sebelum upload ke YouTube.
+      const row = await uploadVideoToLibrary(file, setProgress);
+      if (!row.storage_path) throw new Error('Upload selesai tanpa storage path.');
       const video: UploadedVideo = {
-        id: result.videoId,
-        storagePath: result.storagePath,
-        publicUrl: result.publicUrl,
+        id: row.id,
+        storagePath: row.storage_path,
+        publicUrl: '',
         filename: file.name,
         filesize: file.size,
         mimeType: file.type,
         status: 'ready',
       };
-
       setUploadedVideo(video);
       setStatus('ready');
       setProgress(100);
       options?.onSuccess?.(video);
       toast({ title: 'Upload complete', description: `${file.name} is ready to publish.` });
-
       return video;
     } catch (err) {
       if (err instanceof Error && err.message === 'Upload cancelled') {
