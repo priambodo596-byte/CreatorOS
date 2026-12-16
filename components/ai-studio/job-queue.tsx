@@ -1,7 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { AlertCircle, CheckCircle2, Clock, Copy, Check, Loader2, RefreshCw } from 'lucide-react';
+import Link from 'next/link';
+import { AlertCircle, CheckCircle2, Clock, Copy, Check, Loader2, RefreshCw, BookmarkPlus, Send } from 'lucide-react';
 
 import {
   AI_STUDIO_JOB_STATUS_LABEL,
@@ -10,6 +11,7 @@ import {
   type AIStudioJobKind,
 } from '@/lib/ai-studio-jobs';
 import { copyToClipboard } from '@/lib/ai-studio';
+import { createContent, sendContentToPublishing } from '@/lib/content';
 import { openJobProcess } from '@/components/ai-studio/job-process';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -103,6 +105,250 @@ export function JobQueue({
   );
 }
 
+const RESEARCH_FEATURE_LABEL: Record<string, string> = {
+  'research-pattern': 'Analisis pola riset',
+  'research-ideas': 'Ide konten dari riset',
+  'research-hook': 'Hook orisinal dari riset',
+};
+
+interface ResearchIdea {
+  title: string;
+  description: string;
+  tags: string[];
+}
+
+/** Ambil daftar {title, description, tags} dari result.ideas / result.hooks. */
+function parseResearchEntries(value: unknown): ResearchIdea[] {
+  if (!Array.isArray(value)) return [];
+  const out: ResearchIdea[] = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object') continue;
+    const rec = entry as Record<string, unknown>;
+    const title = typeof rec.title === 'string' ? rec.title.trim() : '';
+    if (!title) continue;
+    out.push({
+      title,
+      description: typeof rec.description === 'string' ? rec.description : '',
+      tags: Array.isArray(rec.tags)
+        ? rec.tags.filter((t): t is string => typeof t === 'string' && t.trim() !== '')
+        : [],
+    });
+  }
+  return out;
+}
+
+function parseSavedContentIds(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((v): v is string => typeof v === 'string' && v.trim() !== '');
+}
+
+/**
+ * Hasil olah riset terstruktur: result.ideas (ide konten, bisa disimpan ke
+ * Content) dan result.hooks (hook orisinal, bisa dikirim ke draft
+ * Publishing). Penyimpanan dijaga tidak dobel dalam sesi ini; bila worker
+ * sudah menyimpan ide (result.saved_content_ids), tombol simpan per ide
+ * dimatikan supaya tidak membuat duplikat.
+ */
+function ResearchResultEntries({ job }: { job: AIStudioJob }) {
+  const ideas = parseResearchEntries(job.result?.ideas);
+  const hooks = parseResearchEntries(job.result?.hooks);
+  const savedContentIds = parseSavedContentIds(job.result?.saved_content_ids);
+  // Kunci `${jenis}:${index}` yang sudah berhasil disimpan sesi ini.
+  const [savedKeys, setSavedKeys] = React.useState<Set<string>>(new Set());
+  const [busyKey, setBusyKey] = React.useState<string | null>(null);
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
+  // Content hook yang sudah terbuat tapi pengiriman ke Publishing-nya gagal:
+  // retry memakai item yang sama, tidak membuat draft Content baru.
+  const createdHookItems = React.useRef<Record<string, Awaited<ReturnType<typeof createContent>>>>({});
+
+  if (ideas.length === 0 && hooks.length === 0) return null;
+
+  const markSaved = (key: string) =>
+    setSavedKeys((prev) => new Set(prev).add(key));
+
+  const saveIdea = async (idea: ResearchIdea, index: number) => {
+    const key = `idea:${index}`;
+    if (busyKey || savedKeys.has(key) || savedContentIds.length > 0) return;
+    setBusyKey(key);
+    setErrors((prev) => ({ ...prev, [key]: '' }));
+    try {
+      await createContent({
+        title: idea.title,
+        description: idea.description || null,
+        content_type: 'video',
+        status: 'draft',
+        visibility: 'private',
+        tags: Array.from(new Set([...idea.tags, 'ide-riset'])),
+      });
+      markSaved(key);
+    } catch (e) {
+      setErrors((prev) => ({
+        ...prev,
+        [key]: e instanceof Error ? e.message : 'Gagal menyimpan ide ke Content.',
+      }));
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const sendHook = async (hook: ResearchIdea, index: number) => {
+    const key = `hook:${index}`;
+    if (busyKey || savedKeys.has(key)) return;
+    setBusyKey(key);
+    setErrors((prev) => ({ ...prev, [key]: '' }));
+    try {
+      const item =
+        createdHookItems.current[key] ??
+        (await createContent({
+          title: hook.title,
+          description: hook.description || null,
+          content_type: 'video',
+          status: 'draft',
+          visibility: 'private',
+          tags: Array.from(new Set([...hook.tags, 'hook-riset'])),
+        }));
+      createdHookItems.current[key] = item;
+      await sendContentToPublishing(item);
+      markSaved(key);
+    } catch (e) {
+      setErrors((prev) => ({
+        ...prev,
+        [key]: e instanceof Error ? e.message : 'Gagal mengirim hook ke draft Publishing.',
+      }));
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const renderEntry = (
+    entry: ResearchIdea,
+    index: number,
+    kind: 'idea' | 'hook',
+  ) => {
+    const key = `${kind}:${index}`;
+    const saved = savedKeys.has(key);
+    const alreadySavedByWorker = kind === 'idea' && savedContentIds.length > 0;
+    return (
+      <li
+        key={key}
+        className="space-y-1.5 rounded-md border border-border/50 bg-background/50 p-3"
+      >
+        <p className="text-sm font-medium">{entry.title}</p>
+        {entry.description && (
+          <p className="whitespace-pre-wrap text-sm text-muted-foreground">
+            {entry.description}
+          </p>
+        )}
+        {entry.tags.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {entry.tags.map((tag) => (
+              <Badge key={tag} variant="secondary" className="text-[11px]">
+                {tag}
+              </Badge>
+            ))}
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          {kind === 'idea' ? (
+            saved ? (
+              <span className="flex items-center gap-1 text-xs font-medium text-success">
+                <CheckCircle2 className="h-3.5 w-3.5" /> Tersimpan ke Content.{' '}
+                <Link href="/dashboard/content" className="underline">
+                  Buka Content
+                </Link>
+              </span>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 gap-1 px-2 text-xs"
+                disabled={busyKey !== null || alreadySavedByWorker}
+                onClick={() => void saveIdea(entry, index)}
+                title={
+                  alreadySavedByWorker
+                    ? 'Ide-ide ini sudah disimpan Muse ke Content (lihat saved_content_ids)'
+                    : undefined
+                }
+              >
+                {busyKey === key ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <BookmarkPlus className="h-3 w-3" />
+                )}
+                Simpan ide ke Content
+              </Button>
+            )
+          ) : saved ? (
+            <span className="flex items-center gap-1 text-xs font-medium text-success">
+              <CheckCircle2 className="h-3.5 w-3.5" /> Terkirim ke draft Publishing.{' '}
+              <Link href="/dashboard/publishing" className="underline">
+                Buka Publishing
+              </Link>
+            </span>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 gap-1 px-2 text-xs"
+              disabled={busyKey !== null}
+              onClick={() => void sendHook(entry, index)}
+            >
+              {busyKey === key ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <Send className="h-3 w-3" />
+              )}
+              Kirim ke draft Publishing
+            </Button>
+          )}
+        </div>
+        {errors[key] && (
+          <p className="flex items-start gap-1.5 text-xs text-destructive" role="status">
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {errors[key]}
+          </p>
+        )}
+      </li>
+    );
+  };
+
+  return (
+    <div className="space-y-3">
+      {ideas.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Ide konten orisinal ({ideas.length})
+          </p>
+          {savedContentIds.length > 0 && (
+            <p className="flex items-start gap-1.5 rounded-md border border-success/30 bg-success/5 p-2 text-xs text-success" role="status">
+              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>
+                Sudah tersimpan ke Content oleh Muse ({savedContentIds.length} item),
+                jadi tombol simpan per ide dimatikan agar tidak dobel.{' '}
+                <Link href="/dashboard/content" className="font-medium underline">
+                  Buka Content
+                </Link>
+              </span>
+            </p>
+          )}
+          <ul className="space-y-2">
+            {ideas.map((idea, i) => renderEntry(idea, i, 'idea'))}
+          </ul>
+        </div>
+      )}
+      {hooks.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Hook/judul orisinal ({hooks.length})
+          </p>
+          <ul className="space-y-2">
+            {hooks.map((hook, i) => renderEntry(hook, i, 'hook'))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function JobCard({
   job,
   onUseResult,
@@ -135,6 +381,11 @@ function JobCard({
         <span className="text-xs text-muted-foreground">
           {new Date(job.created_at).toLocaleString('id-ID')}
         </span>
+        {typeof job.params?.feature === 'string' && RESEARCH_FEATURE_LABEL[job.params.feature] && (
+          <Badge variant="outline" className="text-[11px]">
+            {RESEARCH_FEATURE_LABEL[job.params.feature]}
+          </Badge>
+        )}
         <Button
           variant="ghost"
           size="sm"
@@ -190,6 +441,7 @@ function JobCard({
               {job.result_text}
             </div>
           )}
+          <ResearchResultEntries job={job} />
           {Array.isArray(job.result?.clips) && ((job.result?.clips as Array<Record<string, unknown>> | undefined)?.length ?? 0) > 0 ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {((job.result?.clips as Array<Record<string, unknown>>) ?? []).map((clip, i) => (
@@ -354,7 +606,7 @@ function JobCard({
               </div>
             </div>
           )}
-          {job.result && !Array.isArray(job.result?.clips) && !Array.isArray(job.result?.scenes) && !Array.isArray(job.result?.frames) && job.result?.thumbnail == null && job.result?.transcript == null && job.result?.download == null ? (
+          {job.result && !Array.isArray(job.result?.clips) && !Array.isArray(job.result?.scenes) && !Array.isArray(job.result?.frames) && !Array.isArray(job.result?.ideas) && !Array.isArray(job.result?.hooks) && job.result?.thumbnail == null && job.result?.transcript == null && job.result?.download == null ? (
             <pre className="overflow-x-auto rounded-md border border-border/50 bg-background/50 p-3 text-xs">
               {JSON.stringify(job.result, null, 2)}
             </pre>

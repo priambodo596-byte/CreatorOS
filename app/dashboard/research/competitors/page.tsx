@@ -38,11 +38,20 @@ import {
   fetchCompetitorData,
   formatDuration,
   type CompetitorChannel,
+  type CompetitorVideo,
 } from '@/lib/youtube-research';
+import { ResearchActions } from '@/components/research/research-actions';
+import { JobQueue } from '@/components/ai-studio/job-queue';
+import {
+  RESEARCH_JOB_FEATURES,
+  formatResearchFetchedAt,
+  type ResearchItem,
+} from '@/lib/research-processing';
 
 export default function CompetitorAnalysisPage() {
   const [channelInput, setChannelInput] = useState('');
   const [channel, setChannel] = useState<CompetitorChannel | null>(null);
+  const [fetchedAt, setFetchedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
@@ -59,6 +68,7 @@ export default function CompetitorAnalysisPage() {
     try {
       const result = await fetchCompetitorData(trimmed);
       setChannel(result.channel);
+      setFetchedAt(result.fetchedAt);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch competitor data');
     } finally {
@@ -77,6 +87,56 @@ export default function CompetitorAnalysisPage() {
         ? 'text-warning'
         : 'text-destructive'
     : '';
+
+  const scopeLabel = channel
+    ? `Competitor Analysis channel ${channel.title}; engagement/frekuensi upload/durasi rata-rata dihitung dari 50 upload terakhir`
+    : 'Competitor Analysis';
+  const itemFetchedAt = fetchedAt ?? new Date().toISOString();
+
+  const channelResearchItem = (ch: CompetitorChannel): ResearchItem => ({
+    source: 'competitor',
+    title: ch.title,
+    url: ch.customUrl
+      ? `https://www.youtube.com/${ch.customUrl.replace(/^\//, '')}`
+      : `https://www.youtube.com/channel/${ch.channelId}`,
+    channelTitle: ch.title,
+    publishedAt: ch.publishedAt,
+    metrics: {
+      subscribers: ch.subscriberCount,
+      total_views: ch.viewCount,
+      jumlah_video: ch.videoCount,
+      rata_rata_views_per_video: Math.round(ch.avgViewsPerVideo),
+      engagement_rate_persen_50_upload_terakhir: Number(ch.engagementRate.toFixed(2)),
+      upload_per_minggu_50_upload_terakhir: Number(ch.uploadFrequencyPerWeek.toFixed(1)),
+      durasi_rata_rata_50_upload_terakhir: formatDuration(ch.avgDurationSeconds),
+      ...(ch.country ? { negara: ch.country } : {}),
+    },
+    description: ch.description,
+    tags: ch.keywords,
+    fetchedAt: itemFetchedAt,
+    scopeLabel,
+  });
+
+  const videoResearchItem = (
+    video: Pick<CompetitorVideo, 'videoId' | 'title' | 'publishedAt' | 'viewCount' | 'likeCount' | 'commentCount'> &
+      Partial<Pick<CompetitorVideo, 'duration'>>,
+    note: string,
+  ): ResearchItem => ({
+    source: 'competitor',
+    title: video.title,
+    url: `https://www.youtube.com/watch?v=${video.videoId}`,
+    channelTitle: channel?.title,
+    publishedAt: video.publishedAt,
+    metrics: {
+      views: video.viewCount,
+      likes: video.likeCount,
+      comments: video.commentCount,
+      ...(video.duration ? { durasi: parseDuration(video.duration) } : {}),
+    },
+    description: note,
+    fetchedAt: itemFetchedAt,
+    scopeLabel,
+  });
 
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
@@ -157,6 +217,11 @@ export default function CompetitorAnalysisPage() {
       {/* Results */}
       {!loading && !error && channel && (
         <>
+          <p className="text-xs text-muted-foreground">
+            Cakupan: {scopeLabel}
+            {fetchedAt && <> · data diambil {formatResearchFetchedAt(fetchedAt)}</>}
+          </p>
+
           {/* Channel Header */}
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
             <Card className="glass p-5">
@@ -213,6 +278,12 @@ export default function CompetitorAnalysisPage() {
                   </div>
                 </div>
               </div>
+
+              {/* Olah riset channel */}
+              <ResearchActions
+                item={channelResearchItem(channel)}
+                className="mt-4 border-t border-border/50 pt-4"
+              />
             </Card>
           </motion.div>
 
@@ -315,6 +386,15 @@ export default function CompetitorAnalysisPage() {
                     >
                       Watch on YouTube <ExternalLink className="h-3 w-3" />
                     </a>
+
+                    {/* Olah riset video terlaris */}
+                    <ResearchActions
+                      item={videoResearchItem(
+                        channel.mostViewedVideo,
+                        'Video terlaris di antara 50 upload terakhir channel ini (bukan all-time).',
+                      )}
+                      className="mt-4 border-t border-border/50 pt-4"
+                    />
                   </div>
                 </div>
               </Card>
@@ -340,48 +420,66 @@ export default function CompetitorAnalysisPage() {
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: i * 0.05 }}
                     >
-                      <a
-                        href={`https://www.youtube.com/watch?v=${video.videoId}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block"
-                      >
-                        <div className="glass glass-hover overflow-hidden rounded-lg">
-                          {video.thumbnail && (
-                            <div className="relative aspect-video w-full overflow-hidden">
-                              <RemoteImage
-                                src={video.thumbnail}
-                                alt={video.title}
-                                className="h-full w-full object-cover"
-                                loading="lazy"
-                              />
-                              <div className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-0.5 text-xs font-medium text-white">
-                                {parseDuration(video.duration)}
-                              </div>
+                      {/* Bukan <a> pembungkus: tombol olah riset tidak boleh
+                          bersarang di dalam anchor. */}
+                      <div className="glass glass-hover overflow-hidden rounded-lg">
+                        {video.thumbnail && (
+                          <a
+                            href={`https://www.youtube.com/watch?v=${video.videoId}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="relative block aspect-video w-full overflow-hidden"
+                          >
+                            <RemoteImage
+                              src={video.thumbnail}
+                              alt={video.title}
+                              className="h-full w-full object-cover"
+                              loading="lazy"
+                            />
+                            <div className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-0.5 text-xs font-medium text-white">
+                              {parseDuration(video.duration)}
                             </div>
-                          )}
-                          <div className="p-3">
-                            <h3 className="mb-2 text-xs font-medium line-clamp-2">{video.title}</h3>
-                            <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                              <span className="flex items-center gap-1">
-                                <Eye className="h-3 w-3" />
-                                {formatNumber(video.viewCount)}
-                              </span>
-                              <span className="flex items-center gap-1">
-                                <ThumbsUp className="h-3 w-3" />
-                                {formatNumber(video.likeCount)}
-                              </span>
-                              <span className="flex items-center gap-1">
-                                <MessageCircle className="h-3 w-3" />
-                                {formatNumber(video.commentCount)}
-                              </span>
-                            </div>
-                            <p className="mt-1.5 text-xs text-muted-foreground">
-                              {new Date(video.publishedAt).toLocaleDateString()}
-                            </p>
+                          </a>
+                        )}
+                        <div className="p-3">
+                          <h3 className="mb-2 text-xs font-medium line-clamp-2">
+                            <a
+                              href={`https://www.youtube.com/watch?v=${video.videoId}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="hover:text-primary transition-colors"
+                            >
+                              {video.title}
+                            </a>
+                          </h3>
+                          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                            <span className="flex items-center gap-1">
+                              <Eye className="h-3 w-3" />
+                              {formatNumber(video.viewCount)}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <ThumbsUp className="h-3 w-3" />
+                              {formatNumber(video.likeCount)}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <MessageCircle className="h-3 w-3" />
+                              {formatNumber(video.commentCount)}
+                            </span>
                           </div>
+                          <p className="mt-1.5 text-xs text-muted-foreground">
+                            {new Date(video.publishedAt).toLocaleDateString()}
+                          </p>
+
+                          {/* Olah riset */}
+                          <ResearchActions
+                            item={videoResearchItem(
+                              video,
+                              'Salah satu upload terbaru channel kompetitor ini (dari 50 upload terakhir yang dianalisis).',
+                            )}
+                            className="mt-3 border-t border-border/50 pt-3"
+                          />
                         </div>
-                      </a>
+                      </div>
                     </motion.div>
                   ))}
                 </div>
@@ -407,6 +505,11 @@ export default function CompetitorAnalysisPage() {
           )}
         </>
       )}
+
+      <JobQueue
+        feature={RESEARCH_JOB_FEATURES}
+        title="Hasil olah riset dari Muse"
+      />
     </div>
   );
 }

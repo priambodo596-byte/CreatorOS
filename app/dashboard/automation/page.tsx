@@ -95,6 +95,10 @@ import {
 type NodeType =
   | "trigger"
   | "research_topic"
+  | "youtube_research"
+  | "research_analysis"
+  | "content_ideas"
+  | "hook_titles"
   | "generate_script"
   | "generate_storyboard"
   | "generate_thumbnail"
@@ -167,6 +171,42 @@ const NODE_CATALOG: NodeCatalogEntry[] = [
     color: "text-primary",
     bg: "bg-primary/10",
     description: "Research trending topics and keywords",
+    category: "content",
+  },
+  {
+    type: "youtube_research",
+    label: "Riset YouTube (data nyata)",
+    icon: Youtube,
+    color: "text-destructive",
+    bg: "bg-destructive/10",
+    description: "Ambil trending/keyword YouTube asli; hasilnya jadi masukan langkah berikutnya",
+    category: "content",
+  },
+  {
+    type: "research_analysis",
+    label: "Analisis Pola Riset",
+    icon: Search,
+    color: "text-primary",
+    bg: "bg-primary/10",
+    description: "Olah hasil Riset YouTube: pola judul/hook/format + celah Pridev",
+    category: "content",
+  },
+  {
+    type: "content_ideas",
+    label: "Ide Konten dari Riset",
+    icon: FileText,
+    color: "text-success",
+    bg: "bg-success/10",
+    description: "Buat ide orisinal dari riset, tersimpan draft di Content",
+    category: "content",
+  },
+  {
+    type: "hook_titles",
+    label: "Hook & Judul Orisinal",
+    icon: TrendingUp,
+    color: "text-accent",
+    bg: "bg-accent/10",
+    description: "Hook 3 detik + judul orisinal dari hasil riset/ide sebelumnya",
     category: "content",
   },
   {
@@ -460,6 +500,22 @@ function getConfigFields(
       ];
     case "research_topic":
       return [{ key: "topic", label: "Topic", placeholder: "pejuang rupiah" }];
+    case "youtube_research":
+      return [
+        { key: "keyword", label: "Keyword (opsional)", placeholder: "pejuang rupiah" },
+        { key: "region", label: "Region", placeholder: "ID" },
+        { key: "category", label: "Kategori (ID/nama, kosong=semua)", placeholder: "24 / hiburan" },
+        { key: "limit", label: "Jumlah video (maks 25)", placeholder: "10" },
+      ];
+    case "research_analysis":
+      return [{ key: "focus", label: "Fokus analisis (opsional)", placeholder: "pola hook Shorts pekerja" }];
+    case "content_ideas":
+      return [{ key: "count", label: "Jumlah ide (min 3)", placeholder: "5" }];
+    case "hook_titles":
+      return [
+        { key: "count", label: "Jumlah hook/judul", placeholder: "10" },
+        { key: "topic", label: "Topik (opsional)", placeholder: "pejuang rupiah" },
+      ];
     case "seo_optimizer":
       return [
         { key: "topic", label: "Topic / Title", placeholder: "Judul atau topik konten" },

@@ -43,6 +43,13 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase-client';
 import { EmptyState, ErrorState, formatNumber } from '@/components/dashboard/shared';
+import { ResearchActions } from '@/components/research/research-actions';
+import { JobQueue } from '@/components/ai-studio/job-queue';
+import {
+  RESEARCH_JOB_FEATURES,
+  formatResearchFetchedAt,
+  type ResearchItem,
+} from '@/lib/research-processing';
 
 interface TrendingVideo {
   id: string;
@@ -257,6 +264,38 @@ export default function ViralFinderPage() {
   const totalViews = filteredVideos.reduce((sum, v) => sum + v.view_count, 0);
   const fastestGrowing = filteredVideos[0];
   const keywords = extractKeywords(filteredVideos.map((v) => v.title));
+  // Waktu ambil data terbaru dari cache (cached_at), untuk label cakupan.
+  const latestCachedAt = videos.reduce<string | null>(
+    (latest, v) =>
+      v.cached_at && (!latest || v.cached_at > latest) ? v.cached_at : latest,
+    null,
+  );
+  const scopeLabel = `Viral Finder: cache trending (growth_rate ≥ 10), filter lokal negara ${country}, niche ${niche}, rentang terbit ${timeRange}`;
+
+  const toResearchItem = (video: TrendingVideo): ResearchItem => ({
+    source: 'viral-finder',
+    title: video.title,
+    url: `https://www.youtube.com/watch?v=${video.video_id}`,
+    channelTitle: video.channel_title || undefined,
+    publishedAt: video.published_at,
+    metrics: {
+      views: video.view_count,
+      likes: video.like_count,
+      comments: video.comment_count,
+      growth_rate_persen_estimasi_lokal: Math.round(video.growth_rate),
+      virality_score_estimasi_lokal: Math.round(video.virality_score),
+      trend_score_estimasi_lokal: Math.round(video.trend_score),
+      view_velocity_estimasi_lokal: Math.round(video.view_velocity),
+      negara: video.country || '-',
+      bahasa: video.language || '-',
+      kategori: video.category || video.category_id || '-',
+      ...(video.estimated_audience
+        ? { estimasi_audiens: video.estimated_audience }
+        : {}),
+    },
+    fetchedAt: video.cached_at || new Date().toISOString(),
+    scopeLabel,
+  });
 
   const handleSaveToLibrary = async (video: TrendingVideo) => {
     if (savedIds.has(video.id)) {
@@ -370,6 +409,13 @@ export default function ViralFinderPage() {
           </Button>
         </div>
       </Card>
+
+      <p className="text-xs text-muted-foreground">
+        Cakupan: {scopeLabel}
+        {latestCachedAt && (
+          <> · data cache terbaru diambil {formatResearchFetchedAt(latestCachedAt)}</>
+        )}
+      </p>
 
       {/* Dashboard Cards */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
@@ -540,12 +586,23 @@ export default function ViralFinderPage() {
                       <ExternalLink className="h-3 w-3" />
                     </Button>
                   </div>
+
+                  {/* Olah riset */}
+                  <ResearchActions
+                    item={toResearchItem(video)}
+                    className="mt-3 border-t border-border/50 pt-3"
+                  />
                 </div>
               </Card>
             </motion.div>
           ))}
         </div>
       )}
+
+      <JobQueue
+        feature={RESEARCH_JOB_FEATURES}
+        title="Hasil olah riset dari Muse"
+      />
     </div>
   );
 }

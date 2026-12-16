@@ -50,6 +50,13 @@ import {
   formatNumber,
 } from '@/components/dashboard/shared';
 import { fetchKeywordSuggestions, type KeywordSuggestion } from '@/lib/youtube-research';
+import { ResearchActions } from '@/components/research/research-actions';
+import { JobQueue } from '@/components/ai-studio/job-queue';
+import {
+  RESEARCH_JOB_FEATURES,
+  formatResearchFetchedAt,
+  type ResearchItem,
+} from '@/lib/research-processing';
 
 type SortKey = 'searchVolume' | 'competition' | 'difficulty' | 'avgViews';
 
@@ -74,6 +81,13 @@ export default function KeywordResearchPage() {
   const [error, setError] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<SortKey>('searchVolume');
   const [hasSearched, setHasSearched] = useState(false);
+  // Metadata hasil pencarian terakhir (seed/region/waktu ambil) supaya label
+  // cakupan tidak berubah saat user mengganti filter setelah mencari.
+  const [resultMeta, setResultMeta] = useState<{
+    keyword: string;
+    region: 'ID' | 'US';
+    fetchedAt: string;
+  } | null>(null);
 
   const handleSearch = useCallback(async () => {
     const trimmed = keyword.trim();
@@ -87,6 +101,7 @@ export default function KeywordResearchPage() {
     try {
       const result = await fetchKeywordSuggestions(trimmed, region);
       setSuggestions(result.suggestions);
+      setResultMeta({ keyword: trimmed, region, fetchedAt: result.fetchedAt });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch keyword data');
       setSuggestions([]);
@@ -124,6 +139,29 @@ export default function KeywordResearchPage() {
     const trendingUp = sortedSuggestions.filter((k) => k.trend === 'up').length;
     return { totalVolume, avgDifficulty, easyKeywords, trendingUp };
   }, [sortedSuggestions]);
+
+  const scopeLabel = resultMeta
+    ? `Keyword Research seed "${resultMeta.keyword}", region ${resultMeta.region} (volume/difficulty/trend = estimasi heuristik lokal)`
+    : 'Keyword Research';
+
+  const toResearchItem = (kw: KeywordSuggestion): ResearchItem => ({
+    source: 'keyword',
+    title: kw.keyword,
+    metrics: {
+      estimasi_volume_views_video_terkait: kw.searchVolume,
+      kompetisi_jumlah_hasil_pencarian: kw.competition,
+      difficulty_estimasi_heuristik_0_100: kw.difficulty,
+      rata_rata_views_video_teratas: kw.avgViews,
+      trend_estimasi_heuristik: kw.trend,
+      ...(kw.topVideoTitle ? { video_teratas_terkait: kw.topVideoTitle } : {}),
+    },
+    description: kw.topVideoId
+      ? `Keyword terkait seed "${resultMeta?.keyword ?? activeKeyword}". Video teratas terkait: ${kw.topVideoTitle} (https://www.youtube.com/watch?v=${kw.topVideoId})`
+      : `Keyword terkait seed "${resultMeta?.keyword ?? activeKeyword}".`,
+    tags: kw.relatedKeywords,
+    fetchedAt: resultMeta?.fetchedAt ?? new Date().toISOString(),
+    scopeLabel,
+  });
 
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
@@ -253,10 +291,16 @@ export default function KeywordResearchPage() {
 
           {/* Sort Controls */}
           <div className="flex items-center justify-between">
-            <p className="text-sm text-muted-foreground">
-              {sortedSuggestions.length} keyword suggestions (region {region}) for{' '}
-              <span className="font-medium text-foreground">&quot;{activeKeyword}&quot;</span>
-            </p>
+            <div>
+              <p className="text-sm text-muted-foreground">
+                {sortedSuggestions.length} keyword suggestions (region {resultMeta?.region ?? region}) for{' '}
+                <span className="font-medium text-foreground">&quot;{activeKeyword}&quot;</span>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Cakupan: {scopeLabel}
+                {resultMeta && <> · data diambil {formatResearchFetchedAt(resultMeta.fetchedAt)}</>}
+              </p>
+            </div>
             <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortKey)}>
               <SelectTrigger className="w-44">
                 <ArrowUpDown className="mr-2 h-4 w-4 text-muted-foreground" />
@@ -284,6 +328,7 @@ export default function KeywordResearchPage() {
                     <TableHead className="text-right">Avg Views</TableHead>
                     <TableHead className="text-center">Trend (heuristik)</TableHead>
                     <TableHead className="min-w-[200px]">Top Video</TableHead>
+                    <TableHead className="min-w-[220px]">Olah riset</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -359,6 +404,9 @@ export default function KeywordResearchPage() {
                             <span className="text-xs text-muted-foreground">—</span>
                           )}
                         </TableCell>
+                        <TableCell className="align-top">
+                          <ResearchActions item={toResearchItem(kw)} />
+                        </TableCell>
                       </motion.tr>
                     );
                   })}
@@ -406,6 +454,11 @@ export default function KeywordResearchPage() {
           </motion.div>
         </>
       )}
+
+      <JobQueue
+        feature={RESEARCH_JOB_FEATURES}
+        title="Hasil olah riset dari Muse"
+      />
     </div>
   );
 }

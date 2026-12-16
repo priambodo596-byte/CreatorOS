@@ -45,6 +45,13 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { supabase, supabaseUrl, supabaseAnonKey } from '@/lib/supabase-client';
 import { EmptyState, ErrorState } from '@/components/dashboard/shared';
+import { ResearchActions } from '@/components/research/research-actions';
+import { JobQueue } from '@/components/ai-studio/job-queue';
+import {
+  RESEARCH_JOB_FEATURES,
+  formatResearchFetchedAt,
+  type ResearchItem,
+} from '@/lib/research-processing';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 interface TrendingVideo {
@@ -202,6 +209,40 @@ function formatDurationLabel(iso8601: string): string {
   const s = totalSeconds % 60;
   if (h > 0) return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+// Item riset untuk pengolahan Muse/bookmark. fetchedAt memakai cached_at
+// baris cache (waktu data diambil dari YouTube), bukan waktu halaman dibuka.
+function toResearchItem(video: TrendingVideo): ResearchItem {
+  return {
+    source: 'trending',
+    title: video.title,
+    url: `https://www.youtube.com/watch?v=${video.video_id}`,
+    channelTitle: video.channel_title || undefined,
+    publishedAt: video.published_at,
+    metrics: {
+      views: video.view_count,
+      likes: video.like_count,
+      comments: video.comment_count,
+      trend_score_estimasi_lokal: Math.round(video.trend_score ?? 0),
+      virality_score_estimasi_lokal: Math.round(video.virality_score ?? 0),
+      growth_rate_persen_estimasi_lokal: Math.round(video.growth_rate ?? 0),
+      kategori: video.category || '-',
+      negara: video.country || '-',
+      bahasa: video.language || '-',
+      durasi: formatDurationLabel(video.duration),
+      ...(video.channel_subscribers != null
+        ? { subscriber_channel: video.channel_subscribers }
+        : {}),
+      ...(video.estimated_audience
+        ? { estimasi_audiens: video.estimated_audience }
+        : {}),
+    },
+    description: video.description ?? undefined,
+    tags: video.tags ?? undefined,
+    fetchedAt: video.cached_at || new Date().toISOString(),
+    scopeLabel: `Trending YouTube (cache trending_videos_cache), negara video ${video.country || '-'}, kategori ${video.category || '-'}, bahasa ${video.language || '-'}`,
+  };
 }
 
 function getTrendColor(score: number): string {
@@ -491,6 +532,12 @@ export default function TrendingVideosPage() {
   const filtered = filteredVideos();
   const visibleVideos = filtered.slice(0, visibleCount);
   const hasMore = filtered.length > visibleCount;
+  // Waktu ambil data terbaru dari cache (cached_at), untuk label cakupan.
+  const latestCachedAt = allVideos.reduce<string | null>(
+    (latest, v) =>
+      v.cached_at && (!latest || v.cached_at > latest) ? v.cached_at : latest,
+    null,
+  );
 
   // ─── Infinite scroll ──────────────────────────────────────────────────────
   const loadMore = useCallback(() => {
@@ -1003,6 +1050,14 @@ export default function TrendingVideosPage() {
           </div>
         )}
       </div>
+      <p className="text-xs text-muted-foreground">
+        Cakupan: trending YouTube dari cache (filter negara {country}, bahasa {language},
+        kategori {CATEGORIES.find((c) => c.value === category)?.label ?? category} diterapkan
+        lokal pada data tersimpan)
+        {latestCachedAt && (
+          <> · data cache terbaru diambil {formatResearchFetchedAt(latestCachedAt)}</>
+        )}
+      </p>
 
       {/* ─── Video Grid/List ─── */}
       {filtered.length === 0 && !error ? (
@@ -1078,6 +1133,11 @@ export default function TrendingVideosPage() {
           You&apos;ve reached the end of trending results
         </div>
       )}
+
+      <JobQueue
+        feature={RESEARCH_JOB_FEATURES}
+        title="Hasil olah riset dari Muse"
+      />
     </div>
   );
 }
@@ -1269,6 +1329,12 @@ function VideoCardGrid({
               <ExternalLink className="h-3 w-3" /> Library
             </Button>
           </div>
+
+          {/* Olah riset */}
+          <ResearchActions
+            item={toResearchItem(video)}
+            className="border-t border-border/50 pt-3"
+          />
         </div>
       </Card>
     </motion.div>
@@ -1457,6 +1523,12 @@ function VideoCardList({
                 <ExternalLink className="h-3 w-3" /> Library
               </Button>
             </div>
+
+            {/* Olah riset */}
+            <ResearchActions
+              item={toResearchItem(video)}
+              className="border-t border-border/50 pt-2"
+            />
           </div>
         </div>
       </Card>

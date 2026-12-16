@@ -5,8 +5,15 @@ import {
   buildAgentAi,
   buildAiStep,
   buildNotifyMessage,
+  buildResearchStep,
   buildWebhookStep,
   classifyNode,
+  contentIdeaRows,
+  extractContentIdeas,
+  filterRelevantVideos,
+  formatResearchResult,
+  normalizeResearchVideo,
+  researchEmptyError,
   nextRunAt,
   parseDelayMs,
   summarizeNodeResults,
@@ -37,6 +44,11 @@ import type {
  *   fetch and the result records that honestly (CORS may fail it).
  * - Delay really waits (max 60s/step). Notify/save write a real
  *   activity_logs row and say so; they are not push/email/database writes.
+ * - youtube_research steps fetch real YouTube metadata through the
+ *   youtube-trending / youtube-keywords Edge Functions with the signed-in
+ *   user's JWT (the worker cannot call those; it reads trending_videos_cache
+ *   instead). The formatted data becomes the step result, so following AI
+ *   steps analyse real numbers via previousResults.
  * - Unsupported steps (video/voice/thumbnail/upload/email/Slack/Discord/
  *   Telegram/condition/loop) fail the execution with a clear reason.
  *
@@ -70,6 +82,8 @@ interface StepEntry extends Row {
   error?: string;
   ai_studio_job_id?: string;
   ai_job_kind?: string;
+  research?: Row;
+  saved_content_ids?: string[];
   result_text?: string;
   webhook?: Row;
 }
@@ -220,13 +234,14 @@ interface AiJobState {
   id: string;
   status: string;
   result_text: string | null;
+  result: Row | null;
   error_message: string | null;
 }
 
 async function fetchAiJob(id: string): Promise<AiJobState | null> {
   const { data, error } = await supabase
     .from('ai_studio_jobs')
-    .select('id, status, result_text, error_message')
+    .select('id, status, result_text, result, error_message')
     .eq('id', id)
     .maybeSingle();
   if (error) throw new Error(`Gagal membaca ai_studio_jobs: ${error.message}`);
@@ -511,6 +526,212 @@ async function finalizeScheduledJob(
   });
 }
 
+
+// ─── YouTube research (browser: live Edge Functions with user JWT) ──────────
+
+async function callResearchFunction(name: string, body: Row): Promise<Row> {
+  const { data: session } = await supabase.auth.getSession();
+  const token = session?.session?.access_token;
+  if (!token) {
+    throw new Error(
+      `Langkah riset YouTube butuh login: Edge Function ${name} mewajibkan JWT user. Masuk dulu, lalu Run lagi.`,
+    );
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60_000);
+  let res: Response;
+  try {
+    res = await fetch(`${supabaseUrl}/functions/v1/${name}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: supabaseAnonKey,
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+  } catch (e) {
+    throw new Error(
+      e instanceof Error && e.name === 'AbortError'
+        ? `Edge Function ${name} timeout 60 detik.`
+        : `Tidak bisa menghubungi Edge Function ${name} (jaringan).`,
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+  const data = (await res.json().catch(() => null)) as Row | null;
+  if (!res.ok || !data || typeof data.error === 'string') {
+    throw new Error(
+      `Edge Function ${name} gagal (${res.status}): ${
+        typeof data?.error === 'string' ? data.error : 'respons tidak dikenal'
+      }`,
+    );
+  }
+  return data;
+}
+
+interface ResearchOutcome {
+  resultText: string;
+  detail: string;
+  meta: Row;
+}
+
+/**
+ * Fetch real research data for a youtube_research step. With a keyword
+ * (source=auto) both functions run: youtube-keywords for keyword
+ * suggestions and youtube-trending narrowed to keyword-relevant videos.
+ * Irrelevant trending videos are never passed off as keyword research.
+ */
+async function runYoutubeResearch(node: AutomationNodeLike): Promise<ResearchOutcome> {
+  const built = buildResearchStep(node);
+  if (!built.ok) throw new Error(built.error);
+  const wantTrending = built.source !== 'keywords';
+  const wantKeywords = built.source === 'keywords' || (built.source === 'auto' && Boolean(built.keyword));
+
+  const [trendingResult, keywordsResult] = await Promise.allSettled([
+    wantTrending
+      ? callResearchFunction('youtube-trending', {
+          region: built.region,
+          category: built.category ?? '0',
+          // Fetch wide when a keyword will narrow the list afterwards.
+          maxResults: built.keyword ? 50 : built.limit,
+        })
+      : Promise.resolve(null),
+    wantKeywords
+      ? callResearchFunction('youtube-keywords', {
+          keyword: built.keyword,
+          region: built.region,
+          language: built.language,
+        })
+      : Promise.resolve(null),
+  ]);
+
+  const errors: string[] = [];
+  let videos: ReturnType<typeof normalizeResearchVideo>[] = [];
+  let trendingFetchedAt: string | null = null;
+  if (trendingResult.status === 'fulfilled' && trendingResult.value) {
+    const rawVideos = Array.isArray(trendingResult.value.videos) ? trendingResult.value.videos : [];
+    videos = rawVideos.map(normalizeResearchVideo).filter(Boolean);
+    trendingFetchedAt =
+      typeof trendingResult.value.fetchedAt === 'string' ? trendingResult.value.fetchedAt : null;
+  } else if (trendingResult.status === 'rejected') {
+    errors.push(trendingResult.reason instanceof Error ? trendingResult.reason.message : String(trendingResult.reason));
+  }
+
+  let suggestions: Array<Record<string, unknown>> = [];
+  let keywordsFetchedAt: string | null = null;
+  if (keywordsResult.status === 'fulfilled' && keywordsResult.value) {
+    suggestions = (
+      Array.isArray(keywordsResult.value.suggestions) ? keywordsResult.value.suggestions : []
+    ).slice(0, built.limit) as Array<Record<string, unknown>>;
+    keywordsFetchedAt =
+      typeof keywordsResult.value.fetchedAt === 'string' ? keywordsResult.value.fetchedAt : null;
+  } else if (keywordsResult.status === 'rejected') {
+    errors.push(keywordsResult.reason instanceof Error ? keywordsResult.reason.message : String(keywordsResult.reason));
+  }
+
+  const fetchedCount = videos.length;
+  if (built.keyword && wantTrending) {
+    videos = filterRelevantVideos(
+      videos.filter((v): v is NonNullable<typeof v> => Boolean(v)),
+      built.keyword,
+    );
+  }
+  videos = videos.slice(0, built.limit);
+
+  if (videos.length === 0 && suggestions.length === 0) {
+    throw new Error(
+      researchEmptyError(
+        built,
+        errors.length
+          ? errors.join(' ')
+          : built.keyword && fetchedCount > 0
+            ? `${fetchedCount} video trending diambil tetapi tidak ada yang relevan dengan keyword`
+            : 'Edge Function tidak mengembalikan video/saran',
+      ),
+    );
+  }
+
+  const source = [
+    wantTrending && trendingResult.status === 'fulfilled' ? 'Edge Function youtube-trending (live)' : '',
+    wantKeywords && keywordsResult.status === 'fulfilled' ? 'Edge Function youtube-keywords (live)' : '',
+  ].filter(Boolean).join(' + ');
+  const coverageNote = [
+    built.keyword && wantTrending
+      ? `video trending disaring relevansi keyword dari ${fetchedCount} video yang diambil`
+      : '',
+    videos.length === 0 && suggestions.length > 0
+      ? 'tidak ada video trending yang relevan dengan keyword; hasil hanya saran keyword dari pencarian nyata'
+      : '',
+    errors.length ? `sebagian sumber gagal: ${errors.join(' ')}` : '',
+  ].filter(Boolean).join('; ');
+  const fetchedAt = trendingFetchedAt ?? keywordsFetchedAt ?? nowIso();
+  return {
+    resultText: formatResearchResult({
+      videos: videos.filter((v): v is NonNullable<typeof v> => Boolean(v)),
+      suggestions,
+      keyword: built.keyword,
+      region: built.region,
+      category: built.category,
+      source,
+      fetchedAt,
+      coverageNote,
+    }),
+    detail: `Data riset YouTube nyata diambil via ${source}: ${videos.length} video, ${suggestions.length} saran keyword (region ${built.region}).`,
+    meta: {
+      source,
+      fetched_at: fetchedAt,
+      region: built.region,
+      category: built.category,
+      keyword: built.keyword || null,
+      video_count: videos.length,
+      suggestion_count: suggestions.length,
+    },
+  };
+}
+
+/**
+ * content_ideas completion: Muse is instructed to save ideas to
+ * content_items and report saved_content_ids. If the result carries ideas
+ * but no ids, save them here (idempotent via an execution marker tag) so
+ * the step still lands in Content; never double-save reported ids.
+ */
+async function ensureIdeasSaved(input: {
+  userId: string;
+  executionId: string;
+  stepIndex: number;
+  job: AiJobState;
+}): Promise<{ savedContentIds: string[]; note: string }> {
+  const { ideas, savedContentIds } = extractContentIdeas(input.job.result, input.job.result_text);
+  if (savedContentIds.length > 0) {
+    return { savedContentIds, note: `${savedContentIds.length} ide tersimpan di Content oleh Muse.` };
+  }
+  if (ideas.length === 0) {
+    return { savedContentIds: [], note: 'Hasil AI tidak memuat JSON ideas, jadi tidak ada ide yang disimpan otomatis ke Content.' };
+  }
+  const marker = `automation:${input.executionId}:${input.stepIndex}`;
+  const { data: existing } = await supabase
+    .from('content_items')
+    .select('id')
+    .eq('user_id', input.userId)
+    .contains('tags', [marker]);
+  if (existing && existing.length > 0) {
+    const ids = (existing as Array<{ id: string }>).map((r) => r.id);
+    return { savedContentIds: ids, note: `${ids.length} ide sudah tersimpan di Content dari percobaan sebelumnya.` };
+  }
+  const rows = contentIdeaRows(ideas, marker).map((row) => ({ ...row, user_id: input.userId }));
+  const { data, error } = await supabase.from('content_items').insert(rows).select('id');
+  if (error || !data) {
+    return {
+      savedContentIds: [],
+      note: `Gagal menyimpan ide ke Content: ${error?.message ?? 'tidak ada data'}. Ide tetap ada di hasil langkah ini.`,
+    };
+  }
+  const ids = (data as Array<{ id: string }>).map((r) => r.id);
+  return { savedContentIds: ids, note: `${ids.length} ide disimpan ke Content (draft) oleh executor.` };
+}
+
 // ─── Workflow execution ──────────────────────────────────────────────────────
 
 export async function runWorkflow(
@@ -690,6 +911,21 @@ export async function advanceExecution(executionId: string): Promise<WorkflowExe
         last.completed_at = nowIso();
         last.result_text = capText(job.result_text);
         last.detail = 'Hasil langkah AI diterima dari antrean Muse.';
+        if (last.node_type === 'content_ideas') {
+          const saved = await ensureIdeasSaved({
+            userId: execution.user_id,
+            executionId,
+            stepIndex: last.index,
+            job,
+          });
+          last.saved_content_ids = saved.savedContentIds;
+          last.detail = `${last.detail} ${saved.note}`;
+          if (saved.savedContentIds.length > 0) {
+            last.result_text = capText(
+              `${job.result_text ?? ''}\n\nsaved_content_ids: ${saved.savedContentIds.join(', ')}`,
+            );
+          }
+        }
         await persistRunning();
         continue;
       }
@@ -774,6 +1010,24 @@ export async function advanceExecution(executionId: string): Promise<WorkflowExe
             started_at: startedAt,
             node_results: entries,
           });
+        }
+        case 'research': {
+          try {
+            const outcome = await runYoutubeResearch(node);
+            entry.status = 'completed';
+            entry.completed_at = nowIso();
+            entry.result_text = capText(outcome.resultText);
+            entry.detail = outcome.detail;
+            entry.research = outcome.meta;
+          } catch (e) {
+            entry.error = e instanceof Error ? e.message : 'Riset YouTube gagal.';
+            entry.completed_at = nowIso();
+            entries.push(entry);
+            return await finalize('failed', `Langkah "${entry.label}" gagal: ${entry.error}`);
+          }
+          entries.push(entry);
+          await persistRunning();
+          break;
         }
         case 'webhook': {
           const built = buildWebhookStep(node, context);

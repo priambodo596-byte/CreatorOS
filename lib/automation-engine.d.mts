@@ -11,6 +11,7 @@ export const SUPPORTED_NODE_KINDS: Record<string, string>;
 export const UNSUPPORTED_NODE_REASONS: Record<string, string>;
 export const SUPPORTED_AGENT_KINDS: Record<string, string>;
 export const UNSUPPORTED_AGENT_REASONS: Record<string, string>;
+export const RESEARCH_GUARDRAILS: string;
 
 export interface AutomationNodeLike {
   id?: string;
@@ -94,3 +95,65 @@ export function buildNotifyMessage(
 ): string;
 
 export function summarizeNodeResults(nodeResults: unknown): string;
+
+export type ResearchStepBuild =
+  | {
+      ok: true;
+      keyword: string;
+      region: string;
+      category: string | null;
+      limit: number;
+      language: string;
+      source: string;
+    }
+  | { ok: false; error: string };
+
+export function buildResearchStep(node: AutomationNodeLike): ResearchStepBuild;
+
+export interface ResearchVideo {
+  videoId: string;
+  title: string;
+  channelTitle: string;
+  publishedAt: string | null;
+  viewCount: number | null;
+  likeCount: number | null;
+  commentCount: number | null;
+  duration: string;
+  categoryId: string | null;
+  country: string | null;
+  description: string;
+  cachedAt: string | null;
+}
+
+export function normalizeResearchVideo(raw: unknown): ResearchVideo | null;
+export function filterRelevantVideos(
+  videos: ResearchVideo[],
+  keyword: string,
+): ResearchVideo[];
+export function viewsPerDay(video: ResearchVideo, now?: Date): number | null;
+export function formatResearchResult(input: {
+  videos?: ResearchVideo[];
+  suggestions?: Array<Record<string, unknown>>;
+  keyword?: string;
+  region?: string;
+  category?: string | null;
+  source?: string;
+  fetchedAt?: string;
+  coverageNote?: string;
+  now?: Date;
+}): string;
+export function researchEmptyError(
+  built: { region: string; category: string | null; keyword: string },
+  detail?: string,
+): string;
+export function extractContentIdeas(
+  result: unknown,
+  resultText: string | null | undefined,
+): {
+  ideas: Array<{ title: string; description: string; tags?: string[] }>;
+  savedContentIds: string[];
+};
+export function contentIdeaRows(
+  ideas: Array<{ title: string; description: string; tags?: string[] }>,
+  marker: string,
+): Array<Record<string, unknown>>;

@@ -3,6 +3,28 @@
 CreatorOS untuk pribadi Rio dulu. Automation sekarang punya executor nyata
 dengan batas yang jujur:
 
+- **Langkah YouTube Research** (`youtube_research`, config
+  `keyword`/`topic`, `region` default `ID`, `category` ID/nama kategori,
+  `limit` 1-25, `source` auto/trending/keywords) mengambil metadata YouTube
+  **nyata**. Dari browser: Edge Function `youtube-trending` +
+  `youtube-keywords` dengan JWT user (keyword menyaring video trending yang
+  relevan + saran keyword). Dari worker ini: baris terbaru
+  `trending_videos_cache` (filter `country`/`category_id`, keyword disaring
+  dari judul/channel — cache tidak punya kolom deskripsi), karena Edge
+  Function riset mewajibkan JWT user dan worker hanya memegang service-role
+  key. Cache kosong/tidak relevan = langkah **gagal jujur** dengan pesan
+  jalankan riset dari halaman Research/Trending dulu. Hasil langkah adalah
+  teks terstruktur (judul, channel, views/likes/comments, tanggal terbit,
+  durasi, URL, waktu ambil, cakupan; views/hari dilabeli hitungan, tanpa
+  skor viral) yang diteruskan ke langkah AI berikutnya.
+- **Langkah AI riset** — `research_analysis` (analisis pola, wajib ada
+  konteks riset), `content_ideas` (minimal 3 ide orisinal; Muse
+  diinstruksikan menyimpan ke Content/`content_items` draft dan
+  mengembalikan JSON `ideas` + `saved_content_ids`, executor menyimpan
+  sendiri bila ids kosong), `hook_titles` (hook + judul orisinal). Prompt
+  melarang mengunduh/menyalin/meniru persis video pihak ketiga dan
+  mengarang metrik; konteks channel Pridev (pejuang rupiah + drama chat
+  fiksi).
 - **Langkah AI** (research, script, storyboard, SEO, subtitle dari naskah,
   agent research/script/competitor/SEO/analytics/recommendation) masuk
   antrean `ai_studio_jobs` dengan `params.feature = "automation"` dan
@@ -124,3 +146,21 @@ execution selesai satu putaran lebih cepat.
    menjalankannya tanpa UI dibuka; job tanpa target → `failed` jelas.
 6. Webhook berlangganan `workflow.completed` + secret → terima POST
    bertanda tangan; verifikasi HMAC SHA-256 atas body mentah.
+
+## Contoh workflow riset → analisis → ide → hook
+
+1. **YouTube Research** (`youtube_research`) — config:
+   `{ "keyword": "pejuang rupiah", "region": "ID", "category": "24", "limit": "10" }`
+   (kategori boleh dikosongkan; `source` default `auto`).
+2. **Research Analysis** (`research_analysis`) — config:
+   `{ "focus": "pola hook dan durasi Shorts pekerja" }` (boleh kosong).
+3. **Content Ideas** (`content_ideas`) — config: `{ "count": "5" }`
+   (minimum 3; ide tersimpan draft di Content).
+4. **Hook & Titles** (`hook_titles`) — config: `{ "count": "10" }`.
+
+Run dari browser mengambil data live; run terjadwal/worker memakai
+`trending_videos_cache` terbaru, jadi segarkan dulu lewat halaman
+Research/Trending bila cache kosong atau keyword belum pernah diriset.
+Catatan: daftar node di halaman Automation (`app/dashboard/automation/page.tsx`)
+perlu entri untuk empat tipe baru ini agar bisa dipilih dari UI; executor
+sudah mengenalnya (workflow yang dibuat lewat API/DB langsung jalan).

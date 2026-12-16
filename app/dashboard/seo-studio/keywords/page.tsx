@@ -47,6 +47,13 @@ import {
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { supabase, supabaseUrl, supabaseAnonKey } from '@/lib/supabase-client';
+import { ResearchActions } from '@/components/research/research-actions';
+import { JobQueue } from '@/components/ai-studio/job-queue';
+import {
+  RESEARCH_JOB_FEATURES,
+  formatResearchFetchedAt,
+  type ResearchItem,
+} from '@/lib/research-processing';
 
 type TrendDirection = 'up' | 'down' | 'stable';
 type SortField = 'volume' | 'difficulty' | 'competition' | 'avgViews';
@@ -157,6 +164,14 @@ export default function KeywordResearchPage() {
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
   const [history, setHistory] = useState<SearchHistoryEntry[]>([]);
   const [saving, setSaving] = useState(false);
+  // Metadata hasil pencarian terakhir (seed/negara/bahasa/waktu ambil) supaya
+  // label cakupan tidak berubah saat user mengganti filter setelah mencari.
+  const [resultMeta, setResultMeta] = useState<{
+    keyword: string;
+    country: string;
+    language: string;
+    fetchedAt: string;
+  } | null>(null);
 
   // Load search history from localStorage on mount
   useEffect(() => {
@@ -229,6 +244,15 @@ export default function KeywordResearchPage() {
 
       setResults(ideas);
       setHasSearched(true);
+      setResultMeta({
+        keyword: keyword.trim(),
+        country,
+        language,
+        fetchedAt:
+          typeof data.fetchedAt === 'string' && data.fetchedAt
+            ? data.fetchedAt
+            : new Date().toISOString(),
+      });
 
       // Save to history
       const entry: SearchHistoryEntry = {
@@ -278,6 +302,28 @@ export default function KeywordResearchPage() {
       return sortDirection === 'desc' ? -cmp : cmp;
     });
   }, [results, searchQuery, difficultyFilter, sortField, sortDirection]);
+
+  const scopeLabel = resultMeta
+    ? `Keyword Research (SEO Studio) seed "${resultMeta.keyword}", negara ${resultMeta.country}, bahasa ${resultMeta.language} (volume/kesulitan/trend = estimasi heuristik lokal)`
+    : 'Keyword Research (SEO Studio)';
+
+  const toResearchItem = (k: KeywordIdea): ResearchItem => ({
+    source: 'keyword',
+    title: k.keyword,
+    metrics: {
+      estimasi_volume_views_video_teratas: k.searchVolume,
+      kompetisi_jumlah_hasil_pencarian: k.competition,
+      kesulitan_estimasi_heuristik_0_100: k.difficulty,
+      rata_rata_views_video_teratas: k.avgViews,
+      trend_estimasi_heuristik: k.trendDirection,
+      ...(k.topVideoTitle ? { video_teratas_terkait: k.topVideoTitle } : {}),
+    },
+    description: k.topVideoId
+      ? `Keyword terkait seed "${resultMeta?.keyword ?? keyword.trim()}". Video teratas terkait: ${k.topVideoTitle} (https://www.youtube.com/watch?v=${k.topVideoId})`
+      : `Keyword terkait seed "${resultMeta?.keyword ?? keyword.trim()}".`,
+    fetchedAt: resultMeta?.fetchedAt ?? new Date().toISOString(),
+    scopeLabel,
+  });
 
   const handleSort = useCallback((field: SortField) => {
     if (sortField === field) {
@@ -492,11 +538,19 @@ export default function KeywordResearchPage() {
               {/* Toolbar */}
               <Card className="glass p-4">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="flex items-center gap-2">
-                    <Target className="h-5 w-5 text-primary" />
-                    <span className="font-display text-lg font-semibold">
-                      {filteredAndSorted.length} Keyword Ideas
-                    </span>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Target className="h-5 w-5 text-primary" />
+                      <span className="font-display text-lg font-semibold">
+                        {filteredAndSorted.length} Keyword Ideas
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Cakupan: {scopeLabel}
+                      {resultMeta && (
+                        <> · data diambil {formatResearchFetchedAt(resultMeta.fetchedAt)}</>
+                      )}
+                    </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Button variant="outline" size="sm" onClick={handleExportCSV} disabled={!filteredAndSorted.length}>
@@ -578,6 +632,7 @@ export default function KeywordResearchPage() {
                           </button>
                         </TableHead>
                         <TableHead>Video teratas</TableHead>
+                        <TableHead className="min-w-[220px]">Olah riset</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -627,6 +682,9 @@ export default function KeywordResearchPage() {
                               <span className="text-xs text-muted-foreground">—</span>
                             )}
                           </TableCell>
+                          <TableCell className="align-top">
+                            <ResearchActions item={toResearchItem(k)} />
+                          </TableCell>
                         </motion.tr>
                       ))}
                     </TableBody>
@@ -658,6 +716,11 @@ export default function KeywordResearchPage() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <JobQueue
+        feature={RESEARCH_JOB_FEATURES}
+        title="Hasil olah riset dari Muse"
+      />
     </div>
   );
 }

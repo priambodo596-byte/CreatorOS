@@ -725,3 +725,37 @@ Team/Billing/Developer API multi-user, integrasi eksternal berikutnya.
   di lib/automation-engine.d.mts bukan dari pekerjaan ini), build sukses,
   Edge Function youtube-publish + youtube-oauth ACTIVE, Netlify ready dan
   bundle baru terverifikasi live di /dashboard/publishing (200).
+
+## Pengolahan hasil riset (2026-12-16)
+
+- **Diagnosis**: Research/Trending/Viral Finder/Keyword/Competitor
+  menampilkan metadata YouTube nyata (Edge Function youtube-trending/
+  keywords/competitor + trending_videos_cache) tetapi berhenti sebagai
+  daftar angka; tidak ada jalur antrean/pengolahan dari halaman-halaman itu,
+  dan langkah Automation research_topic hanya prompt teks tanpa data live.
+- **Pengolahan per item** (lib/research-processing.ts +
+  components/research/research-actions.tsx): Analisis pola
+  (research-pattern), Buat ide konten (research-ideas, minimal 3 ide,
+  worker menyimpan ke Content + result JSON ideas/saved_content_ids),
+  Hook orisinal (research-hook, result JSON hooks, bisa kirim ke draft
+  Publishing dari panel hasil), Simpan ke riset (bookmark draft Content
+  content_type=research + catatan). Terpasang di Research, Trending,
+  Viral Finder, Research Keywords, SEO Keywords, Competitors; panel
+  "Hasil olah riset dari Muse" di halaman asal; label cakupan + waktu
+  ambil per item. Metadata pihak ketiga hanya analisis pola; tidak
+  diunduh/diklip/ditiru; skor heuristik dilabeli estimasi.
+- **Automation**: langkah youtube_research mengambil metadata nyata
+  (browser: Edge Function trending+keywords JWT user; worker: cache
+  trending terbaru, gagal jujur bila kosong/tidak relevan), hasilnya
+  diteruskan ke research_analysis -> content_ideas -> hook_titles.
+  Executor menyimpan ide ke Content sendiri bila worker belum menyimpan.
+  Empat tipe langkah baru bisa dipilih di UI Automation.
+- **Bukti uji live**: workflow "Riset tren YouTube -> analisis -> ide"
+  (region US, keyword Christmas; cache ID belum terisi) mengambil 3 video
+  tren nyata dari cache 2026-12-16, analisis pola selesai, 3 ide orisinal
+  tersimpan draft di Content, execution completed. Job research-ideas
+  Rio dari Viral Finder juga selesai dengan 3 ide tersimpan. Total 6 ide
+  draft bertag riset terverifikasi di content_items.
+- Verifikasi: tsc bersih, next lint bersih (.eslintignore untuk
+  *.d.mts), build sukses, Netlify ready, bundle research-pattern
+  terverifikasi live, halaman research/trending/automation/content 200.

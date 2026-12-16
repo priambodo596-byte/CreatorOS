@@ -16,6 +16,14 @@
  *   5. dispatches subscribed webhooks (workflow/agent/job .completed/.failed)
  *      with HMAC signing, updating their counters.
  *
+ * youtube_research steps read real metadata from trending_videos_cache
+ * (newest rows, filtered by country/category_id, keyword matched against
+ * title/channel — the cache has no description column). The worker cannot
+ * call youtube-trending/youtube-keywords itself: those Edge Functions
+ * require a user JWT, and this worker only holds the service-role key. An
+ * empty/irrelevant cache fails the step honestly, telling Rio to run the
+ * research from the Research/Trending page (or Run from the browser) first.
+ *
  * Step semantics come from lib/automation-engine.mjs, shared with the
  * browser adapter. Unsupported steps fail with a clear reason; nothing is
  * marked completed that did not really happen. Delivery is at-least-once:
@@ -45,8 +53,15 @@ import {
   buildAgentAi,
   buildAiStep,
   buildNotifyMessage,
+  buildResearchStep,
   buildWebhookStep,
   classifyNode,
+  contentIdeaRows,
+  extractContentIdeas,
+  filterRelevantVideos,
+  formatResearchResult,
+  normalizeResearchVideo,
+  researchEmptyError,
   isPrivateIp,
   nextRunAt,
   parseDelayMs,
@@ -332,6 +347,122 @@ async function dispatchWebhookEvents(userId, event, payload) {
   return dispatches;
 }
 
+
+// ─── YouTube research (worker: trending_videos_cache, no user JWT) ──────────
+
+async function runYoutubeResearch(node) {
+  const built = buildResearchStep(node);
+  if (!built.ok) throw new Error(built.error);
+  const filters = [`country=eq.${encodeURIComponent(built.region)}`];
+  if (built.category) filters.push(`category_id=eq.${encodeURIComponent(built.category)}`);
+  const rows = await select(
+    'trending_videos_cache',
+    `${filters.join('&')}&order=cached_at.desc,view_count.desc&limit=200&select=*`,
+  ).catch((e) => {
+    throw new Error(`Gagal membaca trending_videos_cache: ${e.message}`);
+  });
+  // Dedupe by video, keeping the newest cached row for each.
+  const byVideo = new Map();
+  for (const row of rows) {
+    const video = normalizeResearchVideo(row);
+    if (video && !byVideo.has(video.videoId)) byVideo.set(video.videoId, video);
+  }
+  const cached = [...byVideo.values()];
+  if (cached.length === 0) {
+    throw new Error(researchEmptyError(built, 'trending_videos_cache kosong untuk cakupan ini'));
+  }
+  const newestCachedAt = cached
+    .map((v) => v.cachedAt)
+    .filter(Boolean)
+    .sort()
+    .at(-1) ?? null;
+
+  let videos = cached;
+  if (built.keyword) {
+    videos = filterRelevantVideos(cached, built.keyword);
+    if (videos.length === 0) {
+      throw new Error(
+        researchEmptyError(
+          built,
+          `${cached.length} video di cache (terbaru ${newestCachedAt ?? 'tidak diketahui'}) tidak ada yang judul/channel-nya relevan dengan keyword; cache tidak punya kolom deskripsi`,
+        ),
+      );
+    }
+  } else {
+    videos = [...cached].sort((a, b) => (b.viewCount ?? 0) - (a.viewCount ?? 0));
+  }
+  videos = videos.slice(0, built.limit);
+
+  const cacheAgeHours = newestCachedAt
+    ? Math.round((Date.now() - new Date(newestCachedAt).getTime()) / 3_600_000)
+    : null;
+  const coverageNote = [
+    `dari cache trending_videos_cache (${cached.length} video unik untuk cakupan ini, cache terbaru ${newestCachedAt ?? 'tidak diketahui'}${cacheAgeHours != null && cacheAgeHours > 48 ? `, berumur ±${cacheAgeHours} jam — jalankan riset dari halaman Trending untuk data lebih segar` : ''})`,
+    built.keyword ? 'keyword disaring dari judul/channel (cache tidak punya deskripsi); pencarian keyword live hanya dari browser' : '',
+    built.source === 'keywords' ? 'source=keywords tidak bisa live dari worker (butuh JWT user), jadi dipakai cache trending' : '',
+  ].filter(Boolean).join('; ');
+  return {
+    resultText: formatResearchResult({
+      videos,
+      keyword: built.keyword,
+      region: built.region,
+      category: built.category,
+      source: 'trending_videos_cache (ditulis Edge Function youtube-trending)',
+      fetchedAt: newestCachedAt ?? nowIso(),
+      coverageNote,
+    }),
+    detail: `Data riset YouTube dari trending_videos_cache: ${videos.length} video (region ${built.region}, cache terbaru ${newestCachedAt ?? 'tidak diketahui'}).`,
+    meta: {
+      source: 'trending_videos_cache',
+      fetched_at: newestCachedAt,
+      region: built.region,
+      category: built.category,
+      keyword: built.keyword || null,
+      video_count: videos.length,
+      suggestion_count: 0,
+    },
+  };
+}
+
+/**
+ * content_ideas completion (mirror of the browser adapter): Muse is
+ * instructed to save ideas to content_items and report saved_content_ids;
+ * if it only returned ideas, save them here idempotently via a marker tag.
+ */
+async function ensureIdeasSaved({ userId, executionId, stepIndex, job }) {
+  const { ideas, savedContentIds } = extractContentIdeas(job.result, job.result_text);
+  if (savedContentIds.length > 0) {
+    return { savedContentIds, note: `${savedContentIds.length} ide tersimpan di Content oleh Muse.` };
+  }
+  if (ideas.length === 0) {
+    return { savedContentIds: [], note: 'Hasil AI tidak memuat JSON ideas, jadi tidak ada ide yang disimpan otomatis ke Content.' };
+  }
+  const marker = `automation:${executionId}:${stepIndex}`;
+  const existing = await select(
+    'content_items',
+    `user_id=eq.${encodeURIComponent(userId)}&tags=cs.${encodeURIComponent(`{${marker}}`)}&select=id`,
+  ).catch(() => []);
+  if (existing.length > 0) {
+    const ids = existing.map((r) => r.id);
+    return { savedContentIds: ids, note: `${ids.length} ide sudah tersimpan di Content dari percobaan sebelumnya.` };
+  }
+  const rows = contentIdeaRows(ideas, marker).map((row) => ({ ...row, user_id: userId }));
+  try {
+    const inserted = await request('content_items', '', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(rows),
+    });
+    const ids = inserted.map((r) => r.id);
+    return { savedContentIds: ids, note: `${ids.length} ide disimpan ke Content (draft) oleh executor.` };
+  } catch (e) {
+    return {
+      savedContentIds: [],
+      note: `Gagal menyimpan ide ke Content: ${e.message}. Ide tetap ada di hasil langkah ini.`,
+    };
+  }
+}
+
 // ─── Scheduled-job finalization ──────────────────────────────────────────────
 
 async function finalizeScheduledJob(jobId, childStatus, summary, childRef, errorMessage) {
@@ -475,6 +606,21 @@ async function advanceExecution(executionId) {
         last.completed_at = nowIso();
         last.result_text = capText(job.result_text);
         last.detail = 'Hasil langkah AI diterima dari antrean Muse.';
+        if (last.node_type === 'content_ideas') {
+          const saved = await ensureIdeasSaved({
+            userId: execution.user_id,
+            executionId,
+            stepIndex: last.index,
+            job,
+          });
+          last.saved_content_ids = saved.savedContentIds;
+          last.detail = `${last.detail} ${saved.note}`;
+          if (saved.savedContentIds.length > 0) {
+            last.result_text = capText(
+              `${job.result_text ?? ''}\n\nsaved_content_ids: ${saved.savedContentIds.join(', ')}`,
+            );
+          }
+        }
         await persistRunning();
         continue;
       }
@@ -556,6 +702,22 @@ async function advanceExecution(executionId) {
           started_at: startedAt,
           node_results: entries,
         });
+      } else if (classification.kind === 'research') {
+        try {
+          const outcome = await runYoutubeResearch(node);
+          entry.status = 'completed';
+          entry.completed_at = nowIso();
+          entry.result_text = capText(outcome.resultText);
+          entry.detail = outcome.detail;
+          entry.research = outcome.meta;
+        } catch (e) {
+          entry.error = e.message ?? 'Riset YouTube gagal.';
+          entry.completed_at = nowIso();
+          entries.push(entry);
+          return await finalize('failed', `Langkah "${entry.label}" gagal: ${entry.error}`);
+        }
+        entries.push(entry);
+        await persistRunning();
       } else if (classification.kind === 'webhook') {
         const built = buildWebhookStep(node, context);
         if (!built.ok) {

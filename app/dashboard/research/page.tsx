@@ -42,6 +42,13 @@ import {
   YOUTUBE_CATEGORIES,
   type TrendingVideo,
 } from "@/lib/youtube-research";
+import { ResearchActions } from "@/components/research/research-actions";
+import { JobQueue } from "@/components/ai-studio/job-queue";
+import {
+  RESEARCH_JOB_FEATURES,
+  formatResearchFetchedAt,
+  type ResearchItem,
+} from "@/lib/research-processing";
 
 type SortKey =
   | "viralScore"
@@ -250,6 +257,7 @@ const REGIONS = [
 
 export default function TrendingTopicsPage() {
   const [videos, setVideos] = useState<TrendingVideo[]>([]);
+  const [fetchedAt, setFetchedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -271,6 +279,7 @@ export default function TrendingTopicsPage() {
         const result = await fetchTrendingVideos(region, category, 25);
         if (!cancelled) {
           setVideos(result.videos);
+          setFetchedAt(result.fetchedAt);
         }
       } catch (err) {
         if (!cancelled) {
@@ -330,6 +339,30 @@ export default function TrendingTopicsPage() {
     const used = new Set(videos.map((v) => v.categoryId));
     return Object.entries(YOUTUBE_CATEGORIES).filter(([id]) => used.has(id));
   }, [videos]);
+
+  const scopeLabel = `Trending YouTube region ${REGIONS.find((r) => r.code === region)?.label || region} (${region}), kategori ${category === "0" ? "semua" : YOUTUBE_CATEGORIES[category] || category}, 25 video teratas`;
+
+  const toResearchItem = (video: TrendingVideo): ResearchItem => ({
+    source: "research",
+    title: video.title,
+    url: `https://www.youtube.com/watch?v=${video.videoId}`,
+    channelTitle: video.channelTitle,
+    publishedAt: video.publishedAt,
+    metrics: {
+      views: video.viewCount,
+      likes: video.likeCount,
+      comments: video.commentCount,
+      views_per_day: Math.round(video.viewsPerDay),
+      engagement_rate_persen: Number((video.engagementRate ?? 0).toFixed(2)),
+      viral_score_estimasi_heuristik: video.viralScore,
+      kategori: video.category,
+      durasi: parseDuration(video.duration),
+    },
+    description: video.description,
+    tags: video.tags,
+    fetchedAt: fetchedAt ?? new Date().toISOString(),
+    scopeLabel,
+  });
 
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
@@ -438,6 +471,10 @@ export default function TrendingTopicsPage() {
               {REGIONS.find((r) => r.code === region)?.label || region}
             </span>
           </div>
+          <p className="text-xs text-muted-foreground">
+            Cakupan: {scopeLabel}
+            {fetchedAt && <> · data diambil {formatResearchFetchedAt(fetchedAt)}</>}
+          </p>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filteredVideos.map((video, i) => (
@@ -558,6 +595,12 @@ export default function TrendingTopicsPage() {
                         />
                       </div>
                     </div>
+
+                    {/* Olah riset */}
+                    <ResearchActions
+                      item={toResearchItem(video)}
+                      className="mt-3 border-t border-border/50 pt-3"
+                    />
                   </div>
                 </Card>
               </motion.div>
@@ -565,6 +608,11 @@ export default function TrendingTopicsPage() {
           </div>
         </>
       )}
+
+      <JobQueue
+        feature={RESEARCH_JOB_FEATURES}
+        title="Hasil olah riset dari Muse"
+      />
     </div>
   );
 }
