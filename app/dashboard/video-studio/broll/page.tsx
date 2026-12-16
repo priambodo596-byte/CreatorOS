@@ -58,11 +58,11 @@ const CATEGORIES: Category[] = [
 
 // Contoh kategori statis (bukan rekomendasi AI): pintasan filter untuk library upload sendiri.
 // Rekomendasi AI/stock library belum tersedia.
-const EXAMPLE_CATEGORIES: { category: Category; reason: string; gradient: string }[] = [
-  { category: 'Nature', reason: 'Great for vlogs & travel intros', gradient: 'from-emerald-500/20 to-teal-500/10' },
-  { category: 'City', reason: 'Perfect for lifestyle & urban content', gradient: 'from-sky-500/20 to-indigo-500/10' },
-  { category: 'Technology', reason: 'Ideal for tech reviews & tutorials', gradient: 'from-violet-500/20 to-fuchsia-500/10' },
-  { category: 'Business', reason: 'Suits corporate & explainer videos', gradient: 'from-amber-500/20 to-orange-500/10' },
+const EXAMPLE_CATEGORIES: { category: Category; reason: string }[] = [
+  { category: 'Nature', reason: 'Great for vlogs & travel intros' },
+  { category: 'City', reason: 'Perfect for lifestyle & urban content' },
+  { category: 'Technology', reason: 'Ideal for tech reviews & tutorials' },
+  { category: 'Business', reason: 'Suits corporate & explainer videos' },
 ];
 
 function formatDuration(seconds?: number): string {
@@ -290,8 +290,8 @@ export default function BRollPage() {
       onDragOver={handleDragOver}
     >
       <PageHeader
-        title="B-Roll Library"
-        description="Library B-roll dari upload kamu sendiri. Stock library & rekomendasi AI belum tersedia; kartu kategori di bawah hanya contoh statis untuk filter."
+        title="Pustaka B-Roll"
+        description="Pustaka B-roll dari upload kamu sendiri. Pustaka stok & rekomendasi AI belum tersedia; kartu kategori di bawah hanya contoh statis untuk filter."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Select
@@ -338,8 +338,8 @@ export default function BRollPage() {
       />
 
       {/* Contoh kategori (statis, bukan AI) */}
-      <Card className="glass overflow-hidden p-0">
-        <div className="flex flex-wrap items-center gap-2 border-b border-white/5 px-4 py-3 sm:px-5">
+      <Card className="bg-card border border-border shadow-xs overflow-hidden p-0">
+        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3 sm:px-5">
           <Sparkles className="h-4 w-4 text-primary" />
           <h2 className="min-w-0 font-display text-sm font-semibold tracking-tight">
             Contoh Kategori B-Roll (bukan rekomendasi AI)
@@ -357,7 +357,7 @@ export default function BRollPage() {
               transition={{ delay: i * 0.06 }}
             >
               <div
-                className={`relative overflow-hidden rounded-xl border border-white/5 bg-gradient-to-br ${rec.gradient} p-4`}
+                className="relative overflow-hidden rounded-xl border border-border bg-card p-4"
               >
                 <div className="flex items-center justify-between">
                   <span className="font-display text-sm font-semibold">{rec.category}</span>
@@ -382,17 +382,17 @@ export default function BRollPage() {
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="flex-1">
-            <SearchInput value={search} onChange={setSearch} placeholder="Search B-roll assets..." />
+            <SearchInput value={search} onChange={setSearch} placeholder="Cari aset B-roll..." />
           </div>
           <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortBy)}>
             <SelectTrigger className="w-full sm:w-48">
-              <SelectValue placeholder="Sort by" />
+              <SelectValue placeholder="Urutkan berdasarkan" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="newest">Newest first</SelectItem>
-              <SelectItem value="oldest">Oldest first</SelectItem>
-              <SelectItem value="largest">Largest first</SelectItem>
-              <SelectItem value="smallest">Smallest first</SelectItem>
+              <SelectItem value="newest">Terbaru dulu</SelectItem>
+              <SelectItem value="oldest">Terlama dulu</SelectItem>
+              <SelectItem value="largest">Terbesar dulu</SelectItem>
+              <SelectItem value="smallest">Terkecil dulu</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -442,13 +442,13 @@ export default function BRollPage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-background/80 backdrop-blur-sm"
+            className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-background/80"
           >
             <motion.div
               initial={{ scale: 0.95 }}
               animate={{ scale: 1 }}
               exit={{ scale: 0.95 }}
-              className="mx-4 flex max-w-full flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-primary/60 bg-primary/5 px-6 py-10 text-center sm:px-12"
+              className="mx-4 flex max-w-full flex-col items-center gap-3 rounded-xl border-2 border-dashed border-primary/60 bg-primary/5 px-6 py-10 text-center sm:px-12"
             >
               <Upload className="h-10 w-10 text-primary" />
               <p className="font-display text-lg font-semibold">Drop videos to upload</p>
@@ -460,7 +460,7 @@ export default function BRollPage() {
 
       {/* Content */}
       {loading ? (
-        <Card className="glass p-8">
+        <Card className="bg-card border border-border shadow-xs p-8">
           <div className="flex items-center gap-3">
             <Loader2 className="h-5 w-5 animate-spin text-primary" />
             <span className="text-sm text-muted-foreground">Loading B-roll assets...</span>
@@ -471,7 +471,7 @@ export default function BRollPage() {
       ) : filteredAssets.length === 0 ? (
         <EmptyState
           icon={Film}
-          title={search || category !== 'All' ? 'No matching assets' : 'No B-roll assets yet'}
+          title={search || category !== 'All' ? 'Tidak ada aset yang cocok' : 'No B-roll assets yet'}
           description={
             search || category !== 'All'
               ? 'Try a different search term or category.'
@@ -491,7 +491,7 @@ export default function BRollPage() {
                   setCategory('All');
                 }}
               >
-                Clear filters
+                Hapus filter
               </Button>
             )
           }
@@ -506,7 +506,7 @@ export default function BRollPage() {
               transition={{ delay: Math.min(i * 0.04, 0.4) }}
             >
               <Card
-                className={`glass glass-hover group relative overflow-hidden p-0 transition-all ${
+                className={`bg-card border border-border shadow-xs hover:border-muted-foreground/40 group relative overflow-hidden p-0 transition-all ${
                   dragOverId === asset.id ? 'ring-2 ring-primary' : ''
                 }`}
                 onDragEnter={(e) => {
@@ -554,12 +554,12 @@ export default function BRollPage() {
                     type="button"
                     aria-label={favorites.has(asset.id) ? 'Remove favorite' : 'Add favorite'}
                     onClick={() => toggleFavorite(asset.id)}
-                    className="absolute left-2 top-2 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/40 p-2 backdrop-blur-sm transition-colors hover:bg-black/60 sm:h-8 sm:w-8"
+                    className="absolute left-2 top-2 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/40 p-2 transition-colors hover:bg-black/60 sm:h-8 sm:w-8"
                   >
                     <Star
                       className={`h-3.5 w-3.5 ${
                         favorites.has(asset.id)
-                          ? 'fill-amber-400 text-amber-400'
+                          ? 'fill-warning text-warning'
                           : 'text-white/80'
                       }`}
                     />
@@ -573,7 +573,7 @@ export default function BRollPage() {
                     >
                       <Play className="h-5 w-5" />
                     </Button>
-                    <span className="flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-white/90 backdrop-blur-sm">
+                    <span className="flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-white/90">
                       <Layers className="h-3 w-3" />
                       Drag to timeline
                     </span>
@@ -583,8 +583,8 @@ export default function BRollPage() {
                     <Button
                       size="icon" aria-label="Lihat"
                       variant="secondary"
-                      className="h-10 w-10 glass sm:h-7 sm:w-7"
-                      title="Preview"
+                      className="h-10 w-10 bg-card border border-border shadow-xs sm:h-7 sm:w-7"
+                      title="Pratinjau"
                       onClick={() => setPreviewAsset(asset)}
                     >
                       <Eye className="h-3.5 w-3.5" />
@@ -592,8 +592,8 @@ export default function BRollPage() {
                     <Button
                       size="icon" aria-label="Unduh"
                       variant="secondary"
-                      className="h-10 w-10 glass sm:h-7 sm:w-7"
-                      title="Download"
+                      className="h-10 w-10 bg-card border border-border shadow-xs sm:h-7 sm:w-7"
+                      title="Unduh"
                       onClick={() => handleDownload(asset)}
                     >
                       <Download className="h-3.5 w-3.5" />
@@ -602,7 +602,7 @@ export default function BRollPage() {
                       size="icon" aria-label="Hapus"
                       variant="destructive"
                       className="h-10 w-10 sm:h-7 sm:w-7"
-                      title="Delete"
+                      title="Hapus"
                       onClick={() => handleDelete(asset)}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -674,8 +674,8 @@ export default function BRollPage() {
               onClick={(e) => e.stopPropagation()}
               className="max-h-[90dvh] w-full max-w-3xl overflow-y-auto"
             >
-              <Card className="glass overflow-hidden p-0">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/5 px-4 py-2.5">
+              <Card className="bg-card border border-border shadow-xs overflow-hidden p-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
                   <h3 className="min-w-0 flex-1 truncate font-display text-sm font-semibold" title={previewAsset.name}>
                     {previewAsset.name}
                   </h3>
@@ -715,7 +715,7 @@ export default function BRollPage() {
                       <Star
                         className={`mr-2 h-3.5 w-3.5 ${
                           favorites.has(previewAsset.id)
-                            ? 'fill-amber-400 text-amber-400'
+                            ? 'fill-warning text-warning'
                             : ''
                         }`}
                       />
@@ -723,7 +723,7 @@ export default function BRollPage() {
                     </Button>
                     <Button size="sm" variant="outline" className="min-h-10 sm:min-h-9" onClick={() => handleDownload(previewAsset)}>
                       <Download className="mr-2 h-3.5 w-3.5" />
-                      Download
+                      Unduh
                     </Button>
                     <Button size="sm" variant="secondary" className="min-h-10 sm:min-h-9" asChild>
                       <a href={`/dashboard/video-studio/clipper?asset=${previewAsset.id}`}>Pakai di Clipper</a>
@@ -742,12 +742,12 @@ export default function BRollPage() {
                       }}
                     >
                       <Trash2 className="mr-2 h-3.5 w-3.5" />
-                      Delete
+                      Hapus
                     </Button>
                   </div>
                 </div>
                 {getTags(previewAsset).length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 border-t border-white/5 px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-1.5 border-t border-border px-4 py-3">
                     <Tag className="h-3.5 w-3.5 text-muted-foreground" />
                     {getTags(previewAsset).map((t) => (
                       <Badge key={t} variant="secondary" className="text-xs">

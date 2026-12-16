@@ -44,9 +44,9 @@ interface StudioLeftSidebarProps {
 type TabId = 'chats' | 'prompts' | 'files';
 
 const TABS: { id: TabId; label: string; icon: typeof MessageSquare }[] = [
-  { id: 'chats', label: 'Chats', icon: MessageSquare },
-  { id: 'prompts', label: 'Prompts', icon: Sparkles },
-  { id: 'files', label: 'Files', icon: FileText },
+  { id: 'chats', label: 'Chat', icon: MessageSquare },
+  { id: 'prompts', label: 'Prompt', icon: Sparkles },
+  { id: 'files', label: 'File', icon: FileText },
 ];
 
 // Map builtin prompt icon string -> lucide component
@@ -314,7 +314,7 @@ export function StudioLeftSidebar({
     const Icon = icon;
     return (
       <div className="flex flex-col items-center justify-center gap-2 px-4 py-10 text-center">
-        <div className="rounded-full glass p-3">
+        <div className="rounded-full bg-card border border-border shadow-xs p-3">
           <Icon className="h-5 w-5 text-muted-foreground" />
         </div>
         <p className="text-xs text-muted-foreground">{message}</p>
@@ -355,9 +355,9 @@ export function StudioLeftSidebar({
                 }
               }}
               className={cn(
-                'group glass glass-hover relative flex cursor-pointer items-start gap-2 rounded-lg p-2.5 transition-all',
+                'group bg-card border border-border shadow-xs hover:border-muted-foreground/40 relative flex cursor-pointer items-start gap-2 rounded-lg p-2.5 transition-all',
                 'scrollbar-thin',
-                isActive && 'glass-strong border-primary/40 ring-1 ring-primary/30'
+                isActive && 'bg-card border shadow-xs border-primary/40 ring-1 ring-primary/30'
               )}
             >
               <div className="mt-0.5 flex-shrink-0">
@@ -424,7 +424,7 @@ export function StudioLeftSidebar({
                     deleteConversation(conv);
                   }}
                   disabled={busyId === conv.id}
-                  title="Delete conversation"
+                  title="Hapus percakapan"
                 >
                   {busyId === conv.id ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -462,7 +462,7 @@ export function StudioLeftSidebar({
             onSelect();
           }
         }}
-        className="group glass glass-hover flex cursor-pointer items-start gap-2 rounded-lg p-2.5 transition-all"
+        className="group bg-card border border-border shadow-xs hover:border-muted-foreground/40 flex cursor-pointer items-start gap-2 rounded-lg p-2.5 transition-all"
       >
         <div className={cn('mt-0.5 flex-shrink-0', color)}>
           <Icon className="h-4 w-4" />
@@ -532,7 +532,7 @@ export function StudioLeftSidebar({
           <div>
             <p className="mb-2 flex items-center gap-1.5 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               <Star className="h-3 w-3 fill-warning text-warning" />
-              Favorites
+              Favorit
             </p>
             <div className="space-y-1">
               {favoriteSavedPrompts.map((p) =>
@@ -628,7 +628,7 @@ export function StudioLeftSidebar({
           <div>
             <p className="mb-2 flex items-center gap-1.5 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               <Star className="h-3 w-3 fill-warning text-warning" />
-              Favorites
+              Favorit
             </p>
             <div className="space-y-1">
               {favoriteDocuments.map((doc) => {
@@ -692,7 +692,7 @@ export function StudioLeftSidebar({
 
   // ---------- Main render ----------
   return (
-    <aside className="glass-strong flex h-full w-full flex-col rounded-xl">
+    <aside className="bg-card border border-border shadow-xs flex h-full w-full flex-col rounded-xl">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-border/50 px-3 py-3">
         <div className="flex items-center gap-2">
@@ -724,7 +724,7 @@ export function StudioLeftSidebar({
               className={cn(
                 'flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-all sm:min-h-0',
                 isActive
-                  ? 'glass-strong text-foreground shadow-sm'
+                  ? 'bg-card border border-border text-foreground shadow-sm'
                   : 'text-muted-foreground hover:bg-card/40 hover:text-foreground'
               )}
             >
@@ -744,7 +744,7 @@ export function StudioLeftSidebar({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={`Search ${activeTab}…`}
-            className="glass h-10 w-full rounded-md sm:h-9 border border-border/50 pl-8 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/40 focus:outline-none focus:ring-1 focus:ring-primary/30"
+            className="bg-card shadow-xs h-10 w-full rounded-md sm:h-9 border border-border/50 pl-8 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/40 focus:outline-none focus:ring-1 focus:ring-primary/30"
           />
         </div>
       </div>

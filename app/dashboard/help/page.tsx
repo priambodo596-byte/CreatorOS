@@ -1,23 +1,24 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   HelpCircle,
   BookOpen,
-  MessageSquare,
-  Mail,
   LifeBuoy,
-  ExternalLink,
   Loader2,
   CheckCircle2,
-  AlertCircle,
   Send,
-  Zap,
-  Shield,
-  Rocket,
-  Lightbulb,
-  RefreshCw,
+  Search,
+  Sparkles,
+  Clapperboard,
+  UploadCloud,
+  BarChart3,
+  Workflow,
+  FolderKanban,
+  Plug,
+  ArrowRight,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -42,143 +43,143 @@ import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase-client';
 import { PageHeader, ErrorState } from '@/components/dashboard/shared';
 
-// ─── Static Documentation Content ─────────────────────────────────────────────
-// (Help text and FAQ are documentation, not mock data)
+// ─── Panduan cepat: tautan internal ke fitur yang benar-benar ada ────────────
 
-const DOC_LINKS = [
+const GUIDE_LINKS = [
   {
-    title: 'Getting Started Guide',
-    description: 'Learn the basics of CreatorOS AI — from connecting your YouTube channel to creating your first AI-generated script.',
-    href: 'https://docs.creatoros.ai/getting-started',
-    icon: Rocket,
-    color: 'text-primary',
-    bg: 'bg-primary/10',
-    badge: 'New User',
+    title: 'Riset',
+    description:
+      'Topik tren, kata kunci, dan analisis kompetitor dari data YouTube asli. Skor viral adalah estimasi heuristik lokal, bukan metrik resmi YouTube.',
+    href: '/dashboard/research',
+    icon: Search,
   },
   {
-    title: 'AI Studio Documentation',
-    description: 'Complete guide to the AI Studio — script generation, storyboards, hooks, CTAs, rewriting, and translation tools.',
-    href: 'https://docs.creatoros.ai/ai-studio',
-    icon: Lightbulb,
-    color: 'text-accent',
-    bg: 'bg-accent/10',
-    badge: 'Popular',
+    title: 'AI Studio (antrean Muse)',
+    description:
+      'Permintaan naskah, hook, storyboard, CTA, tulis ulang, dan terjemahan masuk antrean lalu dikerjakan Muse. Hasilnya muncul di halaman tempat kamu meminta.',
+    href: '/dashboard/ai-studio',
+    icon: Sparkles,
   },
   {
-    title: 'YouTube Integration',
-    description: 'How to connect, sync, and publish to your YouTube channel. Covers the Data API, Analytics API, and auto-publishing.',
-    href: 'https://docs.creatoros.ai/youtube-integration',
-    icon: Zap,
-    color: 'text-info',
-    bg: 'bg-info/10',
+    title: 'Editor Video & AI Clipper',
+    description:
+      'Upload video milikmu sendiri, susun klip di timeline, atau minta worker ffmpeg Muse memotong momen terbaik jadi klip vertikal 9:16.',
+    href: '/dashboard/video-studio',
+    icon: Clapperboard,
   },
   {
-    title: 'API Reference',
-    description: 'Full REST API reference for developers. Authentication, endpoints, rate limits, and code examples in multiple languages.',
-    href: 'https://docs.creatoros.ai/api-reference',
-    icon: BookOpen,
-    color: 'text-success',
-    bg: 'bg-success/10',
+    title: 'Upload Center',
+    description:
+      'Upload video, lengkapi judul/deskripsi/tag/thumbnail, lalu publikasikan ke channel YouTube yang terhubung.',
+    href: '/dashboard/publishing',
+    icon: UploadCloud,
   },
   {
-    title: 'Security & Privacy',
-    description: 'How we protect your data, manage credentials, and handle OAuth tokens. SOC 2 compliance and GDPR resources.',
-    href: 'https://docs.creatoros.ai/security',
-    icon: Shield,
-    color: 'text-warning',
-    bg: 'bg-warning/10',
+    title: 'Analitik',
+    description:
+      'Data channel hasil sinkronisasi YouTube: penayangan, audiens, retensi, dan pendapatan bila izinnya sudah diberikan.',
+    href: '/dashboard/analytics',
+    icon: BarChart3,
   },
   {
-    title: 'Changelog & Updates',
-    description: 'Stay up to date with the latest features, improvements, and bug fixes shipped to CreatorOS AI.',
-    href: 'https://docs.creatoros.ai/changelog',
-    icon: Rocket,
-    color: 'text-destructive',
-    bg: 'bg-destructive/10',
+    title: 'Otomasi',
+    description:
+      'Workflow dengan executor nyata, agen dan job terjadwal yang dijalankan worker Muse, serta webhook yang benar-benar mengirim POST.',
+    href: '/dashboard/automation',
+    icon: Workflow,
+  },
+  {
+    title: 'Proyek',
+    description: 'Kelola proyek konten dari ide sampai terbit, terhubung dengan kalender, tugas, dan pustaka media.',
+    href: '/dashboard/projects',
+    icon: FolderKanban,
+  },
+  {
+    title: 'Integrasi',
+    description:
+      'Hubungkan channel YouTube dan lihat status koneksi nyata. Layanan yang belum terhubung ditandai apa adanya, tidak dianggap aktif.',
+    href: '/dashboard/automation/integrations',
+    icon: Plug,
   },
 ];
+
+// ─── FAQ: sesuai kemampuan CreatorOS saat ini ────────────────────────────────
 
 const FAQ_ITEMS = [
   {
-    question: 'How do I connect my YouTube channel?',
+    question: 'Bagaimana AI Studio bekerja? Apakah ada model AI yang terhubung langsung?',
     answer:
-      'Navigate to the Analytics page and click "Connect YouTube". You will be redirected to Google OAuth to authorize CreatorOS AI. Once connected, we sync your channel data, videos, playlists, and analytics automatically. You can disconnect at any time from Settings → Integrations.',
+      'Tidak ada provider model AI yang terhubung langsung ke CreatorOS saat ini. Setiap permintaan AI Studio (naskah, hook, storyboard, CTA, tulis ulang, terjemahan, analisis video, dan sejenisnya) masuk antrean pekerjaan, lalu dikerjakan Muse. Kamu bisa memantau tahapnya — menunggu antrean, diambil Muse, sedang dikerjakan, selesai/gagal — dari indikator proses di halaman tersebut, dan hasilnya tampil di halaman tempat kamu meminta. Karena dikerjakan lewat antrean, hasil tidak selalu muncul seketika.',
   },
   {
-    question: 'How does AI script generation work?',
+    question: 'Bagaimana cara menghubungkan channel YouTube dan mengupload video?',
     answer:
-      'Go to AI Studio → Script, enter your topic or keywords, and select a tone and length. Our AI models (GPT-4o and Claude 3.5 Sonnet) generate a complete script with intro, body, and CTA. You can edit, rewrite, or translate the script before publishing. Each generation counts toward your plan\'s AI usage.',
+      'Hubungkan channel lewat menu Integrasi; kamu akan diarahkan ke persetujuan (consent) Google dan harus menyetujuinya sendiri di akun Google-mu. Setelah terhubung, data channel dan video disinkronkan untuk Analitik dan pustaka video. Untuk menerbitkan, buka Upload Center, upload file, lengkapi detailnya, lalu publikasikan. Beberapa fitur tambahan (mis. menerapkan playlist dan subtitle lewat API, atau izin pendapatan) bisa meminta reconnect dengan izin tambahan; end screen dan cards memang tidak bisa diatur aplikasi pihak ketiga, jadi atur langsung di YouTube Studio.',
   },
   {
-    question: 'What file types can I upload to the Asset Manager?',
+    question: 'AI Clipper dan Editor Video bisa memproses video apa saja?',
     answer:
-      'The Asset Manager supports images (JPG, PNG, GIF, WebP, SVG), videos (MP4, MOV, WebM, AVI, MKV), audio (MP3, WAV, FLAC, AAC, OGG), and documents (PDF, DOC, DOCX, TXT, CSV, MD, PPT, XLS). Files are stored securely in Supabase Storage and linked to your account.',
+      'Video yang kamu upload sendiri dan kamu punya haknya — kamu diminta mencentang pernyataan hak sebelum memproses. Worker ffmpeg Muse mendeteksi pergantian adegan dan energi audio, lalu memotong klip vertikal 720×1280 (maksimal 60 detik per klip) yang bisa diunduh. Link YouTube di halaman Clipper hanya dipakai untuk analisis metadata; CreatorOS tidak mengunduh video orang lain untuk diupload ulang. Editor Video memakai pustaka upload yang sama: susun trim/urutan klip di timeline, lalu ekspor jadi MP4 lewat antrean Muse.',
   },
   {
-    question: 'Can I schedule videos for automatic publishing?',
+    question: 'Subtitle dan voice over: mana yang sudah bisa dipakai?',
     answer:
-      'Yes. Use the Publishing → Schedule page to pick a date and time. We publish directly to YouTube via the YouTube Data API. You can schedule from the Calendar view or from any project in the Projects page. Scheduled videos appear in your Content Calendar.',
+      'Subtitle sudah nyata: transkripsi memakai AssemblyAI (Universal-2, bahasa Indonesia) lewat worker Muse, menghasilkan transkrip plus file SRT/VTT yang bisa diunduh; biayanya mengikuti pemakaian di akun AssemblyAI (sekitar $0,15/jam audio setelah kredit gratis). Voice over belum tersedia karena belum ada provider text-to-speech yang terhubung — halaman Voice Over hanya menyimpan naskah dan preferensi suaramu, lalu mengirimnya ke antrean Muse.',
   },
   {
-    question: 'How is my data stored and protected?',
+    question: 'Thumbnail dibuat dengan AI image generator?',
     answer:
-      'All data is stored in Supabase (PostgreSQL) with Row Level Security enabled — only you can access your own data. OAuth tokens are encrypted at rest. We are SOC 2 Type II compliant and GDPR compliant. See our Security & Privacy documentation for full details.',
+      'Belum. Belum ada provider gambar AI yang terhubung. Generator Thumbnail mengirim permintaan ke antrean Muse dan worker render lokal membuat gambar 1280×720 nyata (frame dari video upload atau latar + teks hook), lalu menyimpannya ke Saved Thumbnails dan Pustaka Aset. Itu render lokal, bukan hasil AI image generator, dan tidak ada skor CTR yang dikarang. Editor Thumbnail adalah editor canvas manual (layer, bentuk, filter), dan perbandingan Uji A/B bisa dikirim ke antrean untuk dinilai Muse.',
   },
   {
-    question: 'What are the plan limits for AI generations and storage?',
+    question: 'Data Analitik berasal dari mana? Kenapa pendapatan bisa tetap $0?',
     answer:
-      'The Creator plan includes unlimited AI scripts and thumbnails, up to 5 team members, and 100 GB of storage. The Free plan includes 50 AI generations per month and 5 GB of storage. Check Settings → Billing to view your current usage and upgrade.',
+      'Angka Analitik berasal dari YouTube Data/Analytics API hasil sinkronisasi channel-mu (mis. 28 hari terakhir), bukan karangan dan bukan hitungan RPM. Pendapatan hanya terisi setelah kamu memberi izin pendapatan lewat reconnect lalu sinkronisasi; channel yang belum masuk YouTube Partner Program bisa tetap menunjukkan $0. Kurva retensi per detik dan drop-off per video belum tersedia di CreatorOS — lihat di YouTube Studio untuk data itu.',
   },
   {
-    question: 'How do I invite team members to my workspace?',
+    question: 'Otomasi: apa yang benar-benar dijalankan?',
     answer:
-      'Go to Settings → Team and click "Invite". Enter the email address and select a role (Owner, Editor, or Writer). Team members get access to shared projects, analytics, and the AI Studio. You can remove members or change roles at any time.',
+      'Executor workflow menjalankan langkah yang didukung secara nyata; langkah AI dikirim ke antrean Muse, dan langkah webhook/HTTP benar-benar mengirim POST lewat Edge Function. Langkah yang belum didukung akan gagal dengan pesan jujur, bukan dianggap berhasil. Agen AI dan job terjadwal dijalankan worker Muse saat jatuh tempo (pemeriksaan berkala sekitar tiap 2 menit) atau saat kamu menekan Jalankan Sekarang.',
   },
   {
-    question: 'Can I use CreatorOS AI without a YouTube channel?',
+    question: 'Apakah ada plan, kuota AI, atau batas penyimpanan?',
     answer:
-      'Yes. You can use the AI Studio, Asset Manager, and SEO Studio without connecting a YouTube channel. However, Analytics, auto-publishing, and comment management require a connected channel. You can connect later at any time.',
-  },
-];
-
-const CONTACT_INFO = [
-  {
-    label: 'Email Support',
-    value: 'support@creatoros.ai',
-    icon: Mail,
-    href: 'mailto:support@creatoros.ai',
+      'CreatorOS ini dipakai pribadi dan tidak punya plan berbayar, kuota generasi AI, atau halaman billing. Yang mungkin berbayar adalah layanan eksternal yang kamu hubungkan sendiri (mis. AssemblyAI per jam audio) — biayanya ditagih provider tersebut ke akunmu, bukan lewat CreatorOS. Pemakaian penyimpanan file bisa dipantau di Pengaturan → Penyimpanan.',
   },
   {
-    label: 'Community Discord',
-    value: 'discord.gg/creatoros',
-    icon: MessageSquare,
-    href: 'https://discord.gg/creatoros',
+    question: 'Bisakah CreatorOS dipakai dari HP?',
+    answer:
+      'Bisa. Semua menu dirancang responsif untuk HP, tablet, dan desktop; tabel dan linimasa lebar bergeser di dalam wadahnya sendiri, bukan membuat halaman melebar. Untuk meminta Muse mengerjakan sesuatu di luar antrean AI Studio — atau memberi persetujuan saat Muse menerbitkan konten — sampaikan lewat chat Muse (termasuk WhatsApp bila kamu sedang tidak di depan komputer).',
   },
   {
-    label: 'Documentation',
-    value: 'docs.creatoros.ai',
-    icon: BookOpen,
-    href: 'https://docs.creatoros.ai',
+    question: 'Bagaimana data saya disimpan? Bolehkah menempel API key di chat?',
+    answer:
+      'Data CreatorOS disimpan di Supabase (PostgreSQL + Storage) dengan Row Level Security, sehingga baris data terikat ke akunmu. Jangan pernah menempel API key, secret, atau password di chat — gunakan alur entri aman (secure entry) yang disediakan Muse. Catatan: API key di Pengaturan → API Key saat ini hanya disimpan sebagai hash dan belum bisa dipakai, karena Developer API-nya belum tersedia.',
+  },
+  {
+    question: 'Bisakah mengundang anggota tim ke workspace?',
+    answer:
+      'Belum. Menu Manajemen Tim saat ini hanya mencatat daftar anggota; undangan email dan akses workspace bersama belum tersedia, jadi orang yang dicatat di sana belum bisa masuk ke CreatorOS-mu.',
   },
 ];
 
 const TICKET_CATEGORIES = [
-  { value: 'general', label: 'General Inquiry' },
-  { value: 'bug', label: 'Bug Report' },
-  { value: 'feature', label: 'Feature Request' },
-  { value: 'billing', label: 'Billing Issue' },
-  { value: 'account', label: 'Account Issue' },
-  { value: 'technical', label: 'Technical Problem' },
+  { value: 'general', label: 'Pertanyaan umum' },
+  { value: 'bug', label: 'Laporan bug' },
+  { value: 'feature', label: 'Usulan fitur' },
+  { value: 'billing', label: 'Tagihan/biaya provider' },
+  { value: 'account', label: 'Masalah akun' },
+  { value: 'technical', label: 'Masalah teknis' },
 ];
 
 const TICKET_PRIORITIES = [
-  { value: 'low', label: 'Low' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'high', label: 'High' },
-  { value: 'urgent', label: 'Urgent' },
+  { value: 'low', label: 'Rendah' },
+  { value: 'medium', label: 'Sedang' },
+  { value: 'high', label: 'Tinggi' },
+  { value: 'urgent', label: 'Mendesak' },
 ];
 
-// ─── Page ──────────────────────────────────────────────────────────────────────
+// ─── Halaman ─────────────────────────────────────────────────────────────────
 
 export default function HelpPage() {
   const { toast } = useToast();
@@ -213,7 +214,7 @@ export default function HelpPage() {
         data: { user },
       } = await supabase.auth.getUser();
 
-      if (!user) throw new Error('You must be signed in to submit a support ticket');
+      if (!user) throw new Error('Kamu harus masuk dulu untuk menyimpan catatan masalah');
 
       const { data, error } = await supabase
         .from('support_tickets')
@@ -235,17 +236,16 @@ export default function HelpPage() {
       setForm({ subject: '', category: 'general', priority: 'medium', message: '' });
 
       toast({
-        title: 'Ticket submitted',
-        description: 'We will get back to you within 24 hours.',
+        title: 'Catatan tersimpan',
+        description: 'Sampaikan juga ke Muse lewat chat agar segera ditindaklanjuti.',
       });
 
-      // Reset success state after a few seconds
       setTimeout(() => setSubmitted(false), 5000);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to submit ticket';
+      const msg = err instanceof Error ? err.message : 'Gagal menyimpan catatan';
       setSubmitError(msg);
       toast({
-        title: 'Submission failed',
+        title: 'Gagal menyimpan',
         description: msg,
         variant: 'destructive',
       });
@@ -257,84 +257,46 @@ export default function HelpPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Help & Support"
-        description="Find answers, browse documentation, or reach out to our support team."
+        title="Bantuan"
+        description="Panduan fitur yang benar-benar ada di CreatorOS, jawaban pertanyaan umum, dan cara mencatat masalah."
       />
 
-      {/* Quick Contact Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {CONTACT_INFO.map((contact, i) => (
-          <motion.div
-            key={contact.label}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.1 }}
-          >
-            <a href={contact.href} target="_blank" rel="noopener noreferrer" className="block">
-              <Card className="glass glass-hover p-5 transition-colors hover:border-primary/30">
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
-                    <contact.icon className="h-5 w-5 text-primary" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{contact.label}</p>
-                    <p className="truncate text-xs text-muted-foreground">{contact.value}</p>
-                  </div>
-                </div>
-              </Card>
-            </a>
-          </motion.div>
-        ))}
-      </div>
-
-      {/* Documentation Links */}
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-        <Card className="glass p-4 sm:p-6">
+      {/* Panduan cepat */}
+      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+        <Card className="p-4 sm:p-6">
           <div className="mb-5 flex items-center gap-2">
             <BookOpen className="h-5 w-5 text-primary" />
-            <h2 className="font-display text-lg font-semibold">Documentation</h2>
+            <h2 className="font-display text-lg font-semibold">Panduan Cepat</h2>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {DOC_LINKS.map((doc, i) => (
-              <motion.a
-                key={doc.title}
-                href={doc.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.05 }}
-                className="group rounded-xl glass p-4 transition-colors hover:border-primary/30"
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {GUIDE_LINKS.map((guide) => (
+              <Link
+                key={guide.href}
+                href={guide.href}
+                className="group rounded-lg border border-border bg-card p-4 shadow-xs transition-colors hover:border-muted-foreground/40"
               >
-                <div className="mb-3 flex items-start justify-between">
-                  <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${doc.bg}`}>
-                    <doc.icon className={`h-5 w-5 ${doc.color}`} />
-                  </div>
-                  {doc.badge && (
-                    <Badge variant="secondary" className="text-xs">
-                      {doc.badge}
-                    </Badge>
-                  )}
+                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
+                  <guide.icon className="h-5 w-5 text-primary" />
                 </div>
                 <div className="flex items-center gap-1">
-                  <h3 className="min-w-0 truncate text-sm font-medium group-hover:text-primary transition-colors">
-                    {doc.title}
+                  <h3 className="min-w-0 truncate text-sm font-medium transition-colors group-hover:text-primary">
+                    {guide.title}
                   </h3>
-                  <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-100 transition-opacity lg:opacity-0 lg:group-hover:opacity-100" />
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{doc.description}</p>
-              </motion.a>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{guide.description}</p>
+              </Link>
             ))}
           </div>
         </Card>
       </motion.div>
 
       {/* FAQ */}
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-        <Card className="glass p-4 sm:p-6">
+      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
+        <Card className="p-4 sm:p-6">
           <div className="mb-5 flex items-center gap-2">
-            <HelpCircle className="h-5 w-5 text-accent" />
-            <h2 className="font-display text-lg font-semibold">Frequently Asked Questions</h2>
+            <HelpCircle className="h-5 w-5 text-primary" />
+            <h2 className="font-display text-lg font-semibold">Pertanyaan Umum</h2>
           </div>
           <Accordion type="single" collapsible className="w-full">
             {FAQ_ITEMS.map((item, i) => (
@@ -342,7 +304,7 @@ export default function HelpPage() {
                 <AccordionTrigger className="text-left text-sm font-medium hover:no-underline">
                   {item.question}
                 </AccordionTrigger>
-                <AccordionContent className="text-sm text-muted-foreground leading-relaxed">
+                <AccordionContent className="text-sm leading-relaxed text-muted-foreground">
                   {item.answer}
                 </AccordionContent>
               </AccordionItem>
@@ -351,15 +313,19 @@ export default function HelpPage() {
         </Card>
       </motion.div>
 
-      {/* Support Ticket Form */}
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
-        <Card className="glass p-4 sm:p-6">
+      {/* Catatan masalah */}
+      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+        <Card className="p-4 sm:p-6">
           <div className="mb-5 flex items-center gap-2">
-            <LifeBuoy className="h-5 w-5 text-info" />
-            <h2 className="font-display text-lg font-semibold">Submit a Support Ticket</h2>
+            <LifeBuoy className="h-5 w-5 text-primary" />
+            <h2 className="font-display text-lg font-semibold">Catat Masalah</h2>
           </div>
+          <p className="mb-4 rounded-lg border border-border bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
+            CreatorOS tidak punya tim support 24/7 dan tidak ada janji waktu balas. Formulir ini hanya
+            menyimpan catatanmu ke database agar tidak hilang. Cara tercepat agar masalah ditindaklanjuti:
+            sampaikan ke Muse lewat chat (termasuk WhatsApp), sebutkan halaman dan pesan error-nya.
+          </p>
 
-          {/* Success state */}
           <AnimatePresence>
             {submitted && (
               <motion.div
@@ -368,12 +334,12 @@ export default function HelpPage() {
                 exit={{ opacity: 0, height: 0 }}
                 className="mb-4"
               >
-                <div className="flex items-center gap-3 rounded-lg border border-success/20 bg-success/10 p-4">
-                  <CheckCircle2 className="h-5 w-5 text-success shrink-0" />
+                <div className="flex items-center gap-3 rounded-lg border border-success/30 bg-success/10 p-4">
+                  <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
                   <div>
-                    <p className="text-sm font-medium">Ticket submitted successfully!</p>
+                    <p className="text-sm font-medium">Catatan tersimpan.</p>
                     <p className="text-xs text-muted-foreground">
-                      Our team will review your request and respond within 24 hours.
+                      Sampaikan juga ke Muse lewat chat agar segera ditindaklanjuti.
                     </p>
                   </div>
                 </div>
@@ -381,7 +347,6 @@ export default function HelpPage() {
             )}
           </AnimatePresence>
 
-          {/* Error state */}
           <AnimatePresence>
             {submitError && (
               <motion.div
@@ -390,38 +355,30 @@ export default function HelpPage() {
                 exit={{ opacity: 0, height: 0 }}
                 className="mb-4"
               >
-                <ErrorState
-                  message={submitError}
-                  onRetry={() => setSubmitError(null)}
-                />
+                <ErrorState message={submitError} onRetry={() => setSubmitError(null)} />
               </motion.div>
             )}
           </AnimatePresence>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {/* Subject */}
               <div className="md:col-span-2">
                 <Label htmlFor="subject" className="mb-1.5 block">
-                  Subject
+                  Judul masalah
                 </Label>
                 <Input
                   id="subject"
                   value={form.subject}
                   onChange={(e) => handleFieldChange('subject', e.target.value)}
-                  placeholder="Briefly describe your issue"
+                  placeholder="Ringkas masalahnya, mis. upload gagal di Upload Center"
                   required
                   maxLength={200}
                 />
               </div>
 
-              {/* Category */}
               <div>
-                <Label className="mb-1.5 block">Category</Label>
-                <Select
-                  value={form.category}
-                  onValueChange={(v) => handleFieldChange('category', v)}
-                >
+                <Label className="mb-1.5 block">Kategori</Label>
+                <Select value={form.category} onValueChange={(v) => handleFieldChange('category', v)}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
@@ -435,13 +392,9 @@ export default function HelpPage() {
                 </Select>
               </div>
 
-              {/* Priority */}
               <div>
-                <Label className="mb-1.5 block">Priority</Label>
-                <Select
-                  value={form.priority}
-                  onValueChange={(v) => handleFieldChange('priority', v)}
-                >
+                <Label className="mb-1.5 block">Prioritas</Label>
+                <Select value={form.priority} onValueChange={(v) => handleFieldChange('priority', v)}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
@@ -455,23 +408,20 @@ export default function HelpPage() {
                 </Select>
               </div>
 
-              {/* Message */}
               <div className="md:col-span-2">
                 <Label htmlFor="message" className="mb-1.5 block">
-                  Message
+                  Detail
                 </Label>
                 <Textarea
                   id="message"
                   value={form.message}
                   onChange={(e) => handleFieldChange('message', e.target.value)}
-                  placeholder="Describe your issue or question in detail. Include any error messages, steps to reproduce, and relevant screenshots."
+                  placeholder="Jelaskan masalahnya: di halaman mana, langkah yang kamu lakukan, dan pesan error yang muncul (jangan tempel password/API key)."
                   required
                   rows={6}
                   maxLength={5000}
                 />
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {form.message.length} / 5000 characters
-                </p>
+                <p className="mt-1 text-xs text-muted-foreground">{form.message.length} / 5000 karakter</p>
               </div>
             </div>
 
@@ -482,93 +432,53 @@ export default function HelpPage() {
                 onClick={() => setForm({ subject: '', category: 'general', priority: 'medium', message: '' })}
                 disabled={submitting}
               >
-                Clear
+                Bersihkan
               </Button>
-              <Button
-                type="submit"
-                disabled={submitting || !form.subject.trim() || !form.message.trim()}
-                className="bg-gradient-to-r from-primary to-accent text-white"
-              >
+              <Button type="submit" disabled={submitting || !form.subject.trim() || !form.message.trim()}>
                 {submitting ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Submitting...
+                    Menyimpan…
                   </>
                 ) : (
                   <>
                     <Send className="mr-2 h-4 w-4" />
-                    Submit Ticket
+                    Simpan Catatan
                   </>
                 )}
               </Button>
             </div>
           </form>
 
-          {/* Recent tickets */}
           {recentTickets.length > 0 && (
-            <div className="mt-6 border-t border-border/50 pt-4">
-              <p className="mb-3 text-sm font-medium">Recently Submitted</p>
+            <div className="mt-6 border-t border-border pt-4">
+              <p className="mb-3 text-sm font-medium">Baru Saja Dicatat</p>
               <div className="space-y-2">
                 {recentTickets.map((ticket) => (
                   <div
                     key={ticket.id}
-                    className="flex min-w-0 items-center justify-between gap-3 rounded-lg glass p-3"
+                    className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-border bg-card p-3 shadow-xs"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <Badge
                         variant="secondary"
-                        className={'shrink-0 ' + (
-                          ticket.status === 'open'
-                            ? 'bg-warning/15 text-warning'
-                            : 'bg-success/15 text-success'
-                        )}
+                        className={
+                          'shrink-0 ' +
+                          (ticket.status === 'open' ? 'bg-warning/15 text-warning' : 'bg-success/15 text-success')
+                        }
                       >
-                        {ticket.status}
+                        {ticket.status === 'open' ? 'Terbuka' : ticket.status}
                       </Badge>
                       <span className="min-w-0 truncate text-sm font-medium">{ticket.subject}</span>
                     </div>
                     <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">
-                      {new Date(ticket.created_at).toLocaleString()}
+                      {new Date(ticket.created_at).toLocaleString('id-ID')}
                     </span>
                   </div>
                 ))}
               </div>
             </div>
           )}
-        </Card>
-      </motion.div>
-
-      {/* Footer help banner */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.3 }}
-      >
-        <Card className="glass p-4 sm:p-6">
-          <div className="flex flex-col items-center gap-4 text-center md:flex-row md:text-left">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-accent">
-              <LifeBuoy className="h-7 w-7 text-white" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h3 className="font-display text-lg font-semibold">Still need help?</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Our support team is available 24/7. Submit a ticket above or email us directly at{' '}
-                <a
-                  href="mailto:support@creatoros.ai"
-                  className="font-medium text-primary hover:underline"
-                >
-                  support@creatoros.ai
-                </a>
-                . Average response time is under 2 hours.
-              </p>
-            </div>
-            <a href="mailto:support@creatoros.ai" className="w-full sm:w-auto">
-              <Button variant="outline" className="bg-gradient-to-r from-primary to-accent text-white">
-                <Mail className="mr-2 h-4 w-4" />
-                Email Support
-              </Button>
-            </a>
-          </div>
         </Card>
       </motion.div>
     </div>

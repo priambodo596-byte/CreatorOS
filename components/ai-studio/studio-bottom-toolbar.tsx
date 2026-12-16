@@ -156,7 +156,7 @@ function CompactSliderControl({
         align="center"
         side="top"
         sideOffset={8}
-        className="w-[min(14rem,calc(100vw-2rem))] rounded-xl glass-strong p-3"
+        className="w-[min(14rem,calc(100vw-2rem))] rounded-xl bg-card border border-border shadow-xs p-3"
       >
         <div className="mb-2 flex items-center justify-between">
           <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -220,7 +220,7 @@ export function StudioBottomToolbar({
         <div
           className={cn(
             'pointer-events-auto w-full max-w-5xl',
-            'rounded-2xl border border-border/50 glass-strong shadow-2xl shadow-black/20',
+            'rounded-xl border border-border/50 bg-card shadow-lg',
             'flex flex-wrap items-stretch gap-2 p-2.5 sm:items-center sm:gap-2.5 sm:p-3',
           )}
         >
@@ -261,7 +261,7 @@ export function StudioBottomToolbar({
               align="start"
               side="top"
               sideOffset={8}
-              className="w-[min(20rem,calc(100vw-2rem))] rounded-xl glass-strong p-2"
+              className="w-[min(20rem,calc(100vw-2rem))] rounded-xl bg-card border border-border shadow-xs p-2"
             >
               <div className="px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                 Preferensi model (dikerjakan Muse)
@@ -328,20 +328,20 @@ export function StudioBottomToolbar({
 
           {/* Temperature + Creativity sliders */}
           <CompactSliderControl
-            label="Temp"
+            label="Sementara"
             icon={Thermometer}
             value={temperature}
             onChange={setTemperature}
             tooltip="Temperature controls randomness. Lower = focused & deterministic, higher = creative & varied."
-            accentClass="bg-orange-400"
+            accentClass="bg-warning"
           />
           <CompactSliderControl
-            label="Creativity"
+            label="Kreativitas"
             icon={Zap}
             value={creativity}
             onChange={setCreativity}
             tooltip="Creativity controls how imaginative the output is. Lower = safe & literal, higher = bold & inventive."
-            accentClass="bg-fuchsia-400"
+            accentClass="bg-primary"
           />
 
           {/* Divider (desktop) */}
@@ -349,7 +349,7 @@ export function StudioBottomToolbar({
 
           {/* Language */}
           <ToolbarControl
-            label="Language"
+            label="Bahasa"
             tooltip="Output language for the generated script or content"
             className="min-w-[calc(50%-4px)] flex-1 sm:min-w-0 sm:flex-none sm:w-24 lg:w-32"
           >
@@ -357,7 +357,7 @@ export function StudioBottomToolbar({
               <SelectTrigger className="h-8 min-w-0 border-0 bg-transparent px-0 py-0 text-xs font-medium shadow-none focus:ring-0 sm:h-7 [&>svg]:hidden">
                 <span className="flex items-center gap-1.5">
                   <Globe className="h-3.5 w-3.5 text-muted-foreground" />
-                  <SelectValue placeholder="Language" />
+                  <SelectValue placeholder="Bahasa" />
                 </span>
               </SelectTrigger>
               <SelectContent className="rounded-xl">
@@ -372,7 +372,7 @@ export function StudioBottomToolbar({
 
           {/* Tone */}
           <ToolbarControl
-            label="Tone"
+            label="Nada"
             tooltip="Voice & emotional style of the generated content"
             className="min-w-[calc(50%-4px)] flex-1 sm:min-w-0 sm:flex-none sm:w-24 lg:w-32"
           >
@@ -380,7 +380,7 @@ export function StudioBottomToolbar({
               <SelectTrigger className="h-8 min-w-0 border-0 bg-transparent px-0 py-0 text-xs font-medium shadow-none focus:ring-0 sm:h-7 [&>svg]:hidden">
                 <span className="flex items-center gap-1.5">
                   <Mic className="h-3.5 w-3.5 text-muted-foreground" />
-                  <SelectValue placeholder="Tone" />
+                  <SelectValue placeholder="Nada" />
                 </span>
               </SelectTrigger>
               <SelectContent className="rounded-xl">
@@ -395,7 +395,7 @@ export function StudioBottomToolbar({
 
           {/* Audience */}
           <ToolbarControl
-            label="Audience"
+            label="Audiens"
             tooltip="Target audience the content should be optimized for"
             className="min-w-[calc(50%-4px)] flex-1 sm:min-w-0 sm:flex-none sm:w-24 lg:w-32"
           >
@@ -403,7 +403,7 @@ export function StudioBottomToolbar({
               <SelectTrigger className="h-8 min-w-0 border-0 bg-transparent px-0 py-0 text-xs font-medium shadow-none focus:ring-0 sm:h-7 [&>svg]:hidden">
                 <span className="flex items-center gap-1.5">
                   <Users className="h-3.5 w-3.5 text-muted-foreground" />
-                  <SelectValue placeholder="Audience" />
+                  <SelectValue placeholder="Audiens" />
                 </span>
               </SelectTrigger>
               <SelectContent className="rounded-xl">
@@ -432,7 +432,7 @@ export function StudioBottomToolbar({
                     className="min-h-10 flex-1 rounded-xl px-3 text-xs font-semibold shadow-md sm:h-9 sm:min-h-0 sm:flex-none"
                   >
                     <Square className="mr-1.5 h-3.5 w-3.5 fill-current" />
-                    Stop
+                    Berhenti
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="top" className="text-xs">
@@ -449,7 +449,7 @@ export function StudioBottomToolbar({
                     onClick={onContinue}
                     variant="outline"
                     size="sm"
-                    className="min-h-10 flex-1 rounded-xl border-border/60 bg-background/60 px-3 text-xs font-semibold backdrop-blur sm:h-9 sm:min-h-0 sm:flex-none"
+                    className="min-h-10 flex-1 rounded-xl border-border/60 bg-background/60 px-3 text-xs font-semibold sm:h-9 sm:min-h-0 sm:flex-none"
                   >
                     <ArrowRight className="mr-1.5 h-3.5 w-3.5" />
                     Continue
@@ -469,7 +469,7 @@ export function StudioBottomToolbar({
                   disabled={!canGenerate || isGenerating}
                   size="sm"
                   className={cn(
-                    'min-h-10 flex-1 rounded-xl bg-gradient-to-r from-primary via-primary to-accent px-4 text-xs font-bold text-white shadow-lg shadow-primary/30 transition-all sm:h-9 sm:min-h-0 sm:flex-none',
+                    'min-h-10 flex-1 rounded-xl bg-primary px-4 text-xs font-bold text-primary-foreground shadow-lg transition-all sm:h-9 sm:min-h-0 sm:flex-none',
                     'hover:shadow-xl hover:shadow-primary/40 disabled:opacity-50 disabled:shadow-none',
                   )}
                 >

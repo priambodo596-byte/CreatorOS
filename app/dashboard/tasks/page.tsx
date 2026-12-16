@@ -51,10 +51,10 @@ interface Task {
 }
 
 const COLUMNS = [
-  { id: 'todo', label: 'Todo', color: 'bg-muted/20' },
-  { id: 'in_progress', label: 'In Progress', color: 'bg-primary/15' },
-  { id: 'review', label: 'Review', color: 'bg-warning/15' },
-  { id: 'done', label: 'Done', color: 'bg-success/15' },
+  { id: 'todo', label: 'Belum dikerjakan', color: 'bg-muted/20' },
+  { id: 'in_progress', label: 'Berlangsung', color: 'bg-primary/15' },
+  { id: 'review', label: 'Ulasan', color: 'bg-warning/15' },
+  { id: 'done', label: 'Selesai', color: 'bg-success/15' },
 ];
 
 const PRIORITY_COLORS: Record<string, string> = {
@@ -150,12 +150,12 @@ export default function TasksPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Tasks"
-        description="Track your work with a Linear-style kanban board."
+        title="Tugas"
+        description="Pantau pekerjaanmu dengan papan kanban."
         actions={
           <Dialog open={createOpen} onOpenChange={setCreateOpen}>
             <DialogTrigger asChild>
-              <Button size="sm" className="bg-gradient-to-r from-primary to-accent text-white">
+              <Button size="sm" className="bg-primary text-primary-foreground">
                 <Plus className="mr-2 h-4 w-4" />
                 New Task
               </Button>
@@ -166,16 +166,16 @@ export default function TasksPage() {
               </DialogHeader>
               <div className="space-y-4 py-4">
                 <div className="space-y-2">
-                  <Label htmlFor="title">Title</Label>
-                  <Input id="title" value={newTask.title} onChange={(e) => setNewTask((p) => ({ ...p, title: e.target.value }))} placeholder="Task title" />
+                  <Label htmlFor="title">Judul</Label>
+                  <Input id="title" value={newTask.title} onChange={(e) => setNewTask((p) => ({ ...p, title: e.target.value }))} placeholder="Judul tugas" />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="desc">Description</Label>
-                  <Textarea id="desc" value={newTask.description} onChange={(e) => setNewTask((p) => ({ ...p, description: e.target.value }))} placeholder="Describe the task..." />
+                  <Label htmlFor="desc">Deskripsi</Label>
+                  <Textarea id="desc" value={newTask.description} onChange={(e) => setNewTask((p) => ({ ...p, description: e.target.value }))} placeholder="Jelaskan tugasnya..." />
                 </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
-                    <Label>Priority</Label>
+                    <Label>Prioritas</Label>
                     <Select value={newTask.priority} onValueChange={(v) => setNewTask((p) => ({ ...p, priority: v }))}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
@@ -198,7 +198,7 @@ export default function TasksPage() {
                 </div>
               </div>
               <DialogFooter>
-                <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
+                <Button variant="outline" onClick={() => setCreateOpen(false)}>Batal</Button>
                 <Button onClick={handleCreate} disabled={creating || !newTask.title.trim()}>
                   {creating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Create
@@ -216,10 +216,10 @@ export default function TasksPage() {
       ) : tasks.length === 0 ? (
         <EmptyState
           icon={CheckSquare}
-          title="No tasks yet"
-          description="Create your first task to start tracking your work."
+          title="Belum ada tugas"
+          description="Buat tugas pertama untuk mulai memantau pekerjaanmu."
           action={
-            <Button size="sm" className="bg-gradient-to-r from-primary to-accent text-white" onClick={() => setCreateOpen(true)}>
+            <Button size="sm" className="bg-primary text-primary-foreground" onClick={() => setCreateOpen(true)}>
               <Plus className="mr-2 h-4 w-4" /> Create Task
             </Button>
           }
@@ -251,7 +251,7 @@ export default function TasksPage() {
                     draggable
                     onDragStart={() => handleDragStart(task.id)}
                   >
-                    <Card className="glass glass-hover cursor-grab p-3 active:cursor-grabbing">
+                    <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 cursor-grab p-3 active:cursor-grabbing">
                       <div className="flex items-start justify-between gap-2">
                         <p className="min-w-0 text-sm font-medium line-clamp-2">{task.title}</p>
                         <DropdownMenu>
@@ -273,7 +273,7 @@ export default function TasksPage() {
                             ))}
                             <DropdownMenuSeparator />
                             <DropdownMenuItem className="min-h-10 text-destructive sm:min-h-0" onClick={() => handleDelete(task.id)}>
-                              <Trash2 className="mr-2 h-3.5 w-3.5" /> Delete
+                              <Trash2 className="mr-2 h-3.5 w-3.5" /> Hapus
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>

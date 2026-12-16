@@ -47,7 +47,7 @@ interface HashtagResult {
 
 const RELEVANCE_COLORS: Record<RelevanceLevel, string> = {
   High: 'bg-primary/15 text-primary border-primary/30',
-  Medium: 'bg-blue-500/15 text-blue-600 border-blue-500/30',
+  Medium: 'bg-info/15 text-info border-info/30',
   Low: 'bg-muted text-muted-foreground border-border',
 };
 
@@ -148,17 +148,17 @@ export default function HashtagGeneratorPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Hashtag Generator (Template)"
-        description="Build hashtags from your title, topic, and niche words — no volume/competition data is available, so none is shown"
+        title="Generator Hashtag (Template)"
+        description="Susun hashtag dari judul, topik, dan kata niche-mu. Data volume/kompetisi tidak tersedia, jadi tidak ditampilkan."
       />
       <p className="rounded-xl border border-border bg-muted/20 p-3 text-xs text-muted-foreground">{SEO_TEMPLATE_NOTE}</p>
 
       {/* Input form */}
-      <Card className="glass p-5">
+      <Card className="bg-card border border-border shadow-xs p-5">
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             <div>
-              <Label htmlFor="hash-title" className="mb-2 block">Video Title</Label>
+              <Label htmlFor="hash-title" className="mb-2 block">Judul Video</Label>
               <Input
                 id="hash-title"
                 value={title}
@@ -209,7 +209,7 @@ export default function HashtagGeneratorPage() {
       <AnimatePresence mode="wait">
         {generating ? (
           <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <Card className="glass p-8">
+            <Card className="bg-card border border-border shadow-xs p-8">
               <div className="flex flex-col items-center justify-center text-center">
                 <Loader2 className="h-10 w-10 animate-spin text-primary" />
                 <p className="mt-4 text-sm font-medium">Building hashtags from your words...</p>
@@ -227,7 +227,7 @@ export default function HashtagGeneratorPage() {
           <motion.div key="result" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <div className="space-y-4">
               {/* Toolbar */}
-              <Card className="glass p-4">
+              <Card className="bg-card border border-border shadow-xs p-4">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                   <div className="flex items-center gap-2">
                     <Hash className="h-5 w-5 text-primary" />
@@ -258,7 +258,7 @@ export default function HashtagGeneratorPage() {
                       ) : (
                         <>
                           <Copy className="mr-2 h-3.5 w-3.5" />
-                          Copy All
+                          Salin Semua
                         </>
                       )}
                     </Button>
@@ -284,7 +284,7 @@ export default function HashtagGeneratorPage() {
                     <SearchInput
                       value={searchQuery}
                       onChange={setSearchQuery}
-                      placeholder="Search hashtags..."
+                      placeholder="Cari hashtag..."
                     />
                   </div>
                   <div className="flex min-w-0 items-center gap-2">
@@ -310,7 +310,7 @@ export default function HashtagGeneratorPage() {
                 const tags = groupedHashtags[relevance];
                 if (!tags.length) return null;
                 return (
-                  <Card key={relevance} className="glass p-5">
+                  <Card key={relevance} className="bg-card border border-border shadow-xs p-5">
                     <div className="mb-3 flex flex-wrap items-center gap-2">
                       <Badge variant="outline" className={cn('gap-1 border', RELEVANCE_COLORS[relevance])}>
                         <Target className="h-3 w-3" />
@@ -333,7 +333,7 @@ export default function HashtagGeneratorPage() {
                                 'flex items-center gap-3 rounded-xl border p-3 transition-colors cursor-pointer',
                                 isSelected
                                   ? 'border-primary/50 bg-primary/5'
-                                  : 'border-border glass-hover'
+                                  : 'border-border transition-colors hover:border-muted-foreground/40'
                               )}
                               onClick={() => toggleSelect(h.tag)}
                             >
@@ -365,8 +365,8 @@ export default function HashtagGeneratorPage() {
               {filteredHashtags.length === 0 && (
                 <EmptyState
                   icon={Search}
-                  title="No hashtags match your filters"
-                  description="Try adjusting your search query or relevance filter."
+                  title="Tidak ada hashtag yang cocok dengan filter"
+                  description="Coba ubah pencarian atau filter relevansi."
                 />
               )}
             </div>
@@ -375,8 +375,8 @@ export default function HashtagGeneratorPage() {
           <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <EmptyState
               icon={Hash}
-              title="No hashtags generated yet"
-              description="Enter your video title, topic, and niche above, then click Build Hashtags. Tags are derived locally from those words."
+              title="Belum ada hashtag"
+              description="Masukkan judul video, topik, dan niche di atas, lalu klik Susun Hashtag. Tag diturunkan lokal dari kata-kata itu."
             />
           </motion.div>
         )}

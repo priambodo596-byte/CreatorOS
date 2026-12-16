@@ -76,8 +76,8 @@ const PROVIDERS: ProviderMeta[] = [
     provider: 'google_oauth',
     name: 'Google OAuth',
     icon: KeyRound,
-    color: 'text-blue-500',
-    bg: 'bg-blue-500/10',
+    color: 'text-info',
+    bg: 'bg-info/10',
     description: 'Authenticate users via Google OAuth 2.0 for YouTube, Drive, and other Google services.',
     credentialLabel: 'Client ID',
     credentialPlaceholder: 'xxxxx.apps.googleusercontent.com',
@@ -98,8 +98,8 @@ const PROVIDERS: ProviderMeta[] = [
     provider: 'youtube_analytics',
     name: 'YouTube Analytics API',
     icon: BarChart3,
-    color: 'text-rose-500',
-    bg: 'bg-rose-500/10',
+    color: 'text-destructive',
+    bg: 'bg-destructive/10',
     description: 'Retrieve detailed analytics reports for your YouTube channel and videos.',
     credentialLabel: 'API Key',
     credentialPlaceholder: 'AIzaSy...',
@@ -109,8 +109,8 @@ const PROVIDERS: ProviderMeta[] = [
     provider: 'openai',
     name: 'OpenAI',
     icon: Brain,
-    color: 'text-emerald-500',
-    bg: 'bg-emerald-500/10',
+    color: 'text-success',
+    bg: 'bg-success/10',
     description: 'Generate scripts, titles, descriptions, and analyze content with GPT models.',
     credentialLabel: 'API Key',
     credentialPlaceholder: 'sk-...',
@@ -120,8 +120,8 @@ const PROVIDERS: ProviderMeta[] = [
     provider: 'gemini',
     name: 'Google Gemini',
     icon: Sparkles,
-    color: 'text-violet-500',
-    bg: 'bg-violet-500/10',
+    color: 'text-primary',
+    bg: 'bg-primary/10',
     description: "Use Google's Gemini models for content generation, analysis, and multimodal tasks.",
     credentialLabel: 'API Key',
     credentialPlaceholder: 'AIzaSy...',
@@ -131,8 +131,8 @@ const PROVIDERS: ProviderMeta[] = [
     provider: 'storyshort',
     name: 'StoryShort',
     icon: Video,
-    color: 'text-orange-500',
-    bg: 'bg-orange-500/10',
+    color: 'text-warning',
+    bg: 'bg-warning/10',
     description: 'Auto-generate and publish short-form videos across social platforms.',
     credentialLabel: 'API Key',
     credentialPlaceholder: 'ss_...',
@@ -142,8 +142,8 @@ const PROVIDERS: ProviderMeta[] = [
     provider: 'heygen',
     name: 'HeyGen',
     icon: Video,
-    color: 'text-purple-500',
-    bg: 'bg-purple-500/10',
+    color: 'text-primary',
+    bg: 'bg-primary/10',
     description: "Create AI avatar videos and voiceovers with HeyGen's video generation API.",
     credentialLabel: 'API Key',
     credentialPlaceholder: 'hg_...',
@@ -153,8 +153,8 @@ const PROVIDERS: ProviderMeta[] = [
     provider: 'supabase',
     name: 'Supabase',
     icon: Database,
-    color: 'text-green-500',
-    bg: 'bg-green-500/10',
+    color: 'text-success',
+    bg: 'bg-success/10',
     description: 'Database, authentication, and storage backend for your CreatorOS data.',
     credentialLabel: 'Service Role Key',
     credentialPlaceholder: 'eyJhbGci...',
@@ -164,8 +164,8 @@ const PROVIDERS: ProviderMeta[] = [
     provider: 'cloudinary',
     name: 'Cloudinary',
     icon: Cloud,
-    color: 'text-sky-500',
-    bg: 'bg-sky-500/10',
+    color: 'text-info',
+    bg: 'bg-info/10',
     description: 'Upload, transform, optimize, and deliver media assets via Cloudinary.',
     credentialLabel: 'API Secret',
     credentialPlaceholder: 'cloudinary-api-secret',
@@ -175,8 +175,8 @@ const PROVIDERS: ProviderMeta[] = [
     provider: 'webhook',
     name: 'Webhook',
     icon: Webhook,
-    color: 'text-amber-500',
-    bg: 'bg-amber-500/10',
+    color: 'text-warning',
+    bg: 'bg-warning/10',
     description: 'Send and receive webhook events to trigger automation workflows.',
     credentialLabel: 'Webhook Secret',
     credentialPlaceholder: 'whsec_...',
@@ -186,8 +186,8 @@ const PROVIDERS: ProviderMeta[] = [
     provider: 'rest_api',
     name: 'REST API',
     icon: Code,
-    color: 'text-cyan-500',
-    bg: 'bg-cyan-500/10',
+    color: 'text-info',
+    bg: 'bg-info/10',
     description: 'Connect to any custom REST API endpoint for data exchange and automation.',
     credentialLabel: 'Bearer Token',
     credentialPlaceholder: 'Bearer ...',
@@ -202,17 +202,17 @@ type IntegrationStatus = ApiIntegrationRow['status']; // 'connected' | 'not_conf
 type HealthStatus = ApiIntegrationRow['health_status']; // 'healthy' | 'degraded' | 'down' | 'unknown'
 
 const STATUS_BADGE: Record<IntegrationStatus, { label: string; cls: string; icon: typeof CheckCircle2 }> = {
-  connected: { label: 'Connected', cls: 'bg-success/15 text-success', icon: CheckCircle2 },
-  not_configured: { label: 'Not Configured', cls: 'bg-muted/30 text-muted-foreground', icon: XCircle },
+  connected: { label: 'Terhubung', cls: 'bg-success/15 text-success', icon: CheckCircle2 },
+  not_configured: { label: 'Belum Dikonfigurasi', cls: 'bg-muted/30 text-muted-foreground', icon: XCircle },
   error: { label: 'Error', cls: 'bg-destructive/15 text-destructive', icon: AlertTriangle },
-  disconnected: { label: 'Disconnected', cls: 'bg-muted/30 text-muted-foreground', icon: Power },
+  disconnected: { label: 'Terputus', cls: 'bg-muted/30 text-muted-foreground', icon: Power },
 };
 
 const HEALTH_BADGE: Record<HealthStatus, { label: string; cls: string }> = {
-  healthy: { label: 'Healthy', cls: 'bg-success/15 text-success' },
-  degraded: { label: 'Degraded', cls: 'bg-amber-500/15 text-amber-500' },
-  down: { label: 'Down', cls: 'bg-destructive/15 text-destructive' },
-  unknown: { label: 'Unknown', cls: 'bg-muted/30 text-muted-foreground' },
+  healthy: { label: 'Sehat', cls: 'bg-success/15 text-success' },
+  degraded: { label: 'Menurun', cls: 'bg-warning/15 text-warning' },
+  down: { label: 'Turun', cls: 'bg-destructive/15 text-destructive' },
+  unknown: { label: 'Tidak diketahui', cls: 'bg-muted/30 text-muted-foreground' },
 };
 
 function formatLastSync(iso: string | null): string {
@@ -236,7 +236,7 @@ function quotaPct(used: number, limit: number | null): number {
 
 function quotaBarColor(pct: number): string {
   if (pct >= 90) return 'bg-destructive';
-  if (pct >= 70) return 'bg-amber-500';
+  if (pct >= 70) return 'bg-warning';
   return 'bg-success';
 }
 
@@ -495,17 +495,17 @@ export default function APIIntegrationPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="API Integrations"
+        title="Integrasi API"
         description="Katalog rancangan integrasi. Credential yang disimpan di sini belum diverifikasi dan belum dipakai fitur mana pun."
         actions={
           <Button variant="outline" size="sm" onClick={load} disabled={loading}>
             <RefreshCw className={cn('mr-2 h-4 w-4', loading && 'animate-spin')} />
-            Refresh
+            Muat ulang
           </Button>
         }
       />
 
-      <Card className="glass border-warning/40 p-4 text-sm text-muted-foreground">
+      <Card className="bg-card border shadow-xs border-warning/40 p-4 text-sm text-muted-foreground">
         <span className="font-medium text-warning">Catatan jujur:</span>{" "}
         Halaman ini katalog rancangan: menyimpan credential tidak menghubungkan provider apa pun, health selalu &apos;Unknown&apos; sampai ada pemeriksa koneksi nyata, dan angka quota bukan data provider. Untuk YouTube gunakan Integrations Center. Jangan simpan service-role key di sini.
       </Card>
@@ -520,8 +520,8 @@ export default function APIIntegrationPage() {
       {!loading && !error && integrations.length === 0 && (
         <EmptyState
           icon={Plug}
-          title="No integrations available"
-          description="Integration providers will appear here once configured."
+          title="Belum ada integrasi"
+          description="Provider integrasi akan muncul di sini setelah dikonfigurasi."
         />
       )}
 
@@ -531,7 +531,7 @@ export default function APIIntegrationPage() {
           {/* Stats grid */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
-              label="Connected"
+              label="Terhubung"
               value={connectedCount}
               icon={CheckCircle2}
               color="text-success"
@@ -539,7 +539,7 @@ export default function APIIntegrationPage() {
               delay={0}
             />
             <StatCard
-              label="Not Configured"
+              label="Belum Dikonfigurasi"
               value={notConfiguredCount}
               icon={XCircle}
               color="text-muted-foreground"
@@ -547,7 +547,7 @@ export default function APIIntegrationPage() {
               delay={0.1}
             />
             <StatCard
-              label="Errors"
+              label="Error"
               value={errorCount}
               icon={AlertTriangle}
               color="text-destructive"
@@ -555,7 +555,7 @@ export default function APIIntegrationPage() {
               delay={0.2}
             />
             <StatCard
-              label="Total Services"
+              label="Total Layanan"
               value={totalCount}
               icon={PlugZap}
               color="text-primary"
@@ -582,7 +582,7 @@ export default function APIIntegrationPage() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.05 }}
                 >
-                  <Card className="glass glass-hover flex h-full flex-col p-5">
+                  <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 flex h-full flex-col p-5">
                     {/* Header */}
                     <div className="flex items-start gap-4">
                       <div
@@ -640,7 +640,7 @@ export default function APIIntegrationPage() {
                       {!isConnected && (
                         <Button size="sm" onClick={() => handleOpenConnect(int)}>
                           <Plug className="mr-1.5 h-3.5 w-3.5" />
-                          Connect
+                          Hubungkan
                         </Button>
                       )}
                       {isConnected && (
@@ -665,7 +665,7 @@ export default function APIIntegrationPage() {
                             disabled={isBusy}
                           >
                             <Power className="mr-1.5 h-3.5 w-3.5" />
-                            Disconnect
+                            Putuskan
                           </Button>
                         </>
                       )}
@@ -684,7 +684,7 @@ export default function APIIntegrationPage() {
                         onClick={() => setLogsTarget(int)}
                       >
                         <FileText className="mr-1.5 h-3.5 w-3.5" />
-                        Logs
+                        Log
                       </Button>
                       {int.row && int.status === 'disconnected' && (
                         <Button
@@ -695,7 +695,7 @@ export default function APIIntegrationPage() {
                           disabled={isBusy}
                         >
                           <XCircle className="mr-1.5 h-3.5 w-3.5" />
-                          Remove
+                          Hapus
                         </Button>
                       )}
                     </div>
@@ -717,7 +717,7 @@ export default function APIIntegrationPage() {
           }
         }}
       >
-        <DialogContent className="glass-strong max-w-md">
+        <DialogContent className="bg-card border border-border shadow-xs max-w-md">
           {connectTarget && (
             <>
               <DialogHeader>
@@ -765,7 +765,7 @@ Simpan {connectTarget.credentialLabel} sebagai catatan rancangan. Ini belum meng
                   }}
                   disabled={saving}
                 >
-                  Cancel
+                  Batal
                 </Button>
                 <Button onClick={handleSaveConnect} disabled={saving}>
                   {saving ? (
@@ -788,7 +788,7 @@ Simpan {connectTarget.credentialLabel} sebagai catatan rancangan. Ini belum meng
           if (!o) setLogsTarget(null);
         }}
       >
-        <DialogContent className="glass-strong max-w-lg">
+        <DialogContent className="bg-card border border-border shadow-xs max-w-lg">
           {logsTarget && (
             <>
               <DialogHeader>
@@ -819,22 +819,22 @@ Simpan {connectTarget.credentialLabel} sebagai catatan rancangan. Ini belum meng
                     <span>{STATUS_BADGE[logsTarget.status].label}</span>
                   </div>
                   <div className="mt-1 flex flex-wrap justify-between gap-x-3">
-                    <span className="text-muted-foreground">Health</span>
+                    <span className="text-muted-foreground">Kesehatan</span>
                     <span>{HEALTH_BADGE[logsTarget.health_status].label}</span>
                   </div>
                   <div className="mt-1 flex flex-wrap justify-between gap-x-3">
-                    <span className="text-muted-foreground">Last sync</span>
+                    <span className="text-muted-foreground">Sinkronisasi terakhir</span>
                     <span className="min-w-0 break-all text-right">{formatLastSync(logsTarget.last_sync_at)}</span>
                   </div>
                   <div className="mt-1 flex flex-wrap justify-between gap-x-3">
-                    <span className="text-muted-foreground">Quota</span>
+                    <span className="text-muted-foreground">Kuota</span>
                     <span>
                       {logsTarget.quota_used} / {logsTarget.quota_limit ?? logsTarget.defaultQuotaLimit}
                     </span>
                   </div>
                   {logsTarget.row && (
                     <div className="mt-1 flex flex-wrap justify-between gap-x-3">
-                      <span className="text-muted-foreground">Integration ID</span>
+                      <span className="text-muted-foreground">ID Integrasi</span>
                       <span className="min-w-0 break-all text-right font-mono text-xs">{logsTarget.row.id}</span>
                     </div>
                   )}
@@ -848,7 +848,7 @@ Simpan {connectTarget.credentialLabel} sebagai catatan rancangan. Ini belum meng
 
               <DialogFooter>
                 <Button variant="outline" onClick={() => setLogsTarget(null)}>
-                  Close
+                  Tutup
                 </Button>
               </DialogFooter>
             </>

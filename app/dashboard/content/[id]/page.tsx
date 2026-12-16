@@ -138,26 +138,26 @@ export default function ContentDetailPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link href="/dashboard/content" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" /> Back to Content
+          <ArrowLeft className="h-4 w-4" /> Kembali ke Konten
         </Link>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={handleSendToPublishing} disabled={sending} className="bg-gradient-to-r from-primary to-accent text-white">
+          <Button size="sm" onClick={handleSendToPublishing} disabled={sending} className="bg-primary text-primary-foreground">
             {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
             Kirim ke Publishing
           </Button>
           <Link href={`/dashboard/content?edit=${item.id}`}>
-            <Button variant="outline" size="sm"><Edit className="mr-2 h-4 w-4" />Edit</Button>
+            <Button variant="outline" size="sm"><Edit className="mr-2 h-4 w-4" />Ubah</Button>
           </Link>
-          <Button variant="outline" size="sm" onClick={handleDuplicate}><Copy className="mr-2 h-4 w-4" />Duplicate</Button>
-          <Button variant="outline" size="sm" onClick={() => setArchiveOpen(true)}><Archive className="mr-2 h-4 w-4" />Archive</Button>
-          <Button variant="outline" size="sm" className="text-destructive" onClick={() => setDeleteOpen(true)}><Trash2 className="mr-2 h-4 w-4" />Delete</Button>
+          <Button variant="outline" size="sm" onClick={handleDuplicate}><Copy className="mr-2 h-4 w-4" />Duplikat</Button>
+          <Button variant="outline" size="sm" onClick={() => setArchiveOpen(true)}><Archive className="mr-2 h-4 w-4" />Arsipkan</Button>
+          <Button variant="outline" size="sm" className="text-destructive" onClick={() => setDeleteOpen(true)}><Trash2 className="mr-2 h-4 w-4" />Hapus</Button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-            <Card className="glass overflow-hidden p-0">
+            <Card className="bg-card border border-border shadow-xs overflow-hidden p-0">
               <div className="relative aspect-video bg-muted">
                 {item.thumbnail_url ? (
                   <RemoteImage src={item.thumbnail_url} alt={item.title} className="h-full w-full object-cover" />
@@ -171,7 +171,7 @@ export default function ContentDetailPage() {
                   <Badge variant="outline" className="capitalize">{item.visibility}</Badge>
                   <Badge variant="outline" className="capitalize">{item.content_type}</Badge>
                 </div>
-                <h1 className="mt-3 font-display text-2xl font-bold">{item.title}</h1>
+                <h1 className="mt-3 text-xl font-semibold tracking-tight text-foreground md:text-2xl">{item.title}</h1>
                 <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{item.description || 'No description provided.'}</p>
                 {item.tags?.length > 0 && (
                   <div className="mt-4 flex flex-wrap gap-2">
@@ -191,8 +191,8 @@ export default function ContentDetailPage() {
           </motion.div>
 
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-            <Card className="glass p-5">
-              <h2 className="mb-4 font-display text-lg font-semibold">Activity Timeline</h2>
+            <Card className="bg-card border border-border shadow-xs p-5">
+              <h2 className="mb-4 font-display text-lg font-semibold">Linimasa Aktivitas</h2>
               {activities.length > 0 ? (
                 <div className="space-y-4">
                   {activities.map((a) => (
@@ -217,12 +217,12 @@ export default function ContentDetailPage() {
 
         <div className="space-y-6">
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
-            <Card className="glass p-5">
-              <h2 className="mb-4 font-display text-lg font-semibold">Details</h2>
+            <Card className="bg-card border border-border shadow-xs p-5">
+              <h2 className="mb-4 font-display text-lg font-semibold">Detail</h2>
               <div className="space-y-3 text-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-muted-foreground"><User className="h-4 w-4" />Author</span><span>{item.author || '—'}</span></div>
-                <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-muted-foreground"><Calendar className="h-4 w-4" />Created</span><span>{new Date(item.created_at).toLocaleDateString()}</span></div>
-                <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-muted-foreground"><Calendar className="h-4 w-4" />Updated</span><span>{new Date(item.updated_at).toLocaleDateString()}</span></div>
+                <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-muted-foreground"><User className="h-4 w-4" />Penulis</span><span>{item.author || '—'}</span></div>
+                <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-muted-foreground"><Calendar className="h-4 w-4" />Dibuat</span><span>{new Date(item.created_at).toLocaleDateString()}</span></div>
+                <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-muted-foreground"><Calendar className="h-4 w-4" />Diperbarui</span><span>{new Date(item.updated_at).toLocaleDateString()}</span></div>
                 {item.scheduled_at && (
                   <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-muted-foreground"><Clock className="h-4 w-4" />Scheduled (internal)</span><span>{new Date(item.scheduled_at).toLocaleString()}</span></div>
                 )}
@@ -234,8 +234,8 @@ export default function ContentDetailPage() {
           </motion.div>
 
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
-            <Card className="glass p-5">
-              <h2 className="mb-4 font-display text-lg font-semibold">Scores</h2>
+            <Card className="bg-card border border-border shadow-xs p-5">
+              <h2 className="mb-4 font-display text-lg font-semibold">Skor</h2>
               <div className="space-y-4">
                 <div>
                   <div className="mb-1 flex items-center justify-between text-sm">
@@ -262,8 +262,8 @@ export default function ContentDetailPage() {
             <AlertDialogDescription>&quot;{item.title}&quot; will be moved to Trash. You can restore it later.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Move to Trash</AlertDialogAction>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Pindah ke Sampah</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -275,8 +275,8 @@ export default function ContentDetailPage() {
             <AlertDialogDescription>&quot;{item.title}&quot; will be archived and hidden from active views.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleArchive}>Archive</AlertDialogAction>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction onClick={handleArchive}>Arsipkan</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

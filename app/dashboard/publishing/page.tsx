@@ -54,13 +54,13 @@ import { cn } from '@/lib/utils';
 
 const STEPS = [
   { label: 'Upload', icon: Upload },
-  { label: 'Processing', icon: Video },
+  { label: 'Proses', icon: Video },
   { label: 'Thumbnail', icon: ImageIcon },
-  { label: 'Details', icon: FileText },
+  { label: 'Detail', icon: FileText },
   { label: 'SEO', icon: TrendingUp },
   { label: 'Playlist', icon: Tag },
-  { label: 'Visibility', icon: Globe },
-  { label: 'Publish', icon: Check },
+  { label: 'Visibilitas', icon: Globe },
+  { label: 'Publikasikan', icon: Check },
 ];
 
 interface UploadDraft {
@@ -225,12 +225,12 @@ export default function PublishingPage() {
   const isPublishedDraft = !!currentDraft && (currentDraft.status === 'published' || !!currentDraft.youtube_video_id);
 
   const checklist: ChecklistItem[] = currentDraft ? [
-    { item: 'Video uploaded', done: !!currentDraft.video_storage_path },
-    { item: 'Thumbnail selected', done: !!currentDraft.thumbnail_url },
-    { item: 'Title optimized', done: currentDraft.title.length >= 20 && currentDraft.title.length <= 70 },
-    { item: 'Description added', done: currentDraft.description.length >= 100 },
-    { item: 'Tags added', done: currentDraft.tags.length >= 3 },
-    { item: 'Hashtags added', done: currentDraft.hashtags.length >= 2 },
+    { item: 'Video terupload', done: !!currentDraft.video_storage_path },
+    { item: 'Thumbnail dipilih', done: !!currentDraft.thumbnail_url },
+    { item: 'Judul 20–70 karakter', done: currentDraft.title.length >= 20 && currentDraft.title.length <= 70 },
+    { item: 'Deskripsi minimal 100 karakter', done: currentDraft.description.length >= 100 },
+    { item: 'Tag minimal 3', done: currentDraft.tags.length >= 3 },
+    { item: 'Hashtag minimal 2', done: currentDraft.hashtags.length >= 2 },
     { item: 'Subtitle SRT dipilih', done: !!currentDraft.metadata?.caption_url },
     { item: 'Playlist dipilih', done: (currentDraft.metadata?.playlist_ids || []).length > 0 },
   ] : [];
@@ -253,7 +253,7 @@ export default function PublishingPage() {
     (currentDraft.thumbnail_url ? 20 : 0)
   )) : 0;
 
-  const viralChance = currentDraft ? (seoScore > 70 ? 'High' : seoScore > 40 ? 'Medium' : 'Low') : 'Low';
+  const viralChance = currentDraft ? (seoScore > 70 ? 'Tinggi' : seoScore > 40 ? 'Sedang' : 'Rendah') : 'Rendah';
 
   const handleVideoUploaded = useCallback(async (video: UploadedVideo) => {
     // Draft aktif yang belum punya file (mis. dikirim dari Content) menerima
@@ -304,7 +304,7 @@ export default function PublishingPage() {
       .select('*')
       .single();
     if (insErr || !draftData) {
-      toast({ title: 'Failed to create draft', description: insErr?.message, variant: 'destructive' });
+      toast({ title: 'Gagal membuat draft', description: insErr?.message, variant: 'destructive' });
       return;
     }
 
@@ -357,12 +357,12 @@ export default function PublishingPage() {
     const filePath = `${userData.user.id}/${currentDraft.id}_thumbnail_${file.name}`;
     const { error } = await supabase.storage.from('clips').upload(filePath, file, { upsert: true });
     if (error) {
-      toast({ title: 'Thumbnail upload failed', description: error.message, variant: 'destructive' });
+      toast({ title: 'Upload thumbnail gagal', description: error.message, variant: 'destructive' });
       return;
     }
     const { data: urlData } = supabase.storage.from('clips').getPublicUrl(filePath);
     updateDraft({ thumbnail_url: urlData.publicUrl });
-    toast({ title: 'Thumbnail uploaded' });
+    toast({ title: 'Thumbnail terupload' });
   };
 
   const updateDraft = (updates: Partial<UploadDraft>) => {
@@ -386,18 +386,18 @@ export default function PublishingPage() {
       const { error } = await supabase.from('publishing_drafts')
         .update({ thumbnail_url: currentDraft.thumbnail_url, metadata: currentDraft.metadata })
         .eq('id', currentDraft.id);
-      if (error) { toast({ title: 'Save failed', description: error.message, variant: 'destructive' }); return false; }
+      if (error) { toast({ title: 'Gagal menyimpan', description: error.message, variant: 'destructive' }); return false; }
       return true;
     }
     const scheduledAt = currentDraft.scheduled && currentDraft.scheduled_date
       ? new Date(`${currentDraft.scheduled_date}T${currentDraft.scheduled_time}:00`).toISOString()
       : null;
     if (currentDraft.scheduled && !scheduledAt) {
-      toast({ title: 'Schedule incomplete', description: 'Pick a date and time, or turn scheduling off.', variant: 'destructive' });
+      toast({ title: 'Jadwal belum lengkap', description: 'Pilih tanggal dan jam, atau matikan penjadwalan.', variant: 'destructive' });
       return false;
     }
     if (scheduledAt && new Date(scheduledAt).getTime() <= Date.now()) {
-      toast({ title: 'Schedule must be in the future', description: 'YouTube publishAt must be a future time.', variant: 'destructive' });
+      toast({ title: 'Jadwal harus di masa depan', description: 'Waktu tayang YouTube harus setelah sekarang.', variant: 'destructive' });
       return false;
     }
     const { error } = await supabase
@@ -420,7 +420,7 @@ export default function PublishingPage() {
       })
       .eq('id', currentDraft.id);
     if (error) {
-      toast({ title: 'Save failed', description: error.message, variant: 'destructive' });
+      toast({ title: 'Gagal menyimpan', description: error.message, variant: 'destructive' });
       return false;
     }
     return true;
@@ -431,7 +431,7 @@ export default function PublishingPage() {
     setSaving(true);
     const ok = await persistDraft();
     setSaving(false);
-    if (ok) toast({ title: 'Draft saved' });
+    if (ok) toast({ title: 'Draft tersimpan' });
   };
 
   const handleDownloadFromYoutube = async () => {
@@ -440,7 +440,7 @@ export default function PublishingPage() {
     try {
       const { data: sessionData } = await supabase.auth.getSession();
       const accessToken = sessionData.session?.access_token;
-      if (!accessToken) throw new Error('Not authenticated');
+      if (!accessToken) throw new Error('Belum masuk (tidak terautentikasi)');
 
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/youtube-download`,
@@ -461,7 +461,7 @@ export default function PublishingPage() {
       }
 
       toast({
-        title: result.cached ? 'Video already stored' : 'Download complete',
+        title: result.cached ? 'Video sudah tersimpan' : 'Unduhan selesai',
         description: result.cached
           ? 'Video file was already in Supabase Storage.'
           : `Downloaded and uploaded to Storage (${(result.file_size / (1024 * 1024)).toFixed(1)} MB)`,
@@ -470,8 +470,8 @@ export default function PublishingPage() {
       await loadDrafts();
     } catch (err) {
       toast({
-        title: 'Download failed',
-        description: err instanceof Error ? err.message : 'Unknown error',
+        title: 'Unduhan gagal',
+        description: err instanceof Error ? err.message : 'Kesalahan tidak dikenal',
         variant: 'destructive',
       });
     } finally {
@@ -482,7 +482,7 @@ export default function PublishingPage() {
   const handlePublish = async () => {
     if (!currentDraft) return;
     if (isPublishedDraft) {
-      toast({ title: 'Sudah published', description: 'Draft ini sudah tayang di YouTube dan tidak bisa dipublish ulang.', variant: 'destructive' });
+      toast({ title: 'Sudah terpublikasi', description: 'Draft ini sudah tayang di YouTube dan tidak bisa dipublikasikan ulang.', variant: 'destructive' });
       return;
     }
 
@@ -498,8 +498,8 @@ export default function PublishingPage() {
 
     if (currentDraft.video_url && isYouTubeUrl(currentDraft.video_url)) {
       toast({
-        title: 'Cannot publish',
-        description: 'video_url contains a YouTube watch URL, not a video file. Click "Download from YouTube" first to download the video to Storage.',
+        title: 'Belum bisa dipublikasikan',
+        description: 'video_url berisi URL tonton YouTube, bukan file video. Unduh dulu videonya ke Storage lewat tombol unduh dari YouTube.',
         variant: 'destructive',
       });
       return;
@@ -507,10 +507,10 @@ export default function PublishingPage() {
 
     if (!currentDraft.video_storage_path) {
       toast({
-        title: 'Cannot publish',
+        title: 'Belum bisa dipublikasikan',
         description: currentDraft.original_youtube_url
-          ? 'Video file belum diupload ke Supabase Storage. Click "Download from YouTube" first to download the video.'
-          : 'Video file belum diupload ke Supabase Storage. Upload a video file first.',
+          ? 'File video belum diupload ke Supabase Storage. Unduh dulu videonya dari YouTube.'
+          : 'File video belum diupload ke Supabase Storage. Upload file video dulu.',
         variant: 'destructive',
       });
       return;
@@ -523,7 +523,7 @@ export default function PublishingPage() {
       if (!(await persistDraft())) return;
       const { data: sessionData } = await supabase.auth.getSession();
       const accessToken = sessionData.session?.access_token;
-      if (!accessToken) throw new Error('Not authenticated');
+      if (!accessToken) throw new Error('Belum masuk (tidak terautentikasi)');
 
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/youtube-publish`,
@@ -544,7 +544,7 @@ export default function PublishingPage() {
       }
 
       toast({
-        title: currentDraft.scheduled ? 'Uploaded to YouTube (scheduled)' : 'Published to YouTube',
+        title: currentDraft.scheduled ? 'Terupload ke YouTube (terjadwal)' : 'Terpublikasi ke YouTube',
         description: currentDraft.scheduled
           ? `Private until ${currentDraft.scheduled_date} ${currentDraft.scheduled_time}, then public automatically.${result.videoId ? ` Video ID: ${result.videoId}` : ''}`
           : result.videoId
@@ -557,7 +557,7 @@ export default function PublishingPage() {
     } catch (err) {
       toast({
         title: 'Publish failed',
-        description: err instanceof Error ? err.message : 'Unknown error',
+        description: err instanceof Error ? err.message : 'Kesalahan tidak dikenal',
         variant: 'destructive',
       });
     } finally {
@@ -574,7 +574,7 @@ export default function PublishingPage() {
   const callPublishFunction = async (body: Record<string, unknown>) => {
     const { data: sessionData } = await supabase.auth.getSession();
     const accessToken = sessionData.session?.access_token;
-    if (!accessToken) throw new Error('Not authenticated');
+    if (!accessToken) throw new Error('Belum masuk (tidak terautentikasi)');
     const response = await fetch(
       `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/youtube-publish`,
       { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` }, body: JSON.stringify(body) },
@@ -594,7 +594,7 @@ export default function PublishingPage() {
       toast({ title: 'Extras diterapkan', description: 'Lihat status thumbnail/playlist/subtitle di bawah tombol.' });
       await loadDrafts();
     } catch (err) {
-      toast({ title: 'Gagal menerapkan extras', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
+      toast({ title: 'Gagal menerapkan extras', description: err instanceof Error ? err.message : 'Kesalahan tidak dikenal', variant: 'destructive' });
     } finally { setApplying(false); }
   };
 
@@ -608,7 +608,7 @@ export default function PublishingPage() {
       setNewPlaylistTitle('');
       toast({ title: 'Playlist dibuat', description: result.title });
     } catch (err) {
-      toast({ title: 'Gagal membuat playlist', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
+      toast({ title: 'Gagal membuat playlist', description: err instanceof Error ? err.message : 'Kesalahan tidak dikenal', variant: 'destructive' });
     } finally { setCreatingPlaylist(false); }
   };
 
@@ -627,7 +627,7 @@ export default function PublishingPage() {
       setQueueRefresh((n) => n + 1);
       toast({ title: 'Masuk antrean Muse', description: 'Hasilnya tampil di panel antrean halaman ini.' });
     } catch (err) {
-      toast({ title: 'Gagal mengirim ke antrean', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
+      toast({ title: 'Gagal mengirim ke antrean', description: err instanceof Error ? err.message : 'Kesalahan tidak dikenal', variant: 'destructive' });
     }
   };
 
@@ -686,8 +686,8 @@ export default function PublishingPage() {
   if (loadingDrafts) {
     return (
       <div className="space-y-6 p-4 md:p-6 lg:p-8">
-        <PageHeader title="Upload Center" description="Upload, optimize, and publish your video to YouTube." />
-        <LoadingState message="Loading your drafts…" />
+        <PageHeader title="Pusat Upload" description="Upload video, lengkapi detailnya, lalu publikasikan ke YouTube." />
+        <LoadingState message="Memuat draft…" />
       </div>
     );
   }
@@ -695,7 +695,7 @@ export default function PublishingPage() {
   if (error) {
     return (
       <div className="space-y-6 p-4 md:p-6 lg:p-8">
-        <PageHeader title="Upload Center" description="Upload, optimize, and publish your video to YouTube." />
+        <PageHeader title="Pusat Upload" description="Upload video, lengkapi detailnya, lalu publikasikan ke YouTube." />
         <ErrorState message={error} onRetry={loadDrafts} />
       </div>
     );
@@ -704,13 +704,13 @@ export default function PublishingPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Upload Center"
-        description="Upload, optimize, and publish your video to YouTube."
+        title="Pusat Upload"
+        description="Upload video, lengkapi detailnya, lalu publikasikan ke YouTube."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={handleSaveDraft} disabled={!currentDraft || saving}>
               {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Save Draft
+              Simpan Draft
             </Button>
             {currentDraft && !isPublishedDraft && currentDraft.status !== 'publishing' && (
               <Button variant="outline" size="sm" className="text-destructive" onClick={() => setDeleteOpen(true)}>
@@ -767,7 +767,7 @@ export default function PublishingPage() {
                 )}
               </div>
               <div className="text-left">
-                <p className="max-w-32 truncate text-xs font-medium">{draft.title || 'Untitled'}</p>
+                <p className="max-w-32 truncate text-xs font-medium">{draft.title || 'Tanpa judul'}</p>
                 <p className="text-[10px] text-muted-foreground">{draft.status}</p>
               </div>
             </button>
@@ -776,7 +776,7 @@ export default function PublishingPage() {
       )}
 
       {/* Step indicator */}
-      <Card className="glass p-5">
+      <Card className="p-5">
         <div className="grid grid-cols-4 gap-x-2 gap-y-4 sm:grid-cols-8">
           {STEPS.map((s, i) => (
             <div key={s.label} className="flex min-w-0 items-start justify-center">
@@ -789,7 +789,7 @@ export default function PublishingPage() {
                 <div
                   className={cn(
                     'flex h-10 w-10 items-center justify-center rounded-xl transition-colors',
-                    i === step ? 'bg-primary/20 neon-glow' : i < step ? 'bg-success/15' : 'glass'
+                    i === step ? 'bg-primary text-primary-foreground' : i < step ? 'bg-success/15' : 'border border-border bg-muted/40'
                   )}
                 >
                   {i < step ? <Check className="h-5 w-5" /> : <s.icon className="h-5 w-5" />}
@@ -815,14 +815,14 @@ export default function PublishingPage() {
                 <div className="space-y-4">
                   <VideoUpload onUploaded={handleVideoUploaded} />
                   {libraryVideos.length > 0 && (
-                    <Card className="glass p-6">
+                    <Card className="p-6">
                       <h2 className="mb-1 font-display text-lg font-semibold">Atau pakai video dari Library</h2>
                       <p className="mb-4 text-sm text-muted-foreground">
                         Video yang sudah kamu upload/unduh di fitur lain, tanpa upload ulang.
                       </p>
                       <div className="space-y-2">
                         {libraryVideos.map((v) => (
-                          <div key={v.id} className="flex flex-wrap items-center gap-3 rounded-lg glass p-3">
+                          <div key={v.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/40 p-3">
                             <Video className="h-4 w-4 shrink-0 text-muted-foreground" />
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-sm font-medium">{v.name}</p>
@@ -855,14 +855,14 @@ export default function PublishingPage() {
               )}
 
               {step === 1 && (
-                <Card className="glass p-6">
+                <Card className="p-6">
                   <div className="mb-4 flex items-center justify-between">
-                    <h2 className="font-display text-lg font-semibold">Video Stored</h2>
+                    <h2 className="font-display text-lg font-semibold">Video Tersimpan</h2>
                     <Badge variant="secondary" className="bg-success/15 text-success">
-                      {currentDraft?.video_storage_path ? 'In Storage' : 'No file yet'}
+                      {currentDraft?.video_storage_path ? 'Ada di Storage' : 'Belum ada file'}
                     </Badge>
                   </div>
-                  <div className="relative aspect-video overflow-hidden rounded-xl glass">
+                  <div className="relative aspect-video overflow-hidden rounded-xl border border-border bg-muted/40">
                     {currentDraft?.thumbnail_url ? (
                       <RemoteImage src={currentDraft.thumbnail_url} alt="Video thumbnail" className="h-full w-full object-cover opacity-60" />
                     ) : (
@@ -878,7 +878,7 @@ export default function PublishingPage() {
                   </div>
                   <div className="mt-3 space-y-1 text-sm text-muted-foreground">
                     <p className={currentDraft?.video_storage_path ? 'text-success' : ''}>
-                      {currentDraft?.video_storage_path ? '✓ Video file uploaded to Supabase Storage' : '○ No video file in Storage yet'}
+                      {currentDraft?.video_storage_path ? 'File video sudah ada di Supabase Storage' : 'File video belum ada di Storage'}
                     </p>
                     <p>Frame extraction, subtitle AssemblyAI, dan thumbnail render dikerjakan Muse lewat antrean (cek tiap 2 menit); hasilnya tampil di panel antrean di bawah.</p>
                   </div>
@@ -900,8 +900,8 @@ export default function PublishingPage() {
               )}
 
               {step === 2 && (
-                <Card className="glass p-6">
-                  <h2 className="mb-4 font-display text-lg font-semibold">Select Thumbnail</h2>
+                <Card className="p-6">
+                  <h2 className="mb-4 font-display text-lg font-semibold">Pilih Thumbnail</h2>
                   <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
                     {currentDraft?.thumbnail_url ? (
                       <div className="relative aspect-video overflow-hidden rounded-lg border-2 border-primary">
@@ -955,7 +955,7 @@ export default function PublishingPage() {
                   )}
                   {savedThumbs.length > 0 && (
                     <div className="mt-4">
-                      <p className="mb-2 text-sm text-muted-foreground">Saved Thumbnails (Asset Library)</p>
+                      <p className="mb-2 text-sm text-muted-foreground">Thumbnail Tersimpan (Library Aset)</p>
                       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                         {savedThumbs.map((t) => (
                           <button key={t.id} onClick={() => updateDraft({ thumbnail_url: t.url })} title={t.name}
@@ -970,31 +970,31 @@ export default function PublishingPage() {
               )}
 
               {step === 3 && currentDraft && (
-                <Card className="glass p-6">
-                  <h2 className="mb-4 font-display text-lg font-semibold">Video Details</h2>
+                <Card className="p-6">
+                  <h2 className="mb-4 font-display text-lg font-semibold">Detail Video</h2>
                   <div className="space-y-4">
                     <div>
-                      <label className="mb-1.5 block text-sm text-muted-foreground">Title</label>
+                      <label className="mb-1.5 block text-sm text-muted-foreground">Judul</label>
                       <Input
                         value={currentDraft.title}
                         onChange={(e) => updateDraft({ title: e.target.value })}
-                        placeholder="Enter your video title"
+                        placeholder="Judul video"
                       />
                       <p className="mt-1 text-xs text-muted-foreground">{currentDraft.title.length}/100 characters</p>
                     </div>
                     <div>
-                      <label className="mb-1.5 block text-sm text-muted-foreground">Description</label>
+                      <label className="mb-1.5 block text-sm text-muted-foreground">Deskripsi</label>
                       <Textarea
                         rows={6}
                         value={currentDraft.description}
                         onChange={(e) => updateDraft({ description: e.target.value })}
-                        placeholder="Add your video description..."
+                        placeholder="Deskripsi video…"
                       />
                       <p className="mt-1 text-xs text-muted-foreground">{currentDraft.description.length} characters</p>
                     </div>
                     <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2">
                       <div>
-                        <label className="mb-1.5 block text-sm text-muted-foreground">Category</label>
+                        <label className="mb-1.5 block text-sm text-muted-foreground">Kategori</label>
                         <select
                           value={currentDraft.category}
                           onChange={(e) => updateDraft({ category: e.target.value })}
@@ -1011,7 +1011,7 @@ export default function PublishingPage() {
                         </select>
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-sm text-muted-foreground">Language</label>
+                        <label className="mb-1.5 block text-sm text-muted-foreground">Bahasa</label>
                         <select
                           value={currentDraft.language}
                           onChange={(e) => updateDraft({ language: e.target.value })}
@@ -1035,7 +1035,7 @@ export default function PublishingPage() {
                         { key: 'embeddable', label: 'Bisa di-embed', desc: 'Izinkan video diputar di situs lain.', def: true },
                         { key: 'public_stats', label: 'Statistik publik', desc: 'Jumlah like terlihat publik.', def: true },
                       ].map((opt: any) => (
-                        <div key={opt.key} className="flex items-center justify-between gap-3 rounded-lg glass p-3">
+                        <div key={opt.key} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3">
                           <div className="min-w-0">
                             <p className="text-sm font-medium">{opt.label}</p>
                             <p className="text-xs text-muted-foreground">{opt.desc}</p>
@@ -1061,8 +1061,8 @@ export default function PublishingPage() {
               )}
 
               {step === 4 && currentDraft && (
-                <Card className="glass p-6">
-                  <h2 className="mb-4 font-display text-lg font-semibold">SEO Optimization</h2>
+                <Card className="p-6">
+                  <h2 className="mb-4 font-display text-lg font-semibold">Optimasi SEO</h2>
                   <div className="space-y-4">
                     <div>
                       <label className="mb-1.5 block text-sm text-muted-foreground">Tags</label>
@@ -1076,7 +1076,7 @@ export default function PublishingPage() {
                       </div>
                       <Input
                         className="mt-2"
-                        placeholder="Add tag and press Enter…"
+                        placeholder="Tambah tag lalu tekan Enter…"
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
@@ -1099,7 +1099,7 @@ export default function PublishingPage() {
                       </div>
                       <Input
                         className="mt-2"
-                        placeholder="Add hashtag and press Enter…"
+                        placeholder="Tambah hashtag lalu tekan Enter…"
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
@@ -1109,10 +1109,10 @@ export default function PublishingPage() {
                         }}
                       />
                     </div>
-                    <div className="rounded-xl glass p-4">
+                    <div className="rounded-xl border border-border bg-muted/40 p-4">
                       <div className="mb-2 flex items-center gap-2">
                         <Sparkles className="h-4 w-4 text-primary" />
-                        <span className="text-sm font-medium">AI SEO Score</span>
+                        <span className="text-sm font-medium">Skor SEO (cek lokal, bukan AI)</span>
                       </div>
                       <div className="flex items-center gap-3">
                         <Progress value={seoScore} className="h-2 flex-1" />
@@ -1126,22 +1126,22 @@ export default function PublishingPage() {
               )}
 
               {step === 5 && (
-                <Card className="glass p-6">
-                  <h2 className="mb-4 font-display text-lg font-semibold">Playlist &amp; End Screen</h2>
+                <Card className="p-6">
+                  <h2 className="mb-4 font-display text-lg font-semibold">Playlist &amp; Layar Akhir</h2>
                   <div className="space-y-4">
                     <div>
-                      <label className="mb-1.5 block text-sm text-muted-foreground">Add to Playlist</label>
+                      <label className="mb-1.5 block text-sm text-muted-foreground">Tambahkan ke Playlist</label>
                       <p className="mb-2 rounded-lg border border-border bg-muted/20 p-2 text-xs text-muted-foreground">
                         Playlist terpilih ditambahkan otomatis setelah video terbit. Butuh izin youtube.force-ssl: bila token lamamu belum punya, hasilnya gagal jujur dan perlu reconnect YouTube di Integrations, lalu tombol Terapkan di langkah Publish.
                       </p>
                       {playlists.length === 0 ? (
-                        <p className="rounded-lg glass p-3 text-xs text-muted-foreground">
+                        <p className="rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
                           No playlists found. Sync your YouTube channel to load playlists.
                         </p>
                       ) : (
                         <div className="space-y-2">
                           {playlists.map((p) => (
-                            <label key={p.id} className="flex flex-wrap items-center gap-3 rounded-lg glass p-3 cursor-pointer hover:border-primary/30">
+                            <label key={p.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/40 p-3 cursor-pointer hover:border-primary/30">
                               <input
                                 type="checkbox"
                                 className="h-4 w-4 rounded border-border"
@@ -1201,7 +1201,7 @@ export default function PublishingPage() {
                       </div>
                     </div>
                     <div>
-                      <label className="mb-1.5 block text-sm text-muted-foreground">End Screen &amp; Cards</label>
+                      <label className="mb-1.5 block text-sm text-muted-foreground">Layar Akhir &amp; Kartu</label>
                       <p className="mb-2 rounded-lg border border-border bg-muted/20 p-2 text-xs text-muted-foreground">
                         YouTube Data API tidak menyediakan pemasangan end screen/cards dari aplikasi pihak ketiga, jadi ini satu-satunya yang memang tidak bisa diaktifkan di sini. Atur di YouTube Studio setelah video terbit.
                       </p>
@@ -1217,18 +1217,18 @@ export default function PublishingPage() {
               )}
 
               {step === 6 && currentDraft && (
-                <Card className="glass p-6">
-                  <h2 className="mb-4 font-display text-lg font-semibold">Visibility &amp; Schedule</h2>
+                <Card className="p-6">
+                  <h2 className="mb-4 font-display text-lg font-semibold">Visibilitas &amp; Jadwal</h2>
                   <div className="space-y-4">
                     {[
-                      { label: 'Public', desc: 'Everyone can see your video', value: 'public' as const },
-                      { label: 'Unlisted', desc: 'Only people with the link can see', value: 'unlisted' as const },
-                      { label: 'Private', desc: 'Only you can see this video', value: 'private' as const },
+                      { label: 'Publik', desc: 'Semua orang bisa menonton', value: 'public' as const },
+                      { label: 'Tidak terdaftar', desc: 'Hanya yang punya tautan yang bisa menonton', value: 'unlisted' as const },
+                      { label: 'Privat', desc: 'Hanya kamu yang bisa menonton', value: 'private' as const },
                     ].map((opt) => (
                       <label
                         key={opt.label}
                         className={cn(
-                          'flex items-center justify-between gap-3 rounded-lg glass p-4 cursor-pointer',
+                          'flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-4 cursor-pointer',
                           currentDraft.visibility === opt.value && 'border-primary/30'
                         )}
                       >
@@ -1245,11 +1245,11 @@ export default function PublishingPage() {
                         />
                       </label>
                     ))}
-                    <div className="flex items-center justify-between gap-3 rounded-lg glass p-4">
+                    <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-4">
                       <div className="flex min-w-0 items-center gap-2">
                         <Calendar className="h-4 w-4 text-primary" />
                         <div>
-                          <p className="text-sm font-medium">Schedule for later</p>
+                          <p className="text-sm font-medium">Jadwalkan tayang</p>
                           <p className="text-xs text-muted-foreground">Video diupload ke YouTube sebagai private dan tayang otomatis pada waktu ini (syarat YouTube). Draft disimpan dulu sebelum publish.</p>
                         </div>
                       </div>
@@ -1277,21 +1277,21 @@ export default function PublishingPage() {
               )}
 
               {step === 7 && currentDraft && (
-                <Card className="glass p-6">
+                <Card className="p-6">
                   <div className="mb-6 text-center">
                     <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-success/15">
                       <Check className="h-8 w-8 text-success" />
                     </div>
-                    <h2 className="font-display text-xl font-semibold">Ready to Publish!</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">Review the checklist, then publish. Scores below are a local heuristic, not AI predictions.</p>
+                    <h2 className="font-display text-xl font-semibold">Siap Publikasikan</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">Periksa checklist, lalu publikasikan. Skor di bawah hasil cek lokal, bukan prediksi AI.</p>
                   </div>
                   <div className="grid grid-cols-3 gap-3">
                     {[
-                      { label: 'Completeness (local)', value: String(aiScore), icon: Sparkles, color: 'text-primary' },
-                      { label: 'SEO Checklist (local)', value: String(seoScore), icon: TrendingUp, color: 'text-success' },
-                      { label: 'Checklist Level', value: viralChance, icon: Flame, color: 'text-warning' },
+                      { label: 'Kelengkapan (lokal)', value: String(aiScore), icon: Sparkles, color: 'text-primary' },
+                      { label: 'Checklist SEO (lokal)', value: String(seoScore), icon: TrendingUp, color: 'text-success' },
+                      { label: 'Level checklist', value: viralChance, icon: Flame, color: 'text-warning' },
                     ].map((score) => (
-                      <div key={score.label} className="min-w-0 rounded-xl glass p-3 text-center sm:p-4">
+                      <div key={score.label} className="min-w-0 rounded-xl border border-border bg-muted/40 p-3 text-center sm:p-4">
                         <score.icon className={`mx-auto mb-1 h-5 w-5 ${score.color}`} />
                         <p className="font-display text-xl font-bold">{score.value}</p>
                         <p className="break-words text-[11px] leading-tight text-muted-foreground sm:text-xs">{score.label}</p>
@@ -1303,12 +1303,12 @@ export default function PublishingPage() {
                       <div className="flex items-start gap-3">
                         <Youtube className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-400" />
                         <div className="flex-1">
-                          <p className="text-sm font-medium text-amber-200">Video file not in Storage yet</p>
+                          <p className="text-sm font-medium text-warning">File video belum ada di Storage</p>
                           <p className="mt-1 text-xs text-amber-200/70">
                             This draft came from a YouTube URL. Download the video file to Supabase Storage before publishing.
                           </p>
                           {currentDraft.download_status === 'failed' && currentDraft.download_error && (
-                            <p className="mt-2 text-xs text-red-400">Last error: {currentDraft.download_error}</p>
+                            <p className="mt-2 text-xs text-destructive">Kesalahan terakhir: {currentDraft.download_error}</p>
                           )}
                           <Button
                             className="mt-3 w-full"
@@ -1333,19 +1333,19 @@ export default function PublishingPage() {
                     </div>
                   )}
                   <Button
-                    className="mt-6 w-full bg-gradient-to-r from-primary to-accent text-white"
+                    className="mt-6 w-full bg-primary text-primary-foreground hover:bg-primary/90"
                     onClick={handlePublish}
                     disabled={publishing || !currentDraft?.video_storage_path || isPublishedDraft}
                   >
                     {publishing ? (
                       <>
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Publishing...
+                        Mempublikasikan…
                       </>
                     ) : (
                       <>
                         <Upload className="mr-2 h-4 w-4" />
-                        {isPublishedDraft ? 'Sudah Published' : 'Publish to YouTube'}
+                        {isPublishedDraft ? 'Sudah Terpublikasi' : 'Publikasikan ke YouTube'}
                       </>
                     )}
                   </Button>
@@ -1356,7 +1356,7 @@ export default function PublishingPage() {
                     </Button>
                   )}
                   {(publishDetails || currentDraft.metadata?.publish_details) && (
-                    <div className="mt-4 space-y-1 rounded-xl glass p-4 text-left text-xs">
+                    <div className="mt-4 space-y-1 rounded-xl border border-border bg-muted/40 p-4 text-left text-xs">
                       <p className="text-sm font-medium">Status extras YouTube</p>
                       {(() => {
                         const d = publishDetails || currentDraft.metadata.publish_details;
@@ -1367,7 +1367,7 @@ export default function PublishingPage() {
                         if (rows.length === 0) return <p className="text-muted-foreground">Tidak ada extras dipilih.</p>;
                         return rows.map(([label, r]: any) => (
                           <p key={label} className={`break-words ${r.ok ? 'text-success' : 'text-destructive'}`}>
-                            {r.ok ? '✓' : '✗'} {label}: {r.detail}
+                            {r.ok ? 'Berhasil' : 'Gagal'} — {label}: {r.detail}
                           </p>
                         ));
                       })()}
@@ -1401,16 +1401,16 @@ export default function PublishingPage() {
               onClick={() => setStep(Math.max(0, step - 1))}
               disabled={step === 0}
             >
-              <ChevronLeft className="mr-1 h-4 w-4" /> Back
+              <ChevronLeft className="mr-1 h-4 w-4" /> Kembali
             </Button>
-            <span className="text-sm text-muted-foreground">Step {step + 1} of {STEPS.length}</span>
+            <span className="text-sm text-muted-foreground">Langkah {step + 1} dari {STEPS.length}</span>
             <Button
               size="sm"
-              className="bg-gradient-to-r from-primary to-accent text-white"
+              className="bg-primary text-primary-foreground hover:bg-primary/90"
               onClick={() => setStep(Math.min(STEPS.length - 1, step + 1))}
               disabled={step === STEPS.length - 1}
             >
-              Next <ChevronRight className="ml-1 h-4 w-4" />
+              Lanjut <ChevronRight className="ml-1 h-4 w-4" />
             </Button>
           </div>
         </div>
@@ -1418,14 +1418,14 @@ export default function PublishingPage() {
         {/* Sidebar - Checklist + Preview */}
         <div className="space-y-4">
           {/* Checklist */}
-          <Card className="glass p-5">
-            <h2 className="mb-4 font-display text-lg font-semibold">Pre-Upload Checklist</h2>
+          <Card className="p-5">
+            <h2 className="mb-4 font-display text-lg font-semibold">Checklist Sebelum Upload</h2>
             {currentDraft ? (
               <>
                 <div className="space-y-2">
                   {checklist.map((item, i) => (
                     <div key={i} className="flex items-center gap-3 rounded-lg p-2 hover:bg-muted/30">
-                      <div className={cn('flex h-5 w-5 items-center justify-center rounded-full', item.done ? 'bg-success' : 'glass')}>
+                      <div className={cn('flex h-5 w-5 items-center justify-center rounded-full', item.done ? 'bg-success' : 'border border-border bg-muted/40')}>
                         {item.done && <Check className="h-3 w-3 text-white" />}
                       </div>
                       <span className={cn('text-sm', item.done ? 'text-muted-foreground line-through' : 'text-foreground')}>
@@ -1434,34 +1434,34 @@ export default function PublishingPage() {
                     </div>
                   ))}
                 </div>
-                <div className="mt-4 rounded-xl glass p-3">
+                <div className="mt-4 rounded-xl border border-border bg-muted/40 p-3">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Progress</span>
+                    <span className="text-muted-foreground">Kemajuan</span>
                     <span className="font-medium">{completedCount}/{checklist.length} items</span>
                   </div>
                   <Progress value={checklistProgress} className="mt-2 h-2" />
                 </div>
               </>
             ) : (
-              <p className="py-4 text-center text-sm text-muted-foreground">Upload a video to start the checklist.</p>
+              <p className="py-4 text-center text-sm text-muted-foreground">Upload video untuk memulai checklist.</p>
             )}
           </Card>
 
           {/* Local checklist scores (heuristic, not AI predictions) */}
-          <Card className="glass p-5">
+          <Card className="p-5">
             <div className="mb-4 flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-primary" />
-              <h2 className="font-display text-lg font-semibold">Checklist Scores (local heuristic)</h2>
+              <h2 className="font-display text-lg font-semibold">Skor Checklist (heuristik lokal)</h2>
             </div>
             {currentDraft ? (
               <div className="space-y-3">
                 {[
-                  { label: 'Completeness (local)', value: `${aiScore}/100`, icon: Sparkles, color: 'text-primary' },
-                  { label: 'SEO Checklist (local)', value: `${seoScore}/100`, icon: TrendingUp, color: 'text-success' },
-                  { label: 'Checklist Level', value: viralChance, icon: Flame, color: 'text-warning' },
-                  { label: 'Checklist', value: `${completedCount}/${checklist.length}`, icon: Check, color: 'text-info' },
+                  { label: 'Kelengkapan (lokal)', value: `${aiScore}/100`, icon: Sparkles, color: 'text-primary' },
+                  { label: 'Checklist SEO (lokal)', value: `${seoScore}/100`, icon: TrendingUp, color: 'text-success' },
+                  { label: 'Level checklist', value: viralChance, icon: Flame, color: 'text-warning' },
+                  { label: 'Checklist', value: `${completedCount}/${checklist.length}`, icon: Check, color: 'text-muted-foreground' },
                 ].map((pred) => (
-                  <div key={pred.label} className="flex items-center justify-between rounded-lg glass p-3">
+                  <div key={pred.label} className="flex items-center justify-between rounded-lg border border-border bg-muted/40 p-3">
                     <div className="flex items-center gap-2">
                       <pred.icon className={`h-4 w-4 ${pred.color}`} />
                       <span className="text-sm text-muted-foreground">{pred.label}</span>
@@ -1471,13 +1471,13 @@ export default function PublishingPage() {
                 ))}
               </div>
             ) : (
-              <p className="py-4 text-center text-sm text-muted-foreground">Upload a video to see checklist scores.</p>
+              <p className="py-4 text-center text-sm text-muted-foreground">Upload video untuk melihat skor checklist.</p>
             )}
           </Card>
 
           {/* Video preview */}
           {currentDraft && (
-            <Card className="glass overflow-hidden">
+            <Card className="overflow-hidden">
               <div className="relative aspect-video">
                 {currentDraft.thumbnail_url ? (
                   <RemoteImage src={currentDraft.thumbnail_url} alt="Preview" className="h-full w-full object-cover" />
@@ -1493,7 +1493,7 @@ export default function PublishingPage() {
               <div className="p-4">
                 <p className="text-sm font-medium">{currentDraft.title || 'Untitled'}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {currentDraft.video_name || 'No file'}
+                  {currentDraft.video_name || 'Belum ada file'}
                   {currentDraft.video_size ? ` · ${formatBytes(currentDraft.video_size)}` : ''}
                 </p>
               </div>

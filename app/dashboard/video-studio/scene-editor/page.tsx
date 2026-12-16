@@ -220,14 +220,14 @@ export default function SceneEditorPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Scene Editor"
+        title="Editor Adegan"
         description="Deteksi adegan nyata dengan ffmpeg dari video library bersama (video yang diupload di AI Clipper muncul di sini), pilih dan urutkan adegannya, lalu ekspor gabungannya jadi MP4 lewat antrean Muse."
       />
 
       {error ? <ErrorState message={error} onRetry={loadData} /> : (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[380px_minmax(0,1fr)]">
           <div className="min-w-0 space-y-4">
-            <Card className="glass space-y-3 p-4">
+            <Card className="bg-card border border-border shadow-xs space-y-3 p-4">
               <h3 className="flex items-center gap-2 text-sm font-semibold">
                 <Film className="h-4 w-4 text-primary" /> Library video
               </h3>
@@ -259,7 +259,7 @@ export default function SceneEditorPage() {
               <Button
                 onClick={handleDetect}
                 disabled={!selected || busy !== null}
-                className="h-auto min-h-10 w-full whitespace-normal bg-gradient-to-r from-primary to-accent text-white"
+                className="h-auto min-h-10 w-full whitespace-normal bg-primary text-primary-foreground"
               >
                 {busy === 'detect'
                   ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengirim ke antrean…</>
@@ -273,7 +273,7 @@ export default function SceneEditorPage() {
               )}
             </Card>
 
-            <Card className="glass space-y-3 p-4">
+            <Card className="bg-card border border-border shadow-xs space-y-3 p-4">
               <h3 className="flex items-center gap-2 text-sm font-semibold">
                 <Upload className="h-4 w-4 text-primary" /> Upload video baru
               </h3>
@@ -297,7 +297,7 @@ export default function SceneEditorPage() {
             </Card>
           </div>
 
-          <Card className="min-w-0 glass space-y-4 p-4">
+          <Card className="min-w-0 bg-card border border-border shadow-xs space-y-4 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="min-w-0 break-words text-sm font-semibold">
                 Adegan{selected ? ` — ${selected.name}` : ''}
@@ -363,7 +363,7 @@ export default function SceneEditorPage() {
                 <Button
                   onClick={handleExport}
                   disabled={busy !== null || includedCount === 0}
-                  className="h-auto min-h-10 w-full whitespace-normal bg-gradient-to-r from-primary to-accent text-white sm:w-auto"
+                  className="h-auto min-h-10 w-full whitespace-normal bg-primary text-primary-foreground sm:w-auto"
                 >
                   {busy === 'export'
                     ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengirim ekspor…</>

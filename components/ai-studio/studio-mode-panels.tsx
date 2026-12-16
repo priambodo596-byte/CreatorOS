@@ -86,7 +86,7 @@ function PanelShell({ children }: { children: React.ReactNode }) {
 }
 
 function FormCard({ children }: { children: React.ReactNode }) {
-  return <Card className="glass min-w-0 p-3 sm:p-4">{children}</Card>;
+  return <Card className="bg-card border border-border shadow-xs min-w-0 p-3 sm:p-4">{children}</Card>;
 }
 
 function QueueNote() {
@@ -218,7 +218,7 @@ function SaveResultToContent({
   };
 
   return (
-    <Card className="glass p-3 sm:p-4">
+    <Card className="bg-card border border-border shadow-xs p-3 sm:p-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">Teks di editor</p>
@@ -276,7 +276,7 @@ function ChatPanel({
 
   return (
     <PanelShell>
-      <Card className="glass flex min-h-[320px] flex-col p-0 sm:min-h-[400px]">
+      <Card className="bg-card border border-border shadow-xs flex min-h-[320px] flex-col p-0 sm:min-h-[400px]">
         <div ref={scrollRef} className="max-h-[50dvh] flex-1 space-y-4 overflow-y-auto p-3 sm:p-4">
           {messages.length === 0 && (
             <div className="flex h-full flex-col items-center justify-center text-center text-muted-foreground">
@@ -380,7 +380,7 @@ function ScriptPanel(props: ModePanelProps) {
               <Input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="mis. pejuang rupiah pulang kerja" />
             </div>
             <div className="space-y-2">
-              <Label>Audience</Label>
+              <Label>Audiens</Label>
               <Select value={audience} onValueChange={setAudience}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -398,7 +398,7 @@ function ScriptPanel(props: ModePanelProps) {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Tone</Label>
+              <Label>Nada</Label>
               <Select value={tone} onValueChange={setTone}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -449,7 +449,7 @@ function StoryboardPanel(props: ModePanelProps) {
           }}
         >
           <div className="space-y-2">
-            <Label>Script</Label>
+            <Label>Naskah</Label>
             <Textarea value={script} onChange={(e) => setScript(e.target.value)} placeholder="Tempel script di sini…" rows={6} />
           </div>
           <SubmitButton submitting={submitting} icon={Clapperboard}>Minta storyboard ke Muse</SubmitButton>
@@ -517,11 +517,11 @@ function HookPanel(props: ModePanelProps) {
 // ─── CTA ─────────────────────────────────────────────────────────────────────
 
 const CTA_TYPES: { value: CTAType; label: string }[] = [
-  { value: 'subscribe', label: 'Subscribe' },
-  { value: 'like', label: 'Like' },
-  { value: 'comment', label: 'Comment' },
-  { value: 'link', label: 'Link' },
-  { value: 'custom', label: 'Custom' },
+  { value: 'subscribe', label: 'Berlangganan' },
+  { value: 'like', label: 'Suka' },
+  { value: 'comment', label: 'Komentar' },
+  { value: 'link', label: 'Tautan' },
+  { value: 'custom', label: 'Kustom' },
 ];
 
 function CTAPanel(props: ModePanelProps) {
@@ -647,7 +647,7 @@ function TranslatePanel(props: ModePanelProps) {
         >
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Script</Label>
+              <Label>Naskah</Label>
               <Textarea value={script} onChange={(e) => setScript(e.target.value)} placeholder="Tempel script…" rows={6} />
             </div>
             <div className="space-y-2">
@@ -656,7 +656,7 @@ function TranslatePanel(props: ModePanelProps) {
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {TRANSLATE_LANGUAGES.map((l) => (
-                    <SelectItem key={l.value} value={l.value}>{l.flag} {l.label}</SelectItem>
+                    <SelectItem key={l.value} value={l.value}>{l.label}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -707,7 +707,7 @@ export function ModePanel(props: ModePanelProps) {
     default:
       return (
         <PanelShell>
-          <Card className="glass flex flex-col items-center gap-2 p-8 text-center text-muted-foreground">
+          <Card className="bg-card border border-border shadow-xs flex flex-col items-center gap-2 p-8 text-center text-muted-foreground">
             <Inbox className="h-10 w-10 opacity-40" />
             <p className="text-sm">Mode &quot;{props.mode}&quot; tidak didukung. Antrean: {jobKindForMode(props.mode)}</p>
           </Card>

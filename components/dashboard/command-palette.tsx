@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, Command, ArrowRight } from 'lucide-react';
+import { Search, Sparkles, Upload } from 'lucide-react';
 import {
   CommandDialog,
   CommandEmpty,
@@ -10,10 +10,13 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandShortcut,
 } from '@/components/ui/command';
-import { NAV_SECTIONS } from '@/lib/nav-config';
+import { NAV_GROUPS } from './nav-presentation';
 
+/**
+ * Pencarian menu (Ctrl+K / Cmd+K). Isinya sama persis dengan sidebar —
+ * semua item membuka halaman nyata, tidak ada aksi palsu.
+ */
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const router = useRouter();
@@ -37,48 +40,52 @@ export function CommandPalette() {
   return (
     <>
       <button
+        type="button"
         onClick={() => setOpen(true)}
-        className="flex h-11 items-center gap-2 rounded-lg glass px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground sm:h-9"
+        aria-label="Cari menu"
+        title="Cari menu (Ctrl+K)"
+        className="flex h-11 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9"
       >
-        <Search className="h-4 w-4" />
-        <span className="hidden lg:inline">Search...</span>
-        <kbd className="hidden items-center gap-1 rounded border border-border px-1.5 py-0.5 text-xs lg:flex">
-          <Command className="h-3 w-3" />K
+        <Search className="h-4 w-4 shrink-0" aria-hidden />
+        <span className="hidden lg:inline">Cari menu…</span>
+        <kbd className="hidden items-center rounded border border-border bg-muted px-1.5 py-0.5 text-[11px] font-medium lg:inline-flex">
+          Ctrl K
         </kbd>
       </button>
 
       <CommandDialog open={open} onOpenChange={setOpen}>
-        <CommandInput placeholder="Search pages, actions, and more..." />
+        <CommandInput placeholder="Cari menu atau halaman…" />
         <CommandList>
-          <CommandEmpty>No results found.</CommandEmpty>
-          {NAV_SECTIONS.map((section, idx) => (
-            <CommandGroup
-              key={idx}
-              heading={section.title || 'Main'}
-            >
-              {section.items.map((item) => (
-                <CommandItem
-                  key={item.href}
-                  onSelect={() => navigate(item.href)}
-                  className="flex items-center gap-3"
-                >
-                  <item.icon className="h-4 w-4 text-muted-foreground" />
-                  <span>{item.label}</span>
-                  <ArrowRight className="ml-auto h-3 w-3 text-muted-foreground" />
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          ))}
-          <CommandGroup heading="Quick Actions">
-            <CommandItem onSelect={() => navigate('/dashboard/ai-chat')}>
-              <Search className="h-4 w-4" />
-              Start AI Chat
+          <CommandEmpty>Tidak ada menu yang cocok.</CommandEmpty>
+          <CommandGroup heading="Aksi cepat">
+            <CommandItem onSelect={() => navigate('/dashboard/ai-studio?mode=chat')}>
+              <Sparkles className="mr-2 h-4 w-4 text-muted-foreground" aria-hidden />
+              Mulai Chat AI
             </CommandItem>
             <CommandItem onSelect={() => navigate('/dashboard/publishing')}>
-              <Search className="h-4 w-4" />
+              <Upload className="mr-2 h-4 w-4 text-muted-foreground" aria-hidden />
               Upload Video
             </CommandItem>
           </CommandGroup>
+          {NAV_GROUPS.map((group) =>
+            group.subGroups.map((sub) => (
+              <CommandGroup
+                key={`${group.title}-${sub.title}`}
+                heading={sub.title ? `${group.title} · ${sub.title}` : group.title}
+              >
+                {sub.items.map((item) => (
+                  <CommandItem
+                    key={item.href}
+                    value={`${item.label} ${group.title} ${sub.title}`}
+                    onSelect={() => navigate(item.href)}
+                  >
+                    <item.icon className="mr-2 h-4 w-4 text-muted-foreground" aria-hidden />
+                    <span>{item.label}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )),
+          )}
         </CommandList>
       </CommandDialog>
     </>

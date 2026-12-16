@@ -185,13 +185,13 @@ export default function TemplateMarketplacePage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Template Marketplace"
+        title="Template Thumbnail"
         description="Template tersimpan nyata di database. Gambar preview adalah foto stok contoh (Pexels), bukan hasil render/generate AI dari template-nya."
         actions={
           <Dialog>
             <DialogTrigger asChild>
-              <Button className="bg-gradient-to-r from-primary to-accent text-white">
-                <Sparkles className="mr-2 h-4 w-4" /> Create Template
+              <Button className="bg-primary text-primary-foreground">
+                <Sparkles className="mr-2 h-4 w-4" /> Buat Template
               </Button>
             </DialogTrigger>
             <DialogContent className="max-h-[90dvh] overflow-y-auto">
@@ -200,8 +200,8 @@ export default function TemplateMarketplacePage() {
               </DialogHeader>
               <div className="space-y-4">
                 <div>
-                  <Label className="mb-1.5 block">Name</Label>
-                  <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="My Gaming Template" />
+                  <Label className="mb-1.5 block">Nama</Label>
+                  <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Template Gaming Saya" />
                 </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
@@ -214,7 +214,7 @@ export default function TemplateMarketplacePage() {
                     </Select>
                   </div>
                   <div>
-                    <Label className="mb-1.5 block">Brand Style</Label>
+                    <Label className="mb-1.5 block">Gaya Brand</Label>
                     <Select value={newStyle} onValueChange={setNewStyle}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
@@ -264,7 +264,7 @@ export default function TemplateMarketplacePage() {
             </SelectContent>
           </Select>
           <div className="min-w-0 flex-1">
-            <SearchInput value={search} onChange={setSearch} placeholder="Search templates..." />
+            <SearchInput value={search} onChange={setSearch} placeholder="Cari template..." />
           </div>
         </div>
       </div>
@@ -289,7 +289,7 @@ export default function TemplateMarketplacePage() {
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: i * 0.05 }}
             >
-              <Card className="glass glass-hover overflow-hidden">
+              <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 overflow-hidden">
                 <div className="relative aspect-video">
                   {template.preview_url && (
                     /* eslint-disable-next-line @next/next/no-img-element */
@@ -312,11 +312,11 @@ export default function TemplateMarketplacePage() {
                       onClick={() => setPreviewTemplate(template)}
                       className="min-h-10 flex-1 sm:min-h-9"
                     >
-                      <Eye className="mr-1 h-3.5 w-3.5" /> Preview
+                      <Eye className="mr-1 h-3.5 w-3.5" /> Pratinjau
                     </Button>
                     {tab === 'marketplace' ? (
                       <Button size="sm" onClick={() => handleSaveToAccount(template)} className="min-h-10 flex-1 sm:min-h-9">
-                        <Heart className="mr-1 h-3.5 w-3.5" /> Save
+                        <Heart className="mr-1 h-3.5 w-3.5" /> Simpan
                       </Button>
                     ) : (
                       <>

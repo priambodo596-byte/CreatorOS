@@ -198,7 +198,7 @@ export default function DownloadSaveVideoPage() {
         description="Unduh video YouTube milikmu sendiri dan simpan ke library CreatorOS, siap dipakai AI Clipper, Analyzer, Hook, Scene Editor, dan Subtitles."
       />
 
-      <Card className="glass flex items-start gap-3 p-4">
+      <Card className="bg-card border border-border shadow-xs flex items-start gap-3 p-4">
         <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
         <div className="min-w-0 text-sm leading-relaxed">
           <p className="font-medium">Batas hak cipta yang diterapkan</p>
@@ -216,7 +216,7 @@ export default function DownloadSaveVideoPage() {
         </div>
       </Card>
 
-      <Card className="glass space-y-4 p-5">
+      <Card className="bg-card border border-border shadow-xs space-y-4 p-5">
         <div className="flex items-center gap-2">
           <Link2 className="h-5 w-5 text-primary" />
           <h2 className="font-display text-lg font-semibold">
@@ -276,7 +276,7 @@ export default function DownloadSaveVideoPage() {
               const already = saved.get(video.video_id);
               const isPrivate = video.privacy_status === 'private';
               return (
-                <Card key={video.video_id} className="glass overflow-hidden">
+                <Card key={video.video_id} className="bg-card border border-border shadow-xs overflow-hidden">
                   {video.thumbnail_url && (
                     <RemoteImage
                       src={video.thumbnail_url}

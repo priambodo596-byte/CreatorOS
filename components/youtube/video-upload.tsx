@@ -77,7 +77,7 @@ export function VideoUpload({ onUploaded, disabled }: VideoUploadProps) {
   const isFailed = status === 'failed';
 
   return (
-    <Card className="glass p-6">
+    <Card className="bg-card border border-border shadow-xs p-6">
       <input
         ref={fileInputRef}
         type="file"
@@ -106,8 +106,8 @@ export function VideoUpload({ onUploaded, disabled }: VideoUploadProps) {
                 disabled && 'opacity-50 cursor-not-allowed',
               )}
             >
-              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-accent">
-                <Upload className="h-8 w-8 text-white" />
+              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-xl bg-primary">
+                <Upload className="h-8 w-8 text-primary-foreground" />
               </div>
               <h3 className="font-display text-lg font-semibold">
                 Drag and drop your video
@@ -157,7 +157,7 @@ export function VideoUpload({ onUploaded, disabled }: VideoUploadProps) {
                 onClick={cancel}
               >
                 <X className="mr-1 h-4 w-4" />
-                Cancel
+                Batal
               </Button>
             </div>
 
@@ -169,7 +169,7 @@ export function VideoUpload({ onUploaded, disabled }: VideoUploadProps) {
               <Progress value={progress} className="h-2" />
             </div>
 
-            <div className="flex items-center gap-2 rounded-lg glass p-3">
+            <div className="flex items-center gap-2 rounded-lg bg-card border border-border shadow-xs p-3">
               <Video className="h-8 w-8 flex-shrink-0 text-muted-foreground/40" />
               <div className="flex-1 text-xs text-muted-foreground">
                 <p>Thumbnail placeholder</p>
@@ -202,7 +202,7 @@ export function VideoUpload({ onUploaded, disabled }: VideoUploadProps) {
               </Badge>
             </div>
 
-            <div className="flex items-center gap-2 rounded-lg glass p-3">
+            <div className="flex items-center gap-2 rounded-lg bg-card border border-border shadow-xs p-3">
               <Video className="h-10 w-10 flex-shrink-0 text-muted-foreground/40" />
               <div className="flex-1 text-xs text-muted-foreground">
                 <p className="font-medium text-foreground">Video stored in Supabase Storage</p>
@@ -234,7 +234,7 @@ export function VideoUpload({ onUploaded, disabled }: VideoUploadProps) {
                 onClick={() => retry()}
               >
                 <RefreshCw className="mr-1 h-4 w-4" />
-                Retry
+                Coba lagi
               </Button>
             </div>
 

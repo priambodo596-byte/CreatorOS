@@ -151,10 +151,10 @@ export default function HookAnalyzerPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Hook Analyzer"
+        title="Analisis Hook"
         description="Skor di halaman ini estimasi heuristik lokal dari teks judul. Penilaian Muse lewat antrean membuka isi video yang kamu pilih dari library (frame detik pertama + adegan), jadi alternatif hook-nya spesifik sesuai isi."
       />
-      <Card className="glass border-warning/30 p-4">
+      <Card className="bg-card border shadow-xs border-warning/30 p-4">
         <div className="flex items-start gap-3">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
           <div className="text-sm text-muted-foreground">
@@ -170,7 +170,7 @@ export default function HookAnalyzerPage() {
 
       {error ? <ErrorState message={error} onRetry={loadImports} /> : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Card className="glass space-y-4 p-5">
+          <Card className="bg-card border border-border shadow-xs space-y-4 p-5">
             <div>
               <label className="mb-1.5 block text-sm font-medium">Judul / hook yang dinilai</label>
               <Input value={titleInput} onChange={(e) => setTitleInput(e.target.value)} placeholder="Ketik judul video..." />
@@ -205,7 +205,7 @@ export default function HookAnalyzerPage() {
             )}
           </Card>
 
-          <Card className="glass space-y-4 p-5">
+          <Card className="bg-card border border-border shadow-xs space-y-4 p-5">
             {!heuristic ? (
               <p className="text-sm text-muted-foreground">Isi judul untuk melihat cek heuristik lokal.</p>
             ) : (
@@ -240,7 +240,7 @@ export default function HookAnalyzerPage() {
                 </div>
               </>
             )}
-            <Button onClick={handleQueueRequest} disabled={queueing || !title} className="h-auto min-h-10 w-full whitespace-normal bg-gradient-to-r from-primary to-accent text-white sm:w-auto">
+            <Button onClick={handleQueueRequest} disabled={queueing || !title} className="h-auto min-h-10 w-full whitespace-normal bg-primary text-primary-foreground sm:w-auto">
               {queueing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengirim ke antrean...</> : <><Send className="mr-2 h-4 w-4" /> Minta Penilaian Muse via Antrean</>}
             </Button>
             {queuedJobId && (

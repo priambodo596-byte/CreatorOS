@@ -78,16 +78,16 @@ const EVENT_TYPES = [
 type EventType = (typeof EVENT_TYPES)[number];
 
 const EVENT_BADGE_COLORS: Record<string, string> = {
-  'workflow.started': 'bg-blue-500/15 text-blue-500',
+  'workflow.started': 'bg-info/15 text-info',
   'workflow.completed': 'bg-success/15 text-success',
   'workflow.failed': 'bg-destructive/15 text-destructive',
-  'agent.started': 'bg-violet-500/15 text-violet-500',
-  'agent.completed': 'bg-emerald-500/15 text-emerald-500',
-  'agent.failed': 'bg-rose-500/15 text-rose-500',
-  'job.completed': 'bg-cyan-500/15 text-cyan-500',
-  'job.failed': 'bg-orange-500/15 text-orange-500',
-  'video.published': 'bg-pink-500/15 text-pink-500',
-  'thumbnail.generated': 'bg-amber-500/15 text-amber-500',
+  'agent.started': 'bg-primary/15 text-primary',
+  'agent.completed': 'bg-success/15 text-success',
+  'agent.failed': 'bg-destructive/15 text-destructive',
+  'job.completed': 'bg-info/15 text-info',
+  'job.failed': 'bg-warning/15 text-warning',
+  'video.published': 'bg-primary/15 text-primary',
+  'thumbnail.generated': 'bg-warning/15 text-warning',
 };
 
 // ---------------------------------------------------------------------------
@@ -119,14 +119,14 @@ function getStatusMeta(status: string | null): {
   cls: string;
   icon: typeof CheckCircle2;
 } {
-  if (!status) return { label: 'Never triggered', cls: 'bg-muted/30 text-muted-foreground', icon: Clock };
+  if (!status) return { label: 'Belum pernah terpicu', cls: 'bg-muted/30 text-muted-foreground', icon: Clock };
   switch (status) {
     case 'success':
-      return { label: 'Success', cls: 'bg-success/15 text-success', icon: CheckCircle2 };
+      return { label: 'Berhasil', cls: 'bg-success/15 text-success', icon: CheckCircle2 };
     case 'failed':
-      return { label: 'Failed', cls: 'bg-destructive/15 text-destructive', icon: XCircle };
+      return { label: 'Gagal', cls: 'bg-destructive/15 text-destructive', icon: XCircle };
     case 'pending':
-      return { label: 'Pending', cls: 'bg-warning/15 text-warning', icon: AlertTriangle };
+      return { label: 'Menunggu', cls: 'bg-warning/15 text-warning', icon: AlertTriangle };
     default:
       return { label: status, cls: 'bg-muted/30 text-muted-foreground', icon: Clock };
   }
@@ -508,23 +508,23 @@ export default function WebhooksPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Webhooks"
+        title="Webhook"
         description="Endpoint webhook untuk event Automation dan langkah Webhook/HTTP. Pengiriman POST sungguhan lewat Edge Function (bertanda tangan secret)."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={load} disabled={loading}>
               <RefreshCw className={cn('mr-2 h-4 w-4', loading && 'animate-spin')} />
-              Refresh
+              Muat ulang
             </Button>
             <Button size="sm" onClick={handleOpenCreate}>
               <Plus className="mr-2 h-4 w-4" />
-              Create Webhook
+              Buat Webhook
             </Button>
           </div>
         }
       />
 
-      <Card className="glass border-warning/40 p-4 text-sm text-muted-foreground">
+      <Card className="bg-card border shadow-xs border-warning/40 p-4 text-sm text-muted-foreground">
         <span className="font-medium text-warning">Catatan jujur:</span>{" "}
         Event workflow/agent/job .completed/.failed dikirim otomatis oleh executor ke webhook aktif yang berlangganan event tersebut. Pengiriman lewat Edge Function automation-webhook (server-side, header X-CreatorOS-Signature HMAC bila secret terisi, timeout 10 detik, redirect tidak diikuti, host privat ditolak). Bila Edge Function belum ter-deploy, tombol Test dan langkah webhook jatuh ke pengiriman langsung dari browser tanpa tanda tangan dan bisa gagal karena CORS — hasilnya dicatat apa adanya. Event video.published/thumbnail.generated belum dipancarkan executor. Status lama sebelum executor ini mungkin hasil simulasi.
       </Card>
@@ -533,7 +533,7 @@ export default function WebhooksPage() {
       {!loading && !error && webhooks.length > 0 && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
-            label="Total Webhooks"
+            label="Total Webhook"
             value={totalWebhooks}
             icon={Webhook}
             color="text-primary"
@@ -541,7 +541,7 @@ export default function WebhooksPage() {
             delay={0}
           />
           <StatCard
-            label="Active"
+            label="Aktif"
             value={activeWebhooks}
             icon={Power}
             color="text-success"
@@ -549,7 +549,7 @@ export default function WebhooksPage() {
             delay={0.05}
           />
           <StatCard
-            label="Deliveries"
+            label="Pengiriman"
             value={totalDeliveries}
             icon={TrendingUp}
             color="text-info"
@@ -557,7 +557,7 @@ export default function WebhooksPage() {
             delay={0.1}
           />
           <StatCard
-            label="Failures"
+            label="Kegagalan"
             value={totalFailures}
             icon={TrendingDown}
             color="text-destructive"
@@ -577,12 +577,12 @@ export default function WebhooksPage() {
       {!loading && !error && webhooks.length === 0 && (
         <EmptyState
           icon={Inbox}
-          title="No webhooks yet"
-          description="Create your first webhook endpoint to receive event notifications for workflow, agent, and job events."
+          title="Belum ada webhook"
+          description="Buat endpoint webhook pertama untuk menerima notifikasi event workflow, agen, dan job."
           action={
             <Button size="sm" onClick={handleOpenCreate}>
               <Plus className="mr-2 h-4 w-4" />
-              Create Webhook
+              Buat Webhook
             </Button>
           }
         />
@@ -612,20 +612,20 @@ export default function WebhooksPage() {
                   exit={{ opacity: 0, scale: 0.95 }}
                   transition={{ delay: i * 0.05 }}
                 >
-                  <Card className={cn('glass glass-hover flex h-full flex-col p-5', isBusy && 'opacity-70')}>
+                  <Card className={cn('bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 flex h-full flex-col p-5', isBusy && 'opacity-70')}>
                     {/* Header: name + active toggle */}
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-3">
                         <div
                           className={cn(
                             'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
-                            webhook.is_active ? 'bg-amber-500/10' : 'bg-muted/20',
+                            webhook.is_active ? 'bg-warning/10' : 'bg-muted/20',
                           )}
                         >
                           <Webhook
                             className={cn(
                               'h-5 w-5',
-                              webhook.is_active ? 'text-amber-500' : 'text-muted-foreground',
+                              webhook.is_active ? 'text-warning' : 'text-muted-foreground',
                             )}
                           />
                         </div>
@@ -650,10 +650,10 @@ export default function WebhooksPage() {
 
                     {/* Event type badges */}
                     <div className="mt-4">
-                      <span className="mb-1.5 block text-xs font-medium text-muted-foreground">Event Types</span>
+                      <span className="mb-1.5 block text-xs font-medium text-muted-foreground">Jenis Event</span>
                       <div className="flex flex-wrap gap-1.5">
                         {webhook.event_types.length === 0 ? (
-                          <span className="text-xs text-muted-foreground/60">No events subscribed</span>
+                          <span className="text-xs text-muted-foreground/60">Belum berlangganan event</span>
                         ) : (
                           webhook.event_types.map((eventType) => (
                             <Badge
@@ -744,7 +744,7 @@ export default function WebhooksPage() {
                         disabled={isBusy}
                       >
                         <Pencil className="mr-1.5 h-3.5 w-3.5" />
-                        Edit
+                        Ubah
                       </Button>
                       <Button
                         size="sm"
@@ -754,7 +754,7 @@ export default function WebhooksPage() {
                         disabled={isBusy}
                       >
                         <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                        Delete
+                        Hapus
                       </Button>
                     </div>
                   </Card>
@@ -772,11 +772,11 @@ export default function WebhooksPage() {
           if (!o) setCreateOpen(false);
         }}
       >
-        <DialogContent className="glass-strong max-w-lg">
+        <DialogContent className="bg-card border border-border shadow-xs max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Webhook className="h-5 w-5 text-amber-500" />
-              Create Webhook
+              <Webhook className="h-5 w-5 text-warning" />
+              Buat Webhook
             </DialogTitle>
             <DialogDescription>
               Configure a new webhook endpoint to receive event notifications.
@@ -786,7 +786,7 @@ export default function WebhooksPage() {
           <div className="space-y-4 py-2">
             {/* Name */}
             <div className="space-y-2">
-              <Label htmlFor="webhook-name">Name</Label>
+              <Label htmlFor="webhook-name">Nama</Label>
               <Input
                 id="webhook-name"
                 placeholder="e.g. Slack notifications"
@@ -808,7 +808,7 @@ export default function WebhooksPage() {
 
             {/* Event types */}
             <div className="space-y-2">
-              <Label>Event Types</Label>
+              <Label>Jenis Event</Label>
               <p className="text-xs text-muted-foreground">
                 Select the events that should trigger this webhook.
               </p>
@@ -842,7 +842,7 @@ export default function WebhooksPage() {
                   variant="outline"
                   size="icon" aria-label="Muat ulang"
                   onClick={handleRegenerateSecret}
-                  title="Regenerate secret"
+                  title="Buat ulang secret"
                 >
                   <RefreshCw className="h-4 w-4" />
                 </Button>
@@ -851,7 +851,7 @@ export default function WebhooksPage() {
                   variant="outline"
                   size="icon" aria-label="Salin"
                   onClick={() => handleCopySecret(createForm.secret)}
-                  title="Copy secret"
+                  title="Salin secret"
                 >
                   <Copy className="h-4 w-4" />
                 </Button>
@@ -864,7 +864,7 @@ export default function WebhooksPage() {
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)} disabled={submitting}>
-              Cancel
+              Batal
             </Button>
             <Button onClick={handleCreate} disabled={submitting}>
               {submitting ? (
@@ -885,13 +885,13 @@ export default function WebhooksPage() {
           if (!o) setEditTarget(null);
         }}
       >
-        <DialogContent className="glass-strong max-w-lg">
+        <DialogContent className="bg-card border border-border shadow-xs max-w-lg">
           {editTarget && (
             <>
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
                   <Pencil className="h-5 w-5 text-primary" />
-                  Edit Webhook
+                  Ubah Webhook
                 </DialogTitle>
                 <DialogDescription>
                   Update the webhook configuration for &ldquo;{editTarget.name}&rdquo;.
@@ -901,7 +901,7 @@ export default function WebhooksPage() {
               <div className="space-y-4 py-2">
                 {/* Name */}
                 <div className="space-y-2">
-                  <Label htmlFor="edit-webhook-name">Name</Label>
+                  <Label htmlFor="edit-webhook-name">Nama</Label>
                   <Input
                     id="edit-webhook-name"
                     value={editForm.name}
@@ -921,7 +921,7 @@ export default function WebhooksPage() {
 
                 {/* Event types */}
                 <div className="space-y-2">
-                  <Label>Event Types</Label>
+                  <Label>Jenis Event</Label>
                   <p className="text-xs text-muted-foreground">
                     Select the events that should trigger this webhook.
                   </p>
@@ -955,7 +955,7 @@ export default function WebhooksPage() {
                       variant="outline"
                       size="icon" aria-label="Muat ulang"
                       onClick={handleEditRegenerateSecret}
-                      title="Regenerate secret"
+                      title="Buat ulang secret"
                     >
                       <RefreshCw className="h-4 w-4" />
                     </Button>
@@ -964,7 +964,7 @@ export default function WebhooksPage() {
                       variant="outline"
                       size="icon" aria-label="Salin"
                       onClick={() => handleCopySecret(editForm.secret)}
-                      title="Copy secret"
+                      title="Salin secret"
                     >
                       <Copy className="h-4 w-4" />
                     </Button>
@@ -977,7 +977,7 @@ export default function WebhooksPage() {
 
               <DialogFooter>
                 <Button variant="outline" onClick={() => setEditTarget(null)} disabled={editSubmitting}>
-                  Cancel
+                  Batal
                 </Button>
                 <Button onClick={handleSaveEdit} disabled={editSubmitting}>
                   {editSubmitting ? (
@@ -1000,13 +1000,13 @@ export default function WebhooksPage() {
           if (!o) setDeleteTarget(null);
         }}
       >
-        <DialogContent className="glass-strong max-w-md">
+        <DialogContent className="bg-card border border-border shadow-xs max-w-md">
           {deleteTarget && (
             <>
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
                   <Trash2 className="h-5 w-5 text-destructive" />
-                  Delete Webhook
+                  Hapus Webhook
                 </DialogTitle>
                 <DialogDescription>
                   Are you sure you want to delete &ldquo;{deleteTarget.name}&rdquo;? This action cannot be undone.
@@ -1017,7 +1017,7 @@ export default function WebhooksPage() {
                 <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm">
                   <div className="flex items-center gap-2 text-destructive">
                     <AlertTriangle className="h-4 w-4" />
-                    <span className="font-medium">Warning</span>
+                    <span className="font-medium">Peringatan</span>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
                     Deleting this webhook will stop all event deliveries to the configured URL. Any
@@ -1028,7 +1028,7 @@ export default function WebhooksPage() {
 
               <DialogFooter>
                 <Button variant="outline" onClick={() => setDeleteTarget(null)} disabled={deleteSubmitting}>
-                  Cancel
+                  Batal
                 </Button>
                 <Button variant="destructive" onClick={handleDelete} disabled={deleteSubmitting}>
                   {deleteSubmitting ? (

@@ -307,15 +307,15 @@ export default function DraftContentPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Drafts"
-        description="Continue working on your unfinished content. Publish/Schedule here only change internal status."
+        title="Draf"
+        description="Lanjutkan konten yang belum selesai. Terbit/Jadwalkan di sini hanya mengubah status internal CreatorOS."
         actions={
           <Link href="/dashboard/content">
             <Button
               size="sm"
-              className="bg-gradient-to-r from-primary to-accent text-white"
+              className="bg-primary text-primary-foreground"
             >
-              <Plus className="mr-2 h-4 w-4" /> New Content
+              <Plus className="mr-2 h-4 w-4" /> Konten Baru
             </Button>
           </Link>
         }
@@ -325,7 +325,7 @@ export default function DraftContentPage() {
 
       {/* Status summary */}
       <div className="flex flex-wrap gap-3">
-        <Card className="glass flex items-center gap-3 px-4 py-3">
+        <Card className="bg-card border border-border shadow-xs flex items-center gap-3 px-4 py-3">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-warning/15">
             <Clock className="h-4 w-4 text-warning" />
           </div>
@@ -334,7 +334,7 @@ export default function DraftContentPage() {
             <p className="text-xs text-muted-foreground">Total Drafts</p>
           </div>
         </Card>
-        <Card className="glass flex items-center gap-3 px-4 py-3">
+        <Card className="bg-card border border-border shadow-xs flex items-center gap-3 px-4 py-3">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
             <Send className="h-4 w-4 text-primary" />
           </div>
@@ -342,30 +342,30 @@ export default function DraftContentPage() {
             <p className="text-2xl font-bold">
               {selectedIds.length > 0 ? selectedIds.length : 0}
             </p>
-            <p className="text-xs text-muted-foreground">Selected</p>
+            <p className="text-xs text-muted-foreground">Dipilih</p>
           </div>
         </Card>
       </div>
 
       {/* Filters */}
-      <Card className="glass p-4">
+      <Card className="bg-card border border-border shadow-xs p-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="relative w-full md:max-w-xs">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search drafts..."
+              placeholder="Cari draf..."
               className="h-10 pl-9 sm:h-9"
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Select value={categoryId} onValueChange={setCategoryId}>
               <SelectTrigger className="h-10 w-[calc(50%-4px)] sm:h-9 sm:w-[150px]">
-                <SelectValue placeholder="Category" />
+                <SelectValue placeholder="Kategori" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
+                <SelectItem value="all">Semua Kategori</SelectItem>
                 {categories.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     {c.name}
@@ -378,12 +378,12 @@ export default function DraftContentPage() {
               onValueChange={(v) => setSortBy(v as typeof sortBy)}
             >
               <SelectTrigger className="h-10 w-[calc(50%-4px)] sm:h-9 sm:w-[140px]">
-                <SelectValue placeholder="Sort" />
+                <SelectValue placeholder="Urutkan" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="updated_at">Last Updated</SelectItem>
-                <SelectItem value="created_at">Date Created</SelectItem>
-                <SelectItem value="title">Title</SelectItem>
+                <SelectItem value="updated_at">Terakhir Diperbarui</SelectItem>
+                <SelectItem value="created_at">Tanggal Dibuat</SelectItem>
+                <SelectItem value="title">Judul</SelectItem>
               </SelectContent>
             </Select>
             <Tabs value={view} onValueChange={(v) => setView(v as ViewMode)}>
@@ -405,7 +405,7 @@ export default function DraftContentPage() {
 
       {/* Bulk toolbar */}
       {selectedIds.length > 0 && (
-        <Card className="glass flex flex-wrap items-center justify-between gap-2 p-3">
+        <Card className="bg-card border border-border shadow-xs flex flex-wrap items-center justify-between gap-2 p-3">
           <span className="text-sm font-medium">
             {selectedIds.length} selected
           </span>
@@ -418,7 +418,7 @@ export default function DraftContentPage() {
               disabled={bulkActionLoading}
             >
               <Send className="mr-1.5 h-3.5 w-3.5" />
-              Mark Published
+              Tandai Terbit
             </Button>
             <Button
               size="sm"
@@ -428,7 +428,7 @@ export default function DraftContentPage() {
               disabled={bulkActionLoading}
             >
               <Archive className="mr-1.5 h-3.5 w-3.5" />
-              Archive
+              Arsipkan
             </Button>
             <Button
               size="sm"
@@ -438,7 +438,7 @@ export default function DraftContentPage() {
               disabled={bulkActionLoading}
             >
               <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-              Delete
+              Hapus
             </Button>
           </div>
         </Card>
@@ -452,19 +452,19 @@ export default function DraftContentPage() {
       ) : items.length === 0 ? (
         <EmptyState
           icon={Video}
-          title="No drafts"
-          description="You don't have any drafts yet. Create your first piece of content to get started."
+          title="Belum ada draf"
+          description="Kamu belum punya draf. Buat konten pertamamu untuk memulai."
           action={
             <Link href="/dashboard/content">
               <Button size="sm">
                 <Plus className="mr-2 h-4 w-4" />
-                New Content
+                Konten Baru
               </Button>
             </Link>
           }
         />
       ) : view === "table" ? (
-        <Card className="glass overflow-hidden p-0">
+        <Card className="bg-card border border-border shadow-xs overflow-hidden p-0">
           <Table>
             <TableHeader>
               <TableRow>
@@ -474,11 +474,11 @@ export default function DraftContentPage() {
                     onCheckedChange={toggleSelectAll}
                   />
                 </TableHead>
-                <TableHead>Title</TableHead>
-                <TableHead className="hidden md:table-cell">Category</TableHead>
+                <TableHead>Judul</TableHead>
+                <TableHead className="hidden md:table-cell">Kategori</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="hidden md:table-cell">Updated</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead className="hidden md:table-cell">Diperbarui</TableHead>
+                <TableHead className="text-right">Aksi</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -598,7 +598,7 @@ export default function DraftContentPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => publishTarget && handlePublish(publishTarget.id)}
             >
@@ -630,10 +630,10 @@ export default function DraftContentPage() {
             />
           </div>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
             <AlertDialogAction onClick={handleSchedule}>
               <Clock className="mr-2 h-4 w-4" />
-              Schedule
+              Jadwalkan
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -653,12 +653,12 @@ export default function DraftContentPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Move to Trash
+              Pindah ke Sampah
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -678,9 +678,9 @@ export default function DraftContentPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
             <AlertDialogAction onClick={handleArchive}>
-              Archive
+              Arsipkan
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -750,10 +750,10 @@ function DraftRowActions({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem asChild>
-          <Link href={`/dashboard/content/${item.id}`}>Preview</Link>
+          <Link href={`/dashboard/content/${item.id}`}>Pratinjau</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link href={`/dashboard/content?edit=${item.id}`}>Edit</Link>
+          <Link href={`/dashboard/content?edit=${item.id}`}>Ubah</Link>
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onSendPublishing(item)} disabled={sendingId === item.id}>
           <Send className="mr-2 h-3.5 w-3.5" />
@@ -765,23 +765,23 @@ function DraftRowActions({
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onSchedule(item)}>
           <Clock className="mr-2 h-3.5 w-3.5" />
-          Schedule
+          Jadwalkan
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => onDuplicate(item)}>
           <Copy className="mr-2 h-3.5 w-3.5" />
-          Duplicate
+          Duplikat
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onArchive(item)}>
           <Archive className="mr-2 h-3.5 w-3.5" />
-          Archive
+          Arsipkan
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => onDelete(item)}
           className="text-destructive"
         >
           <Trash2 className="mr-2 h-3.5 w-3.5" />
-          Move to Trash
+          Pindah ke Sampah
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -816,7 +816,7 @@ function DraftCard({
   onDelete: (item: ContentItem) => void;
 }) {
   return (
-    <Card className="glass glass-hover overflow-hidden">
+    <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 overflow-hidden">
       <div className="relative aspect-video bg-muted">
         {item.thumbnail_url ? (
           <RemoteImage
@@ -884,7 +884,7 @@ function DraftCard({
             onClick={() => onSchedule(item)}
           >
             <Clock className="mr-1 h-3 w-3" />
-            Schedule
+            Jadwalkan
           </Button>
         </div>
       </div>
@@ -920,7 +920,7 @@ function DraftRow({
   onDelete: (item: ContentItem) => void;
 }) {
   return (
-    <Card className="glass glass-hover flex items-center gap-3 p-3 sm:gap-4">
+    <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 flex items-center gap-3 p-3 sm:gap-4">
       <Checkbox checked={selected} onCheckedChange={onToggle} />
       <div className="h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-muted sm:h-14 sm:w-24">
         {item.thumbnail_url ? (

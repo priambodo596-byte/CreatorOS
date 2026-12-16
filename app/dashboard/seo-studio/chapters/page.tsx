@@ -14,6 +14,7 @@ import {
   Video,
   Link as LinkIcon,
   GripVertical,
+  X,
 } from 'lucide-react';
 import {
   PageHeader,
@@ -159,7 +160,7 @@ export default function ChaptersGeneratorPage() {
       setChaptersNote(data.note ?? null);
       setSearched(true);
       toast({
-        title: rawChapters.length > 0 ? 'Chapters found in description' : 'No chapters found',
+        title: rawChapters.length > 0 ? 'Chapters found in description' : 'Bab tidak ditemukan',
         description: data.note,
       });
     } catch (err) {
@@ -175,7 +176,7 @@ export default function ChaptersGeneratorPage() {
     const newChapter: Chapter = {
       id: generateId(),
       timestamp: '0:00',
-      label: 'New Chapter',
+      label: 'Bab Baru',
     };
     setChapters((prev) => [...prev, newChapter]);
   }, []);
@@ -232,12 +233,12 @@ export default function ChaptersGeneratorPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Chapters"
-        description="Reads timestamps already written in a synced video's description. Automatic chapter detection is not available yet — you can also add chapters manually."
+        title="Bab Video"
+        description="Membaca timestamp yang sudah tertulis di deskripsi video tersinkron. Deteksi bab otomatis belum tersedia — bab juga bisa ditambah manual."
       />
 
       {/* Input form */}
-      <Card className="glass p-5">
+      <Card className="bg-card border border-border shadow-xs p-5">
         <div className="space-y-4">
           {/* Mode toggle */}
           <div className="flex gap-2">
@@ -247,7 +248,7 @@ export default function ChaptersGeneratorPage() {
               onClick={() => setInputMode('select')}
             >
               <Video className="mr-2 h-3.5 w-3.5" />
-              Select Video
+              Pilih Video
             </Button>
             <Button
               variant={inputMode === 'url' ? 'default' : 'outline'}
@@ -255,7 +256,7 @@ export default function ChaptersGeneratorPage() {
               onClick={() => setInputMode('url')}
             >
               <LinkIcon className="mr-2 h-3.5 w-3.5" />
-              Video URL
+              URL Video
             </Button>
           </div>
 
@@ -271,12 +272,12 @@ export default function ChaptersGeneratorPage() {
                 <ErrorState message={videosError} />
               ) : videos.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  No synced videos found. Connect your YouTube account and sync videos first.
+                  Belum ada video tersinkron. Hubungkan akun YouTube dan sinkronkan video dulu.
                 </p>
               ) : (
                 <Select value={selectedVideoId} onValueChange={setSelectedVideoId}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Choose a video..." />
+                    <SelectValue placeholder="Pilih video..." />
                   </SelectTrigger>
                   <SelectContent>
                     {videos.map((v) => (
@@ -290,7 +291,7 @@ export default function ChaptersGeneratorPage() {
             </div>
           ) : (
             <div>
-              <Label htmlFor="chapter-url" className="mb-2 block">Video URL</Label>
+              <Label htmlFor="chapter-url" className="mb-2 block">URL Video</Label>
               <Input
                 id="chapter-url"
                 value={videoUrl}
@@ -324,7 +325,7 @@ export default function ChaptersGeneratorPage() {
       <AnimatePresence mode="wait">
         {generating ? (
           <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <Card className="glass p-8">
+            <Card className="bg-card border border-border shadow-xs p-8">
               <div className="flex flex-col items-center justify-center text-center">
                 <Loader2 className="h-10 w-10 animate-spin text-primary" />
                 <p className="mt-4 text-sm font-medium">Reading the synced video description...</p>
@@ -397,7 +398,7 @@ export default function ChaptersGeneratorPage() {
               </div>
 
               {/* Visual Timeline */}
-              <Card className="glass p-5">
+              <Card className="bg-card border border-border shadow-xs p-5">
                 <h3 className="mb-3 font-display text-sm font-semibold">Timeline Preview</h3>
                 <div className="relative h-16 rounded-xl bg-muted/30">
                   {/* Progress bar track */}
@@ -434,7 +435,7 @@ export default function ChaptersGeneratorPage() {
               </Card>
 
               {/* Chapter list */}
-              <Card className="glass p-5">
+              <Card className="bg-card border border-border shadow-xs p-5">
                 <div className="space-y-2">
                   {sortedChapters.map((chapter, i) => {
                     const isEditing = editingId === chapter.id;
@@ -446,7 +447,7 @@ export default function ChaptersGeneratorPage() {
                         transition={{ delay: i * 0.03 }}
                         className={cn(
                           'flex flex-wrap items-center gap-3 rounded-xl border p-3 transition-colors',
-                          isEditing ? 'border-primary/50 bg-primary/5' : 'border-border glass-hover'
+                          isEditing ? 'border-primary/50 bg-primary/5' : 'border-border transition-colors hover:border-muted-foreground/40'
                         )}
                       >
                         <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground/50" />
@@ -463,14 +464,14 @@ export default function ChaptersGeneratorPage() {
                             <Input
                               value={editLabel}
                               onChange={(e) => setEditLabel(e.target.value)}
-                              placeholder="Chapter label"
+                              placeholder="Label bab"
                               className="min-w-[10rem] flex-1 text-sm"
                             />
                             <Button size="icon" aria-label="Simpan" variant="ghost" className="h-10 w-10 shrink-0 lg:h-8 lg:w-8" onClick={handleSaveEdit}>
                               <Check className="h-4 w-4 text-success" />
                             </Button>
                             <Button size="icon" variant="ghost" className="h-10 w-10 shrink-0 lg:h-8 lg:w-8" onClick={handleCancelEdit}>
-                              <span className="text-xs text-muted-foreground">✕</span>
+                              <X className="h-4 w-4 text-muted-foreground" />
                             </Button>
                           </>
                         ) : (
@@ -515,7 +516,7 @@ export default function ChaptersGeneratorPage() {
             <div className="space-y-4">
               <EmptyState
                 icon={Clock}
-                title={searched ? 'No chapters found' : 'No chapters yet'}
+                title={searched ? 'Bab tidak ditemukan' : 'Belum ada bab'}
                 description={
                   chaptersNote ??
                   'Select a synced video above to read timestamps from its description, or add chapters manually. Chapter times are never invented.'

@@ -36,7 +36,7 @@ export function ProviderStatusCard({ capability }: { capability: ProviderCapabil
   const connected = status?.kind === 'key_stored_unverified';
 
   return (
-    <Card className="glass space-y-2 p-4">
+    <Card className="bg-card border border-border shadow-xs space-y-2 p-4">
       <div className="flex flex-wrap items-center gap-2">
         {connected ? (
           <PlugZap className="h-4 w-4 text-warning" />

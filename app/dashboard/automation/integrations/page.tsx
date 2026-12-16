@@ -96,7 +96,7 @@ function ProviderFramework({
   note: string;
 }) {
   return (
-    <Card className="glass p-5">
+    <Card className="bg-card border border-border shadow-xs p-5">
       <div className="mb-1 flex items-center gap-2">
         <Icon className="h-5 w-5" />
         <h2 className="font-display text-lg font-semibold">{title}</h2>
@@ -120,7 +120,7 @@ function ProviderFramework({
             </p>
             <Button variant="outline" size="sm" className="mt-3" disabled>
               <Plug className="mr-2 h-4 w-4" />
-              Connect
+              Hubungkan
             </Button>
           </div>
         ))}
@@ -364,8 +364,8 @@ export default function IntegrationsCenterPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Integrations Center"
-        description="Connect, manage, monitor, and configure third-party services used throughout CreatorOS AI."
+        title="Pusat Integrasi"
+        description="Hubungkan dan pantau layanan pihak ketiga yang dipakai CreatorOS. Status di halaman ini dibaca dari koneksi nyata; layanan yang belum terhubung ditandai apa adanya."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button
@@ -375,30 +375,30 @@ export default function IntegrationsCenterPage() {
               disabled={ytLoading}
             >
               <RefreshCw className="mr-2 h-4 w-4" />
-              Refresh YouTube
+              Muat Ulang YouTube
             </Button>
           </div>
         }
       />
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as IntegrationTab)}>
-        <TabsList className="glass flex flex-wrap gap-2 h-auto">
+        <TabsList className="bg-muted border border-border flex flex-wrap gap-2 h-auto">
           <TabsTrigger value="youtube">YouTube</TabsTrigger>
-          <TabsTrigger value="google">Google Account</TabsTrigger>
-          <TabsTrigger value="ai">AI Providers</TabsTrigger>
-          <TabsTrigger value="storage">Storage</TabsTrigger>
-          <TabsTrigger value="social">Social Media</TabsTrigger>
-          <TabsTrigger value="automation">Automation</TabsTrigger>
-          <TabsTrigger value="notifications">Notifications</TabsTrigger>
+          <TabsTrigger value="google">Akun Google</TabsTrigger>
+          <TabsTrigger value="ai">Provider AI</TabsTrigger>
+          <TabsTrigger value="storage">Penyimpanan</TabsTrigger>
+          <TabsTrigger value="social">Media Sosial</TabsTrigger>
+          <TabsTrigger value="automation">Otomasi</TabsTrigger>
+          <TabsTrigger value="notifications">Notifikasi</TabsTrigger>
           <TabsTrigger value="developer">Developer API</TabsTrigger>
-          <TabsTrigger value="webhooks">Webhooks</TabsTrigger>
+          <TabsTrigger value="webhooks">Webhook</TabsTrigger>
         </TabsList>
 
         {/* YouTube */}
         {tab === "youtube" && (
           <div className="space-y-6">
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.1fr_0.9fr]">
-              <Card className="glass p-5">
+              <Card className="bg-card border border-border shadow-xs p-5">
                 <div className="mb-4 flex items-start justify-between gap-4">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -427,8 +427,8 @@ export default function IntegrationsCenterPage() {
                 {!ytLoading && !ytError && !ytConnected && (
                   <EmptyState
                     icon={Globe}
-                    title="YouTube not connected"
-                    description="Connect your YouTube account to enable channel sync, uploads, analytics, and reporting. Persetujuan Google termasuk izin laporan pendapatan agar Revenue bisa ditampilkan."
+                    title="YouTube belum terhubung"
+                    description="Hubungkan akun YouTube-mu untuk sinkronisasi channel, upload, analitik, dan laporan. Persetujuan Google termasuk izin laporan pendapatan agar Revenue bisa ditampilkan."
                     action={
                       <Button onClick={handleConnect} disabled={authLoading}>
                         <Youtube className="mr-2 h-4 w-4" />
@@ -491,7 +491,7 @@ export default function IntegrationsCenterPage() {
                             </span>
                           ) : (
                             <span className="inline-flex items-center">
-                              <Activity className="mr-2 h-4 w-4" /> Sync Now
+                              <Activity className="mr-2 h-4 w-4" /> Sinkronisasi Sekarang
                             </span>
                           )}
                         </Button>
@@ -501,7 +501,7 @@ export default function IntegrationsCenterPage() {
                           onClick={handleDisconnect}
                           disabled={ytLoading}
                         >
-                          Disconnect
+                          Putuskan
                         </Button>
                       </div>
                     </div>
@@ -509,7 +509,7 @@ export default function IntegrationsCenterPage() {
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="rounded-lg border border-border/50 bg-background/30 p-3">
                         <p className="text-xs text-muted-foreground">
-                          Subscribers
+                          Subscriber
                         </p>
                         <p className="mt-1 font-display text-lg font-semibold">
                           {ytChannel?.subscriber_count?.toLocaleString?.() ??
@@ -517,7 +517,7 @@ export default function IntegrationsCenterPage() {
                         </p>
                       </div>
                       <div className="rounded-lg border border-border/50 bg-background/30 p-3">
-                        <p className="text-xs text-muted-foreground">Views</p>
+                        <p className="text-xs text-muted-foreground">Penayangan</p>
                         <p className="mt-1 font-display text-lg font-semibold">
                           {ytChannel?.view_count?.toLocaleString?.() ?? "—"}
                         </p>
@@ -571,12 +571,12 @@ export default function IntegrationsCenterPage() {
 
                     <div className="rounded-lg border border-border/50 bg-background/30 p-3">
                       <p className="text-xs font-medium text-muted-foreground">
-                        Sync Options
+                        Opsi Sinkronisasi
                       </p>
                       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
                           <p className="text-xs text-muted-foreground">
-                            Sync Analytics
+                            Sinkronkan Analitik
                           </p>
                           <Select
                             value={syncAnalytics ? "yes" : "no"}
@@ -593,7 +593,7 @@ export default function IntegrationsCenterPage() {
                         </div>
                         <div>
                           <p className="text-xs text-muted-foreground">
-                            Sync Comments
+                            Sinkronkan Komentar
                           </p>
                           <Select
                             value={syncComments ? "yes" : "no"}
@@ -613,7 +613,7 @@ export default function IntegrationsCenterPage() {
                       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div className="space-y-2">
                           <p className="text-xs text-muted-foreground">
-                            Analytics Start Date
+                            Tanggal Mulai Analitik
                           </p>
                           <Input
                             type="date"
@@ -626,7 +626,7 @@ export default function IntegrationsCenterPage() {
                         </div>
                         <div className="space-y-2">
                           <p className="text-xs text-muted-foreground">
-                            Analytics End Date
+                            Tanggal Akhir Analitik
                           </p>
                           <Input
                             type="date"
@@ -650,9 +650,9 @@ export default function IntegrationsCenterPage() {
                 )}
               </Card>
 
-              <Card className="glass p-5">
+              <Card className="bg-card border border-border shadow-xs p-5">
                 <h3 className="font-display text-sm font-semibold">
-                  Recent Sync Logs
+                  Log Sinkronisasi Terakhir
                 </h3>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Shows last YouTube sync runs persisted in database.
@@ -666,8 +666,8 @@ export default function IntegrationsCenterPage() {
                 {!ytLoading && !ytError && ytLogs.length === 0 && (
                   <EmptyState
                     icon={Clock}
-                    title="No sync logs yet"
-                    description="Start a sync to generate logs."
+                    title="Belum ada log sinkronisasi"
+                    description="Mulai sinkronisasi untuk menghasilkan log."
                   />
                 )}
 
@@ -743,9 +743,9 @@ export default function IntegrationsCenterPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <Card className="glass p-5">
+              <Card className="bg-card border border-border shadow-xs p-5">
                 <h3 className="font-display text-sm font-semibold">
-                  Synced Videos
+                  Video Tersinkron
                 </h3>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Latest synced items from database.
@@ -754,8 +754,8 @@ export default function IntegrationsCenterPage() {
                 {!ytLoading && ytConnected && ytVideos.length === 0 && (
                   <EmptyState
                     icon={Youtube}
-                    title="No videos synced"
-                    description="Run Sync Now to populate youtube_videos table."
+                    title="Belum ada video tersinkron"
+                    description="Jalankan Sinkronisasi Sekarang untuk mengisi tabel youtube_videos."
                   />
                 )}
 
@@ -794,9 +794,9 @@ export default function IntegrationsCenterPage() {
                 )}
               </Card>
 
-              <Card className="glass p-5">
+              <Card className="bg-card border border-border shadow-xs p-5">
                 <h3 className="font-display text-sm font-semibold">
-                  Synced Shorts
+                  Shorts Tersinkron
                 </h3>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Short-form videos (is_short=true).
@@ -805,8 +805,8 @@ export default function IntegrationsCenterPage() {
                 {!ytLoading && ytConnected && ytShorts.length === 0 && (
                   <EmptyState
                     icon={Plug}
-                    title="No shorts synced"
-                    description="Run Sync Now to populate youtube_videos where is_short is true."
+                    title="Belum ada Shorts tersinkron"
+                    description="Jalankan Sinkronisasi Sekarang untuk mengisi Shorts dari youtube_videos."
                   />
                 )}
 
@@ -853,7 +853,7 @@ export default function IntegrationsCenterPage() {
         {/* Google */}
         {tab === "google" && (
           <ConnectionsPanel
-            title="Google Account"
+            title="Akun Google"
             description="Catatan akun Google yang kamu kelola manual. Ini bukan OAuth: layanan Google selain YouTube belum punya backend."
             emptyTitle="Belum ada catatan akun Google"
             emptyDescription="Tambahkan catatan akun untuk mulai."
@@ -868,7 +868,7 @@ export default function IntegrationsCenterPage() {
         {/* AI Providers */}
         {tab === "ai" && (
           <ConnectionsPanel
-            title="AI Providers"
+            title="Provider AI"
             description="Kunci API provider AI, tersimpan write-only: tidak bisa dibaca kembali dari browser. AI Studio saat ini tetap antrean pribadi Muse."
             emptyTitle="Belum ada kunci provider AI"
             emptyDescription="Tambahkan kunci OpenAI, Anthropic, atau provider lain."
@@ -883,7 +883,7 @@ export default function IntegrationsCenterPage() {
         {/* Storage */}
         {tab === "storage" && (
           <ProviderFramework
-            title="Storage"
+            title="Penyimpanan"
             icon={HardDrive}
             note="Penyimpanan file video dan aset selain Supabase Storage bawaan."
             items={[
@@ -897,7 +897,7 @@ export default function IntegrationsCenterPage() {
         {/* Social */}
         {tab === "social" && (
           <ConnectionsPanel
-            title="Social Media"
+            title="Media Sosial"
             description="Catatan akun sosial untuk cross-posting. Ini bukan koneksi OAuth dan belum bisa publish otomatis."
             emptyTitle="Belum ada catatan akun sosial"
             emptyDescription="Catat akun Instagram, TikTok, X, atau platform lain."
@@ -912,7 +912,7 @@ export default function IntegrationsCenterPage() {
         {/* Automation */}
         {tab === "automation" && (
           <ConnectionsPanel
-            title="Automation Services"
+            title="Layanan Otomasi"
             description="Catatan layanan otomasi eksternal. Executor workflow CreatorOS belum tersedia."
             emptyTitle="Belum ada catatan layanan otomasi"
             emptyDescription="Catat Zapier, Make, n8n, atau layanan lain."
@@ -927,7 +927,7 @@ export default function IntegrationsCenterPage() {
         {/* Notifications */}
         {tab === "notifications" && (
           <ConnectionsPanel
-            title="Notification Channels"
+            title="Kanal Notifikasi"
             description="Catatan tujuan notifikasi. Pengiriman notifikasi otomatis belum tersedia."
             emptyTitle="Belum ada catatan kanal notifikasi"
             emptyDescription="Catat email, Slack, Discord, atau webhook."
@@ -955,7 +955,7 @@ export default function IntegrationsCenterPage() {
         {/* Webhooks */}
         {tab === "webhooks" && (
           <ProviderFramework
-            title="Webhooks"
+            title="Webhook"
             icon={Plug}
             note="Terima event dari layanan lain, misalnya video selesai diproses."
             items={[

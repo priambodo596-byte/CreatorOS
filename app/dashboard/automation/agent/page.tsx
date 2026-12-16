@@ -92,39 +92,39 @@ type AgentType =
 type AgentStatus = 'idle' | 'running' | 'paused' | 'stopped' | 'error';
 
 const AGENT_TYPES: { value: AgentType; label: string; icon: typeof Bot; color: string; bg: string }[] = [
-  { value: 'research', label: 'Research', icon: Search, color: 'text-blue-500', bg: 'bg-blue-500/10' },
-  { value: 'script_generation', label: 'Script Generation', icon: FileText, color: 'text-purple-500', bg: 'bg-purple-500/10' },
-  { value: 'competitor_analysis', label: 'Competitor Analysis', icon: Users, color: 'text-orange-500', bg: 'bg-orange-500/10' },
-  { value: 'thumbnail_generation', label: 'Thumbnail Generation', icon: ImageIcon, color: 'text-pink-500', bg: 'bg-pink-500/10' },
-  { value: 'seo_optimization', label: 'SEO Optimization', icon: TrendingUp, color: 'text-green-500', bg: 'bg-green-500/10' },
-  { value: 'shorts_generation', label: 'Shorts Generation', icon: Video, color: 'text-red-500', bg: 'bg-red-500/10' },
-  { value: 'video_publishing', label: 'Video Publishing', icon: Bot, color: 'text-indigo-500', bg: 'bg-indigo-500/10' },
-  { value: 'analytics_analysis', label: 'Analytics Analysis', icon: BarChart3, color: 'text-cyan-500', bg: 'bg-cyan-500/10' },
-  { value: 'improvement_recommendation', label: 'Improvement Recommendation', icon: Lightbulb, color: 'text-yellow-500', bg: 'bg-yellow-500/10' },
+  { value: 'research', label: 'Riset', icon: Search, color: 'text-info', bg: 'bg-info/10' },
+  { value: 'script_generation', label: 'Pembuatan Naskah', icon: FileText, color: 'text-primary', bg: 'bg-primary/10' },
+  { value: 'competitor_analysis', label: 'Analisis Kompetitor', icon: Users, color: 'text-warning', bg: 'bg-warning/10' },
+  { value: 'thumbnail_generation', label: 'Pembuatan Thumbnail', icon: ImageIcon, color: 'text-primary', bg: 'bg-primary/10' },
+  { value: 'seo_optimization', label: 'Optimasi SEO', icon: TrendingUp, color: 'text-success', bg: 'bg-success/10' },
+  { value: 'shorts_generation', label: 'Pembuatan Shorts', icon: Video, color: 'text-destructive', bg: 'bg-destructive/10' },
+  { value: 'video_publishing', label: 'Publikasi Video', icon: Bot, color: 'text-primary', bg: 'bg-primary/10' },
+  { value: 'analytics_analysis', label: 'Analisis Analitik', icon: BarChart3, color: 'text-info', bg: 'bg-info/10' },
+  { value: 'improvement_recommendation', label: 'Rekomendasi Perbaikan', icon: Lightbulb, color: 'text-warning', bg: 'bg-warning/10' },
 ];
 
 const STATUS_CONFIG: Record<AgentStatus, { label: string; color: string; bg: string; dot: string }> = {
-  idle: { label: 'Idle', color: 'text-muted-foreground', bg: 'bg-muted/20', dot: 'bg-muted-foreground' },
-  running: { label: 'Running', color: 'text-blue-500', bg: 'bg-blue-500/10', dot: 'bg-blue-500' },
-  paused: { label: 'Paused', color: 'text-yellow-500', bg: 'bg-yellow-500/10', dot: 'bg-yellow-500' },
-  stopped: { label: 'Stopped', color: 'text-muted-foreground', bg: 'bg-muted/20', dot: 'bg-muted-foreground' },
+  idle: { label: 'Menganggur', color: 'text-muted-foreground', bg: 'bg-muted/20', dot: 'bg-muted-foreground' },
+  running: { label: 'Berjalan', color: 'text-info', bg: 'bg-info/10', dot: 'bg-info' },
+  paused: { label: 'Dijeda', color: 'text-warning', bg: 'bg-warning/10', dot: 'bg-warning' },
+  stopped: { label: 'Berhenti', color: 'text-muted-foreground', bg: 'bg-muted/20', dot: 'bg-muted-foreground' },
   error: { label: 'Error', color: 'text-destructive', bg: 'bg-destructive/10', dot: 'bg-destructive' },
 };
 
 const RUN_STATUS_CONFIG: Record<string, { label: string; color: string; icon: typeof CheckCircle2 }> = {
-  pending: { label: 'Pending', color: 'text-muted-foreground', icon: Clock },
-  running: { label: 'Running', color: 'text-blue-500', icon: Loader2 },
-  completed: { label: 'Completed', color: 'text-success', icon: CheckCircle2 },
-  failed: { label: 'Failed', color: 'text-destructive', icon: AlertCircle },
-  stopped: { label: 'Stopped', color: 'text-muted-foreground', icon: Square },
+  pending: { label: 'Menunggu', color: 'text-muted-foreground', icon: Clock },
+  running: { label: 'Berjalan', color: 'text-info', icon: Loader2 },
+  completed: { label: 'Selesai', color: 'text-success', icon: CheckCircle2 },
+  failed: { label: 'Gagal', color: 'text-destructive', icon: AlertCircle },
+  stopped: { label: 'Berhenti', color: 'text-muted-foreground', icon: Square },
 };
 
 const SCHEDULE_OPTIONS = [
   { value: 'manual', label: 'Manual' },
-  { value: 'every 1h', label: 'Every 1 hour' },
-  { value: 'every 6h', label: 'Every 6 hours' },
-  { value: 'every 24h', label: 'Every 24 hours' },
-  { value: 'every 7d', label: 'Every 7 days' },
+  { value: 'every 1h', label: 'Setiap 1 jam' },
+  { value: 'every 6h', label: 'Setiap 6 jam' },
+  { value: 'every 24h', label: 'Setiap 24 jam' },
+  { value: 'every 7d', label: 'Setiap 7 hari' },
 ];
 
 function getAgentTypeMeta(type: string) {
@@ -358,17 +358,17 @@ export default function AutomationAgentPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="AI Agents"
-        description="AI agent yang dijalankan Muse lewat antrean: Run sekarang, atau terjadwal saat jatuh tempo."
+        title="Agen AI"
+        description="Agen AI yang dijalankan Muse lewat antrean: jalankan sekarang, atau terjadwal saat jatuh tempo."
         actions={
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="mr-2 h-4 w-4" />
-            Create Agent
+            Buat Agen
           </Button>
         }
       />
 
-      <Card className="glass border-warning/40 p-4 text-sm text-muted-foreground">
+      <Card className="bg-card border shadow-xs border-warning/40 p-4 text-sm text-muted-foreground">
         <span className="font-medium text-warning">Batas executor:</span> {AUTOMATION_LIMITS_NOTE}{" "}
         Tipe agent thumbnail/shorts/publishing belum didukung dan Run-nya akan gagal dengan alasan jelas.
         Progress hanya 0% saat menunggu Muse dan 100% saat selesai — tidak ada progress simulasi.
@@ -377,10 +377,10 @@ export default function AutomationAgentPage() {
 
       {/* Stats */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Total Agents" value={stats.total} icon={Bot} color="text-primary" bg="bg-primary/10" delay={0} />
-        <StatCard label="Running" value={stats.running} icon={Play} color="text-blue-500" bg="bg-blue-500/10" delay={0.05} />
-        <StatCard label="Idle" value={stats.idle} icon={Clock} color="text-muted-foreground" bg="bg-muted/20" delay={0.1} />
-        <StatCard label="Errors" value={stats.error} icon={AlertCircle} color="text-destructive" bg="bg-destructive/10" delay={0.15} />
+        <StatCard label="Total Agen" value={stats.total} icon={Bot} color="text-primary" bg="bg-primary/10" delay={0} />
+        <StatCard label="Berjalan" value={stats.running} icon={Play} color="text-info" bg="bg-info/10" delay={0.05} />
+        <StatCard label="Menganggur" value={stats.idle} icon={Clock} color="text-muted-foreground" bg="bg-muted/20" delay={0.1} />
+        <StatCard label="Error" value={stats.error} icon={AlertCircle} color="text-destructive" bg="bg-destructive/10" delay={0.15} />
       </div>
 
       {/* Loading / Error / Empty / Grid */}
@@ -391,12 +391,12 @@ export default function AutomationAgentPage() {
       ) : agents.length === 0 ? (
         <EmptyState
           icon={Bot}
-          title="No agents yet"
+          title="Belum ada agen"
           description="Buat agent pertama, lalu Run untuk menjalankannya lewat antrean Muse."
           action={
             <Button onClick={() => setCreateOpen(true)}>
               <Plus className="mr-2 h-4 w-4" />
-              Create Agent
+              Buat Agen
             </Button>
           }
         />
@@ -413,7 +413,7 @@ export default function AutomationAgentPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: idx * 0.05 }}
               >
-                <Card className="glass glass-hover flex flex-col p-5">
+                <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 flex flex-col p-5">
                   {/* Header */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
@@ -446,7 +446,7 @@ export default function AutomationAgentPage() {
                   {/* Progress */}
                   <div className="mt-3">
                     <div className="mb-1 flex items-center justify-between text-xs">
-                      <span className="text-muted-foreground">Progress</span>
+                      <span className="text-muted-foreground">Progres</span>
                       <span className="font-medium">{agent.progress}%</span>
                     </div>
                     <Progress value={agent.progress} className="h-2" />
@@ -455,15 +455,15 @@ export default function AutomationAgentPage() {
                   {/* Schedule + times */}
                   <div className="mt-3 space-y-1.5 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">Schedule</span>
+                      <span className="text-muted-foreground">Jadwalkan</span>
                       <span className="font-medium">{agent.schedule ?? 'manual'}</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">Last run</span>
+                      <span className="text-muted-foreground">Terakhir jalan</span>
                       <span className="font-medium">{formatRelativeTime(agent.last_run_at)}</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">Next run</span>
+                      <span className="text-muted-foreground">Jalan berikutnya</span>
                       <span className="font-medium">{formatRelativeTime(agent.next_run_at)}</span>
                     </div>
                   </div>
@@ -486,7 +486,7 @@ export default function AutomationAgentPage() {
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => handleViewHistory(agent)}>
                       <History className="mr-1 h-3.5 w-3.5" />
-                      History
+                      Riwayat
                     </Button>
                     <Button size="sm" variant="ghost" className="ml-auto text-destructive hover:text-destructive" onClick={() => handleDelete(agent)}>
                       <Trash2 className="h-3.5 w-3.5" />
@@ -503,14 +503,14 @@ export default function AutomationAgentPage() {
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="sm:max-w-[480px]">
           <DialogHeader>
-            <DialogTitle>Create New Agent</DialogTitle>
+            <DialogTitle>Buat Agen Baru</DialogTitle>
             <DialogDescription>
               Configure a new AI agent to automate a specific task in your content pipeline.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-2">
-              <Label htmlFor="agent-name">Name</Label>
+              <Label htmlFor="agent-name">Nama</Label>
               <Input
                 id="agent-name"
                 placeholder="e.g. Daily Research Agent"
@@ -519,13 +519,13 @@ export default function AutomationAgentPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label>Type</Label>
+              <Label>Jenis</Label>
               <Select
                 value={createForm.type}
                 onValueChange={(v) => setCreateForm((p) => ({ ...p, type: v as AgentType }))}
               >
                 <SelectTrigger className="max-w-full">
-                  <SelectValue placeholder="Select agent type" />
+                  <SelectValue placeholder="Pilih jenis agen" />
                 </SelectTrigger>
                 <SelectContent>
                   {AGENT_TYPES.map((t) => {
@@ -543,23 +543,23 @@ export default function AutomationAgentPage() {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="agent-desc">Description</Label>
+              <Label htmlFor="agent-desc">Deskripsi</Label>
               <Textarea
                 id="agent-desc"
-                placeholder="What does this agent do?"
+                placeholder="Apa tugas agen ini?"
                 rows={3}
                 value={createForm.description}
                 onChange={(e) => setCreateForm((p) => ({ ...p, description: e.target.value }))}
               />
             </div>
             <div className="space-y-2">
-              <Label>Schedule</Label>
+              <Label>Jadwalkan</Label>
               <Select
                 value={createForm.schedule}
                 onValueChange={(v) => setCreateForm((p) => ({ ...p, schedule: v }))}
               >
                 <SelectTrigger className="max-w-full">
-                  <SelectValue placeholder="Select schedule" />
+                  <SelectValue placeholder="Pilih jadwal" />
                 </SelectTrigger>
                 <SelectContent>
                   {SCHEDULE_OPTIONS.map((s) => (
@@ -573,7 +573,7 @@ export default function AutomationAgentPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)} disabled={creating}>
-              Cancel
+              Batal
             </Button>
             <Button onClick={handleCreate} disabled={creating}>
               {creating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
@@ -669,7 +669,7 @@ export default function AutomationAgentPage() {
                                 'font-medium',
                                 log.level === 'error' && 'text-destructive',
                                 log.level === 'success' && 'text-success',
-                                log.level === 'warning' && 'text-yellow-500',
+                                log.level === 'warning' && 'text-warning',
                                 log.level === 'info' && 'text-muted-foreground',
                               )}>
                                 {log.message}
@@ -683,7 +683,7 @@ export default function AutomationAgentPage() {
                       <div className="mt-2 flex justify-end">
                         <Button size="sm" variant="ghost" className="h-10 text-xs text-destructive hover:text-destructive lg:h-7" onClick={() => handleDeleteRun(run)}>
                           <Trash2 className="mr-1 h-3 w-3" />
-                          Delete
+                          Hapus
                         </Button>
                       </div>
                     </div>
@@ -693,7 +693,7 @@ export default function AutomationAgentPage() {
             )}
           </ScrollArea>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setHistoryOpen(false)}>Close</Button>
+            <Button variant="outline" onClick={() => setHistoryOpen(false)}>Tutup</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

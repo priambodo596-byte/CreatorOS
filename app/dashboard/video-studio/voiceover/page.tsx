@@ -22,6 +22,7 @@ import {
   Languages,
   Smile,
   Zap,
+  AlertTriangle,
 } from 'lucide-react';
 import { PageHeader, EmptyState } from '@/components/dashboard/shared';
 import { Card } from '@/components/ui/card';
@@ -57,7 +58,6 @@ interface ProviderOption {
   name: string;
   description: string;
   icon: typeof Mic;
-  accent: string;
 }
 
 interface VoiceModelOption {
@@ -69,7 +69,6 @@ interface VoiceModelOption {
 interface LanguageOption {
   value: string;
   label: string;
-  flag: string;
 }
 
 interface EmotionOption {
@@ -100,21 +99,18 @@ const PROVIDERS: ProviderOption[] = [
     name: 'OpenAI TTS',
     description: 'High-quality natural voices with fast generation. Great for narration and explainer videos.',
     icon: Sparkles,
-    accent: 'from-emerald-500/20 to-teal-500/10 border-emerald-500/30',
   },
   {
     id: 'elevenlabs',
     name: 'ElevenLabs',
     description: 'Ultra-realistic expressive voices with emotion control. Best for cinematic and dramatic content.',
     icon: AudioLines,
-    accent: 'from-purple-500/20 to-indigo-500/10 border-purple-500/30',
   },
   {
     id: 'google',
     name: 'Google TTS',
     description: 'Wide language support with WaveNet neural voices. Ideal for multi-language content.',
     icon: Waves,
-    accent: 'from-blue-500/20 to-cyan-500/10 border-blue-500/30',
   },
 ];
 
@@ -151,32 +147,32 @@ const VOICE_MODELS_BY_PROVIDER: Record<string, VoiceModelOption[]> = {
 };
 
 const LANGUAGES: LanguageOption[] = [
-  { value: 'en-US', label: 'English (US)', flag: '🇺🇸' },
-  { value: 'en-GB', label: 'English (UK)', flag: '🇬🇧' },
-  { value: 'en-AU', label: 'English (AU)', flag: '🇦🇺' },
-  { value: 'es-ES', label: 'Spanish (Spain)', flag: '🇪🇸' },
-  { value: 'es-MX', label: 'Spanish (Mexico)', flag: '🇲🇽' },
-  { value: 'fr-FR', label: 'French', flag: '🇫🇷' },
-  { value: 'de-DE', label: 'German', flag: '🇩🇪' },
-  { value: 'it-IT', label: 'Italian', flag: '🇮🇹' },
-  { value: 'pt-BR', label: 'Portuguese (BR)', flag: '🇧🇷' },
-  { value: 'nl-NL', label: 'Dutch', flag: '🇳🇱' },
-  { value: 'ru-RU', label: 'Russian', flag: '🇷🇺' },
-  { value: 'ja-JP', label: 'Japanese', flag: '🇯🇵' },
-  { value: 'ko-KR', label: 'Korean', flag: '🇰🇷' },
-  { value: 'zh-CN', label: 'Chinese (Mandarin)', flag: '🇨🇳' },
-  { value: 'hi-IN', label: 'Hindi', flag: '🇮🇳' },
-  { value: 'ar-SA', label: 'Arabic', flag: '🇸🇦' },
+  { value: 'en-US', label: 'English (US)' },
+  { value: 'en-GB', label: 'English (UK)' },
+  { value: 'en-AU', label: 'English (AU)' },
+  { value: 'es-ES', label: 'Spanish (Spain)' },
+  { value: 'es-MX', label: 'Spanish (Mexico)' },
+  { value: 'fr-FR', label: 'French' },
+  { value: 'de-DE', label: 'German' },
+  { value: 'it-IT', label: 'Italian' },
+  { value: 'pt-BR', label: 'Portuguese (BR)' },
+  { value: 'nl-NL', label: 'Dutch' },
+  { value: 'ru-RU', label: 'Russian' },
+  { value: 'ja-JP', label: 'Japanese' },
+  { value: 'ko-KR', label: 'Korean' },
+  { value: 'zh-CN', label: 'Chinese (Mandarin)' },
+  { value: 'hi-IN', label: 'Hindi' },
+  { value: 'ar-SA', label: 'Arabic' },
 ];
 
 const EMOTIONS: EmotionOption[] = [
-  { value: 'neutral', label: 'Neutral', icon: Smile, color: 'bg-slate-500/15 text-slate-400 border-slate-500/30' },
-  { value: 'happy', label: 'Happy', icon: Smile, color: 'bg-amber-500/15 text-amber-400 border-amber-500/30' },
-  { value: 'sad', label: 'Sad', icon: Smile, color: 'bg-blue-500/15 text-blue-400 border-blue-500/30' },
-  { value: 'excited', label: 'Excited', icon: Zap, color: 'bg-orange-500/15 text-orange-400 border-orange-500/30' },
-  { value: 'calm', label: 'Calm', icon: Waves, color: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30' },
-  { value: 'dramatic', label: 'Dramatic', icon: AudioLines, color: 'bg-purple-500/15 text-purple-400 border-purple-500/30' },
-  { value: 'whisper', label: 'Whisper', icon: User, color: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30' },
+  { value: 'neutral', label: 'Netral', icon: Smile, color: 'bg-muted text-muted-foreground border-border' },
+  { value: 'happy', label: 'Senang', icon: Smile, color: 'bg-warning/15 text-warning border-warning/30' },
+  { value: 'sad', label: 'Sedih', icon: Smile, color: 'bg-info/15 text-info border-info/30' },
+  { value: 'excited', label: 'Bersemangat', icon: Zap, color: 'bg-warning/15 text-warning border-warning/30' },
+  { value: 'calm', label: 'Tenang', icon: Waves, color: 'bg-info/15 text-info border-info/30' },
+  { value: 'dramatic', label: 'Dramatis', icon: AudioLines, color: 'bg-primary/15 text-primary border-primary/30' },
+  { value: 'whisper', label: 'Berbisik', icon: User, color: 'bg-primary/15 text-primary border-primary/30' },
 ];
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -436,7 +432,7 @@ export default function VoiceoverPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Voice Over Studio"
+        title="Studio Voice Over"
         description="Voiceover belum tersedia di CreatorOS (belum ada provider TTS terhubung). Tulis naskah + preferensi suara, lalu kirim ke antrean AI Studio untuk dikerjakan Muse."
         actions={
           <Badge variant="secondary" className="gap-1.5">
@@ -454,7 +450,7 @@ export default function VoiceoverPage() {
            ═══════════════════════════════════════════════════════════════════════ */}
         <div className="min-w-0 space-y-6 xl:col-span-3">
           {/* Script Input */}
-          <Card className="glass p-5">
+          <Card className="bg-card border border-border shadow-xs p-5">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -462,7 +458,7 @@ export default function VoiceoverPage() {
                     <Type className="h-4 w-4 text-primary" />
                   </div>
                   <div>
-                    <h3 className="font-display text-sm font-semibold">Script</h3>
+                    <h3 className="font-display text-sm font-semibold">Naskah</h3>
                     <p className="text-xs text-muted-foreground">Enter the text to convert to speech</p>
                   </div>
                 </div>
@@ -474,14 +470,14 @@ export default function VoiceoverPage() {
                   className="h-10 gap-1.5 text-xs sm:h-8"
                 >
                   <Copy className="h-3.5 w-3.5" />
-                  Copy
+                  Salin
                 </Button>
               </div>
 
               <Textarea
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder="Welcome to my channel! In today's video, I'll be walking you through..."
+                placeholder="Selamat datang di channel saya! Di video kali ini, saya akan membahas..."
                 className="min-h-[180px] resize-none text-sm leading-relaxed"
                 maxLength={maxChars}
               />
@@ -501,7 +497,7 @@ export default function VoiceoverPage() {
                   </span>
                 </div>
                 {charCount > maxChars * 0.9 && (
-                  <Badge variant="outline" className="text-amber-400 border-amber-500/30">
+                  <Badge variant="outline" className="text-warning border-warning/30">
                     Near limit
                   </Badge>
                 )}
@@ -510,7 +506,7 @@ export default function VoiceoverPage() {
           </Card>
 
           {/* Video tujuan (opsional) */}
-          <Card className="glass p-5">
+          <Card className="bg-card border border-border shadow-xs p-5">
             <div className="space-y-3">
               <div>
                 <h3 className="font-display text-sm font-semibold">Video Tujuan (opsional)</h3>
@@ -541,7 +537,7 @@ export default function VoiceoverPage() {
           </Card>
 
           {/* TTS Provider Selection */}
-          <Card className="glass p-5">
+          <Card className="bg-card border border-border shadow-xs p-5">
             <div className="space-y-4">
               <div className="flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
@@ -563,7 +559,7 @@ export default function VoiceoverPage() {
                       onClick={() => handleProviderChange(p.id)}
                       className={`group relative overflow-hidden rounded-xl border p-4 text-left transition-all duration-200 ${
                         isActive
-                          ? `bg-gradient-to-br ${p.accent} ring-2 ring-primary/40`
+                          ? 'border-primary/40 bg-primary/5 ring-2 ring-primary/40'
                           : 'border-border bg-muted/20 hover:border-border/60 hover:bg-muted/30'
                       }`}
                     >
@@ -597,7 +593,7 @@ export default function VoiceoverPage() {
           </Card>
 
           {/* Voice Settings */}
-          <Card className="glass p-5">
+          <Card className="bg-card border border-border shadow-xs p-5">
             <div className="space-y-5">
               <div className="flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
@@ -634,7 +630,7 @@ export default function VoiceoverPage() {
                   <Label className="mb-2 block text-xs">
                     <span className="flex items-center gap-1">
                       <Languages className="h-3 w-3" />
-                      Language
+                      Bahasa
                     </span>
                   </Label>
                   <Select value={language} onValueChange={setLanguage}>
@@ -645,7 +641,6 @@ export default function VoiceoverPage() {
                       {LANGUAGES.map((l) => (
                         <SelectItem key={l.value} value={l.value}>
                           <span className="flex items-center gap-2">
-                            <span>{l.flag}</span>
                             {l.label}
                           </span>
                         </SelectItem>
@@ -660,7 +655,7 @@ export default function VoiceoverPage() {
                 <Label className="mb-2 block text-xs">
                   <span className="flex items-center gap-1">
                     <Smile className="h-3 w-3" />
-                    Emotion
+                    Emosi
                   </span>
                 </Label>
                 <div className="flex flex-wrap gap-2">
@@ -690,7 +685,7 @@ export default function VoiceoverPage() {
                 <div className="mb-2 flex items-center justify-between">
                   <Label className="flex items-center gap-1 text-xs">
                     <Zap className="h-3 w-3" />
-                    Speed
+                    Kecepatan
                   </Label>
                   <Badge variant="secondary" className="text-xs">
                     {speed.toFixed(1)}x
@@ -715,7 +710,7 @@ export default function VoiceoverPage() {
                 <div className="mb-2 flex items-center justify-between">
                   <Label className="flex items-center gap-1 text-xs">
                     <Music className="h-3 w-3" />
-                    Pitch
+                    Nada Suara
                   </Label>
                   <Badge variant="secondary" className="text-xs">
                     {pitch > 0 ? `+${pitch}` : pitch}
@@ -738,11 +733,11 @@ export default function VoiceoverPage() {
           </Card>
 
           {/* Voice Clone Section */}
-          <Card className="glass p-5">
+          <Card className="bg-card border border-border shadow-xs p-5">
             <div className="space-y-4">
               <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-500/15">
-                  <User className="h-4 w-4 text-purple-400" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15">
+                  <User className="h-4 w-4 text-primary" />
                 </div>
                 <div>
                   <h3 className="font-display text-sm font-semibold">Voice Clone</h3>
@@ -772,8 +767,8 @@ export default function VoiceoverPage() {
               ) : (
                 <div className="rounded-xl border border-border bg-muted/20 p-4">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-500/15">
-                      <Waves className="h-5 w-5 text-purple-400" />
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/15">
+                      <Waves className="h-5 w-5 text-primary" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="truncate text-sm font-medium">{cloneFile.name}</p>
@@ -843,13 +838,13 @@ export default function VoiceoverPage() {
            ═══════════════════════════════════════════════════════════════════════ */}
         <div className="min-w-0 space-y-6 xl:col-span-2">
           {/* Preview Player */}
-          <Card className="glass p-5">
+          <Card className="bg-card border border-border shadow-xs p-5">
             <div className="mb-4 flex items-center gap-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
                 <Volume2 className="h-4 w-4 text-primary" />
               </div>
               <div>
-                <h3 className="font-display text-sm font-semibold">Preview</h3>
+                <h3 className="font-display text-sm font-semibold">Pratinjau</h3>
                 <p className="text-xs text-muted-foreground">Belum ada audio yang dihasilkan di halaman ini; hasil antrean muncul di AI Studio</p>
               </div>
             </div>
@@ -890,7 +885,7 @@ export default function VoiceoverPage() {
                   className="flex flex-col items-center justify-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 py-10 text-center"
                 >
                   <div className="flex h-10 w-10 items-center justify-center rounded-full bg-destructive/10">
-                    <span className="text-lg">⚠</span>
+                    <AlertTriangle className="h-5 w-5 text-destructive" />
                   </div>
                   <div>
                     <p className="text-sm font-medium text-destructive">Generation failed</p>
@@ -991,7 +986,7 @@ export default function VoiceoverPage() {
                 >
                   <EmptyState
                     icon={Mic}
-                    title="No voiceover yet"
+                    title="Belum ada voice over"
                     description="Tulis naskah, pilih preferensi suara, lalu kirim ke antrean AI Studio. Belum ada TTS yang terhubung, jadi tidak ada audio yang dibuat di sini."
                   />
                 </motion.div>
@@ -1000,14 +995,14 @@ export default function VoiceoverPage() {
           </Card>
 
           {/* History */}
-          <Card className="glass p-5">
+          <Card className="bg-card border border-border shadow-xs p-5">
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
                   <Clock className="h-4 w-4 text-primary" />
                 </div>
                 <div>
-                  <h3 className="font-display text-sm font-semibold">History</h3>
+                  <h3 className="font-display text-sm font-semibold">Riwayat</h3>
                   <p className="text-xs text-muted-foreground">
                     {history.length > 0
                       ? `${history.length} recent generation${history.length > 1 ? 's' : ''}`
@@ -1026,7 +1021,7 @@ export default function VoiceoverPage() {
                   }}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  Clear
+                  Bersihkan
                 </Button>
               )}
             </div>

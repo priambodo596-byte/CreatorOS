@@ -138,7 +138,6 @@ interface Template {
   id: string;
   name: string;
   icon: typeof Wand2;
-  gradient: string;
   layers: Omit<Layer, 'id'>[];
 }
 
@@ -163,7 +162,6 @@ const PRESET_TEMPLATES: Template[] = [
     id: 'gaming',
     name: 'Gaming',
     icon: Sparkles,
-    gradient: 'from-purple-600 to-pink-600',
     layers: [
       {
         type: 'text',
@@ -194,7 +192,6 @@ const PRESET_TEMPLATES: Template[] = [
     id: 'vlog',
     name: 'Vlog',
     icon: ImageIcon,
-    gradient: 'from-blue-500 to-cyan-400',
     layers: [
       {
         type: 'text',
@@ -225,7 +222,6 @@ const PRESET_TEMPLATES: Template[] = [
     id: 'tutorial',
     name: 'Tutorial',
     icon: Wand2,
-    gradient: 'from-green-500 to-emerald-500',
     layers: [
       {
         type: 'text',
@@ -256,7 +252,6 @@ const PRESET_TEMPLATES: Template[] = [
     id: 'review',
     name: 'Review',
     icon: Bold,
-    gradient: 'from-orange-500 to-red-500',
     layers: [
       {
         type: 'text',
@@ -287,7 +282,6 @@ const PRESET_TEMPLATES: Template[] = [
     id: 'news',
     name: 'News',
     icon: Type,
-    gradient: 'from-slate-700 to-slate-900',
     layers: [
       {
         type: 'text',
@@ -1187,7 +1181,7 @@ export default function ThumbnailEditorPage() {
       <div className="space-y-4">
         {/* Common props */}
         <div className="space-y-2">
-          <Label>Name</Label>
+          <Label>Nama</Label>
           <Input
             value={selectedLayer.name}
             onChange={(e) => updateLayer(selectedLayer.id, { name: e.target.value })}
@@ -1216,7 +1210,7 @@ export default function ThumbnailEditorPage() {
 
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1">
-            <Label className="text-xs">Width</Label>
+            <Label className="text-xs">Lebar</Label>
             <Input
               type="number"
               value={Math.round(selectedLayer.width)}
@@ -1224,7 +1218,7 @@ export default function ThumbnailEditorPage() {
             />
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Height</Label>
+            <Label className="text-xs">Tinggi</Label>
             <Input
               type="number"
               value={Math.round(selectedLayer.height)}
@@ -1267,7 +1261,7 @@ export default function ThumbnailEditorPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label>Font Family</Label>
+              <Label>Jenis Font</Label>
               <Select
                 value={selectedLayer.fontFamily}
                 onValueChange={(v) => commitLayerUpdate(selectedLayer.id, { fontFamily: v })}
@@ -1321,7 +1315,7 @@ export default function ThumbnailEditorPage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label>Alignment</Label>
+              <Label>Perataan</Label>
               <Select
                 value={selectedLayer.align}
                 onValueChange={(v) => commitLayerUpdate(selectedLayer.id, { align: v as TextLayer['align'] })}
@@ -1336,14 +1330,14 @@ export default function ThumbnailEditorPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2 rounded-lg glass p-3">
+            <div className="space-y-2 rounded-lg bg-card border border-border shadow-xs p-3">
               <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={selectedLayer.shadow}
                   onChange={(e) => commitLayerUpdate(selectedLayer.id, { shadow: e.target.checked })}
                 />
-                Shadow
+                Bayangan
               </label>
               {selectedLayer.shadow && (
                 <>
@@ -1369,14 +1363,14 @@ export default function ThumbnailEditorPage() {
                 </>
               )}
             </div>
-            <div className="space-y-2 rounded-lg glass p-3">
+            <div className="space-y-2 rounded-lg bg-card border border-border shadow-xs p-3">
               <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={selectedLayer.stroke}
                   onChange={(e) => commitLayerUpdate(selectedLayer.id, { stroke: e.target.checked })}
                 />
-                Stroke
+                Garis Tepi
               </label>
               {selectedLayer.stroke && (
                 <>
@@ -1387,7 +1381,7 @@ export default function ThumbnailEditorPage() {
                       onChange={(e) => updateLayer(selectedLayer.id, { strokeColor: e.target.value })}
                       className="h-8 w-10 cursor-pointer rounded border border-border"
                     />
-                    <Label className="text-xs">Stroke Color</Label>
+                    <Label className="text-xs">Warna Garis Tepi</Label>
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs">Width: {selectedLayer.strokeWidth}px</Label>
@@ -1407,8 +1401,8 @@ export default function ThumbnailEditorPage() {
 
         {/* Image-specific */}
         {selectedLayer.type === 'image' && (
-          <div className="space-y-3 rounded-lg glass p-3">
-            <Label className="text-sm font-medium">Filters</Label>
+          <div className="space-y-3 rounded-lg bg-card border border-border shadow-xs p-3">
+            <Label className="text-sm font-medium">Filter</Label>
             {(['brightness', 'contrast', 'saturation', 'blur'] as FilterKind[]).map((fk) => (
               <div key={fk} className="space-y-1">
                 <Label className="text-xs capitalize">
@@ -1435,7 +1429,7 @@ export default function ThumbnailEditorPage() {
         {selectedLayer.type === 'shape' && (
           <>
             <div className="space-y-2">
-              <Label>Shape</Label>
+              <Label>Bentuk</Label>
               <Select
                 value={selectedLayer.shape}
                 onValueChange={(v) => commitLayerUpdate(selectedLayer.id, { shape: v as ShapeKind })}
@@ -1445,8 +1439,8 @@ export default function ThumbnailEditorPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="rectangle">Rectangle</SelectItem>
-                  <SelectItem value="circle">Circle</SelectItem>
-                  <SelectItem value="arrow">Arrow</SelectItem>
+                  <SelectItem value="circle">Lingkaran</SelectItem>
+                  <SelectItem value="arrow">Panah</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -1467,7 +1461,7 @@ export default function ThumbnailEditorPage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label>Stroke Color</Label>
+              <Label>Warna Garis Tepi</Label>
               <div className="flex items-center gap-2">
                 <input
                   type="color"
@@ -1497,7 +1491,7 @@ export default function ThumbnailEditorPage() {
 
         {/* Filter-specific */}
         {selectedLayer.type === 'filter' && (
-          <div className="space-y-3 rounded-lg glass p-3">
+          <div className="space-y-3 rounded-lg bg-card border border-border shadow-xs p-3">
             <Label className="text-sm font-medium">Filter Values</Label>
             {(['brightness', 'contrast', 'saturation', 'blur'] as FilterKind[]).map((fk) => (
               <div key={fk} className="space-y-1">
@@ -1524,10 +1518,10 @@ export default function ThumbnailEditorPage() {
         {/* Actions */}
         <div className="flex flex-wrap gap-2 border-t border-border/50 pt-3">
           <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9" onClick={() => duplicateLayer(selectedLayer.id)}>
-            <Copy className="mr-1 h-3.5 w-3.5" /> Duplicate
+            <Copy className="mr-1 h-3.5 w-3.5" /> Duplikat
           </Button>
           <Button variant="destructive" size="sm" className="min-h-10 sm:min-h-9" onClick={() => deleteLayer(selectedLayer.id)}>
-            <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete
+            <Trash2 className="mr-1 h-3.5 w-3.5" /> Hapus
           </Button>
         </div>
       </div>
@@ -1538,8 +1532,8 @@ export default function ThumbnailEditorPage() {
   if (loading) {
     return (
       <div className="space-y-6 p-4 md:p-6 lg:p-8">
-        <PageHeader title="Thumbnail Editor" description="Design click-worthy YouTube thumbnails" />
-        <Card className="glass p-5">
+        <PageHeader title="Editor Thumbnail" description="Desain thumbnail YouTube secara manual di canvas." />
+        <Card className="bg-card border border-border shadow-xs p-5">
           <div className="flex items-center gap-3">
             <Loader2 className="h-5 w-5 animate-spin text-primary" />
             <span className="text-sm text-muted-foreground">Loading editor...</span>
@@ -1552,7 +1546,7 @@ export default function ThumbnailEditorPage() {
   if (error) {
     return (
       <div className="space-y-6 p-4 md:p-6 lg:p-8">
-        <PageHeader title="Thumbnail Editor" description="Design click-worthy YouTube thumbnails" />
+        <PageHeader title="Editor Thumbnail" description="Desain thumbnail YouTube secara manual di canvas." />
         <ErrorState message={error} onRetry={() => window.location.reload()} />
       </div>
     );
@@ -1562,8 +1556,8 @@ export default function ThumbnailEditorPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Thumbnail Editor"
-        description="Editor canvas manual: layers, shapes, dan filters. Export menggambar background + semua layer terlihat."
+        title="Editor Thumbnail"
+        description="Editor canvas manual: layer, bentuk, dan filter. Ekspor menggambar latar + semua layer yang terlihat."
         actions={
           <>
             <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9" onClick={undo} disabled={historyIndex <= 0}>
@@ -1579,7 +1573,7 @@ export default function ThumbnailEditorPage() {
             <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9" onClick={() => exportThumbnail('jpg')} disabled={exporting}>
               <Download className="mr-1.5 h-4 w-4" /> JPG
             </Button>
-            <Button size="sm" onClick={saveToSupabase} disabled={saving} className="min-h-10 bg-gradient-to-r from-primary to-accent text-white sm:min-h-9">
+            <Button size="sm" onClick={saveToSupabase} disabled={saving} className="min-h-10 bg-primary text-primary-foreground sm:min-h-9">
               {saving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Save className="mr-1.5 h-4 w-4" />}
               Save
             </Button>
@@ -1588,20 +1582,20 @@ export default function ThumbnailEditorPage() {
       />
 
       {/* Templates */}
-      <Card className="glass p-4">
+      <Card className="bg-card border border-border shadow-xs p-4">
         <div className="mb-3 flex items-center gap-2">
           <Wand2 className="h-4 w-4 text-primary" />
-          <h3 className="text-sm font-semibold">Preset Templates</h3>
+          <h3 className="text-sm font-semibold">Template Preset</h3>
         </div>
         <div className="flex flex-wrap gap-2">
           {PRESET_TEMPLATES.map((tpl) => (
             <button
               key={tpl.id}
               onClick={() => applyTemplate(tpl)}
-              className="group flex min-h-10 items-center gap-2 rounded-xl glass px-4 py-2.5 text-sm font-medium transition hover:border-primary/40 hover:bg-primary/5"
+              className="group flex min-h-10 items-center gap-2 rounded-xl bg-card border border-border shadow-xs px-4 py-2.5 text-sm font-medium transition hover:border-primary/40 hover:bg-primary/5"
             >
-              <div className={cn('flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br', tpl.gradient)}>
-                <tpl.icon className="h-4 w-4 text-white" />
+              <div className={'flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10'}>
+                <tpl.icon className="h-4 w-4 text-primary" />
               </div>
               {tpl.name}
             </button>
@@ -1614,8 +1608,8 @@ export default function ThumbnailEditorPage() {
         {/* Left panel: Tools + Layers */}
         <div className="min-w-0 space-y-4">
           {/* Tools */}
-          <Card className="glass p-4">
-            <h3 className="mb-3 text-sm font-semibold">Tools</h3>
+          <Card className="bg-card border border-border shadow-xs p-4">
+            <h3 className="mb-3 text-sm font-semibold">Alat</h3>
             <div className="grid grid-cols-2 gap-2">
               <Button
                 variant={activeTool === 'text' ? 'default' : 'outline'}
@@ -1626,7 +1620,7 @@ export default function ThumbnailEditorPage() {
                   handleAddText();
                 }}
               >
-                <Type className="mr-1.5 h-4 w-4" /> Text
+                <Type className="mr-1.5 h-4 w-4" /> Teks
               </Button>
               <Button
                 variant={activeTool === 'image' ? 'default' : 'outline'}
@@ -1637,7 +1631,7 @@ export default function ThumbnailEditorPage() {
                   fileInputRef.current?.click();
                 }}
               >
-                <ImageIcon className="mr-1.5 h-4 w-4" /> Image
+                <ImageIcon className="mr-1.5 h-4 w-4" /> Gambar
               </Button>
               <Button
                 variant={activeTool === 'shape' ? 'default' : 'outline'}
@@ -1651,10 +1645,10 @@ export default function ThumbnailEditorPage() {
                 <Square className="mr-1.5 h-4 w-4" /> Rect
               </Button>
               <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9" onClick={() => handleAddShape('circle')}>
-                <Circle className="mr-1.5 h-4 w-4" /> Circle
+                <Circle className="mr-1.5 h-4 w-4" /> Lingkaran
               </Button>
               <Button variant="outline" size="sm" onClick={() => handleAddShape('arrow')} className="col-span-2 min-h-10 sm:min-h-9">
-                <ArrowRight className="mr-1.5 h-4 w-4" /> Arrow
+                <ArrowRight className="mr-1.5 h-4 w-4" /> Panah
               </Button>
               <Button
                 variant={activeTool === 'filter' ? 'default' : 'outline'}
@@ -1672,9 +1666,9 @@ export default function ThumbnailEditorPage() {
           </Card>
 
           {/* Layers list */}
-          <Card className="glass p-4">
+          <Card className="bg-card border border-border shadow-xs p-4">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-semibold">Layers</h3>
+              <h3 className="text-sm font-semibold">Layer</h3>
               <Badge variant="secondary">{layers.length}</Badge>
             </div>
             {layers.length === 0 ? (
@@ -1734,7 +1728,7 @@ export default function ThumbnailEditorPage() {
         </div>
 
         {/* Center: Canvas */}
-        <Card className="order-first min-w-0 glass p-4 xl:order-none">
+        <Card className="order-first min-w-0 bg-card border border-border shadow-xs p-4 xl:order-none">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h3 className="min-w-0 truncate text-sm font-semibold">Canvas (1280 × 720)</h3>
             <div className="flex flex-wrap items-center gap-2">
@@ -1780,9 +1774,9 @@ export default function ThumbnailEditorPage() {
               </div>
               {layers.length === 0 && (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
-                  <div className="text-center">
-                    <ImageIcon className="mx-auto h-10 w-10 text-white/30 sm:h-12 sm:w-12" />
-                    <p className="mt-2 text-sm text-white/40">Add layers to start designing</p>
+                  <div className="rounded-lg bg-black/45 px-4 py-3 text-center text-white">
+                    <ImageIcon className="mx-auto h-10 w-10 text-white/70 sm:h-12 sm:w-12" />
+                    <p className="mt-2 text-sm text-white/90">Tambahkan layer untuk mulai mendesain</p>
                   </div>
                 </div>
               )}
@@ -1791,8 +1785,8 @@ export default function ThumbnailEditorPage() {
         </Card>
 
         {/* Right panel: Properties */}
-        <Card className="min-w-0 glass p-4">
-          <h3 className="mb-3 text-sm font-semibold">Properties</h3>
+        <Card className="min-w-0 bg-card border border-border shadow-xs p-4">
+          <h3 className="mb-3 text-sm font-semibold">Properti</h3>
           {renderProperties()}
         </Card>
       </div>

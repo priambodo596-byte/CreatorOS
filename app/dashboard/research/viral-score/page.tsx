@@ -79,7 +79,7 @@ export default function ViralScorePage() {
   const gradeStyle = GRADE_COLORS[viralScore.grade] || GRADE_COLORS['D'];
 
   // Gauge chart data for recharts RadialBar
-  const gaugeData = [{ name: 'Score', value: viralScore.overallScore, fill: 'hsl(346 77% 55%)' }];
+  const gaugeData = [{ name: 'Score', value: viralScore.overallScore, fill: 'hsl(175 77% 30%)' }];
 
   // Breakdown bar chart data
   const breakdownData = viralScore.breakdown.map((b) => ({
@@ -109,7 +109,7 @@ export default function ViralScorePage() {
             {sync.lastSyncAt && (
               <Badge variant="outline" className="text-xs">
                 <Clock className="mr-1 h-3 w-3" />
-                Last sync: {sync.lastSyncAt.toLocaleDateString()}
+                Sync terakhir: {sync.lastSyncAt.toLocaleDateString()}
               </Badge>
             )}
             <Button
@@ -123,11 +123,11 @@ export default function ViralScorePage() {
               ) : (
                 <RefreshCw className="mr-2 h-4 w-4" />
               )}
-              {sync.syncing ? 'Syncing...' : 'Sync Data'}
+              {sync.syncing ? 'Menyinkronkan…' : 'Sinkronkan Data'}
             </Button>
             <Button variant="outline" size="sm" onClick={() => sync.refresh()}>
               <RefreshCw className="mr-2 h-4 w-4" />
-              Refresh
+              Muat ulang
             </Button>
           </div>
         }
@@ -136,10 +136,10 @@ export default function ViralScorePage() {
       {/* States */}
       {isLoading && (
         <>
-          <LoadingState message="Loading your analytics data..." />
+          <LoadingState message="Memuat data analitik…" />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
-              <Card key={i} className="glass p-5">
+              <Card key={i} className="p-5">
                 <div className="mb-4 h-10 w-10 animate-pulse rounded-xl bg-muted/40" />
                 <div className="mb-2 h-7 w-20 animate-pulse rounded bg-muted/40" />
                 <div className="h-4 w-24 animate-pulse rounded bg-muted/30" />
@@ -150,13 +150,13 @@ export default function ViralScorePage() {
       )}
 
       {!isLoading && hasError && (
-        <ErrorState message={sync.error || 'Failed to load data'} onRetry={() => sync.refresh()} />
+        <ErrorState message={sync.error || 'Gagal memuat data'} onRetry={() => sync.refresh()} />
       )}
 
       {!isLoading && !hasError && !hasData && (
         <EmptyState
           icon={Zap}
-          title="No analytics data yet"
+          title="Belum ada data analitik"
           description="Sync channel untuk menghitung skor heuristik lokal dari CTR, engagement, watch time, dan view velocity asli."
           action={
             <Button onClick={() => sync.triggerSync()} disabled={sync.syncing}>
@@ -165,7 +165,7 @@ export default function ViralScorePage() {
               ) : (
                 <Zap className="mr-2 h-4 w-4" />
               )}
-              {sync.syncing ? 'Syncing...' : 'Sync Now'}
+              {sync.syncing ? 'Menyinkronkan…' : 'Sinkronkan Sekarang'}
             </Button>
           }
         />
@@ -176,7 +176,7 @@ export default function ViralScorePage() {
         <>
           {/* Score Gauge + Grade */}
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-            <Card className="glass p-6">
+            <Card className="p-6">
               <div className="flex flex-col items-center gap-6 lg:flex-row lg:items-center lg:justify-between">
                 {/* Gauge */}
                 <div className="relative w-[min(240px,70vw)] aspect-square shrink-0">
@@ -193,7 +193,7 @@ export default function ViralScorePage() {
                         background={{ fill: 'hsl(240 4% 16%)' }}
                         dataKey="value"
                         cornerRadius={10}
-                        fill="hsl(346 77% 55%)"
+                        fill="hsl(175 77% 30%)"
                       />
                     </RadialBarChart>
                   </ResponsiveContainer>
@@ -206,7 +206,7 @@ export default function ViralScorePage() {
                     >
                       {viralScore.overallScore}
                     </motion.span>
-                    <span className="text-sm text-muted-foreground">out of 100</span>
+                    <span className="text-sm text-muted-foreground">dari 100</span>
                   </div>
                 </div>
 
@@ -236,27 +236,27 @@ export default function ViralScorePage() {
 
                   {/* Quick stats */}
                   <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <div className="rounded-lg glass p-3 text-center">
+                    <div className="rounded-lg border border-border bg-muted/40 p-3 text-center">
                       <MousePointerClick className="mx-auto mb-1 h-4 w-4 text-primary" />
                       <p className="font-display text-lg font-bold">{avgCTR.toFixed(1)}%</p>
-                      <p className="text-xs text-muted-foreground">Avg CTR</p>
+                      <p className="text-xs text-muted-foreground">CTR Rata-rata</p>
                     </div>
-                    <div className="rounded-lg glass p-3 text-center">
-                      <Eye className="mx-auto mb-1 h-4 w-4 text-accent" />
+                    <div className="rounded-lg border border-border bg-muted/40 p-3 text-center">
+                      <Eye className="mx-auto mb-1 h-4 w-4 text-primary" />
                       <p className="font-display text-lg font-bold">{formatNumber(totalViews)}</p>
                       <p className="text-xs text-muted-foreground">Views</p>
                     </div>
-                    <div className="rounded-lg glass p-3 text-center">
+                    <div className="rounded-lg border border-border bg-muted/40 p-3 text-center">
                       <ThumbsUp className="mx-auto mb-1 h-4 w-4 text-success" />
                       <p className="font-display text-lg font-bold">{formatNumber(totalLikes)}</p>
                       <p className="text-xs text-muted-foreground">Likes</p>
                     </div>
-                    <div className="rounded-lg glass p-3 text-center">
-                      <Users className="mx-auto mb-1 h-4 w-4 text-info" />
+                    <div className="rounded-lg border border-border bg-muted/40 p-3 text-center">
+                      <Users className="mx-auto mb-1 h-4 w-4 text-muted-foreground" />
                       <p className="font-display text-lg font-bold">
                         {netSubs >= 0 ? '+' : ''}{formatNumber(netSubs)}
                       </p>
-                      <p className="text-xs text-muted-foreground">Net Subs</p>
+                      <p className="text-xs text-muted-foreground">Subscriber Bersih</p>
                     </div>
                   </div>
                 </div>
@@ -268,8 +268,8 @@ export default function ViralScorePage() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* Bar Chart */}
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-              <Card className="glass p-5">
-                <h2 className="mb-4 font-display text-lg font-semibold">Score Breakdown</h2>
+              <Card className="p-5">
+                <h2 className="mb-4 font-display text-lg font-semibold">Rincian Skor</h2>
                 {breakdownData.length > 0 ? (
                   <ResponsiveContainer width="100%" height={280}>
                     <BarChart data={breakdownData} layout="vertical">
@@ -300,7 +300,7 @@ export default function ViralScorePage() {
                             fill={
                               entry.score >= 70 ? 'hsl(142 71% 45%)' :
                               entry.score >= 40 ? 'hsl(38 92% 50%)' :
-                              'hsl(346 77% 55%)'
+                              'hsl(0 72% 51%)'
                             }
                           />
                         ))}
@@ -317,8 +317,8 @@ export default function ViralScorePage() {
 
             {/* Detailed Breakdown */}
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
-              <Card className="glass p-5">
-                <h2 className="mb-4 font-display text-lg font-semibold">Metric Details</h2>
+              <Card className="p-5">
+                <h2 className="mb-4 font-display text-lg font-semibold">Detail Metrik</h2>
                 <div className="space-y-4">
                   {viralScore.breakdown.map((item: ViralScoreBreakdown, i) => {
                     const Icon = METRIC_ICONS[item.metric] || Target;
@@ -359,10 +359,10 @@ export default function ViralScorePage() {
           {/* Top Video */}
           {viralScore.topVideo.videoId && (
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
-              <Card className="glass p-5">
+              <Card className="p-5">
                 <div className="mb-4 flex items-center gap-2">
                   <Award className="h-5 w-5 text-warning" />
-                  <h2 className="font-display text-lg font-semibold">Top Performing Video</h2>
+                  <h2 className="font-display text-lg font-semibold">Video dengan Performa Terbaik</h2>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0 flex-1">
@@ -386,16 +386,16 @@ export default function ViralScorePage() {
 
           {/* Recommendations */}
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}>
-            <Card className="glass p-5">
+            <Card className="p-5">
               <div className="mb-4 flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-accent">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                   <Sparkles className="h-4 w-4 text-white" />
                 </div>
-                <h2 className="font-display text-lg font-semibold">AI Recommendations</h2>
+                <h2 className="font-display text-lg font-semibold">Rekomendasi (aturan lokal, bukan AI)</h2>
               </div>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {viralScore.recommendations.map((rec, i) => (
-                  <div key={i} className="flex gap-3 rounded-xl glass p-4 hover:border-primary/30 transition-colors">
+                  <div key={i} className="flex gap-3 rounded-xl border border-border bg-muted/40 p-4 hover:border-primary/30 transition-colors">
                     <Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
                     <p className="text-sm text-muted-foreground">{rec}</p>
                   </div>

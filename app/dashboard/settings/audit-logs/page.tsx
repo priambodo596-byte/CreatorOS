@@ -135,7 +135,7 @@ function TimelineItem({ log, index }: { log: AuditLogRow; index: number }) {
         <ShieldCheck className="h-3.5 w-3.5 text-primary" />
       </div>
 
-      <Card className="glass glass-hover mb-4 p-4">
+      <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 mb-4 p-4">
         {/* Header row */}
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -171,8 +171,8 @@ function TimelineItem({ log, index }: { log: AuditLogRow; index: number }) {
 
         {/* Before / After state comparison */}
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <JsonBlock label="Before State" data={log.before_state} />
-          <JsonBlock label="After State" data={log.after_state} defaultOpen />
+          <JsonBlock label="Keadaan Sebelum" data={log.before_state} />
+          <JsonBlock label="Keadaan Sesudah" data={log.after_state} defaultOpen />
         </div>
 
         {/* Footer: IP + User Agent */}
@@ -240,12 +240,12 @@ export default function AuditLogsPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Audit Logs"
-        description="Security-focused timeline of configuration changes and state transitions."
+        title="Log Audit"
+        description="Linimasa perubahan konfigurasi dan status untuk keperluan keamanan."
         actions={
           <Button variant="outline" size="sm" onClick={load} disabled={loading}>
             <Activity className="mr-2 h-4 w-4" />
-            Refresh
+            Muat ulang
           </Button>
         }
       />
@@ -253,7 +253,7 @@ export default function AuditLogsPage() {
       {/* Stats */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard
-          label="Total Events"
+          label="Total Event"
           value={stats.total}
           icon={Activity}
           color="text-primary"
@@ -261,15 +261,15 @@ export default function AuditLogsPage() {
           delay={0}
         />
         <StatCard
-          label="Unique Actions"
+          label="Aksi Unik"
           value={stats.uniqueActions}
           icon={Hash}
           color="text-accent-foreground"
-          bg="bg-accent/10"
+          bg="bg-primary/10"
           delay={0.05}
         />
         <StatCard
-          label="Latest Event"
+          label="Event Terakhir"
           value={stats.latest ? formatRelative(stats.latest) : '--'}
           icon={Clock}
           color="text-foreground"
@@ -284,7 +284,7 @@ export default function AuditLogsPage() {
         <SearchInput
           value={query}
           onChange={setQuery}
-          placeholder="Filter by action (e.g. user.update, api_key.create)..."
+          placeholder="Filter berdasarkan aksi (mis. user.update, api_key.create)..."
         />
       </div>
 
@@ -296,7 +296,7 @@ export default function AuditLogsPage() {
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={ShieldCheck}
-          title={query ? 'No matching events' : 'No audit logs yet'}
+          title={query ? 'Tidak ada acara yang cocok' : 'Belum ada log audit'}
           description={
             query
               ? 'No events match your filter. Try a different action keyword.'
@@ -311,7 +311,7 @@ export default function AuditLogsPage() {
           }
         />
       ) : (
-        <Card className="glass p-4 md:p-6">
+        <Card className="bg-card border border-border shadow-xs p-4 md:p-6">
           <ScrollArea className="h-[60dvh] pr-3 lg:h-[600px]">
             <div className="relative">
               {filtered.map((log, i) => (

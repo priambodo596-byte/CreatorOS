@@ -134,12 +134,12 @@ export function NewVideoWizard({ onClose }: NewVideoWizardProps) {
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-background">
       {/* ─── Top Bar ──────────────────────────────────────────────────────── */}
-      <header className="flex h-14 shrink-0 items-center justify-between border-b border-border/50 px-4 glass-strong">
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4 bg-card">
         <div className="flex items-center gap-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-accent">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <Youtube className="h-4 w-4 text-white" />
           </div>
-          <span className="font-display text-sm font-bold">
+          <span className="text-sm font-bold">
             New Video{" "}
             <span className="text-muted-foreground font-normal">
               · {currentStepLabel}
@@ -330,7 +330,7 @@ export function NewVideoWizard({ onClose }: NewVideoWizardProps) {
       </div>
 
       {/* ─── Bottom Bar ───────────────────────────────────────────────────── */}
-      <footer className="flex h-14 shrink-0 items-center justify-between border-t border-border/50 px-4 glass-strong">
+      <footer className="flex h-14 shrink-0 items-center justify-between border-t border-border px-4 bg-card">
         <Button
           variant="ghost"
           size="sm"
@@ -371,13 +371,13 @@ function StepProject({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-xl font-bold">Project Information</h2>
+        <h2 className="text-xl font-bold">Project Information</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Tell us about your new video project.
         </p>
       </div>
 
-      <Card className="glass p-6 space-y-5">
+      <Card className="p-6 space-y-5">
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           <div className="md:col-span-2">
             <Label>Project Name *</Label>
@@ -402,14 +402,14 @@ function StepProject({
                 <SelectItem value="main">Main Channel</SelectItem>
                 {!ytConnected && (
                   <SelectItem value="disconnected" disabled>
-                    Connect YouTube first
+                    Hubungkan YouTube dulu
                   </SelectItem>
                 )}
               </SelectContent>
             </Select>
             {!ytConnected && (
               <p className="mt-1 text-xs text-warning">
-                Connect YouTube in Settings Integrations
+                Hubungkan YouTube di Pengaturan › Integrasi
               </p>
             )}
           </div>
@@ -599,13 +599,13 @@ function StepResearch({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-xl font-bold">Research</h2>
+        <h2 className="text-xl font-bold">Research</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Select trending topics, keywords, and competitor insights.
         </p>
       </div>
 
-      <Card className="glass p-6 space-y-5">
+      <Card className="p-6 space-y-5">
         <div>
           <div className="flex items-center justify-between">
             <Label>Trending Topics</Label>
@@ -620,7 +620,7 @@ function StepResearch({
           </div>
 
           {showTrending && (
-            <div className="mt-2 rounded-lg glass p-3">
+            <div className="mt-2 rounded-lg border border-border bg-muted/40 p-3">
               {trendingLoading ? (
                 <div className="flex items-center justify-center py-6">
                   <Loader2 className="h-5 w-5 animate-spin text-primary" />
@@ -641,7 +641,7 @@ function StepResearch({
                         }
                         className={cn(
                           "flex items-center gap-2 rounded-lg border p-2 text-left transition-colors",
-                          selected ? "border-primary bg-primary/10" : "border-border/50 hover:bg-muted/30"
+                          selected ? "border-primary bg-primary/10" : "border-border hover:bg-muted/30"
                         )}
                       >
                         <div className="h-9 w-16 shrink-0 overflow-hidden rounded bg-muted">
@@ -727,7 +727,7 @@ function StepResearch({
                     }
                     className={cn(
                       "rounded-full border px-2.5 py-1 text-xs transition-colors",
-                      selected ? "border-primary bg-primary/10 text-primary" : "border-border/50 hover:bg-muted/30"
+                      selected ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-muted/30"
                     )}
                   >
                     {k.keyword} <span className="text-muted-foreground">· vol {k.searchVolume}</span>
@@ -857,13 +857,13 @@ function StepScript({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-xl font-bold">AI Script</h2>
+        <h2 className="text-xl font-bold">AI Script</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Generate and edit your video script.
         </p>
       </div>
 
-      <Card className="glass p-6 space-y-5">
+      <Card className="p-6 space-y-5">
         <div className="flex items-center justify-between">
           <Label>Script Content</Label>
           <Button
@@ -983,13 +983,13 @@ function StepStoryboard({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-xl font-bold">Storyboard</h2>
+        <h2 className="text-xl font-bold">Storyboard</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Plan your video scene by scene.
         </p>
       </div>
 
-      <Card className="glass p-6 space-y-4">
+      <Card className="p-6 space-y-4">
         <div className="flex items-center justify-between">
           <Label>Scenes ({data.scenes.length})</Label>
           <div className="flex gap-2">
@@ -1017,7 +1017,7 @@ function StepStoryboard({
         ) : (
           <div className="space-y-3">
             {data.scenes.map((scene, idx) => (
-              <Card key={idx} className="glass p-4 space-y-3">
+              <Card key={idx} className="p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <Badge variant="secondary">Scene {idx + 1}</Badge>
                   <Button
@@ -1122,13 +1122,13 @@ function StepVideo({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-xl font-bold">Video Production</h2>
+        <h2 className="text-xl font-bold">Video Production</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Upload or import your video.
         </p>
       </div>
 
-      <Card className="glass p-6 space-y-5">
+      <Card className="p-6 space-y-5">
         {data.video_url ? (
           <div className="space-y-3">
             <div className="flex items-center gap-3 rounded-lg bg-success/10 p-3">
@@ -1307,13 +1307,13 @@ function StepThumbnail({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-xl font-bold">Thumbnail</h2>
+        <h2 className="text-xl font-bold">Thumbnail</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Generate or upload your video thumbnail.
         </p>
       </div>
 
-      <Card className="glass p-6 space-y-5">
+      <Card className="p-6 space-y-5">
         <div className="flex gap-2">
           <Button
             variant="outline"
@@ -1463,13 +1463,13 @@ function StepSeo({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-xl font-bold">SEO Optimization</h2>
+        <h2 className="text-xl font-bold">SEO Optimization</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Optimize your video for search.
         </p>
       </div>
 
-      <Card className="glass p-6 space-y-5">
+      <Card className="p-6 space-y-5">
         <div className="flex items-center justify-between">
           <div className="flex-1">
             <Label>Title</Label>
@@ -1559,7 +1559,7 @@ function StepSeo({
           </div>
         </div>
 
-        <div className="flex items-center justify-between rounded-lg glass p-3">
+        <div className="flex items-center justify-between rounded-lg border border-border bg-muted/40 p-3">
           <span className="text-sm font-medium">SEO Score</span>
           <Badge
             variant={
@@ -1641,7 +1641,7 @@ function StepReview({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-xl font-bold">Review</h2>
+        <h2 className="text-xl font-bold">Review</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Review everything before saving the draft.
         </p>
@@ -1649,7 +1649,7 @@ function StepReview({
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Video Preview */}
-        <Card className="glass overflow-hidden p-0">
+        <Card className="overflow-hidden p-0">
           <div className="aspect-video bg-muted flex items-center justify-center">
             {state.video.video_url ? (
               <video
@@ -1664,7 +1664,7 @@ function StepReview({
         </Card>
 
         {/* Details */}
-        <Card className="glass p-5 space-y-3">
+        <Card className="p-5 space-y-3">
           <div>
             <p className="text-sm font-medium">{state.project.name}</p>
             <p className="text-xs text-muted-foreground">
@@ -1713,7 +1713,7 @@ function StepReview({
       </div>
 
       {/* Checklist */}
-      <Card className="glass p-5">
+      <Card className="p-5">
         <h3 className="mb-3 text-sm font-semibold">Publishing Checklist</h3>
         <div className="space-y-2">
           {checklistItems.map((item) => (
@@ -1793,7 +1793,7 @@ function StepPublish({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-xl font-bold">Simpan draft</h2>
+        <h2 className="text-xl font-bold">Simpan draft</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Wizard ini tidak menerbitkan video ke YouTube. Pilihan di bawah
           tersimpan sebagai metadata draft; publish sungguhan lewat halaman
@@ -1801,7 +1801,7 @@ function StepPublish({
         </p>
       </div>
 
-      <Card className="glass p-6 space-y-5">
+      <Card className="p-6 space-y-5">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
             <Label>Visibility</Label>
@@ -1921,7 +1921,7 @@ function StepPublish({
         <Button
           onClick={handleSaveDraft}
           disabled={savingDraft}
-          className="bg-gradient-to-r from-primary to-accent text-white"
+          className="bg-primary text-primary-foreground hover:bg-primary/90"
         >
           {savingDraft ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />

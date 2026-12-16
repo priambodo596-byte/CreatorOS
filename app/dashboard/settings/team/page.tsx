@@ -64,17 +64,17 @@ type Status = 'active' | 'pending' | 'suspended';
 const ROLES: Role[] = ['owner', 'admin', 'editor', 'viewer', 'member'];
 
 const ROLE_BADGE: Record<Role, string> = {
-  owner: 'bg-purple-500/15 text-purple-400 border-purple-500/30',
-  admin: 'bg-blue-500/15 text-blue-400 border-blue-500/30',
-  editor: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-  viewer: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-  member: 'bg-slate-500/15 text-slate-400 border-slate-500/30',
+  owner: 'bg-primary/15 text-primary border-primary/30',
+  admin: 'bg-info/15 text-info border-info/30',
+  editor: 'bg-success/15 text-success border-success/30',
+  viewer: 'bg-warning/15 text-warning border-warning/30',
+  member: 'bg-muted text-muted-foreground border-border',
 };
 
 const STATUS_BADGE: Record<Status, string> = {
-  active: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-  pending: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-  suspended: 'bg-red-500/15 text-red-400 border-red-500/30',
+  active: 'bg-success/15 text-success border-success/30',
+  pending: 'bg-warning/15 text-warning border-warning/30',
+  suspended: 'bg-destructive/15 text-destructive border-destructive/30',
 };
 
 function formatDate(iso: string | null | undefined): string {
@@ -333,7 +333,7 @@ export default function TeamManagementPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Team Management"
+        title="Manajemen Tim"
         description="Catatan anggota tim. Undangan email dan akses workspace bersama belum tersedia."
         actions={
           <Button onClick={() => setInviteOpen(true)} className="gap-2">
@@ -343,7 +343,7 @@ export default function TeamManagementPage() {
         }
       />
 
-      <Card className="glass border-warning/40 p-4 text-sm text-muted-foreground">
+      <Card className="bg-card border shadow-xs border-warning/40 p-4 text-sm text-muted-foreground">
         <span className="font-medium text-warning">Catatan jujur:</span>{" "}
         daftar ini hanya catatan lokalmu. Tidak ada email undangan yang terkirim,
         tidak ada mekanisme accept, dan anggota tercatat belum bisa mengakses
@@ -353,7 +353,7 @@ export default function TeamManagementPage() {
       {/* Stats */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
-          label="Total Members"
+          label="Total Anggota"
           value={stats.total}
           icon={Users}
           color="text-primary"
@@ -361,27 +361,27 @@ export default function TeamManagementPage() {
           delay={0}
         />
         <StatCard
-          label="Active"
+          label="Aktif"
           value={stats.active}
           icon={CheckCircle2}
-          color="text-emerald-400"
-          bg="bg-emerald-500/10"
+          color="text-success"
+          bg="bg-success/10"
           delay={0.05}
         />
         <StatCard
-          label="Pending"
+          label="Menunggu"
           value={stats.pending}
           icon={Clock}
-          color="text-amber-400"
-          bg="bg-amber-500/10"
+          color="text-warning"
+          bg="bg-warning/10"
           delay={0.1}
         />
         <StatCard
-          label="Suspended"
+          label="Ditangguhkan"
           value={stats.suspended}
           icon={Ban}
-          color="text-red-400"
-          bg="bg-red-500/10"
+          color="text-destructive"
+          bg="bg-destructive/10"
           delay={0.15}
         />
       </div>
@@ -394,7 +394,7 @@ export default function TeamManagementPage() {
       ) : members.length === 0 ? (
         <EmptyState
           icon={Users}
-          title="No team members yet"
+          title="Belum ada anggota tim"
           description="Belum ada catatan anggota. Undangan email belum tersedia."
           action={
             <Button onClick={() => setInviteOpen(true)} className="gap-2">
@@ -404,7 +404,7 @@ export default function TeamManagementPage() {
           }
         />
       ) : (
-        <Card className="glass">
+        <Card className="bg-card border border-border shadow-xs">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Users className="h-4 w-4 text-muted-foreground" />
@@ -418,10 +418,10 @@ export default function TeamManagementPage() {
                 <thead>
                   <tr className="border-b border-border/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
                     <th className="px-6 py-3 font-medium">Email</th>
-                    <th className="px-6 py-3 font-medium">Role</th>
+                    <th className="px-6 py-3 font-medium">Peran</th>
                     <th className="px-6 py-3 font-medium">Status</th>
                     <th className="px-6 py-3 font-medium">Invited</th>
-                    <th className="px-6 py-3 text-right font-medium">Actions</th>
+                    <th className="px-6 py-3 text-right font-medium">Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -503,7 +503,7 @@ export default function TeamManagementPage() {
                               size="icon"
                               className="h-8 w-8 text-destructive hover:bg-destructive/10"
                               onClick={() => setRemoveTarget(m)}
-                              aria-label="Remove member"
+                              aria-label="Hapus anggota"
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>
@@ -541,7 +541,7 @@ export default function TeamManagementPage() {
                         size="icon"
                         className="h-8 w-8 shrink-0 text-destructive hover:bg-destructive/10"
                         onClick={() => setRemoveTarget(m)}
-                        aria-label="Remove member"
+                        aria-label="Hapus anggota"
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
@@ -633,7 +633,7 @@ export default function TeamManagementPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label>Role</Label>
+              <Label>Peran</Label>
               <Select
                 value={inviteRole}
                 onValueChange={(v) => setInviteRole(v as Role)}
@@ -661,7 +661,7 @@ export default function TeamManagementPage() {
               onClick={() => setInviteOpen(false)}
               disabled={inviting}
             >
-              Cancel
+              Batal
             </Button>
             <Button onClick={handleInvite} disabled={inviting} className="gap-2">
               {inviting ? (
@@ -705,7 +705,7 @@ export default function TeamManagementPage() {
               onClick={() => setRemoveTarget(null)}
               disabled={removing}
             >
-              Cancel
+              Batal
             </Button>
             <Button
               variant="destructive"
@@ -721,7 +721,7 @@ export default function TeamManagementPage() {
               ) : (
                 <>
                   <Trash2 className="h-4 w-4" />
-                  Remove
+                  Hapus
                 </>
               )}
             </Button>

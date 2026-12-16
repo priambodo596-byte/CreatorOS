@@ -4,10 +4,15 @@ import { Inter, Space_Grotesk } from 'next/font/google';
 import { Toaster } from '@/components/ui/sonner';
 import { AuthProvider } from '@/lib/auth-context';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+  display: 'swap',
+});
 const spaceGrotesk = Space_Grotesk({
   subsets: ['latin'],
   variable: '--font-display',
+  display: 'swap',
 });
 
 // metadataBase menentukan URL absolut Open Graph/Twitter. Set
@@ -41,22 +46,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="id" className="dark">
+    <html lang="id">
       <body
-        className={`${inter.variable} ${spaceGrotesk.variable} font-sans antialiased`}
+        className={`${inter.variable} ${spaceGrotesk.variable} min-h-dvh bg-background font-sans text-foreground antialiased`}
       >
         <AuthProvider>
           {children}
-          <Toaster
-            position="top-center"
-            toastOptions={{
-              style: {
-                background: 'hsl(240 10% 5.5%)',
-                border: '1px solid hsl(240 4% 16%)',
-                color: 'hsl(0 0% 98%)',
-              },
-            }}
-          />
+          <Toaster position="top-center" />
         </AuthProvider>
       </body>
     </html>

@@ -28,16 +28,16 @@ export default function TagsPage() {
 
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
-      <PageHeader title="Tags" description="All tags currently used across your content." />
+      <PageHeader title="Tag" description="Semua tag yang saat ini dipakai di kontenmu." />
 
       {loading ? (
         <LoadingState message="Loading tags..." />
       ) : error ? (
         <ErrorState message={error} onRetry={load} />
       ) : tags.length === 0 ? (
-        <EmptyState icon={Hash} title="No tags yet" description="Tags you add to content will appear here." />
+        <EmptyState icon={Hash} title="Belum ada tag" description="Tag yang kamu tambahkan ke konten akan muncul di sini." />
       ) : (
-        <Card className="glass p-4 sm:p-5">
+        <Card className="bg-card border border-border shadow-xs p-4 sm:p-5">
           <div className="flex flex-wrap gap-2">
             {tags.map(({ tag, count }) => (
               <Link

@@ -100,15 +100,15 @@ function computeDuration(start: string | null, end: string | null): number | nul
 function getStatusMeta(status: JobStatus) {
   switch (status) {
     case 'completed':
-      return { icon: CheckCircle2, color: 'text-success', bg: 'bg-success/10', label: 'Completed' };
+      return { icon: CheckCircle2, color: 'text-success', bg: 'bg-success/10', label: 'Selesai' };
     case 'failed':
-      return { icon: AlertCircle, color: 'text-destructive', bg: 'bg-destructive/10', label: 'Failed' };
+      return { icon: AlertCircle, color: 'text-destructive', bg: 'bg-destructive/10', label: 'Gagal' };
     case 'running':
-      return { icon: Loader2, color: 'text-warning', bg: 'bg-warning/10', label: 'Running' };
+      return { icon: Loader2, color: 'text-warning', bg: 'bg-warning/10', label: 'Berjalan' };
     case 'queued':
-      return { icon: Clock, color: 'text-info', bg: 'bg-info/10', label: 'Queued' };
+      return { icon: Clock, color: 'text-info', bg: 'bg-info/10', label: 'Dalam antrean' };
     case 'cancelled':
-      return { icon: XCircle, color: 'text-muted-foreground', bg: 'bg-muted/30', label: 'Cancelled' };
+      return { icon: XCircle, color: 'text-muted-foreground', bg: 'bg-muted/30', label: 'Dibatalkan' };
     default:
       return { icon: Clock, color: 'text-muted-foreground', bg: 'bg-muted/20', label: status };
   }
@@ -493,10 +493,10 @@ export default function ScheduledJobsPage() {
             size="sm"
             disabled={busy}
             onClick={() => handleRetry(job)}
-            title="Retry"
+            title="Coba lagi"
           >
             <RotateCw className={cn('h-4 w-4', busy && 'animate-spin')} />
-            <span className="sr-only">Retry</span>
+            <span className="sr-only">Coba lagi</span>
           </Button>
         )}
 
@@ -507,10 +507,10 @@ export default function ScheduledJobsPage() {
             size="sm"
             disabled={busy}
             onClick={() => handleCancel(job)}
-            title="Cancel"
+            title="Batal"
           >
             <XCircle className="h-4 w-4" />
-            <span className="sr-only">Cancel</span>
+            <span className="sr-only">Batal</span>
           </Button>
         )}
 
@@ -524,7 +524,7 @@ export default function ScheduledJobsPage() {
             title="Run Now — jalankan workflow/agent target sekarang"
           >
             <Play className={cn('h-4 w-4', busy && 'animate-pulse')} />
-            <span className="sr-only">Run Now</span>
+            <span className="sr-only">Jalankan Sekarang</span>
           </Button>
         )}
 
@@ -534,10 +534,10 @@ export default function ScheduledJobsPage() {
           size="sm"
           disabled={busy}
           onClick={() => handleDuplicate(job)}
-          title="Duplicate"
+          title="Duplikat"
         >
           <Copy className="h-4 w-4" />
-          <span className="sr-only">Duplicate</span>
+          <span className="sr-only">Duplikat</span>
         </Button>
 
         {/* Delete — always available */}
@@ -546,11 +546,11 @@ export default function ScheduledJobsPage() {
           size="sm"
           disabled={busy}
           onClick={() => handleDelete(job)}
-          title="Delete"
+          title="Hapus"
           className="text-muted-foreground hover:text-destructive"
         >
           <Trash2 className="h-4 w-4" />
-          <span className="sr-only">Delete</span>
+          <span className="sr-only">Hapus</span>
         </Button>
       </div>
     );
@@ -562,24 +562,24 @@ export default function ScheduledJobsPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Scheduled Jobs"
+        title="Job Terjadwal"
         description="Job terjadwal yang dijalankan worker Muse (cron ±2 menit) saat jatuh tempo, atau Run Now sekarang."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={loadJobs} disabled={loading}>
               <RefreshCw className={cn('mr-2 h-4 w-4', loading && 'animate-spin')} />
-              Refresh
+              Muat ulang
             </Button>
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
               <DialogTrigger asChild>
                 <Button size="sm">
                   <Plus className="mr-2 h-4 w-4" />
-                  Schedule New Job
+                  Jadwalkan Job Baru
                 </Button>
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>Schedule New Job</DialogTitle>
+                  <DialogTitle>Jadwalkan Job Baru</DialogTitle>
                   <DialogDescription>
                     Hubungkan job ke satu workflow atau agent. Worker Muse menjalankannya pada waktu terjadwal (cron ±2 menit); langkah AI tetap menunggu antrean Muse.
                   </DialogDescription>
@@ -588,7 +588,7 @@ export default function ScheduledJobsPage() {
                 <div className="space-y-4 py-2">
                   {/* Name */}
                   <div className="space-y-2">
-                    <Label htmlFor="job-name">Job Name</Label>
+                    <Label htmlFor="job-name">Nama Job</Label>
                     <Input
                       id="job-name"
                       placeholder="e.g. Daily channel sync"
@@ -609,7 +609,7 @@ export default function ScheduledJobsPage() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="workflow">Workflow</SelectItem>
-                        <SelectItem value="agent">AI Agent</SelectItem>
+                        <SelectItem value="agent">Agen AI</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -619,12 +619,12 @@ export default function ScheduledJobsPage() {
                       <Label>Workflow</Label>
                       <Select value={newWorkflowId} onValueChange={setNewWorkflowId}>
                         <SelectTrigger className="max-w-full">
-                          <SelectValue placeholder="Select a workflow" />
+                          <SelectValue placeholder="Pilih workflow" />
                         </SelectTrigger>
                         <SelectContent>
                           {workflows.length === 0 ? (
                             <SelectItem value="__none" disabled>
-                              No workflows available
+                              Tidak ada workflow
                             </SelectItem>
                           ) : (
                             workflows.map((w) => (
@@ -638,15 +638,15 @@ export default function ScheduledJobsPage() {
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      <Label>AI Agent</Label>
+                      <Label>Agen AI</Label>
                       <Select value={newAgentId} onValueChange={setNewAgentId}>
                         <SelectTrigger className="max-w-full">
-                          <SelectValue placeholder="Select an agent" />
+                          <SelectValue placeholder="Pilih agen" />
                         </SelectTrigger>
                         <SelectContent>
                           {agents.length === 0 ? (
                             <SelectItem value="__none" disabled>
-                              No agents available
+                              Tidak ada agen
                             </SelectItem>
                           ) : (
                             agents.map((a) => (
@@ -662,7 +662,7 @@ export default function ScheduledJobsPage() {
 
                   {/* Scheduled for */}
                   <div className="space-y-2">
-                    <Label htmlFor="job-scheduled-for">Scheduled For</Label>
+                    <Label htmlFor="job-scheduled-for">Dijadwalkan Untuk</Label>
                     <Input
                       id="job-scheduled-for"
                       type="datetime-local"
@@ -673,10 +673,10 @@ export default function ScheduledJobsPage() {
 
                   {/* Priority */}
                   <div className="space-y-2">
-                    <Label>Priority</Label>
+                    <Label>Prioritas</Label>
                     <Select value={newPriority} onValueChange={setNewPriority}>
                       <SelectTrigger className="max-w-full">
-                        <SelectValue placeholder="Select priority" />
+                        <SelectValue placeholder="Pilih prioritas" />
                       </SelectTrigger>
                       <SelectContent>
                         {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((p) => (
@@ -691,7 +691,7 @@ export default function ScheduledJobsPage() {
 
                 <DialogFooter>
                   <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={submitting}>
-                    Cancel
+                    Batal
                   </Button>
                   <Button onClick={handleCreateJob} disabled={submitting}>
                     {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
@@ -704,7 +704,7 @@ export default function ScheduledJobsPage() {
         }
       />
 
-      <Card className="glass border-warning/40 p-4 text-sm text-muted-foreground">
+      <Card className="bg-card border shadow-xs border-warning/40 p-4 text-sm text-muted-foreground">
         <span className="font-medium text-warning">Batas executor:</span> {AUTOMATION_LIMITS_NOTE}{" "}
         Retry otomatis tidak dijalankan (retry_count hanya catatan; gunakan tombol Retry/Run Now) agar langkah webhook/AI tidak terulang tanpa persetujuan. Status lama sebelum executor ini mungkin hasil simulasi versi sebelumnya.
       </Card>
@@ -712,7 +712,7 @@ export default function ScheduledJobsPage() {
       {/* Stats cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          label="Total Jobs"
+          label="Total Job"
           value={stats.total}
           icon={Activity}
           color="text-primary"
@@ -720,7 +720,7 @@ export default function ScheduledJobsPage() {
           delay={0}
         />
         <StatCard
-          label="Completed"
+          label="Selesai"
           value={stats.completed}
           icon={CheckCircle2}
           color="text-success"
@@ -728,7 +728,7 @@ export default function ScheduledJobsPage() {
           delay={0.05}
         />
         <StatCard
-          label="Failed"
+          label="Gagal"
           value={stats.failed}
           icon={AlertCircle}
           color="text-destructive"
@@ -736,7 +736,7 @@ export default function ScheduledJobsPage() {
           delay={0.1}
         />
         <StatCard
-          label="Running"
+          label="Berjalan"
           value={stats.running}
           icon={Loader2}
           color="text-warning"
@@ -755,12 +755,12 @@ export default function ScheduledJobsPage() {
       {!loading && !error && jobs.length === 0 && (
         <EmptyState
           icon={Inbox}
-          title="No scheduled jobs yet"
+          title="Belum ada job terjadwal"
           description="Jadwalkan job pertama yang terhubung ke workflow atau agent."
           action={
             <Button size="sm" onClick={() => setDialogOpen(true)}>
               <Plus className="mr-2 h-4 w-4" />
-              Schedule New Job
+              Jadwalkan Job Baru
             </Button>
           }
         />
@@ -769,7 +769,7 @@ export default function ScheduledJobsPage() {
       {/* Main content */}
       {!loading && !error && jobs.length > 0 && (
         <Tabs value={tab} onValueChange={(v) => setTab(v as TabValue)}>
-          <TabsList className="glass">
+          <TabsList className="bg-muted border border-border">
             {TAB_VALUES.map((t) => (
               <TabsTrigger key={t} value={t} className="capitalize">
                 {t} ({tabCounts[t]})
@@ -782,7 +782,7 @@ export default function ScheduledJobsPage() {
             <AnimatePresence mode="popLayout">
               {filteredJobs.length === 0 ? (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                  <Card className="glass p-8 text-center">
+                  <Card className="bg-card border border-border shadow-xs p-8 text-center">
                     <Calendar className="mx-auto mb-2 h-8 w-8 text-muted-foreground/40" />
                     <p className="text-sm text-muted-foreground">
                       No {tab !== 'all' ? tab : ''} jobs found.
@@ -811,7 +811,7 @@ export default function ScheduledJobsPage() {
                       exit={{ opacity: 0, scale: 0.95 }}
                       transition={{ delay: i * 0.02 }}
                     >
-                      <Card className={cn('glass glass-hover p-4', busy && 'opacity-70')}>
+                      <Card className={cn('bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 p-4', busy && 'opacity-70')}>
                         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
                           {/* Status icon */}
                           <div
@@ -914,7 +914,7 @@ export default function ScheduledJobsPage() {
 
                             {/* Error message */}
                             {job.error_message && (
-                              <p className="mt-1 text-xs text-destructive">⚠ {job.error_message}</p>
+                              <p className="mt-1 flex items-start gap-1 text-xs text-destructive"><AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{job.error_message}</p>
                             )}
                           </div>
 

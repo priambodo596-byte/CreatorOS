@@ -83,16 +83,16 @@ export default function TitlesPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Title Generator"
-        description="Local template title variations (not AI). Scores are a local checklist heuristic, not a ranking prediction."
+        title="Generator Judul"
+        description="Variasi judul dari template lokal (bukan AI). Skor adalah heuristik checklist lokal, bukan prediksi peringkat."
       />
 
       {/* Input form */}
-      <Card className="glass p-5">
+      <Card className="bg-card border border-border shadow-xs p-5">
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <Label htmlFor="keyword" className="mb-2 block">Keyword</Label>
+              <Label htmlFor="keyword" className="mb-2 block">Kata Kunci</Label>
               <Input
                 id="keyword"
                 value={keyword}
@@ -145,7 +145,7 @@ export default function TitlesPage() {
       <AnimatePresence mode="wait">
         {generating ? (
           <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <Card className="glass p-8">
+            <Card className="bg-card border border-border shadow-xs p-8">
               <div className="flex flex-col items-center justify-center text-center">
                 <Loader2 className="h-10 w-10 animate-spin text-primary" />
                 <p className="mt-4 text-sm font-medium">Generating title variations...</p>
@@ -165,7 +165,7 @@ export default function TitlesPage() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.05 }}
                 >
-                  <Card className="glass glass-hover p-4">
+                  <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 p-4">
                     <div className="flex flex-wrap items-start gap-3">
                       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-bold text-primary">
                         {i + 1}
@@ -207,7 +207,7 @@ export default function TitlesPage() {
                         onClick={() => handleCopy(item.title, i)}
                       >
                         {copiedIndex === i ? (
-                          <Check className="h-4 w-4 text-green-500" />
+                          <Check className="h-4 w-4 text-success" />
                         ) : (
                           <Copy className="h-4 w-4" />
                         )}
@@ -222,8 +222,8 @@ export default function TitlesPage() {
           <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <EmptyState
               icon={Type}
-              title="No titles generated yet"
-              description="Enter a keyword and video topic above, then click Generate to create SEO-optimized title variations."
+              title="Belum ada judul"
+              description="Masukkan kata kunci dan topik video di atas, lalu klik Buat untuk menyusun variasi judul."
             />
           </motion.div>
         )}

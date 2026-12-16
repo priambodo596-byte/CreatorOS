@@ -157,20 +157,20 @@ interface NodeCatalogEntry {
 const NODE_CATALOG: NodeCatalogEntry[] = [
   {
     type: "trigger",
-    label: "Trigger",
+    label: "Pemicu",
     icon: Zap,
     color: "text-warning",
     bg: "bg-warning/10",
-    description: "Start the workflow on a schedule or event",
+    description: "Mulai workflow manual, terjadwal, atau dari peristiwa",
     category: "trigger",
   },
   {
     type: "research_topic",
-    label: "Research Topic",
+    label: "Riset Topik",
     icon: Search,
     color: "text-primary",
     bg: "bg-primary/10",
-    description: "Research trending topics and keywords",
+    description: "Riset topik trending dan kata kunci",
     category: "content",
   },
   {
@@ -204,32 +204,32 @@ const NODE_CATALOG: NodeCatalogEntry[] = [
     type: "hook_titles",
     label: "Hook & Judul Orisinal",
     icon: TrendingUp,
-    color: "text-accent",
-    bg: "bg-accent/10",
+    color: "text-primary",
+    bg: "bg-primary/10",
     description: "Hook 3 detik + judul orisinal dari hasil riset/ide sebelumnya",
     category: "content",
   },
   {
     type: "generate_script",
-    label: "Generate Script",
+    label: "Buat Naskah",
     icon: FileText,
     color: "text-primary",
     bg: "bg-primary/10",
-    description: "Generate a video script with AI",
+    description: "Buat naskah video lewat antrean Muse",
     category: "content",
   },
   {
     type: "generate_storyboard",
-    label: "Generate Storyboard",
+    label: "Buat Storyboard",
     icon: Clapperboard,
-    color: "text-accent",
-    bg: "bg-accent/10",
-    description: "Create scene-by-scene storyboard from script",
+    color: "text-primary",
+    bg: "bg-primary/10",
+    description: "Storyboard per adegan dari naskah",
     category: "content",
   },
   {
     type: "seo_optimizer",
-    label: "SEO Optimizer",
+    label: "Optimasi SEO",
     icon: TrendingUp,
     color: "text-success",
     bg: "bg-success/10",
@@ -238,115 +238,115 @@ const NODE_CATALOG: NodeCatalogEntry[] = [
   },
   {
     type: "generate_thumbnail",
-    label: "Generate Thumbnail",
+    label: "Buat Thumbnail",
     icon: ImageIcon,
     color: "text-success",
     bg: "bg-success/10",
-    description: "Generate a thumbnail image with AI",
+    description: "Buat gambar thumbnail",
     category: "media",
   },
   {
     type: "generate_voiceover",
-    label: "Generate Voice Over",
+    label: "Buat Voice Over",
     icon: Mic,
-    color: "text-info",
-    bg: "bg-info/10",
-    description: "Generate voiceover audio with ElevenLabs",
+    color: "text-muted-foreground",
+    bg: "bg-muted",
+    description: "Audio voice over (ElevenLabs belum terhubung)",
     category: "media",
   },
   {
     type: "generate_video",
-    label: "Generate Video",
+    label: "Buat Video",
     icon: Film,
-    color: "text-accent",
-    bg: "bg-accent/10",
-    description: "Assemble or generate the final video",
+    color: "text-primary",
+    bg: "bg-primary/10",
+    description: "Rakit atau buat video final",
     category: "media",
   },
   {
     type: "generate_subtitle",
-    label: "Generate Subtitle",
+    label: "Buat Subtitle",
     icon: Subtitles,
-    color: "text-info",
-    bg: "bg-info/10",
-    description: "Generate subtitles / captions from audio",
+    color: "text-muted-foreground",
+    bg: "bg-muted",
+    description: "Subtitle/caption dari audio atau naskah",
     category: "media",
   },
   {
     type: "upload_supabase",
-    label: "Upload to Supabase",
+    label: "Upload ke Supabase",
     icon: Database,
     color: "text-success",
     bg: "bg-success/10",
-    description: "Upload asset to Supabase Storage",
+    description: "Upload aset ke Supabase Storage",
     category: "distribution",
   },
   {
     type: "upload_youtube",
-    label: "Upload to YouTube",
+    label: "Upload ke YouTube",
     icon: Youtube,
     color: "text-destructive",
     bg: "bg-destructive/10",
-    description: "Upload video to YouTube channel",
+    description: "Upload video ke channel YouTube",
     category: "distribution",
   },
   {
     type: "schedule_publish",
-    label: "Schedule Publish",
+    label: "Jadwalkan Publish",
     icon: Calendar,
     color: "text-warning",
     bg: "bg-warning/10",
-    description: "Schedule content for publishing at a set time",
+    description: "Jadwalkan konten tayang pada waktu tertentu",
     category: "distribution",
   },
   {
     type: "delay",
-    label: "Delay",
+    label: "Jeda",
     icon: Timer,
     color: "text-muted-foreground",
     bg: "bg-muted/20",
-    description: "Wait for a specified duration before continuing",
+    description: "Tunggu selama durasi tertentu sebelum lanjut",
     category: "logic",
   },
   {
     type: "condition",
-    label: "Condition",
+    label: "Kondisi",
     icon: GitBranch,
     color: "text-muted-foreground",
     bg: "bg-muted/20",
-    description: "Branch based on a condition",
+    description: "Cabang berdasarkan kondisi",
     category: "logic",
   },
   {
     type: "loop",
-    label: "Loop",
+    label: "Perulangan",
     icon: RepeatIcon,
     color: "text-muted-foreground",
     bg: "bg-muted/20",
-    description: "Iterate over a collection of items",
+    description: "Ulangi untuk tiap item",
     category: "logic",
   },
   {
     type: "webhook",
     label: "Webhook",
     icon: Webhook,
-    color: "text-accent",
-    bg: "bg-accent/10",
-    description: "Trigger or receive via a webhook endpoint",
+    color: "text-primary",
+    bg: "bg-primary/10",
+    description: "Picu atau terima lewat endpoint webhook",
     category: "logic",
   },
   {
     type: "http_request",
-    label: "HTTP Request",
+    label: "Permintaan HTTP",
     icon: Globe,
     color: "text-primary",
     bg: "bg-primary/10",
-    description: "Make an arbitrary HTTP request",
+    description: "Kirim permintaan HTTP ke URL tujuan",
     category: "logic",
   },
   {
     type: "save_to_database",
-    label: "Save Output (Activity Log)",
+    label: "Simpan Hasil (Log Aktivitas)",
     icon: Database,
     color: "text-success",
     bg: "bg-success/10",
@@ -355,7 +355,7 @@ const NODE_CATALOG: NodeCatalogEntry[] = [
   },
   {
     type: "send_notification",
-    label: "Notification (Activity Log)",
+    label: "Notifikasi (Log Aktivitas)",
     icon: Bell,
     color: "text-warning",
     bg: "bg-warning/10",
@@ -368,25 +368,25 @@ const NODE_CATALOG: NodeCatalogEntry[] = [
     icon: Mail,
     color: "text-primary",
     bg: "bg-primary/10",
-    description: "Send a notification email",
+    description: "Kirim email notifikasi",
     category: "notification",
   },
   {
     type: "slack",
     label: "Slack",
     icon: Hash,
-    color: "text-accent",
-    bg: "bg-accent/10",
-    description: "Post a message to a Slack channel",
+    color: "text-primary",
+    bg: "bg-primary/10",
+    description: "Kirim pesan ke channel Slack",
     category: "notification",
   },
   {
     type: "discord",
     label: "Discord",
     icon: MessageSquare,
-    color: "text-info",
-    bg: "bg-info/10",
-    description: "Post a message to a Discord channel",
+    color: "text-muted-foreground",
+    bg: "bg-muted",
+    description: "Kirim pesan ke channel Discord",
     category: "notification",
   },
   {
@@ -395,7 +395,7 @@ const NODE_CATALOG: NodeCatalogEntry[] = [
     icon: Send,
     color: "text-primary",
     bg: "bg-primary/10",
-    description: "Send a message via Telegram bot",
+    description: "Kirim pesan lewat bot Telegram",
     category: "notification",
   },
 ];
@@ -404,11 +404,11 @@ const NODE_CATEGORIES: {
   label: string;
   value: NodeCatalogEntry["category"];
 }[] = [
-  { label: "Content", value: "content" },
+  { label: "Konten", value: "content" },
   { label: "Media", value: "media" },
-  { label: "Distribution", value: "distribution" },
-  { label: "Logic", value: "logic" },
-  { label: "Notification", value: "notification" },
+  { label: "Distribusi", value: "distribution" },
+  { label: "Logika", value: "logic" },
+  { label: "Notifikasi", value: "notification" },
 ];
 
 function getNodeTypeMeta(type: NodeType): NodeCatalogEntry {
@@ -428,7 +428,7 @@ function dbToWorkflow(row: WorkflowRow): WorkflowDef {
       : {
           id: genNodeId(),
           type: "trigger",
-          label: "Start",
+          label: "Mulai",
           config: {},
         };
 
@@ -469,37 +469,37 @@ function getConfigFields(
       return [];
     case "generate_script":
       return [
-        { key: "topic", label: "Topic", placeholder: "AI in 2026" },
-        { key: "length", label: "Length", placeholder: "10 min" },
-        { key: "tone", label: "Tone", placeholder: "informative" },
+        { key: "topic", label: "Topik", placeholder: "pejuang rupiah" },
+        { key: "length", label: "Panjang", placeholder: "10 menit" },
+        { key: "tone", label: "Nada", placeholder: "santai" },
       ];
     case "generate_storyboard":
       return [
-        { key: "scenes", label: "Scenes", placeholder: "8" },
-        { key: "style", label: "Style", placeholder: "cinematic" },
+        { key: "scenes", label: "Jumlah adegan", placeholder: "8" },
+        { key: "style", label: "Gaya", placeholder: "sinematik" },
       ];
     case "generate_thumbnail":
       return [
-        { key: "style", label: "Style", placeholder: "cinematic" },
-        { key: "size", label: "Size", placeholder: "1280x720" },
+        { key: "style", label: "Gaya", placeholder: "sinematik" },
+        { key: "size", label: "Ukuran", placeholder: "1280x720" },
       ];
     case "generate_voiceover":
       return [
-        { key: "voice", label: "Voice", placeholder: "Rachel" },
-        { key: "stability", label: "Stability", placeholder: "0.5" },
+        { key: "voice", label: "Suara", placeholder: "nama suara" },
+        { key: "stability", label: "Stabilitas", placeholder: "0.5" },
       ];
     case "generate_video":
       return [
-        { key: "resolution", label: "Resolution", placeholder: "1920x1080" },
+        { key: "resolution", label: "Resolusi", placeholder: "1920x1080" },
         { key: "format", label: "Format", placeholder: "mp4" },
       ];
     case "generate_subtitle":
       return [
         { key: "transcript", label: "Transcript / Script", placeholder: "Naskah yang disusun jadi SRT" },
-        { key: "language", label: "Language", placeholder: "id" },
+        { key: "language", label: "Bahasa", placeholder: "id" },
       ];
     case "research_topic":
-      return [{ key: "topic", label: "Topic", placeholder: "pejuang rupiah" }];
+      return [{ key: "topic", label: "Topik", placeholder: "pejuang rupiah" }];
     case "youtube_research":
       return [
         { key: "keyword", label: "Keyword (opsional)", placeholder: "pejuang rupiah" },
@@ -518,23 +518,23 @@ function getConfigFields(
       ];
     case "seo_optimizer":
       return [
-        { key: "topic", label: "Topic / Title", placeholder: "Judul atau topik konten" },
-        { key: "keyword", label: "Keyword", placeholder: "kata kunci utama" },
+        { key: "topic", label: "Topik / Judul", placeholder: "Judul atau topik konten" },
+        { key: "keyword", label: "Kata kunci", placeholder: "kata kunci utama" },
       ];
     case "webhook":
     case "http_request":
       return [
         { key: "url", label: "URL tujuan", placeholder: "https://example.com/webhook" },
         { key: "webhook_id", label: "Webhook ID (opsional, dari halaman Webhooks)", placeholder: "uuid webhook tersimpan" },
-        { key: "method", label: "Method", placeholder: "POST" },
+        { key: "method", label: "Metode", placeholder: "POST" },
         { key: "event", label: "Event", placeholder: "automation.webhook" },
-        { key: "message", label: "Message", placeholder: "Pesan yang dikirim" },
+        { key: "message", label: "Pesan", placeholder: "Pesan yang dikirim" },
       ];
     case "delay":
-      return [{ key: "duration", label: "Duration (maks 60s)", placeholder: "30s" }];
+      return [{ key: "duration", label: "Durasi (maks 60 detik)", placeholder: "30s" }];
     case "send_notification":
     case "save_to_database":
-      return [{ key: "message", label: "Message", placeholder: "Catatan untuk Activity Logs" }];
+      return [{ key: "message", label: "Pesan", placeholder: "Catatan untuk Log Aktivitas" }];
     default:
       return [];
   }
@@ -564,11 +564,11 @@ function NodeCard({
       transition={{ delay: index * 0.05 }}
       className="relative"
     >
-      <Card className="glass glass-hover group p-4">
+      <Card className="transition-colors hover:border-primary/40 group p-4">
         <div className="flex items-start gap-3">
           <div className="flex flex-col items-center gap-1">
             <GripVertical className="h-4 w-4 cursor-grab text-muted-foreground/50" />
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
               <Icon className="h-5 w-5 text-white" />
             </div>
           </div>
@@ -577,7 +577,7 @@ function NodeCard({
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-medium text-muted-foreground">
-                    Step {index + 1}
+                    Langkah {index + 1}
                   </span>
                   <Badge
                     variant="outline"
@@ -673,11 +673,11 @@ function NodeEditorDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="glass-strong">
+      <DialogContent className="bg-card">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <meta.icon className={cn("h-5 w-5", meta.color)} />
-            Configure {meta.label}
+            Atur {meta.label}
           </DialogTitle>
         </DialogHeader>
 
@@ -689,7 +689,7 @@ function NodeEditorDialog({
             <Input
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              placeholder="Enter a label for this node"
+              placeholder="Nama langkah ini"
             />
           </div>
 
@@ -844,13 +844,13 @@ export default function WorkflowBuilderPage() {
         });
 
         toast({
-          title: "Workflow saved",
-          description: `"${wf.name}" has been saved (v${nextVersionNumber}).`,
+          title: "Workflow tersimpan",
+          description: `"${wf.name}" tersimpan (v${nextVersionNumber}).`,
         });
       } catch (e) {
         toast({
-          title: "Save failed",
-          description: e instanceof Error ? e.message : "Unknown error",
+          title: "Gagal menyimpan",
+          description: e instanceof Error ? e.message : "Kesalahan tidak dikenal",
           variant: "destructive",
         });
       } finally {
@@ -863,8 +863,8 @@ export default function WorkflowBuilderPage() {
   const handleCreateWorkflow = async () => {
     if (!newName.trim()) {
       toast({
-        title: "Name required",
-        description: "Enter a workflow name.",
+        title: "Nama wajib diisi",
+        description: "Isi nama workflow.",
         variant: "destructive",
       });
       return;
@@ -875,7 +875,7 @@ export default function WorkflowBuilderPage() {
       const triggerNode: WorkflowNode = {
         id: genNodeId(),
         type: "trigger",
-        label: "Start",
+        label: "Mulai",
         config: {},
       };
 
@@ -895,13 +895,13 @@ export default function WorkflowBuilderPage() {
       setNewDesc("");
 
       toast({
-        title: "Workflow created",
-        description: `"${wf.name}" is ready to build.`,
+        title: "Workflow dibuat",
+        description: `"${wf.name}" siap disusun langkahnya.`,
       });
     } catch (e) {
       toast({
-        title: "Create failed",
-        description: e instanceof Error ? e.message : "Unknown error",
+        title: "Gagal membuat workflow",
+        description: e instanceof Error ? e.message : "Kesalahan tidak dikenal",
         variant: "destructive",
       });
     } finally {
@@ -914,11 +914,11 @@ export default function WorkflowBuilderPage() {
       await deleteWorkflow(id);
       setWorkflows((prev) => prev.filter((w) => w.id !== id));
       if (selectedId === id) setSelectedId(null);
-      toast({ title: "Workflow deleted" });
+      toast({ title: "Workflow dihapus" });
     } catch (e) {
       toast({
-        title: "Delete failed",
-        description: e instanceof Error ? e.message : "Unknown error",
+        title: "Gagal menghapus",
+        description: e instanceof Error ? e.message : "Kesalahan tidak dikenal",
         variant: "destructive",
       });
     }
@@ -930,11 +930,11 @@ export default function WorkflowBuilderPage() {
       const data = await duplicateWorkflow(id);
       const copy = dbToWorkflow(data);
       setWorkflows((prev) => [copy, ...prev]);
-      toast({ title: "Workflow duplicated" });
+      toast({ title: "Workflow diduplikasi" });
     } catch (e) {
       toast({
-        title: "Duplicate failed",
-        description: e instanceof Error ? e.message : "Unknown error",
+        title: "Gagal menduplikasi",
+        description: e instanceof Error ? e.message : "Kesalahan tidak dikenal",
         variant: "destructive",
       });
     } finally {
@@ -954,16 +954,16 @@ export default function WorkflowBuilderPage() {
     try {
       await updateWorkflow(id, { enabled: newActive });
       toast({
-        title: newActive ? "Workflow ditandai aktif" : "Workflow ditandai paused",
-        description: `Flag enabled "${wf.name}" tersimpan. Flag ini tidak menjadwalkan apa pun; yang menjalankan workflow adalah tombol Run, Scheduled Job jatuh tempo, atau agent terjadwal.`,
+        title: newActive ? "Workflow ditandai aktif" : "Workflow ditandai jeda",
+        description: `Flag enabled "${wf.name}" tersimpan. Flag ini tidak menjadwalkan apa pun; yang menjalankan workflow adalah tombol Jalankan, Scheduled Job jatuh tempo, atau agent terjadwal.`,
       });
     } catch (e) {
       setWorkflows((prev) =>
         prev.map((w) => (w.id === id ? { ...w, active: !newActive } : w))
       );
       toast({
-        title: "Toggle failed",
-        description: e instanceof Error ? e.message : "Unknown error",
+        title: "Gagal mengubah status",
+        description: e instanceof Error ? e.message : "Kesalahan tidak dikenal",
         variant: "destructive",
       });
     }
@@ -990,13 +990,13 @@ export default function WorkflowBuilderPage() {
       } else {
         toast({
           title: "Workflow berjalan — menunggu Muse",
-          description: `Langkah AI "${wf.name}" masuk antrean dan dikerjakan Muse (cron ±2 menit). Execution tetap running sampai hasilnya masuk; halaman ini memantau otomatis.`,
+          description: `Langkah AI "${wf.name}" masuk antrean dan dikerjakan Muse (cron ±2 menit). Eksekusi tetap berjalan sampai hasilnya masuk; halaman ini memantau otomatis.`,
         });
       }
     } catch (e) {
       toast({
-        title: "Run gagal dimulai",
-        description: e instanceof Error ? e.message : "Unknown error",
+        title: "Gagal memulai eksekusi",
+        description: e instanceof Error ? e.message : "Kesalahan tidak dikenal",
         variant: "destructive",
       });
     } finally {
@@ -1026,7 +1026,7 @@ export default function WorkflowBuilderPage() {
       setWorkflows((prev) => prev.map((w) => (w.id === wf.id ? wf : w)));
       toast({
         title: "Gagal menambah langkah",
-        description: e instanceof Error ? e.message : "Unknown error",
+        description: e instanceof Error ? e.message : "Kesalahan tidak dikenal",
         variant: "destructive",
       });
     }
@@ -1062,11 +1062,11 @@ export default function WorkflowBuilderPage() {
 
     try {
       await updateWorkflow(selectedId, workflowToDb(updatedWf));
-      toast({ title: "Node updated" });
+      toast({ title: "Langkah diperbarui" });
     } catch (e) {
       toast({
-        title: "Failed to save node",
-        description: e instanceof Error ? e.message : "Unknown error",
+        title: "Gagal menyimpan langkah",
+        description: e instanceof Error ? e.message : "Kesalahan tidak dikenal",
         variant: "destructive",
       });
     }
@@ -1077,10 +1077,10 @@ export default function WorkflowBuilderPage() {
     return (
       <div className="space-y-6 p-4 md:p-6 lg:p-8">
         <PageHeader
-          title="Workflow Builder"
-          description="Automate your content pipeline."
+          title="Pembuat Workflow"
+          description="Susun pipeline konten dari langkah-langkah yang dijalankan executor."
         />
-        <LoadingState message="Loading workflows…" />
+        <LoadingState message="Memuat workflow…" />
       </div>
     );
   }
@@ -1089,8 +1089,8 @@ export default function WorkflowBuilderPage() {
     return (
       <div className="space-y-6 p-4 md:p-6 lg:p-8">
         <PageHeader
-          title="Workflow Builder"
-          description="Automate your content pipeline."
+          title="Pembuat Workflow"
+          description="Susun pipeline konten dari langkah-langkah yang dijalankan executor."
         />
         <ErrorState message={error} onRetry={loadWorkflows} />
       </div>
@@ -1100,18 +1100,18 @@ export default function WorkflowBuilderPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Workflow Builder"
-        description="Pipeline konten dengan executor nyata: Run menjalankan langkah yang didukung; langkah AI dikerjakan Muse lewat antrean."
+        title="Pembuat Workflow"
+        description="Pipeline konten dengan executor nyata: tombol Jalankan menjalankan langkah yang didukung; langkah AI dikerjakan Muse lewat antrean."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
               variant="outline"
               disabled
-              title="Import workflow belum tersedia"
+              title="Belum tersedia: impor workflow belum dibangun"
             >
               <Upload className="mr-2 h-4 w-4" />
-              Import (belum tersedia)
+              Impor (belum tersedia)
             </Button>
             <Button
               size="sm"
@@ -1119,13 +1119,13 @@ export default function WorkflowBuilderPage() {
               disabled={saving}
             >
               <Plus className="mr-2 h-4 w-4" />
-              New Workflow
+              Workflow Baru
             </Button>
           </div>
         }
       />
 
-      <Card className="glass border-warning/40 p-4 text-sm text-muted-foreground">
+      <Card className="border-warning/40 p-4 text-sm text-muted-foreground">
         <span className="font-medium text-warning">Batas executor:</span> {AUTOMATION_LIMITS_NOTE}{" "}
         Riwayat eksekusi lama (sebelum executor ini) mungkin hasil simulasi versi sebelumnya.
       </Card>
@@ -1133,12 +1133,12 @@ export default function WorkflowBuilderPage() {
       {workflows.length === 0 ? (
         <EmptyState
           icon={Workflow}
-          title="No workflows yet"
-          description="Create your first automation workflow to streamline your content pipeline."
+          title="Belum ada workflow"
+          description="Buat workflow pertama untuk merangkai langkah pipeline kontenmu."
           action={
             <Button size="sm" onClick={() => setShowNewDialog(true)}>
               <Plus className="mr-2 h-4 w-4" />
-              Create Workflow
+              Buat Workflow
             </Button>
           }
         />
@@ -1153,10 +1153,10 @@ export default function WorkflowBuilderPage() {
               >
                 <Card
                   className={cn(
-                    "glass cursor-pointer p-4 transition-all",
+                    "cursor-pointer p-4 transition-colors",
                     selectedId === wf.id
                       ? "border-primary/50 ring-1 ring-primary/30"
-                      : "glass-hover"
+                      : "hover:border-primary/40"
                   )}
                   onClick={() => setSelectedId(wf.id)}
                 >
@@ -1168,7 +1168,7 @@ export default function WorkflowBuilderPage() {
                         </h3>
                         {wf.active && (
                           <Badge className="bg-success/15 text-success text-xs">
-                            Active
+                            Aktif
                           </Badge>
                         )}
                       </div>
@@ -1178,7 +1178,7 @@ export default function WorkflowBuilderPage() {
                         </p>
                       )}
                       <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-                        <span>{wf.nodes.length} steps</span>
+                        <span>{wf.nodes.length} langkah</span>
                         <span>·</span>
                         <span>
                           {new Date(wf.updatedAt).toLocaleDateString("en-US", {
@@ -1213,12 +1213,12 @@ export default function WorkflowBuilderPage() {
                       {wf.active ? (
                         <>
                           <Pause className="mr-1 h-3 w-3" />
-                          Pause
+                          Jeda
                         </>
                       ) : (
                         <>
                           <Play className="mr-1 h-3 w-3" />
-                          Activate
+                          Aktifkan
                         </>
                       )}
                     </Button>
@@ -1242,7 +1242,7 @@ export default function WorkflowBuilderPage() {
           <div>
             {selected ? (
               <div className="space-y-4">
-                <Card className="glass p-4">
+                <Card className="p-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
                       <h2 className="break-words font-display text-lg font-semibold">
@@ -1255,7 +1255,7 @@ export default function WorkflowBuilderPage() {
                       )}
                     </div>
                     <Badge variant="outline" className="text-xs">
-                      {selected.nodes.length} steps
+                      {selected.nodes.length} langkah
                     </Badge>
                   </div>
                   <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -1270,7 +1270,7 @@ export default function WorkflowBuilderPage() {
                       ) : (
                         <Play className="mr-2 h-4 w-4" />
                       )}
-                      Run
+                      Jalankan
                     </Button>
                     <Button
                       size="sm"
@@ -1279,7 +1279,7 @@ export default function WorkflowBuilderPage() {
                       disabled={saving}
                     >
                       <Save className="mr-2 h-4 w-4" />
-                      Save
+                      Simpan
                     </Button>
                     <span className="mx-1 hidden h-6 w-px bg-border sm:block" />
                     <select
@@ -1340,7 +1340,7 @@ export default function WorkflowBuilderPage() {
                   </AnimatePresence>
                 </div>
 
-                <Card className="glass p-4">
+                <Card className="p-4">
                   <div className="flex items-center justify-between gap-3">
                     <h3 className="flex items-center gap-2 font-display text-sm font-semibold">
                       <History className="h-4 w-4" />
@@ -1438,7 +1438,7 @@ export default function WorkflowBuilderPage() {
                 </Card>
               </div>
             ) : (
-              <Card className="glass flex h-64 items-center justify-center p-5">
+              <Card className="flex h-64 items-center justify-center p-5">
                 <div className="text-center">
                   <Workflow className="mx-auto mb-2 h-8 w-8 text-muted-foreground/40" />
                   <p className="text-sm text-muted-foreground">
@@ -1452,36 +1452,36 @@ export default function WorkflowBuilderPage() {
       )}
 
       <Dialog open={showNewDialog} onOpenChange={setShowNewDialog}>
-        <DialogContent className="glass-strong">
+        <DialogContent className="bg-card">
           <DialogHeader>
-            <DialogTitle>Create New Workflow</DialogTitle>
+            <DialogTitle>Buat Workflow Baru</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                Workflow Name
+                Nama Workflow
               </label>
               <Input
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                placeholder="e.g. Auto Publish Pipeline"
+                placeholder="mis. Pipeline Publish Otomatis"
               />
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                Description (optional)
+                Deskripsi (opsional)
               </label>
               <Textarea
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
-                placeholder="What does this workflow do?"
+                placeholder="Workflow ini untuk apa?"
                 rows={3}
               />
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowNewDialog(false)}>
-              Cancel
+              Batal
             </Button>
             <Button onClick={handleCreateWorkflow} disabled={saving}>
               {saving ? (
@@ -1489,7 +1489,7 @@ export default function WorkflowBuilderPage() {
               ) : (
                 <Plus className="mr-2 h-4 w-4" />
               )}
-              Create
+              Buat
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,74 +1,63 @@
-'use client';
-
-import { motion } from 'framer-motion';
 import {
-  Search,
-  PenLine,
-  Image as ImageIcon,
-  Video,
+  BarChart3,
+  Captions,
+  ListChecks,
+  Scissors,
   TrendingUp,
   Upload,
+  Workflow,
   type LucideIcon,
 } from 'lucide-react';
 import { FEATURES } from '@/lib/landing-data';
 
 const iconMap: Record<string, LucideIcon> = {
-  Search,
-  PenLine,
-  Image: ImageIcon,
-  Video,
   TrendingUp,
+  ListChecks,
+  Scissors,
+  Captions,
   Upload,
+  BarChart3,
+  Workflow,
 };
 
 export default function LandingFeatures() {
   return (
-    <section id="features" className="py-16 sm:py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="mx-auto mb-16 max-w-2xl text-center"
-        >
-          <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl">
-            Everything you need to
-            <span className="gradient-text"> create &amp; grow</span>
+    <section id="fitur" className="scroll-mt-20 border-b border-border">
+      <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.4fr)] lg:gap-16 lg:px-8">
+        <div className="min-w-0 lg:sticky lg:top-24 lg:self-start">
+          <h2 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+            Fitur yang benar-benar ada
           </h2>
-          <p className="mt-4 text-lg text-muted-foreground">
-            One AI-powered platform replaces a dozen tools. Research, write,
-            edit, optimize, and publish — all in one place.
+          <p className="mt-4 max-w-md leading-relaxed text-muted-foreground">
+            Setiap fitur di samping sudah berjalan di dashboard dan dipakai
+            untuk mengelola channel. Tidak ada fitur pajangan: yang belum ada
+            tidak ditulis di sini.
           </p>
-        </motion.div>
+        </div>
 
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((feature, i) => {
+        <ul className="min-w-0 divide-y divide-border border-y border-border">
+          {FEATURES.map((feature) => {
             const Icon = iconMap[feature.icon];
             return (
-              <motion.div
+              <li
                 key={feature.title}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.1 }}
-                className="group relative overflow-hidden rounded-2xl glass glass-hover p-5 sm:p-6"
+                className="flex min-w-0 gap-4 py-5 sm:gap-5 sm:py-6"
               >
-                <div
-                  className={`mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-${feature.color}/10 text-${feature.color}`}
-                >
-                  {Icon && <Icon className="h-6 w-6" />}
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-primary">
+                  {Icon && <Icon className="h-5 w-5" aria-hidden="true" />}
+                </span>
+                <div className="min-w-0">
+                  <h3 className="font-semibold text-foreground">
+                    {feature.title}
+                  </h3>
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                    {feature.description}
+                  </p>
                 </div>
-                <h3 className="mb-2 font-display text-xl font-semibold">
-                  {feature.title}
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  {feature.description}
-                </p>
-                <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-primary/5 blur-2xl opacity-100 transition-opacity lg:opacity-0 lg:group-hover:opacity-100" />
-              </motion.div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       </div>
     </section>
   );

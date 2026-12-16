@@ -865,3 +865,44 @@ Ini syarat tetap untuk setiap menu/fitur berikutnya, bukan poles akhir.
   datanya kosong, jadi tabel/kartu berisi data Rio yang sangat panjang
   hanya terverifikasi dari kode (truncate/min-w-0/wadah scroll), bukan
   dari data live-nya.
+
+## Standar desain profesional — 2026-12-16
+
+Rio menegaskan tampilan CreatorOS harus **profesional, bukan hasil
+generate AI/template**. Ini syarat tetap setiap menu/fitur berikutnya,
+bersama standar responsive di atas.
+
+- **Arah desain:** netral graphite/zinc, satu aksen teal tua
+  (`#0f766e`), tema terang default (gelap via class `.dark`), border
+  halus, shadow sangat tipis, radius konsisten (card `rounded-lg`,
+  kontrol `rounded-md`), ikon Lucide seragam, tipografi hierarkis
+  (Inter + Space Grotesk untuk judul).
+- **Dilarang:** gradien ungu-biru/dekoratif, glassmorphism, glow/blur
+  dekoratif, emoji sebagai ikon UI, statistik/testimoni/pricing palsu,
+  klaim provider AI yang tidak dipakai, copy marketing generik,
+  tombol mati. Kelas warisan `.glass`/`.gradient-text`/`.neon-glow`
+  sudah dinetralkan isinya dan dibersihkan dari halaman; jangan
+  dipakai lagi di kode baru — pakai token semantik (`bg-card`,
+  `border-border`, `bg-primary`, `text-muted-foreground`) dan status
+  semantik redup (success/warning/destructive/info).
+- **Bahasa:** UI Bahasa Indonesia natural; istilah lazim boleh tetap
+  Inggris (Dashboard, Upload Center, Thumbnail, Playlist). Data
+  selalu nyata; yang belum tersedia dilabeli jujur "Belum tersedia"
+  dengan alasan singkat. AI Studio dilabeli antrean Muse, bukan
+  model/provider eksternal.
+- **Landing:** jujur workspace pribadi, tanpa angka dummy; pengguna
+  yang sudah login membuka `/` diarahkan ke `/dashboard`.
+- **UX wajib:** loading skeleton, empty state dengan aksi berikutnya,
+  error yang bisa ditindaklanjuti, konfirmasi destruktif, toast
+  konsisten, fokus keyboard terlihat, kontras cukup, target sentuh
+  ponsel ±44px.
+- **Bukti rombak 2026-12-16:** typecheck/lint/build bersih; uji
+  responsive ulang 250 pengukuran (80 rute di 360/1280px + 15 rute
+  kunci di 320/393/430/768/1024/1440px) 0 overflow horizontal;
+  screenshot landing/sign-in/Dashboard/Proyek/Video Editor/Upload
+  Center/AI Studio/Research di 360+1280px di
+  `~/workspace/creatoros-ui-screenshots/`; grep bundle live bersih
+  dari 2.4M/184K/GPT-4o/Claude 3.5/Watch Demo. Catatan jujur: browser
+  uji lokal tidak bisa menjangkau Supabase (proxy), jadi sebagian
+  screenshot dashboard menampilkan empty/error state akun uji, bukan
+  data Rio; logika data tidak diubah dalam rombak ini.

@@ -80,7 +80,7 @@ export function YouTubeConnect() {
 
   if (loading) {
     return (
-      <Card className="glass p-5">
+      <Card className="bg-card border border-border shadow-xs p-5">
         <div className="flex items-center gap-3">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           <span className="text-sm text-muted-foreground">Checking YouTube connection...</span>
@@ -92,7 +92,7 @@ export function YouTubeConnect() {
   if (connection) {
     return (
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-        <Card className="glass p-5">
+        <Card className="bg-card border border-border shadow-xs p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-center gap-3">
               <Avatar className="h-12 w-12 shrink-0">
@@ -115,10 +115,10 @@ export function YouTubeConnect() {
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" onClick={refresh}>
-                <RefreshCw className="mr-1.5 h-3.5 w-3.5" />Refresh
+                <RefreshCw className="mr-1.5 h-3.5 w-3.5" />Muat ulang
               </Button>
               <Button variant="outline" size="sm" onClick={handleDisconnect}>
-                <Unlink className="mr-1.5 h-3.5 w-3.5" />Disconnect
+                <Unlink className="mr-1.5 h-3.5 w-3.5" />Putuskan
               </Button>
             </div>
           </div>
@@ -154,30 +154,30 @@ export function YouTubeConnect() {
 
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-      <Card className="glass p-5">
+      <Card className="bg-card border border-border shadow-xs p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-destructive/20 to-warning/20">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-destructive/10">
             <Youtube className="h-6 w-6 text-destructive" />
           </div>
           <div className="min-w-0 flex-1">
-            <h3 className="font-display text-base font-semibold">Connect YouTube Channel</h3>
+            <h3 className="font-display text-base font-semibold">Hubungkan Channel YouTube</h3>
             <p className="text-sm text-muted-foreground">
-              Connect your channel to fetch real analytics, video data, and audience insights.
+              Hubungkan channel-mu untuk mengambil analitik, data video, dan wawasan penonton yang nyata.
               Persetujuan Google termasuk izin laporan pendapatan agar Revenue bisa ditampilkan.
             </p>
           </div>
           <Button
             onClick={handleConnect}
             disabled={connecting || !user}
-            className="bg-gradient-to-r from-destructive to-warning text-white"
+            className="bg-primary text-primary-foreground"
           >
             {connecting ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />Redirecting...
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />Mengalihkan…
               </>
             ) : (
               <>
-                <Youtube className="mr-2 h-4 w-4" />Connect YouTube
+                <Youtube className="mr-2 h-4 w-4" />Hubungkan YouTube
               </>
             )}
           </Button>
@@ -185,7 +185,7 @@ export function YouTubeConnect() {
         {!user && (
           <div className="mt-3 flex items-center gap-2 rounded-lg bg-warning/10 p-2 text-xs text-warning">
             <AlertCircle className="h-4 w-4" />
-            You must be signed in to connect your YouTube channel.
+            Kamu harus masuk dulu untuk menghubungkan channel YouTube.
           </div>
         )}
       </Card>

@@ -84,25 +84,25 @@ interface TrendingVideo {
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 const COUNTRIES = [
-  { value: 'US', label: '🇺🇸 United States' },
-  { value: 'GB', label: '🇬🇧 United Kingdom' },
-  { value: 'JP', label: '🇯🇵 Japan' },
-  { value: 'ID', label: '🇮🇩 Indonesia' },
-  { value: 'KR', label: '🇰🇷 Korea' },
-  { value: 'BR', label: '🇧🇷 Brazil' },
-  { value: 'MX', label: '🇲🇽 Mexico' },
-  { value: 'DE', label: '🇩🇪 Germany' },
-  { value: 'FR', label: '🇫🇷 France' },
-  { value: 'CA', label: '🇨🇦 Canada' },
-  { value: 'IN', label: '🇮🇳 India' },
-  { value: 'AU', label: '🇦🇺 Australia' },
+  { value: 'US', label: 'Amerika Serikat' },
+  { value: 'GB', label: 'Inggris' },
+  { value: 'JP', label: 'Jepang' },
+  { value: 'ID', label: 'Indonesia' },
+  { value: 'KR', label: 'Korea Selatan' },
+  { value: 'BR', label: 'Brasil' },
+  { value: 'MX', label: 'Meksiko' },
+  { value: 'DE', label: 'Jerman' },
+  { value: 'FR', label: 'Prancis' },
+  { value: 'CA', label: 'Kanada' },
+  { value: 'IN', label: 'India' },
+  { value: 'AU', label: 'Australia' },
 ];
 
 const LANGUAGES = [
   { value: 'en', label: 'English' },
   { value: 'es', label: 'Spanish' },
   { value: 'ja', label: 'Japanese' },
-  { value: 'id', label: 'Indonesian' },
+  { value: 'id', label: 'Bahasa Indonesia' },
   { value: 'ko', label: 'Korean' },
   { value: 'pt', label: 'Portuguese' },
   { value: 'de', label: 'German' },
@@ -114,20 +114,20 @@ const LANGUAGES = [
 // Function youtube-trending); label hanya untuk tampilan. Mengirim nama
 // kategori membuat API menolak / mengembalikan hasil kosong.
 const CATEGORIES = [
-  { value: '0', label: 'All' },
-  { value: '10', label: 'Music' },
+  { value: '0', label: 'Semua' },
+  { value: '10', label: 'Musik' },
   { value: '20', label: 'Gaming' },
-  { value: '17', label: 'Sports' },
-  { value: '23', label: 'Comedy' },
-  { value: '27', label: 'Education' },
-  { value: '24', label: 'Entertainment' },
-  { value: '25', label: 'News & Politics' },
-  { value: '28', label: 'Science & Tech' },
-  { value: '26', label: 'Howto & Style' },
-  { value: '22', label: 'People & Blogs' },
-  { value: '19', label: 'Travel & Events' },
-  { value: '1', label: 'Film & Animation' },
-  { value: '15', label: 'Pets & Animals' },
+  { value: '17', label: 'Olahraga' },
+  { value: '23', label: 'Komedi' },
+  { value: '27', label: 'Pendidikan' },
+  { value: '24', label: 'Hiburan' },
+  { value: '25', label: 'Berita & Politik' },
+  { value: '28', label: 'Sains & Teknologi' },
+  { value: '26', label: 'Cara & Gaya' },
+  { value: '22', label: 'Orang & Blog' },
+  { value: '19', label: 'Perjalanan & Acara' },
+  { value: '1', label: 'Film & Animasi' },
+  { value: '15', label: 'Hewan Peliharaan' },
 ];
 
 const PUBLISHED_TIMES = ['Today', 'This Week', 'This Month', 'All Time'] as const;
@@ -135,12 +135,12 @@ const DURATIONS = ['All', '< 4 min', '4-20 min', '> 20 min'] as const;
 const VIEW_FILTERS = ['All', '> 100K', '> 1M', '> 10M'] as const;
 
 const SORT_OPTIONS = [
-  { value: 'trend_score', label: 'Trend Score' },
-  { value: 'virality_score', label: 'Virality Score' },
-  { value: 'growth_rate', label: 'Growth Rate' },
-  { value: 'view_count', label: 'Views' },
-  { value: 'engagement', label: 'Engagement' },
-  { value: 'newest', label: 'Newest' },
+  { value: 'trend_score', label: 'Skor Tren' },
+  { value: 'virality_score', label: 'Skor Viralitas' },
+  { value: 'growth_rate', label: 'Laju Pertumbuhan' },
+  { value: 'view_count', label: 'Penayangan' },
+  { value: 'engagement', label: 'Keterlibatan' },
+  { value: 'newest', label: 'Terbaru' },
 ] as const;
 
 const PAGE_SIZE = 20;
@@ -246,22 +246,22 @@ function toResearchItem(video: TrendingVideo): ResearchItem {
 }
 
 function getTrendColor(score: number): string {
-  if (score >= 80) return 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
-  if (score >= 50) return 'bg-amber-500/15 text-amber-400 border-amber-500/30';
-  return 'bg-rose-500/15 text-rose-400 border-rose-500/30';
+  if (score >= 80) return 'bg-success/15 text-success border-success/30';
+  if (score >= 50) return 'bg-warning/15 text-warning border-warning/30';
+  return 'bg-destructive/15 text-destructive border-destructive/30';
 }
 
 function getViralityColor(score: number): string {
-  if (score >= 80) return 'bg-fuchsia-500/15 text-fuchsia-400 border-fuchsia-500/30';
-  if (score >= 50) return 'bg-violet-500/15 text-violet-400 border-violet-500/30';
-  return 'bg-slate-500/15 text-slate-400 border-slate-500/30';
+  if (score >= 80) return 'bg-primary/15 text-primary border-primary/30';
+  if (score >= 50) return 'bg-primary/15 text-primary border-primary/30';
+  return 'bg-muted text-muted-foreground border-border';
 }
 
 function getGrowthColor(rate: number): string {
-  if (rate >= 100) return 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
-  if (rate >= 50) return 'bg-lime-500/15 text-lime-400 border-lime-500/30';
-  if (rate >= 20) return 'bg-amber-500/15 text-amber-400 border-amber-500/30';
-  return 'bg-slate-500/15 text-slate-400 border-slate-500/30';
+  if (rate >= 100) return 'bg-success/15 text-success border-success/30';
+  if (rate >= 50) return 'bg-success/15 text-success border-success/30';
+  if (rate >= 20) return 'bg-warning/15 text-warning border-warning/30';
+  return 'bg-muted text-muted-foreground border-border';
 }
 
 function extractKeywords(titles: string[], limit = 5): string[] {
@@ -403,7 +403,7 @@ export default function TrendingVideosPage() {
 
     // Handle auth-required response
     if (result.needsConnection) {
-      throw new Error('Connect your YouTube account in Settings to fetch trending videos.');
+      throw new Error('Hubungkan akun YouTube di Pengaturan untuk mengambil video tren.');
     }
 
     const fetched: TrendingVideo[] = result.videos || result.data || [];
@@ -464,7 +464,7 @@ export default function TrendingVideosPage() {
         // Fall back to cache
         const { videos } = await fetchFromCache();
         setAllVideos(videos);
-        toast({ title: 'Showing cached results', description: 'Edge function returned no new data' });
+        toast({ title: 'Menampilkan hasil cache', description: 'Tidak ada data baru dari server, jadi cache terakhir yang ditampilkan.' });
       }
     } catch (err) {
       console.error('Refresh error:', err);
@@ -695,8 +695,8 @@ export default function TrendingVideosPage() {
     return (
       <div className="space-y-6 p-4 md:p-6 lg:p-8">
         <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-500/20 to-orange-500/20">
-            <Flame className="h-6 w-6 text-rose-400" />
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-muted">
+            <Flame className="h-6 w-6 text-destructive" />
           </div>
           <div>
             <div className="h-7 w-48 max-w-full animate-pulse rounded bg-muted/40" />
@@ -705,7 +705,7 @@ export default function TrendingVideosPage() {
         </div>
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Card key={i} className="glass p-5">
+            <Card key={i} className="bg-card border border-border shadow-xs p-5">
               <div className="mb-3 h-10 w-10 animate-pulse rounded-xl bg-muted/40" />
               <div className="mb-2 h-6 w-20 animate-pulse rounded bg-muted/40" />
               <div className="h-4 w-28 animate-pulse rounded bg-muted/30" />
@@ -714,7 +714,7 @@ export default function TrendingVideosPage() {
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
-            <Card key={i} className="glass overflow-hidden p-0">
+            <Card key={i} className="bg-card border border-border shadow-xs overflow-hidden p-0">
               <div className="aspect-video w-full animate-pulse bg-muted/40" />
               <div className="space-y-2 p-4">
                 <div className="h-4 w-3/4 animate-pulse rounded bg-muted/40" />
@@ -740,15 +740,15 @@ export default function TrendingVideosPage() {
         className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between"
       >
         <div className="flex min-w-0 items-center gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-500/20 to-orange-500/20 ring-1 ring-rose-500/20">
-            <Flame className="h-6 w-6 text-rose-400" />
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-muted ring-1 ring-destructive/20">
+            <Flame className="h-6 w-6 text-destructive" />
           </div>
           <div className="min-w-0">
-            <h1 className="truncate font-display text-2xl font-bold tracking-tight md:text-3xl">
-              Trending Videos
+            <h1 className="truncate text-xl font-semibold tracking-tight text-foreground md:text-2xl">
+              Video Tren
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Real-time trending YouTube videos with comprehensive analytics
+              Video trending YouTube dari cache data yang diperbarui berkala — bukan real-time. Waktu pengambilan data ditampilkan di halaman ini.
             </p>
           </div>
         </div>
@@ -758,7 +758,7 @@ export default function TrendingVideosPage() {
             size="sm"
             onClick={handleRefresh}
             disabled={refreshing}
-            className="glass min-h-10 sm:min-h-9"
+            className="bg-card border border-border shadow-xs min-h-10 sm:min-h-9"
           >
             {refreshing ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -773,10 +773,10 @@ export default function TrendingVideosPage() {
       {/* ─── Dashboard Cards ─── */}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
-          <Card className="glass glass-hover p-4">
+          <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 p-4">
             <div className="flex items-center justify-between">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-500/10">
-                <Flame className="h-4 w-4 text-rose-400" />
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-destructive/10">
+                <Flame className="h-4 w-4 text-destructive" />
               </div>
             </div>
             <p className="mt-3 font-display text-2xl font-bold">{formatNumber(s.total)}</p>
@@ -785,24 +785,24 @@ export default function TrendingVideosPage() {
         </motion.div>
 
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-          <Card className="glass glass-hover p-4">
+          <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 p-4">
             <div className="flex items-center justify-between">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10">
-                <Zap className="h-4 w-4 text-emerald-400" />
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-success/10">
+                <Zap className="h-4 w-4 text-success" />
               </div>
             </div>
             <p className="mt-3 font-display text-2xl font-bold">
               {s.fastestGrowing ? `${formatNumber(s.fastestGrowing.growth_rate)}%` : '—'}
             </p>
-            <p className="text-xs text-muted-foreground">Fastest Growing</p>
+            <p className="text-xs text-muted-foreground">Tumbuh Tercepat</p>
           </Card>
         </motion.div>
 
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
-          <Card className="glass glass-hover p-4">
+          <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 p-4">
             <div className="flex items-center justify-between">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-fuchsia-500/10">
-                <Heart className="h-4 w-4 text-fuchsia-400" />
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
+                <Heart className="h-4 w-4 text-primary" />
               </div>
             </div>
             <p className="mt-3 font-display text-2xl font-bold">
@@ -813,10 +813,10 @@ export default function TrendingVideosPage() {
         </motion.div>
 
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
-          <Card className="glass glass-hover p-4">
+          <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 p-4">
             <div className="flex items-center justify-between">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-500/10">
-                <BarChart3 className="h-4 w-4 text-blue-400" />
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-info/10">
+                <BarChart3 className="h-4 w-4 text-info" />
               </div>
             </div>
             <p className="mt-3 font-display text-2xl font-bold">{s.uniqueCategories}</p>
@@ -825,10 +825,10 @@ export default function TrendingVideosPage() {
         </motion.div>
 
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}>
-          <Card className="glass glass-hover p-4">
+          <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 p-4">
             <div className="flex items-center justify-between">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-cyan-500/10">
-                <Globe className="h-4 w-4 text-cyan-400" />
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-info/10">
+                <Globe className="h-4 w-4 text-info" />
               </div>
             </div>
             <p className="mt-3 font-display text-2xl font-bold">{s.uniqueCountries}</p>
@@ -837,10 +837,10 @@ export default function TrendingVideosPage() {
         </motion.div>
 
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
-          <Card className="glass glass-hover p-4">
+          <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 p-4">
             <div className="flex items-center justify-between">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500/10">
-                <Sparkles className="h-4 w-4 text-amber-400" />
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-warning/10">
+                <Sparkles className="h-4 w-4 text-warning" />
               </div>
             </div>
             <div className="mt-3 flex flex-wrap gap-1">
@@ -854,7 +854,7 @@ export default function TrendingVideosPage() {
                 <span className="text-xs text-muted-foreground">—</span>
               )}
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">Trending Keywords</p>
+            <p className="mt-1 text-xs text-muted-foreground">Kata Kunci Tren</p>
           </Card>
         </motion.div>
       </div>
@@ -865,13 +865,13 @@ export default function TrendingVideosPage() {
       )}
 
       {/* ─── Filters Bar ─── */}
-      <Card className="glass p-4">
+      <Card className="bg-card border border-border shadow-xs p-4">
         <div className="flex flex-col gap-3">
           {/* Row 1: Country, Language, Category */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-1.5">
               <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Globe className="h-3 w-3" /> Country
+                <Globe className="h-3 w-3" /> Negara
               </label>
               <Select value={country} onValueChange={setCountry}>
                 <SelectTrigger className="w-full">
@@ -889,7 +889,7 @@ export default function TrendingVideosPage() {
 
             <div className="space-y-1.5">
               <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Users className="h-3 w-3" /> Language
+                <Users className="h-3 w-3" /> Bahasa
               </label>
               <Select value={language} onValueChange={setLanguage}>
                 <SelectTrigger className="w-full">
@@ -907,7 +907,7 @@ export default function TrendingVideosPage() {
 
             <div className="space-y-1.5">
               <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Filter className="h-3 w-3" /> Category
+                <Filter className="h-3 w-3" /> Kategori
               </label>
               <Select value={category} onValueChange={setCategory}>
                 <SelectTrigger className="w-full">
@@ -926,7 +926,7 @@ export default function TrendingVideosPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-1.5">
               <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Clock className="h-3 w-3" /> Published
+                <Clock className="h-3 w-3" /> Terbit
               </label>
               <Select value={publishedTime} onValueChange={setPublishedTime}>
                 <SelectTrigger className="w-full">
@@ -942,7 +942,7 @@ export default function TrendingVideosPage() {
 
             <div className="space-y-1.5">
               <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Play className="h-3 w-3" /> Duration
+                <Play className="h-3 w-3" /> Durasi
               </label>
               <Select value={durationFilter} onValueChange={setDurationFilter}>
                 <SelectTrigger className="w-full">
@@ -958,7 +958,7 @@ export default function TrendingVideosPage() {
 
             <div className="space-y-1.5">
               <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Eye className="h-3 w-3" /> Views
+                <Eye className="h-3 w-3" /> Penayangan
               </label>
               <Select value={viewFilter} onValueChange={setViewFilter}>
                 <SelectTrigger className="w-full">
@@ -995,14 +995,14 @@ export default function TrendingVideosPage() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="flex-1 space-y-1.5">
               <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Search className="h-3 w-3" /> Search
+                <Search className="h-3 w-3" /> Cari
               </label>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search by title or channel..."
+                  placeholder="Cari berdasarkan judul atau channel..."
                   className="pl-9"
                 />
               </div>
@@ -1063,8 +1063,8 @@ export default function TrendingVideosPage() {
       {filtered.length === 0 && !error ? (
         <EmptyState
           icon={Flame}
-          title="No trending videos found"
-          description="Try adjusting your filters or refreshing to fetch the latest trending videos."
+          title="Tidak ada video tren"
+          description="Coba ubah filter atau muat ulang untuk mengambil video tren terbaru."
           action={
             <Button onClick={handleRefresh} disabled={refreshing}>
               {refreshing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <TrendingUp className="mr-2 h-4 w-4" />}
@@ -1118,7 +1118,7 @@ export default function TrendingVideosPage() {
               Loading more videos...
             </div>
           ) : (
-            <Button variant="outline" onClick={loadMore} className="glass">
+            <Button variant="outline" onClick={loadMore} className="bg-card border border-border shadow-xs">
               <TrendingUp className="mr-2 h-4 w-4" />
               Load More Videos
             </Button>
@@ -1166,7 +1166,7 @@ function VideoCardGrid({
       exit={{ opacity: 0, scale: 0.95 }}
       transition={{ delay: Math.min(index * 0.03, 0.3) }}
     >
-      <Card className="glass glass-hover group overflow-hidden p-0">
+      <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 group overflow-hidden p-0">
         {/* Thumbnail */}
         <div className="relative aspect-video w-full overflow-hidden">
           {video.thumbnail_url ? (
@@ -1183,25 +1183,25 @@ function VideoCardGrid({
             </div>
           )}
           {/* Duration badge */}
-          <div className="absolute bottom-2 right-2 rounded-md bg-black/80 px-1.5 py-0.5 text-xs font-medium text-white backdrop-blur-sm">
+          <div className="absolute bottom-2 right-2 rounded-md bg-black/80 px-1.5 py-0.5 text-xs font-medium text-white">
             {formatDurationLabel(video.duration)}
           </div>
           {/* Favorite button */}
           <button
             onClick={onToggleFavorite}
-            className="absolute top-2 right-2 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 backdrop-blur-sm transition hover:bg-black/70 sm:h-8 sm:w-8"
-            aria-label="Toggle favorite"
+            className="absolute top-2 right-2 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 transition hover:bg-black/70 sm:h-8 sm:w-8"
+            aria-label="Tandai favorit"
           >
             <Heart
               className={cn(
                 'h-4 w-4 transition',
-                isFavorite ? 'fill-rose-500 text-rose-500' : 'text-white/80',
+                isFavorite ? 'fill-destructive text-destructive' : 'text-white/80',
               )}
             />
           </button>
           {/* Play overlay */}
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition lg:group-hover:bg-black/20">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20 backdrop-blur-md">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20">
               <Play className="h-6 w-6 fill-white text-white" />
             </div>
           </div>
@@ -1278,7 +1278,7 @@ function VideoCardGrid({
               className="h-10 gap-1 px-2 text-xs sm:h-7"
               onClick={() => window.open(`/dashboard/video-studio/analyzer?video=${video.video_id}`, '_self')}
             >
-              <BarChart3 className="h-3 w-3" /> Analyze
+              <BarChart3 className="h-3 w-3" /> Analisis
             </Button>
             <Button
               variant="outline"
@@ -1286,7 +1286,7 @@ function VideoCardGrid({
               className="h-10 gap-1 px-2 text-xs sm:h-7"
               onClick={onImport}
             >
-              <Bookmark className="h-3 w-3" /> Import
+              <Bookmark className="h-3 w-3" /> Impor
             </Button>
             <Button
               variant="outline"
@@ -1294,7 +1294,7 @@ function VideoCardGrid({
               className="h-10 gap-1 px-2 text-xs sm:h-7"
               onClick={() => window.open(`/dashboard/ai-studio?mode=script`, '_self')}
             >
-              <PenLine className="h-3 w-3" /> Script
+              <PenLine className="h-3 w-3" /> Naskah
             </Button>
             <Button
               variant="outline"
@@ -1326,7 +1326,7 @@ function VideoCardGrid({
               className="h-10 gap-1 px-2 text-xs sm:h-7"
               onClick={onSave}
             >
-              <ExternalLink className="h-3 w-3" /> Library
+              <ExternalLink className="h-3 w-3" /> Pustaka
             </Button>
           </div>
 
@@ -1365,7 +1365,7 @@ function VideoCardList({
       exit={{ opacity: 0, x: 20 }}
       transition={{ delay: Math.min(index * 0.02, 0.2) }}
     >
-      <Card className="glass glass-hover group overflow-hidden p-0">
+      <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 group overflow-hidden p-0">
         <div className="flex flex-col gap-4 p-3 sm:flex-row">
           {/* Thumbnail */}
           <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-lg sm:w-48">
@@ -1382,7 +1382,7 @@ function VideoCardList({
                 <Play className="h-8 w-8 text-muted-foreground/50" />
               </div>
             )}
-            <div className="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
+            <div className="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.5 text-[10px] font-medium text-white">
               {formatDurationLabel(video.duration)}
             </div>
           </div>
@@ -1397,12 +1397,12 @@ function VideoCardList({
               <button
                 onClick={onToggleFavorite}
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full p-2 transition hover:bg-muted/40 sm:h-8 sm:w-8"
-                aria-label="Toggle favorite"
+                aria-label="Tandai favorit"
               >
                 <Heart
                   className={cn(
                     'h-4 w-4 transition',
-                    isFavorite ? 'fill-rose-500 text-rose-500' : 'text-muted-foreground',
+                    isFavorite ? 'fill-destructive text-destructive' : 'text-muted-foreground',
                   )}
                 />
               </button>
@@ -1472,7 +1472,7 @@ function VideoCardList({
                 className="h-10 gap-1 px-2 text-xs sm:h-7"
                 onClick={() => window.open(`/dashboard/video-studio/analyzer?video=${video.video_id}`, '_self')}
               >
-                <BarChart3 className="h-3 w-3" /> Analyze
+                <BarChart3 className="h-3 w-3" /> Analisis
               </Button>
               <Button
                 variant="outline"
@@ -1480,7 +1480,7 @@ function VideoCardList({
                 className="h-10 gap-1 px-2 text-xs sm:h-7"
                 onClick={onImport}
               >
-                <Bookmark className="h-3 w-3" /> Import
+                <Bookmark className="h-3 w-3" /> Impor
               </Button>
               <Button
                 variant="outline"
@@ -1488,7 +1488,7 @@ function VideoCardList({
                 className="h-10 gap-1 px-2 text-xs sm:h-7"
                 onClick={() => window.open(`/dashboard/ai-studio?mode=script`, '_self')}
               >
-                <PenLine className="h-3 w-3" /> Script
+                <PenLine className="h-3 w-3" /> Naskah
               </Button>
               <Button
                 variant="outline"
@@ -1520,7 +1520,7 @@ function VideoCardList({
                 className="h-10 gap-1 px-2 text-xs sm:h-7"
                 onClick={onSave}
               >
-                <ExternalLink className="h-3 w-3" /> Library
+                <ExternalLink className="h-3 w-3" /> Pustaka
               </Button>
             </div>
 

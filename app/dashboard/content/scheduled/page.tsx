@@ -306,15 +306,15 @@ export default function ScheduledContentPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Scheduled"
-        description="Items marked scheduled inside CreatorOS. No automatic publisher runs at that time — upload via Publishing (Upload Center)."
+        title="Terjadwal"
+        description="Item yang ditandai terjadwal di CreatorOS. Tidak ada penerbit otomatis pada jam tersebut — upload lewat Upload Center."
         actions={
           <Link href="/dashboard/content">
             <Button
               size="sm"
-              className="bg-gradient-to-r from-primary to-accent text-white"
+              className="bg-primary text-primary-foreground"
             >
-              <Plus className="mr-2 h-4 w-4" /> New Content
+              <Plus className="mr-2 h-4 w-4" /> Konten Baru
             </Button>
           </Link>
         }
@@ -324,7 +324,7 @@ export default function ScheduledContentPage() {
 
       {/* Status summary */}
       <div className="flex flex-wrap gap-3">
-        <Card className="glass flex items-center gap-3 px-4 py-3">
+        <Card className="bg-card border border-border shadow-xs flex items-center gap-3 px-4 py-3">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-info/15">
             <Calendar className="h-4 w-4 text-info" />
           </div>
@@ -333,17 +333,17 @@ export default function ScheduledContentPage() {
             <p className="text-xs text-muted-foreground">Total Scheduled</p>
           </div>
         </Card>
-        <Card className="glass flex items-center gap-3 px-4 py-3">
+        <Card className="bg-card border border-border shadow-xs flex items-center gap-3 px-4 py-3">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-success/15">
             <Clock className="h-4 w-4 text-success" />
           </div>
           <div>
             <p className="text-2xl font-bold">{upcomingCount}</p>
-            <p className="text-xs text-muted-foreground">Upcoming</p>
+            <p className="text-xs text-muted-foreground">Akan Datang</p>
           </div>
         </Card>
         {overdueCount > 0 && (
-          <Card className="glass flex items-center gap-3 px-4 py-3 border-destructive/30">
+          <Card className="bg-card border shadow-xs flex items-center gap-3 px-4 py-3 border-destructive/30">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-destructive/15">
               <Clock className="h-4 w-4 text-destructive" />
             </div>
@@ -351,7 +351,7 @@ export default function ScheduledContentPage() {
               <p className="text-2xl font-bold text-destructive">
                 {overdueCount}
               </p>
-              <p className="text-xs text-muted-foreground">Overdue</p>
+              <p className="text-xs text-muted-foreground">Terlambat</p>
             </div>
           </Card>
         )}
@@ -359,7 +359,7 @@ export default function ScheduledContentPage() {
 
       {/* Quick actions for overdue */}
       {overdueCount > 0 && (
-        <Card className="glass p-4 border-destructive/30">
+        <Card className="bg-card border shadow-xs p-4 border-destructive/30">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-destructive/15">
               <Clock className="h-5 w-5 text-destructive" />
@@ -380,24 +380,24 @@ export default function ScheduledContentPage() {
       )}
 
       {/* Filters */}
-      <Card className="glass p-4">
+      <Card className="bg-card border border-border shadow-xs p-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="relative w-full md:max-w-xs">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search scheduled..."
+              placeholder="Cari yang terjadwal..."
               className="h-10 pl-9 sm:h-9"
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Select value={categoryId} onValueChange={setCategoryId}>
               <SelectTrigger className="h-10 w-[calc(50%-4px)] sm:h-9 sm:w-[150px]">
-                <SelectValue placeholder="Category" />
+                <SelectValue placeholder="Kategori" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
+                <SelectItem value="all">Semua Kategori</SelectItem>
                 {categories.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     {c.name}
@@ -410,13 +410,13 @@ export default function ScheduledContentPage() {
               onValueChange={(v) => setSortBy(v as typeof sortBy)}
             >
               <SelectTrigger className="h-10 w-[calc(50%-4px)] sm:h-9 sm:w-[140px]">
-                <SelectValue placeholder="Sort" />
+                <SelectValue placeholder="Urutkan" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="scheduled_at">Schedule Date</SelectItem>
-                <SelectItem value="updated_at">Last Updated</SelectItem>
-                <SelectItem value="created_at">Date Created</SelectItem>
-                <SelectItem value="title">Title</SelectItem>
+                <SelectItem value="updated_at">Terakhir Diperbarui</SelectItem>
+                <SelectItem value="created_at">Tanggal Dibuat</SelectItem>
+                <SelectItem value="title">Judul</SelectItem>
               </SelectContent>
             </Select>
             <Tabs value={view} onValueChange={(v) => setView(v as ViewMode)}>
@@ -438,7 +438,7 @@ export default function ScheduledContentPage() {
 
       {/* Bulk toolbar */}
       {selectedIds.length > 0 && (
-        <Card className="glass flex flex-wrap items-center justify-between gap-2 p-3">
+        <Card className="bg-card border border-border shadow-xs flex flex-wrap items-center justify-between gap-2 p-3">
           <span className="text-sm font-medium">
             {selectedIds.length} selected
           </span>
@@ -461,7 +461,7 @@ export default function ScheduledContentPage() {
               disabled={bulkActionLoading}
             >
               <Archive className="mr-1.5 h-3.5 w-3.5" />
-              Archive
+              Arsipkan
             </Button>
             <Button
               size="sm"
@@ -471,7 +471,7 @@ export default function ScheduledContentPage() {
               disabled={bulkActionLoading}
             >
               <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-              Delete
+              Hapus
             </Button>
           </div>
         </Card>
@@ -485,19 +485,19 @@ export default function ScheduledContentPage() {
       ) : items.length === 0 ? (
         <EmptyState
           icon={Calendar}
-          title="No scheduled content"
-          description="Mark content as scheduled inside CreatorOS (internal reminder only; nothing auto-publishes to YouTube)."
+          title="Belum ada konten terjadwal"
+          description="Tandai konten sebagai terjadwal di CreatorOS (hanya pengingat internal; tidak ada yang otomatis terbit ke YouTube)."
           action={
             <Link href="/dashboard/content">
               <Button size="sm">
                 <Plus className="mr-2 h-4 w-4" />
-                New Content
+                Konten Baru
               </Button>
             </Link>
           }
         />
       ) : view === "table" ? (
-        <Card className="glass overflow-hidden p-0">
+        <Card className="bg-card border border-border shadow-xs overflow-hidden p-0">
           <Table>
             <TableHeader>
               <TableRow>
@@ -507,12 +507,12 @@ export default function ScheduledContentPage() {
                     onCheckedChange={toggleSelectAll}
                   />
                 </TableHead>
-                <TableHead>Title</TableHead>
-                <TableHead className="hidden md:table-cell">Category</TableHead>
-                <TableHead>Scheduled For</TableHead>
+                <TableHead>Judul</TableHead>
+                <TableHead className="hidden md:table-cell">Kategori</TableHead>
+                <TableHead>Dijadwalkan Untuk</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="hidden md:table-cell">Updated</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead className="hidden md:table-cell">Diperbarui</TableHead>
+                <TableHead className="text-right">Aksi</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -579,7 +579,7 @@ export default function ScheduledContentPage() {
                           variant="outline"
                           className="text-destructive border-destructive/50 text-xs"
                         >
-                          Overdue
+                          Terlambat
                         </Badge>
                       )}
                     </div>
@@ -659,7 +659,7 @@ export default function ScheduledContentPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
             <AlertDialogAction
               onClick={() =>
                 publishTarget && handlePublishNow(publishTarget.id)
@@ -679,7 +679,7 @@ export default function ScheduledContentPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Reschedule</AlertDialogTitle>
+            <AlertDialogTitle>Jadwal Ulang</AlertDialogTitle>
             <AlertDialogDescription>
               Choose a new date and time for &quot;{rescheduleTarget?.title}&quot;.
             </AlertDialogDescription>
@@ -693,10 +693,10 @@ export default function ScheduledContentPage() {
             />
           </div>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
             <AlertDialogAction onClick={handleReschedule}>
               <Clock className="mr-2 h-4 w-4" />
-              Reschedule
+              Jadwal Ulang
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -716,12 +716,12 @@ export default function ScheduledContentPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Move to Trash
+              Pindah ke Sampah
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -741,9 +741,9 @@ export default function ScheduledContentPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
             <AlertDialogAction onClick={handleArchive}>
-              Archive
+              Arsipkan
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -809,7 +809,7 @@ function ScheduledRowActions({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem asChild>
-          <Link href={`/dashboard/content/${item.id}`}>Preview</Link>
+          <Link href={`/dashboard/content/${item.id}`}>Pratinjau</Link>
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onPublishNow(item)}>
           <Send className="mr-2 h-3.5 w-3.5" />
@@ -817,23 +817,23 @@ function ScheduledRowActions({
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onReschedule(item)}>
           <Clock className="mr-2 h-3.5 w-3.5" />
-          Reschedule
+          Jadwal Ulang
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => onDuplicate(item)}>
           <Copy className="mr-2 h-3.5 w-3.5" />
-          Duplicate
+          Duplikat
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onArchive(item)}>
           <Archive className="mr-2 h-3.5 w-3.5" />
-          Archive
+          Arsipkan
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => onDelete(item)}
           className="text-destructive"
         >
           <Trash2 className="mr-2 h-3.5 w-3.5" />
-          Move to Trash
+          Pindah ke Sampah
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -864,7 +864,7 @@ function ScheduledCard({
   const overdue = item.scheduled_at && new Date(item.scheduled_at) < new Date();
   return (
     <Card
-      className={`glass glass-hover overflow-hidden ${
+      className={`bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 overflow-hidden ${
         overdue ? "border-destructive/30" : ""
       }`}
     >
@@ -903,7 +903,7 @@ function ScheduledCard({
           <div className="absolute bottom-2 left-2">
             <Badge
               variant="secondary"
-              className={`glass-strong ${
+              className={`bg-card border border-border shadow-xs ${
                 overdue ? "text-destructive border-destructive/50" : ""
               }`}
             >
@@ -945,7 +945,7 @@ function ScheduledCard({
             onClick={() => onReschedule(item)}
           >
             <Clock className="mr-1 h-3 w-3" />
-            Reschedule
+            Jadwal Ulang
           </Button>
         </div>
       </div>
@@ -977,7 +977,7 @@ function ScheduledRow({
   const overdue = item.scheduled_at && new Date(item.scheduled_at) < new Date();
   return (
     <Card
-      className={`glass glass-hover flex items-center gap-4 p-3 ${
+      className={`bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 flex items-center gap-4 p-3 ${
         overdue ? "border-destructive/30" : ""
       }`}
     >
@@ -1014,7 +1014,7 @@ function ScheduledRow({
               variant="outline"
               className="text-destructive border-destructive/50 text-xs"
             >
-              Overdue
+              Terlambat
             </Badge>
           )}
         </div>
@@ -1027,7 +1027,7 @@ function ScheduledRow({
           onClick={() => onPublishNow(item)}
         >
           <Send className="mr-1 h-3 w-3" />
-          Mark Published
+          Tandai Terbit
         </Button>
         <Button
           size="sm"

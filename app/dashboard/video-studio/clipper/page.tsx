@@ -328,10 +328,10 @@ export default function ClipperPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Clipper"
+        title="AI Clipper"
         description="Upload video milikmu, worker ffmpeg Muse memotong momen terbaiknya jadi klip vertikal 9:16 lewat antrean AI Studio. Link YouTube hanya untuk analisis metadata, tidak diunduh."
       />
-      <Card className="glass border-warning/30 p-4">
+      <Card className="bg-card border shadow-xs border-warning/30 p-4">
         <div className="flex items-start gap-3">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
           <div className="text-sm text-muted-foreground">
@@ -349,7 +349,7 @@ export default function ClipperPage() {
       {error ? <ErrorState message={error} onRetry={loadData} /> : (
         <>
           {linkedAsset && (
-            <Card className="glass border-primary/30 p-4 text-sm">
+            <Card className="bg-card border shadow-xs border-primary/30 p-4 text-sm">
               <p className="break-words font-medium">Asset B-Roll terhubung: {linkedAsset.name}</p>
               <p className="mt-1 text-xs text-muted-foreground">
                 Kategori {linkedAsset.category ?? '-'} · permintaan klip di bawah akan membawa
@@ -358,7 +358,7 @@ export default function ClipperPage() {
               </p>
             </Card>
           )}
-          <Card className="glass space-y-4 p-5">
+          <Card className="bg-card border border-border shadow-xs space-y-4 p-5">
             <div className="space-y-3 rounded-lg border border-border/50 p-4">
               <Label className="block">Upload video milikmu (MP4, maks {formatBytes(MAX_UPLOAD_BYTES)})</Label>
               <Input type="file" accept="video/mp4" onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)} />
@@ -380,7 +380,7 @@ export default function ClipperPage() {
                 <span>Saya menyatakan video ini milik saya / saya punya hak untuk mengolah dan memotongnya.</span>
               </label>
               {uploadProgress !== null && <Progress value={uploadProgress} />}
-              <Button onClick={handleUploadAndQueue} disabled={uploading || !uploadFile || !rightsConfirmed} className="h-auto min-h-10 w-full whitespace-normal bg-gradient-to-r from-primary to-accent text-white sm:w-auto">
+              <Button onClick={handleUploadAndQueue} disabled={uploading || !uploadFile || !rightsConfirmed} className="h-auto min-h-10 w-full whitespace-normal bg-primary text-primary-foreground sm:w-auto">
                 {uploading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengupload {uploadProgress ?? 0}%...</> : <><Upload className="mr-2 h-4 w-4" /> Upload &amp; Minta Klip ffmpeg</>}
               </Button>
             </div>
@@ -411,7 +411,7 @@ export default function ClipperPage() {
                     <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {formatDuration(selectedVideo.duration_seconds)}</span>
                     <span>{formatBytes(selectedVideo.size_bytes)}</span>
                     <span>Sumber: {selectedVideo.source}</span>
-                    {selectedVideo.favorite && <span className="flex items-center gap-1"><Heart className="h-3 w-3 fill-amber-400 text-amber-400" /> Favorit</span>}
+                    {selectedVideo.favorite && <span className="flex items-center gap-1"><Heart className="h-3 w-3 fill-warning text-warning" /> Favorit</span>}
                   </p>
                 </div>
               </div>
@@ -428,7 +428,7 @@ export default function ClipperPage() {
               <Textarea value={requestNote} onChange={(e) => setRequestNote(e.target.value)} placeholder="Mis. fokus momen lucu, target TikTok 30-45 detik..." rows={2} />
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button onClick={handleQueueRequest} disabled={queueing || (!selectedVideo && !youtubeUrl.trim() && !linkedAsset)} className="h-auto min-h-10 w-full whitespace-normal bg-gradient-to-r from-primary to-accent text-white sm:w-auto">
+              <Button onClick={handleQueueRequest} disabled={queueing || (!selectedVideo && !youtubeUrl.trim() && !linkedAsset)} className="h-auto min-h-10 w-full whitespace-normal bg-primary text-primary-foreground sm:w-auto">
                 {queueing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengirim ke antrean...</> : <><Send className="mr-2 h-4 w-4" /> Minta Klip via Antrean AI Studio</>}
               </Button>
             </div>
@@ -446,7 +446,7 @@ export default function ClipperPage() {
             ) : (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {existingClips.map((clip) => (
-                  <Card key={clip.id} className="glass overflow-hidden p-0">
+                  <Card key={clip.id} className="bg-card border border-border shadow-xs overflow-hidden p-0">
                     <div className="relative aspect-video w-full overflow-hidden bg-muted">
                       {clip.thumbnail_url ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -455,7 +455,7 @@ export default function ClipperPage() {
                         <div className="flex h-full w-full items-center justify-center"><Scissors className="h-6 w-6 text-muted-foreground" /></div>
                       )}
                       <span className="absolute bottom-2 left-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white">{formatDuration(Number(clip.duration_seconds) || 0)}</span>
-                      {clip.favorite && <Heart className="absolute bottom-2 right-2 h-4 w-4 fill-amber-400 text-amber-400" />}
+                      {clip.favorite && <Heart className="absolute bottom-2 right-2 h-4 w-4 fill-warning text-warning" />}
                     </div>
                     <div className="p-3">
                       <p className="truncate text-sm font-medium">{clip.title}</p>

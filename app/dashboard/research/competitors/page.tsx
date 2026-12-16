@@ -70,7 +70,7 @@ export default function CompetitorAnalysisPage() {
       setChannel(result.channel);
       setFetchedAt(result.fetchedAt);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch competitor data');
+      setError(err instanceof Error ? err.message : 'Gagal mengambil data kompetitor');
     } finally {
       setLoading(false);
     }
@@ -141,12 +141,12 @@ export default function CompetitorAnalysisPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Competitor Analysis"
-        description="Analyze any YouTube channel's performance — subscribers, views, upload frequency, engagement, and top content."
+        title="Analisis Kompetitor"
+        description="Lihat performa channel YouTube mana pun dari data publik: subscriber, views, frekuensi upload, engagement, dan video teratas."
       />
 
       {/* Search Input */}
-      <Card className="glass p-5">
+      <Card className="p-5">
         <div className="flex flex-col gap-3 sm:flex-row">
           <div className="relative w-full min-w-0 sm:flex-1">
             <Youtube className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -154,7 +154,7 @@ export default function CompetitorAnalysisPage() {
               value={channelInput}
               onChange={(e) => setChannelInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Enter channel URL or handle (e.g., @mkbhd, youtube.com/@channel)..."
+              placeholder="URL atau handle channel (mis. @mkbhd, youtube.com/@channel)…"
               className="pl-9"
             />
           </div>
@@ -175,10 +175,10 @@ export default function CompetitorAnalysisPage() {
       {/* States */}
       {loading && (
         <>
-          <LoadingState message="Fetching competitor channel data from YouTube..." />
+          <LoadingState message="Mengambil data channel kompetitor dari YouTube…" />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
-              <Card key={i} className="glass p-5">
+              <Card key={i} className="p-5">
                 <div className="mb-4 h-10 w-10 animate-pulse rounded-xl bg-muted/40" />
                 <div className="mb-2 h-7 w-20 animate-pulse rounded bg-muted/40" />
                 <div className="h-4 w-24 animate-pulse rounded bg-muted/30" />
@@ -195,16 +195,16 @@ export default function CompetitorAnalysisPage() {
       {!loading && !error && !hasSearched && (
         <EmptyState
           icon={Search}
-          title="Analyze a competitor"
-          description="Enter a YouTube channel URL or handle above to see their subscriber count, views, upload frequency, engagement rate, most viewed video, and recent uploads."
+          title="Analisis channel kompetitor"
+          description="Masukkan URL atau handle channel YouTube di atas untuk melihat subscriber, views, frekuensi upload, engagement, video terlaris, dan upload terakhirnya."
         />
       )}
 
       {!loading && !error && hasSearched && !channel && !error && (
         <EmptyState
           icon={Youtube}
-          title="Channel not found"
-          description="The channel could not be found. Check the URL or handle and try again."
+          title="Channel tidak ditemukan"
+          description="Channel tidak ditemukan. Periksa URL atau handle-nya lalu coba lagi."
           action={
             <Button variant="outline" size="sm" onClick={handleAnalyze}>
               <RefreshCw className="mr-2 h-4 w-4" />
@@ -224,7 +224,7 @@ export default function CompetitorAnalysisPage() {
 
           {/* Channel Header */}
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-            <Card className="glass p-5">
+            <Card className="p-5">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex min-w-0 items-start gap-4">
                   <Avatar className="h-16 w-16">
@@ -291,36 +291,36 @@ export default function CompetitorAnalysisPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
-                label: 'Avg Views / Video',
+                label: 'Rata-rata Views / Video',
                 value: formatNumber(channel.avgViewsPerVideo),
                 icon: Eye,
                 color: 'text-primary',
                 bg: 'bg-primary/10',
               },
               {
-                label: 'Engagement Rate (50 upload terakhir)',
+                label: 'Tingkat Engagement (50 upload terakhir)',
                 value: `${channel.engagementRate.toFixed(2)}%`,
                 icon: Activity,
                 color: engagementColor,
                 bg: 'bg-success/10',
               },
               {
-                label: 'Uploads / Week (dari 50 upload terakhir)',
+                label: 'Upload / Minggu (dari 50 upload terakhir)',
                 value: channel.uploadFrequencyPerWeek.toFixed(1),
                 icon: Calendar,
-                color: 'text-accent',
-                bg: 'bg-accent/10',
+                color: 'text-primary',
+                bg: 'bg-primary/10',
               },
               {
-                label: 'Avg Duration (50 upload terakhir)',
+                label: 'Rata-rata Durasi (50 upload terakhir)',
                 value: formatDuration(channel.avgDurationSeconds),
                 icon: Clock,
-                color: 'text-info',
-                bg: 'bg-info/10',
+                color: 'text-muted-foreground',
+                bg: 'bg-muted',
               },
             ].map((stat, i) => (
               <motion.div key={stat.label} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.1 }}>
-                <Card className="glass glass-hover p-5">
+                <Card className="transition-colors hover:border-primary/40 p-5">
                   <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${stat.bg}`}>
                     <stat.icon className={`h-5 w-5 ${stat.color}`} />
                   </div>
@@ -334,7 +334,7 @@ export default function CompetitorAnalysisPage() {
           {/* Most Viewed Video */}
           {channel.mostViewedVideo.videoId && (
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
-              <Card className="glass p-5">
+              <Card className="p-5">
                 <div className="mb-4 flex flex-wrap items-center gap-2">
                   <TrendingUp className="h-5 w-5 text-warning" />
                   <h2 className="font-display text-lg font-semibold">Video Terlaris dari 50 Upload Terakhir</h2>
@@ -370,7 +370,7 @@ export default function CompetitorAnalysisPage() {
                         {formatNumber(channel.mostViewedVideo.likeCount)} likes
                       </span>
                       <span className="flex items-center gap-1.5">
-                        <MessageCircle className="h-4 w-4 text-accent" />
+                        <MessageCircle className="h-4 w-4 text-primary" />
                         {formatNumber(channel.mostViewedVideo.commentCount)} comments
                       </span>
                       <span className="flex items-center gap-1.5 text-muted-foreground">
@@ -404,7 +404,7 @@ export default function CompetitorAnalysisPage() {
           {/* Recent Uploads */}
           {channel.recentUploads.length > 0 && (
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}>
-              <Card className="glass p-5">
+              <Card className="p-5">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Video className="h-5 w-5 text-primary" />
@@ -422,7 +422,7 @@ export default function CompetitorAnalysisPage() {
                     >
                       {/* Bukan <a> pembungkus: tombol olah riset tidak boleh
                           bersarang di dalam anchor. */}
-                      <div className="glass glass-hover overflow-hidden rounded-lg">
+                      <div className="border border-border bg-muted/40 hover:border-primary/40 overflow-hidden rounded-lg">
                         {video.thumbnail && (
                           <a
                             href={`https://www.youtube.com/watch?v=${video.videoId}`}
@@ -490,10 +490,10 @@ export default function CompetitorAnalysisPage() {
           {/* Channel Keywords */}
           {channel.keywords.length > 0 && (
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>
-              <Card className="glass p-5">
+              <Card className="p-5">
                 <div className="mb-3 flex items-center gap-2">
-                  <Gauge className="h-5 w-5 text-accent" />
-                  <h2 className="font-display text-lg font-semibold">Channel Keywords</h2>
+                  <Gauge className="h-5 w-5 text-primary" />
+                  <h2 className="font-display text-lg font-semibold">Kata Kunci Channel</h2>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {channel.keywords.map((kw) => (

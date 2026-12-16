@@ -2,24 +2,127 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Youtube,
-  ChevronLeft,
-  ChevronRight,
-  Sparkles,
-  Menu,
-  X,
-} from 'lucide-react';
-import { NAV_SECTIONS } from '@/lib/nav-config';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Youtube, ChevronLeft, ChevronRight, Menu, X } from 'lucide-react';
+import { NAV_GROUPS, findActiveNav } from './nav-presentation';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+
+function Brand({ collapsed = false }: { collapsed?: boolean }) {
+  return (
+    <Link
+      href="/dashboard"
+      className="flex min-w-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      aria-label="CreatorOS — ke Dashboard"
+    >
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+        <Youtube className="h-4 w-4" aria-hidden />
+      </span>
+      {!collapsed && (
+        <span className="min-w-0 leading-tight">
+          <span className="block truncate text-[15px] font-semibold tracking-tight text-foreground">
+            CreatorOS
+          </span>
+          <span className="block truncate text-[11px] text-muted-foreground">
+            Studio kreator pribadi
+          </span>
+        </span>
+      )}
+    </Link>
+  );
+}
+
+function NavList({
+  collapsed = false,
+  onNavigate,
+}: {
+  collapsed?: boolean;
+  onNavigate?: () => void;
+}) {
+  const pathname = usePathname() ?? '';
+  const searchParams = useSearchParams();
+  const activeHref = findActiveNav(pathname, searchParams?.toString() ?? '')?.item.href;
+
+  return (
+    <nav aria-label="Navigasi utama" className="flex-1 overflow-y-auto scrollbar-thin px-3 pb-4 pt-1">
+      {NAV_GROUPS.map((group, groupIdx) => (
+        <div key={group.title} className={groupIdx > 0 ? 'mt-5' : undefined}>
+          {!collapsed ? (
+            <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {group.title}
+            </p>
+          ) : (
+            groupIdx > 0 && <div className="mx-2 mb-3 border-t border-border" aria-hidden />
+          )}
+          {group.subGroups.map((sub) => (
+            <div key={sub.title || group.title} className="mt-1 first:mt-0">
+              {!collapsed && sub.title && (
+                <p className="px-2.5 pb-0.5 pt-2 text-xs font-medium text-muted-foreground/80">
+                  {sub.title}
+                </p>
+              )}
+              <ul className="space-y-0.5">
+                {sub.items.map((item) => {
+                  const isActive = item.href === activeHref;
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        onClick={onNavigate}
+                        aria-current={isActive ? 'page' : undefined}
+                        title={collapsed ? item.label : undefined}
+                        aria-label={collapsed ? item.label : undefined}
+                        className={cn(
+                          'relative flex min-h-10 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-9',
+                          collapsed && 'justify-center px-0',
+                          isActive
+                            ? 'bg-muted font-medium text-foreground'
+                            : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                        )}
+                      >
+                        {isActive && (
+                          <span
+                            aria-hidden
+                            className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-primary"
+                          />
+                        )}
+                        <item.icon
+                          className={cn('h-4 w-4 shrink-0', isActive && 'text-primary')}
+                          aria-hidden
+                        />
+                        {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+function SidebarFooter({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <div className="border-t border-border px-5 py-3.5">
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        Mode pribadi. Pekerjaan AI dikerjakan Muse lewat antrean AI Studio.
+      </p>
+      <Link
+        href="/dashboard/ai-studio"
+        onClick={onNavigate}
+        className="mt-1 inline-block text-xs font-medium text-primary hover:underline"
+      >
+        Lihat antrean AI Studio
+      </Link>
+    </div>
+  );
+}
 
 export default function DashboardSidebar() {
   const [collapsed, setCollapsed] = useState(false);
-  const pathname = usePathname();
 
   useEffect(() => {
     const stored = localStorage.getItem('sidebar-collapsed');
@@ -34,125 +137,84 @@ export default function DashboardSidebar() {
 
   return (
     <>
-      <motion.aside
-        initial={false}
-        animate={{ width: collapsed ? 72 : 264 }}
-        transition={{ duration: 0.3, ease: 'easeInOut' }}
-        className="sticky top-0 z-30 hidden h-dvh shrink-0 flex-col border-r border-border/50 glass-strong lg:flex"
+      <aside
+        className={cn(
+          'sticky top-0 z-30 hidden h-dvh shrink-0 flex-col border-r border-border bg-card transition-[width] duration-200 lg:flex',
+          collapsed ? 'w-16' : 'w-64',
+        )}
       >
-        {/* Logo */}
-        <div className="flex h-16 items-center justify-between px-4">
-          <Link href="/dashboard" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent neon-glow">
-              <Youtube className="h-5 w-5 text-white" />
-            </div>
-            {!collapsed && (
-              <span className="font-display text-lg font-bold tracking-tight">
-                CreatorOS<span className="text-primary"> AI</span>
-              </span>
-            )}
-          </Link>
-          <button
-            onClick={toggle}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            {collapsed ? (
-              <ChevronRight className="h-4 w-4" />
-            ) : (
-              <ChevronLeft className="h-4 w-4" />
-            )}
-          </button>
+        <div
+          className={cn(
+            'flex h-14 shrink-0 items-center border-b border-border px-4',
+            collapsed ? 'justify-center px-2' : 'justify-between',
+          )}
+        >
+          <Brand collapsed={collapsed} />
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={toggle}
+              aria-label="Ciutkan sidebar"
+              title="Ciutkan sidebar"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden />
+            </button>
+          )}
         </div>
 
-        {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto scrollbar-thin px-3 py-2">
-          {NAV_SECTIONS.map((section, sIdx) => (
-            <div key={sIdx} className="mb-4">
-              {!collapsed && section.title && (
-                <p className="mb-1.5 px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground/60">
-                  {section.title}
-                </p>
-              )}
-              {collapsed && section.title && <div className="mb-2 mt-4 border-t border-border/30" />}
-              <div className="space-y-0.5">
-                {section.items.map((item) => {
-                  const isActive = pathname === item.href;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={cn(
-                        'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all',
-                        isActive
-                          ? 'bg-primary/10 text-primary'
-                          : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-                      )}
-                    >
-                      {isActive && (
-                        <motion.div
-                          layoutId="sidebar-active"
-                          className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full bg-primary"
-                        />
-                      )}
-                      <item.icon className="h-4 w-4 shrink-0" />
-                      {!collapsed && <span className="flex-1">{item.label}</span>}
-                      {!collapsed && item.badge && (
-                        <Badge variant="secondary" className="text-xs">
-                          {item.badge}
-                        </Badge>
-                      )}
-                      {collapsed && (
-                        <span className="absolute left-full ml-2 hidden whitespace-nowrap rounded-md glass-strong px-2 py-1 text-xs group-hover:block z-50">
-                          {item.label}
-                        </span>
-                      )}
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </nav>
+        <NavList collapsed={collapsed} />
 
-        {/* Upgrade card */}
-        {!collapsed && (
-          <div className="m-3 rounded-xl gradient-border p-4">
-            <div className="mb-2 flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-primary" />
-              <span className="text-sm font-semibold">Mode pribadi</span>
-            </div>
-            <p className="mb-3 text-xs text-muted-foreground">
-              Billing/upgrade belum ada. AI Studio dikerjakan Muse lewat antrean pribadi.
-            </p>
-            <Button
-              size="sm"
-              disabled
-              title="Upgrade belum tersedia — belum ada billing"
-              className="w-full bg-gradient-to-r from-primary to-accent text-white"
+        {collapsed ? (
+          <div className="flex shrink-0 justify-center border-t border-border py-3">
+            <button
+              type="button"
+              onClick={toggle}
+              aria-label="Lebarkan sidebar"
+              title="Lebarkan sidebar"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              Upgrade (belum tersedia)
-            </Button>
+              <ChevronRight className="h-4 w-4" aria-hidden />
+            </button>
           </div>
+        ) : (
+          <SidebarFooter />
         )}
-      </motion.aside>
+      </aside>
 
-      {/* Mobile sidebar */}
-      <MobileSidebar pathname={pathname} />
+      <MobileSidebar />
     </>
   );
 }
 
-function MobileSidebar({ pathname }: { pathname: string }) {
+function MobileSidebar() {
   const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+
+  // Tutup drawer setiap berpindah halaman.
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open ]);
 
   return (
     <>
       <button
+        type="button"
         onClick={() => setOpen(true)}
-        aria-label="Buka menu"
-        className="fixed left-3 top-2.5 z-40 flex h-11 w-11 items-center justify-center rounded-lg glass-strong lg:hidden"
+        aria-label="Buka menu navigasi"
+        aria-expanded={open}
+        className="fixed left-3 top-1.5 z-40 flex h-11 w-11 items-center justify-center rounded-md border border-border bg-card text-foreground shadow-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
       >
-        <Menu className="h-5 w-5" />
+        <Menu className="h-5 w-5" aria-hidden />
       </button>
       <AnimatePresence>
         {open && (
@@ -163,60 +225,29 @@ function MobileSidebar({ pathname }: { pathname: string }) {
               exit={{ opacity: 0 }}
               onClick={() => setOpen(false)}
               className="fixed inset-0 z-40 bg-black/60 lg:hidden"
+              aria-hidden
             />
             <motion.aside
               initial={{ x: -300 }}
               animate={{ x: 0 }}
               exit={{ x: -300 }}
-              className="fixed left-0 top-0 z-50 flex h-dvh w-[min(18rem,85vw)] flex-col glass-strong lg:hidden"
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              aria-label="Menu navigasi"
+              className="fixed left-0 top-0 z-50 flex h-dvh w-[min(18rem,85vw)] flex-col border-r border-border bg-card shadow-xl lg:hidden"
             >
-              <div className="flex h-16 items-center justify-between px-4">
-                <Link href="/dashboard" className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent">
-                    <Youtube className="h-5 w-5 text-white" />
-                  </div>
-                  <span className="font-display text-lg font-bold">
-                    CreatorOS<span className="text-primary"> AI</span>
-                  </span>
-                </Link>
+              <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4">
+                <Brand />
                 <button
+                  type="button"
                   onClick={() => setOpen(false)}
-                  aria-label="Tutup menu"
-                  className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-muted"
+                  aria-label="Tutup menu navigasi"
+                  className="flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <X className="h-5 w-5" />
+                  <X className="h-5 w-5" aria-hidden />
                 </button>
               </div>
-              <nav className="flex-1 overflow-y-auto scrollbar-thin px-3 py-2">
-                {NAV_SECTIONS.map((section, sIdx) => (
-                  <div key={sIdx} className="mb-4">
-                    {section.title && (
-                      <p className="mb-1.5 px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground/60">
-                        {section.title}
-                      </p>
-                    )}
-                    {section.items.map((item) => {
-                      const isActive = pathname === item.href;
-                      return (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          onClick={() => setOpen(false)}
-                          className={cn(
-                            'flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all lg:min-h-0',
-                            isActive
-                              ? 'bg-primary/10 text-primary'
-                              : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-                          )}
-                        >
-                          <item.icon className="h-4 w-4 shrink-0" />
-                          <span>{item.label}</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                ))}
-              </nav>
+              <NavList onNavigate={() => setOpen(false)} />
+              <SidebarFooter onNavigate={() => setOpen(false)} />
             </motion.aside>
           </>
         )}

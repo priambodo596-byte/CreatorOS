@@ -189,12 +189,12 @@ export default function ABTestingPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="A/B Thumbnail Testing"
+        title="Uji A/B Thumbnail"
         description="Analisis A/B & prediksi CTR belum tersedia di CreatorOS (versi lama memakai hash URL, bukan melihat gambar). Upload varian lalu kirim perbandingan ke antrean AI Studio untuk dinilai Muse."
       />
 
       {/* Upload + Form */}
-      <Card className="glass p-5">
+      <Card className="bg-card border border-border shadow-xs p-5">
         <div className="space-y-5">
           {/* Thumbnail uploads */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -256,12 +256,12 @@ export default function ABTestingPage() {
           {/* Form fields */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <Label htmlFor="video-title" className="mb-2 block">Video Title</Label>
+              <Label htmlFor="video-title" className="mb-2 block">Judul Video</Label>
               <Input
                 id="video-title"
                 value={videoTitle}
                 onChange={(e) => setVideoTitle(e.target.value)}
-                placeholder="Enter your video title..."
+                placeholder="Masukkan judul videomu..."
               />
             </div>
             <div>
@@ -278,7 +278,7 @@ export default function ABTestingPage() {
           <Button
             onClick={handleAnalyze}
             disabled={analyzing || variants.filter((v) => v.file).length < 2 || !videoTitle.trim()}
-            className="h-auto min-h-10 w-full whitespace-normal bg-gradient-to-r from-primary to-accent text-white"
+            className="h-auto min-h-10 w-full whitespace-normal bg-primary text-primary-foreground"
           >
             {analyzing ? (
               <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengupload & mengirim ke antrean...</>
@@ -290,7 +290,7 @@ export default function ABTestingPage() {
       </Card>
 
       {queuedJobId && (
-        <Card className="glass border-warning/30 p-4 text-sm text-muted-foreground">
+        <Card className="bg-card border shadow-xs border-warning/30 p-4 text-sm text-muted-foreground">
           Status: menunggu dikerjakan Muse (job {queuedJobId.slice(0, 8)}…). Belum ada pemenang,
           prediksi CTR, atau deteksi wajah yang dihitung di sini. Hasil perbandingan muncul di
           antrean AI Studio saat selesai.
@@ -312,13 +312,13 @@ export default function ABTestingPage() {
         ) : history.length === 0 ? (
           <EmptyState
             icon={TrendingUp}
-            title="No tests yet"
+            title="Belum ada pengujian"
             description="Riwayat lama di bawah adalah hasil simulasi hash dan tidak ditampilkan skornya. Perbandingan baru masuk antrean AI Studio."
           />
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {history.map((test) => (
-              <Card key={test.id} className="glass glass-hover p-4">
+              <Card key={test.id} className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 p-4">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <p className="min-w-0 flex-1 truncate text-sm font-medium">{test.video_title}</p>
                   <Button

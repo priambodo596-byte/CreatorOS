@@ -104,11 +104,11 @@ function getAssetType(fileName: string, mimeType: string): AssetType {
 }
 
 const TYPE_META: Record<AssetType, { label: string; icon: typeof ImageIcon; color: string; bg: string }> = {
-  image: { label: 'Images', icon: ImageIcon, color: 'text-primary', bg: 'bg-primary/10' },
-  video: { label: 'Videos', icon: Video, color: 'text-accent', bg: 'bg-accent/10' },
+  image: { label: 'Gambar', icon: ImageIcon, color: 'text-primary', bg: 'bg-primary/10' },
+  video: { label: 'Video', icon: Video, color: 'text-primary', bg: 'bg-primary/10' },
   audio: { label: 'Audio', icon: Music, color: 'text-info', bg: 'bg-info/10' },
-  document: { label: 'Documents', icon: FileText, color: 'text-success', bg: 'bg-success/10' },
-  other: { label: 'Other', icon: File, color: 'text-muted-foreground', bg: 'bg-muted/10' },
+  document: { label: 'Dokumen', icon: FileText, color: 'text-success', bg: 'bg-success/10' },
+  other: { label: 'Lainnya', icon: File, color: 'text-muted-foreground', bg: 'bg-muted/10' },
 };
 
 function formatDate(iso: string): string {
@@ -346,8 +346,8 @@ export default function AssetsPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Asset Manager"
-        description="Upload, organize, and manage your media files and documents."
+        title="Pustaka Media"
+        description="Upload, atur, dan kelola file media serta dokumenmu."
         actions={
           <>
             <input
@@ -365,13 +365,13 @@ export default function AssetsPage() {
               disabled={loading}
             >
               <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
+              Muat ulang
             </Button>
             <Button
               size="sm"
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
-              className="bg-gradient-to-r from-primary to-accent text-white"
+              className="bg-primary text-primary-foreground"
             >
               {uploading ? (
                 <>
@@ -397,7 +397,7 @@ export default function AssetsPage() {
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
           >
-            <Card className="glass p-5">
+            <Card className="bg-card border border-border shadow-xs p-5">
               <div className="flex items-center gap-3">
                 <Loader2 className="h-5 w-5 animate-spin text-primary" />
                 <div className="flex-1">
@@ -413,14 +413,14 @@ export default function AssetsPage() {
 
       {/* Storage Usage */}
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-        <Card className="glass p-5">
+        <Card className="bg-card border border-border shadow-xs p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
                 <HardDrive className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <p className="text-sm font-medium">Storage Usage</p>
+                <p className="text-sm font-medium">Pemakaian Penyimpanan</p>
                 <p className="text-xs text-muted-foreground">
                   {formatBytes(totalSize)} of {formatBytes(STORAGE_LIMIT_BYTES)} used
                 </p>
@@ -437,7 +437,7 @@ export default function AssetsPage() {
       {/* Stats */}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <StatCard
-          label="Images"
+          label="Gambar"
           value={typeCounts.image}
           icon={ImageIcon}
           color="text-primary"
@@ -445,11 +445,11 @@ export default function AssetsPage() {
           delay={0}
         />
         <StatCard
-          label="Videos"
+          label="Video"
           value={typeCounts.video}
           icon={Video}
-          color="text-accent"
-          bg="bg-accent/10"
+          color="text-primary"
+          bg="bg-primary/10"
           delay={0.1}
         />
         <StatCard
@@ -461,7 +461,7 @@ export default function AssetsPage() {
           delay={0.2}
         />
         <StatCard
-          label="Documents"
+          label="Dokumen"
           value={typeCounts.document}
           icon={FileText}
           color="text-success"
@@ -476,7 +476,7 @@ export default function AssetsPage() {
           <SearchInput
             value={searchQuery}
             onChange={setSearchQuery}
-            placeholder="Search assets by name..."
+            placeholder="Cari aset berdasarkan nama..."
           />
         </div>
         <div className="flex flex-wrap gap-2">
@@ -486,12 +486,12 @@ export default function AssetsPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Types</SelectItem>
-              <SelectItem value="image">Images</SelectItem>
-              <SelectItem value="video">Videos</SelectItem>
+              <SelectItem value="all">Semua Jenis</SelectItem>
+              <SelectItem value="image">Gambar</SelectItem>
+              <SelectItem value="video">Video</SelectItem>
               <SelectItem value="audio">Audio</SelectItem>
-              <SelectItem value="document">Documents</SelectItem>
-              <SelectItem value="other">Other</SelectItem>
+              <SelectItem value="document">Dokumen</SelectItem>
+              <SelectItem value="other">Lainnya</SelectItem>
             </SelectContent>
           </Select>
           <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortOption)}>
@@ -499,12 +499,12 @@ export default function AssetsPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="date_desc">Newest First</SelectItem>
-              <SelectItem value="date_asc">Oldest First</SelectItem>
-              <SelectItem value="size_desc">Largest First</SelectItem>
-              <SelectItem value="size_asc">Smallest First</SelectItem>
-              <SelectItem value="name_asc">Name A-Z</SelectItem>
-              <SelectItem value="name_desc">Name Z-A</SelectItem>
+              <SelectItem value="date_desc">Terbaru Dulu</SelectItem>
+              <SelectItem value="date_asc">Terlama Dulu</SelectItem>
+              <SelectItem value="size_desc">Terbesar Dulu</SelectItem>
+              <SelectItem value="size_asc">Terkecil Dulu</SelectItem>
+              <SelectItem value="name_asc">Nama A-Z</SelectItem>
+              <SelectItem value="name_desc">Nama Z-A</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -526,7 +526,7 @@ export default function AssetsPage() {
             className="h-7 text-xs"
           >
             <X className="mr-1 h-3 w-3" />
-            Clear filters
+            Hapus filter
           </Button>
         </div>
       )}
@@ -539,7 +539,7 @@ export default function AssetsPage() {
       ) : filteredAssets.length === 0 ? (
         <EmptyState
           icon={assets.length === 0 ? Inbox : Search}
-          title={assets.length === 0 ? 'No assets yet' : 'No matching assets'}
+          title={assets.length === 0 ? 'Belum ada aset' : 'Tidak ada aset yang cocok'}
           description={
             assets.length === 0
               ? 'Upload images, videos, audio, or documents to get started.'
@@ -549,10 +549,10 @@ export default function AssetsPage() {
             assets.length === 0 ? (
               <Button
                 onClick={() => fileInputRef.current?.click()}
-                className="bg-gradient-to-r from-primary to-accent text-white"
+                className="bg-primary text-primary-foreground"
               >
                 <Upload className="mr-2 h-4 w-4" />
-                Upload Files
+                Upload File
               </Button>
             ) : (
               <Button
@@ -562,7 +562,7 @@ export default function AssetsPage() {
                   setTypeFilter('all');
                 }}
               >
-                Clear Filters
+                Hapus Filter
               </Button>
             )
           }
@@ -586,7 +586,7 @@ export default function AssetsPage() {
                   exit={{ opacity: 0, scale: 0.9 }}
                   transition={{ delay: i * 0.03 }}
                 >
-                  <Card className="glass glass-hover group overflow-hidden p-0">
+                  <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 group overflow-hidden p-0">
                     {/* Thumbnail / Icon */}
                     <div className="relative flex h-36 items-center justify-center overflow-hidden bg-muted/20">
                       {asset.type === 'image' ? (
@@ -600,13 +600,13 @@ export default function AssetsPage() {
                           }}
                         />
                       ) : (
-                        <div className={`flex h-16 w-16 items-center justify-center rounded-2xl ${meta.bg}`}>
+                        <div className={`flex h-16 w-16 items-center justify-center rounded-xl ${meta.bg}`}>
                           <Icon className={`h-8 w-8 ${meta.color}`} />
                         </div>
                       )}
                       {/* Type badge */}
                       <div className="absolute left-2 top-2">
-                        <Badge variant="secondary" className="glass text-xs capitalize">
+                        <Badge variant="secondary" className="bg-card border border-border shadow-xs text-xs capitalize">
                           {asset.type}
                         </Badge>
                       </div>
@@ -616,13 +616,13 @@ export default function AssetsPage() {
                           href={asset.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex h-10 w-10 items-center justify-center rounded-lg glass hover:bg-primary/20 lg:h-8 lg:w-8"
+                          className="flex h-10 w-10 items-center justify-center rounded-lg bg-card border border-border shadow-xs hover:bg-primary/20 lg:h-8 lg:w-8"
                         >
                           <Download className="h-4 w-4" />
                         </a>
                         <button
                           onClick={() => setDeleteTarget(asset)}
-                          className="flex h-10 w-10 items-center justify-center rounded-lg glass hover:bg-destructive/20 lg:h-8 lg:w-8"
+                          className="flex h-10 w-10 items-center justify-center rounded-lg bg-card border border-border shadow-xs hover:bg-destructive/20 lg:h-8 lg:w-8"
                         >
                           <Trash2 className="h-4 w-4 text-destructive" />
                         </button>
@@ -658,7 +658,7 @@ export default function AssetsPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleting}>Batal</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
               disabled={deleting}
@@ -672,7 +672,7 @@ export default function AssetsPage() {
               ) : (
                 <>
                   <Trash2 className="mr-2 h-4 w-4" />
-                  Delete
+                  Hapus
                 </>
               )}
             </AlertDialogAction>

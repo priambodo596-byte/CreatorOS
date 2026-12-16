@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { exchangeCode } from '@/lib/youtube';
 import { useAuth } from '@/lib/auth-context';
+import { AlertTriangle } from 'lucide-react';
 
 export function OAuthCallbackHandler() {
   const searchParams = useSearchParams();
@@ -43,17 +44,17 @@ export function OAuthCallbackHandler() {
 
   if (error) {
     return (
-      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-sm">
-        <div className="max-w-md rounded-2xl glass-strong p-6 text-center">
-          <div className="mb-3 text-4xl">⚠️</div>
-          <h2 className="mb-2 font-display text-lg font-semibold">Connection Failed</h2>
+      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80">
+        <div className="max-w-md rounded-xl bg-card border border-border shadow-xs p-6 text-center">
+          <div className="mb-3 flex justify-center"><AlertTriangle className="h-10 w-10 text-warning" /></div>
+          <h2 className="mb-2 font-display text-lg font-semibold">Koneksi Gagal</h2>
           <p className="mb-4 text-sm text-muted-foreground">{error}</p>
           <button
             onClick={() => {
               window.history.replaceState({}, document.title, window.location.pathname);
               window.location.href = '/dashboard/analytics';
             }}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white"
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
           >
             Back to Dashboard
           </button>
@@ -64,7 +65,7 @@ export function OAuthCallbackHandler() {
 
   if (processing) {
     return (
-      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-sm">
+      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80">
         <div className="flex flex-col items-center gap-4">
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary/20 border-t-primary" />
           <p className="text-sm text-muted-foreground">Connecting your YouTube channel...</p>

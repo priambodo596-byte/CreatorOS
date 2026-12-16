@@ -20,12 +20,12 @@ export function PageHeader({
 }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
     >
       <div className="min-w-0 flex-1">
-        <h1 className="font-display text-2xl font-bold tracking-tight md:text-3xl">{title}</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-foreground md:text-2xl">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
@@ -36,8 +36,8 @@ export function PageHeader({
 // ─── EmptyState ──────────────────────────────────────────────────────────────
 export function EmptyState({
   icon: Icon = Inbox,
-  title = 'No data yet',
-  description = 'Data will appear here once available.',
+  title = 'Belum ada data',
+  description = 'Data akan muncul di sini setelah tersedia.',
   action,
 }: {
   icon?: typeof Inbox;
@@ -46,12 +46,12 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <Card className="glass p-5 sm:p-8">
+    <Card className="p-5 sm:p-8">
       <div className="flex flex-col items-center justify-center text-center">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted/50">
-          <Icon className="h-7 w-7 text-muted-foreground" />
+        <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-muted">
+          <Icon className="h-5 w-5 text-muted-foreground" />
         </div>
-        <h3 className="mt-4 font-display text-lg font-semibold">{title}</h3>
+        <h3 className="mt-4 text-base font-semibold text-foreground">{title}</h3>
         <p className="mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>
         {action && <div className="mt-4">{action}</div>}
       </div>
@@ -61,24 +61,24 @@ export function EmptyState({
 
 // ─── ErrorState ──────────────────────────────────────────────────────────────
 export function ErrorState({
-  message = 'Something went wrong',
+  message = 'Terjadi kesalahan',
   onRetry,
 }: {
   message?: string;
   onRetry?: () => void;
 }) {
   return (
-    <Card className="glass p-5">
+    <Card className="p-5">
       <div className="flex items-center gap-3">
         <AlertCircle className="h-5 w-5 shrink-0 text-destructive" />
         <div className="flex-1">
-          <p className="text-sm font-medium">Error loading data</p>
+          <p className="text-sm font-medium">Gagal memuat data</p>
           <p className="text-xs text-muted-foreground">{message}</p>
         </div>
         {onRetry && (
           <Button variant="outline" size="sm" onClick={onRetry}>
             <RefreshCw className="mr-2 h-3.5 w-3.5" />
-            Retry
+            Coba lagi
           </Button>
         )}
       </div>
@@ -87,9 +87,9 @@ export function ErrorState({
 }
 
 // ─── LoadingState ─────────────────────────────────────────────────────────────
-export function LoadingState({ message = 'Loading...' }: { message?: string }) {
+export function LoadingState({ message = 'Memuat…' }: { message?: string }) {
   return (
-    <Card className="glass p-5">
+    <Card className="p-5">
       <div className="flex items-center gap-3">
         <Loader2 className="h-5 w-5 animate-spin text-primary" />
         <span className="text-sm text-muted-foreground">{message}</span>
@@ -103,7 +103,7 @@ export function SkeletonGrid({ count = 6, className = '' }: { count?: number; cl
   return (
     <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 ${className}`}>
       {Array.from({ length: count }).map((_, i) => (
-        <Card key={i} className="glass p-5">
+        <Card key={i} className="p-5">
           <div className="mb-4 h-32 w-full animate-pulse rounded-lg bg-muted/40" />
           <div className="mb-2 h-4 w-3/4 animate-pulse rounded bg-muted/40" />
           <div className="mb-1 h-3 w-1/2 animate-pulse rounded bg-muted/30" />
@@ -117,7 +117,7 @@ export function SkeletonGrid({ count = 6, className = '' }: { count?: number; cl
 // ─── SkeletonTable ────────────────────────────────────────────────────────────
 export function SkeletonTable({ rows = 5, cols = 4 }: { rows?: number; cols?: number }) {
   return (
-    <Card className="glass p-5">
+    <Card className="p-5">
       <div className="space-y-3">
         {Array.from({ length: rows }).map((_, r) => (
           <div key={r} className="flex gap-4">
@@ -139,7 +139,7 @@ export function SkeletonTable({ rows = 5, cols = 4 }: { rows?: number; cols?: nu
 export function SearchInput({
   value,
   onChange,
-  placeholder = 'Search...',
+  placeholder = 'Cari…',
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -177,15 +177,15 @@ export function StatCard({
   delay?: number;
 }) {
   return (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay }}>
-      <Card className="glass glass-hover p-5">
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay }}>
+      <Card className="p-5">
         <div className="flex items-center justify-between">
-          <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${bg}`}>
+          <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${bg}`}>
             <Icon className={`h-5 w-5 ${color}`} />
           </div>
           {change && <span className="text-xs font-medium text-muted-foreground">{change}</span>}
         </div>
-        <p className="mt-4 font-display text-2xl font-bold">{value}</p>
+        <p className="mt-4 text-2xl font-semibold tabular-nums text-foreground">{value}</p>
         <p className="text-sm text-muted-foreground">{label}</p>
       </Card>
     </motion.div>

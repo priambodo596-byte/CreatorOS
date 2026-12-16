@@ -314,13 +314,13 @@ export default function RevenueAnalyticsPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Revenue Analytics"
+        title="Pendapatan"
         description="Revenue (estimatedRevenue) dari YouTube Analytics hasil sync, 28 hari terakhir. Halaman ini tidak mengarang angka dari RPM. Revenue hanya terisi setelah izin pendapatan diberikan lewat reconnect lalu sync; channel yang belum monetisasi/YPP bisa tetap $0."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={handleRefresh} disabled={loading}>
               <RefreshCw className="mr-2 h-4 w-4" />
-              Refresh
+              Muat ulang
             </Button>
             <Button size="sm" onClick={handleSync} disabled={sync.syncing}>
               {sync.syncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
@@ -331,7 +331,7 @@ export default function RevenueAnalyticsPage() {
       />
 
       {/* Status izin pendapatan */}
-      <Card className="glass p-5">
+      <Card className="bg-card border border-border shadow-xs p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <Wallet className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
@@ -362,7 +362,7 @@ export default function RevenueAnalyticsPage() {
 
       {/* Loading */}
       {loading && (
-        <Card className="glass p-5">
+        <Card className="bg-card border border-border shadow-xs p-5">
           <div className="flex items-center gap-3">
             <Loader2 className="h-5 w-5 animate-spin text-primary" />
             <span className="text-sm text-muted-foreground">Loading revenue data…</span>
@@ -379,7 +379,7 @@ export default function RevenueAnalyticsPage() {
       {!loading && !error && analytics.length === 0 && (
         <EmptyState
           icon={Inbox}
-          title="No analytics data yet"
+          title="Belum ada data analitik"
           description="Sync channel untuk melihat revenue asli (estimatedRevenue) dari YouTube Analytics. Bila izin pendapatan belum aktif, reconnect dulu lalu sync."
           action={
             <div className="flex flex-wrap justify-center gap-2">
@@ -443,12 +443,12 @@ export default function RevenueAnalyticsPage() {
               label="Avg CPM (belum tersedia)"
               value="—"
               icon={DollarSign}
-              color="text-accent"
-              bg="bg-accent/10"
+              color="text-primary"
+              bg="bg-primary/10"
               delay={0.2}
             />
             <StatCard
-              label="Revenue / Day"
+              label="Pendapatan / Hari"
               value={formatCurrency(computed.revenuePerDay)}
               icon={Calendar}
               color="text-info"
@@ -464,14 +464,14 @@ export default function RevenueAnalyticsPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.35 }}
             >
-              <Card className="glass glass-hover p-5">
+              <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 p-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-warning/10">
                       <TrendingUp className="h-5 w-5 text-warning" />
                     </div>
                     <div>
-                      <p className="text-sm text-muted-foreground">Best performing day</p>
+                      <p className="text-sm text-muted-foreground">Hari performa terbaik</p>
                       <p className="font-display text-lg font-semibold">
                         {new Date(computed.bestDay.day + 'T00:00:00').toLocaleDateString('en-US', {
                           weekday: 'long',
@@ -494,11 +494,11 @@ export default function RevenueAnalyticsPage() {
 
           {/* Charts */}
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="glass flex h-auto flex-wrap justify-start">
-              <TabsTrigger value="daily">Daily</TabsTrigger>
-              <TabsTrigger value="weekly">Weekly</TabsTrigger>
-              <TabsTrigger value="monthly">Monthly</TabsTrigger>
-              <TabsTrigger value="yearly">Yearly</TabsTrigger>
+            <TabsList className="bg-muted border border-border flex h-auto flex-wrap justify-start">
+              <TabsTrigger value="daily">Harian</TabsTrigger>
+              <TabsTrigger value="weekly">Mingguan</TabsTrigger>
+              <TabsTrigger value="monthly">Bulanan</TabsTrigger>
+              <TabsTrigger value="yearly">Tahunan</TabsTrigger>
             </TabsList>
 
             {/* Daily */}
@@ -508,10 +508,10 @@ export default function RevenueAnalyticsPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.1 }}
               >
-                <Card className="glass p-5">
+                <Card className="bg-card border border-border shadow-xs p-5">
                   <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h2 className="font-display text-lg font-semibold">Daily Revenue</h2>
+                      <h2 className="font-display text-lg font-semibold">Pendapatan Harian</h2>
                       <p className="text-sm text-muted-foreground">
                         Estimated earnings per day ({computed.daily.length} days)
                       </p>
@@ -563,9 +563,9 @@ export default function RevenueAnalyticsPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.1 }}
               >
-                <Card className="glass p-5">
+                <Card className="bg-card border border-border shadow-xs p-5">
                   <div className="mb-4">
-                    <h2 className="font-display text-lg font-semibold">Weekly Revenue</h2>
+                    <h2 className="font-display text-lg font-semibold">Pendapatan Mingguan</h2>
                     <p className="text-sm text-muted-foreground">
                       Estimated earnings per week ({computed.weekly.length} weeks)
                     </p>
@@ -601,9 +601,9 @@ export default function RevenueAnalyticsPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.1 }}
               >
-                <Card className="glass p-5">
+                <Card className="bg-card border border-border shadow-xs p-5">
                   <div className="mb-4">
-                    <h2 className="font-display text-lg font-semibold">Monthly Revenue</h2>
+                    <h2 className="font-display text-lg font-semibold">Pendapatan Bulanan</h2>
                     <p className="text-sm text-muted-foreground">
                       Estimated earnings per month ({computed.monthly.length} months)
                     </p>
@@ -639,9 +639,9 @@ export default function RevenueAnalyticsPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.1 }}
               >
-                <Card className="glass p-5">
+                <Card className="bg-card border border-border shadow-xs p-5">
                   <div className="mb-4">
-                    <h2 className="font-display text-lg font-semibold">Yearly Revenue</h2>
+                    <h2 className="font-display text-lg font-semibold">Pendapatan Tahunan</h2>
                     <p className="text-sm text-muted-foreground">
                       Estimated earnings per year ({computed.yearly.length} years)
                     </p>
@@ -677,7 +677,7 @@ export default function RevenueAnalyticsPage() {
             animate={{ opacity: 1 }}
             transition={{ delay: 0.5 }}
           >
-            <Card className="glass p-4">
+            <Card className="bg-card border border-border shadow-xs p-4">
               <div className="flex items-start gap-3">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                 <p className="text-xs text-muted-foreground">

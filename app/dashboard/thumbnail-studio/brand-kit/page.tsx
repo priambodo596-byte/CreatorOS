@@ -19,6 +19,7 @@ import {
   Droplet,
   Sparkles,
   Wand2,
+  X,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -27,7 +28,6 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Slider } from '@/components/ui/slider';
 import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase-client';
 import { PageHeader, EmptyState, ErrorState, SearchInput } from '@/components/dashboard/shared';
@@ -87,26 +87,26 @@ const FONT_FAMILIES = [
   'Anton, sans-serif',
 ];
 
-const STYLE_PRESETS: { value: StylePreset; label: string; gradient: string }[] = [
-  { value: 'modern', label: 'Modern', gradient: 'from-blue-500 to-cyan-400' },
-  { value: 'classic', label: 'Classic', gradient: 'from-slate-600 to-slate-800' },
-  { value: 'bold', label: 'Bold', gradient: 'from-red-500 to-orange-500' },
-  { value: 'minimal', label: 'Minimal', gradient: 'from-gray-300 to-gray-500' },
-  { value: 'gaming', label: 'Gaming', gradient: 'from-purple-600 to-pink-600' },
+const STYLE_PRESETS: { value: StylePreset; label: string }[] = [
+  { value: 'modern', label: 'Modern' },
+  { value: 'classic', label: 'Klasik' },
+  { value: 'bold', label: 'Tebal' },
+  { value: 'minimal', label: 'Minimalis' },
+  { value: 'gaming', label: 'Gaming' },
 ];
 
 const LOGO_POSITIONS: { value: LogoPosition; label: string }[] = [
-  { value: 'top-left', label: 'Top Left' },
-  { value: 'top-right', label: 'Top Right' },
-  { value: 'bottom-left', label: 'Bottom Left' },
-  { value: 'bottom-right', label: 'Bottom Right' },
-  { value: 'center', label: 'Center' },
+  { value: 'top-left', label: 'Atas Kiri' },
+  { value: 'top-right', label: 'Atas Kanan' },
+  { value: 'bottom-left', label: 'Bawah Kiri' },
+  { value: 'bottom-right', label: 'Bawah Kanan' },
+  { value: 'center', label: 'Tengah' },
 ];
 
 const FONT_SIZES: { value: FontSizeOption; label: string; px: number }[] = [
-  { value: 'small', label: 'Small', px: 24 },
-  { value: 'medium', label: 'Medium', px: 42 },
-  { value: 'large', label: 'Large', px: 64 },
+  { value: 'small', label: 'Kecil', px: 24 },
+  { value: 'medium', label: 'Sedang', px: 42 },
+  { value: 'large', label: 'Besar', px: 64 },
 ];
 
 const DEFAULT_FORM: BrandKitForm = {
@@ -402,8 +402,8 @@ export default function BrandKitPage() {
   if (loading) {
     return (
       <div className="space-y-6 p-4 md:p-6 lg:p-8">
-        <PageHeader title="Brand Kit" description="Manage your brand identity for thumbnails" />
-        <Card className="glass p-5">
+        <PageHeader title="Brand Kit" description="Kelola identitas brand untuk thumbnail-mu." />
+        <Card className="bg-card border border-border shadow-xs p-5">
           <div className="flex items-center gap-3">
             <Loader2 className="h-5 w-5 animate-spin text-primary" />
             <span className="text-sm text-muted-foreground">Loading brand kits...</span>
@@ -416,7 +416,7 @@ export default function BrandKitPage() {
   if (error) {
     return (
       <div className="space-y-6 p-4 md:p-6 lg:p-8">
-        <PageHeader title="Brand Kit" description="Manage your brand identity for thumbnails" />
+        <PageHeader title="Brand Kit" description="Kelola identitas brand untuk thumbnail-mu." />
         <ErrorState message={error} onRetry={loadBrandKits} />
       </div>
     );
@@ -427,20 +427,20 @@ export default function BrandKitPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Brand Kit"
-        description="Manage your brand identity — colors, fonts, logos, and watermarks"
+        description="Kelola identitas brand: warna, font, logo, dan watermark."
         actions={
           <Button
             onClick={() => {
               if (showForm) resetForm();
               else setShowForm(true);
             }}
-            className="bg-gradient-to-r from-primary to-accent text-white"
+            className="bg-primary text-primary-foreground"
           >
             {showForm ? (
-              <>Cancel</>
+              <>Batal</>
             ) : (
               <>
-                <Plus className="mr-2 h-4 w-4" /> New Brand Kit
+                <Plus className="mr-2 h-4 w-4" /> Brand Kit Baru
               </>
             )}
           </Button>
@@ -456,7 +456,7 @@ export default function BrandKitPage() {
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.2 }}
           >
-            <Card className="glass p-4 sm:p-6">
+            <Card className="bg-card border border-border shadow-xs p-4 sm:p-6">
               <div className="mb-4 flex flex-wrap items-center gap-2">
                 <Palette className="h-5 w-5 text-primary" />
                 <h2 className="min-w-0 font-display text-lg font-semibold">
@@ -467,7 +467,7 @@ export default function BrandKitPage() {
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {/* Name */}
                 <div className="space-y-2 md:col-span-2 lg:col-span-1">
-                  <Label>Brand Kit Name</Label>
+                  <Label>Nama Brand Kit</Label>
                   <Input
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -477,7 +477,7 @@ export default function BrandKitPage() {
 
                 {/* Style preset */}
                 <div className="space-y-2">
-                  <Label>Style Preset</Label>
+                  <Label>Preset Gaya</Label>
                   <Select
                     value={form.style_preset}
                     onValueChange={(v) => setForm({ ...form, style_preset: v as StylePreset })}
@@ -489,7 +489,7 @@ export default function BrandKitPage() {
                       {STYLE_PRESETS.map((s) => (
                         <SelectItem key={s.value} value={s.value}>
                           <div className="flex items-center gap-2">
-                            <div className={cn('h-4 w-4 rounded bg-gradient-to-br', s.gradient)} />
+                            <div className={'h-4 w-4 rounded border border-border bg-primary/10'} />
                             {s.label}
                           </div>
                         </SelectItem>
@@ -500,7 +500,7 @@ export default function BrandKitPage() {
 
                 {/* Font family */}
                 <div className="space-y-2">
-                  <Label>Font Family</Label>
+                  <Label>Jenis Font</Label>
                   <Select
                     value={form.font_family}
                     onValueChange={(v) => setForm({ ...form, font_family: v })}
@@ -520,7 +520,7 @@ export default function BrandKitPage() {
 
                 {/* Font size */}
                 <div className="space-y-2">
-                  <Label>Font Size</Label>
+                  <Label>Ukuran Font</Label>
                   <Select
                     value={form.font_size}
                     onValueChange={(v) => setForm({ ...form, font_size: v as FontSizeOption })}
@@ -540,7 +540,7 @@ export default function BrandKitPage() {
 
                 {/* Logo position */}
                 <div className="space-y-2">
-                  <Label>Logo Position</Label>
+                  <Label>Posisi Logo</Label>
                   <Select
                     value={form.logo_position}
                     onValueChange={(v) => setForm({ ...form, logo_position: v as LogoPosition })}
@@ -559,11 +559,11 @@ export default function BrandKitPage() {
                 </div>
 
                 {/* Colors */}
-                <ColorField label="Primary Color" value={form.primary_color} onChange={(v) => setForm({ ...form, primary_color: v })} />
-                <ColorField label="Secondary Color" value={form.secondary_color} onChange={(v) => setForm({ ...form, secondary_color: v })} />
-                <ColorField label="Accent Color" value={form.accent_color} onChange={(v) => setForm({ ...form, accent_color: v })} />
-                <ColorField label="Background Color" value={form.background_color} onChange={(v) => setForm({ ...form, background_color: v })} />
-                <ColorField label="Text Color" value={form.text_color} onChange={(v) => setForm({ ...form, text_color: v })} />
+                <ColorField label="Warna Utama" value={form.primary_color} onChange={(v) => setForm({ ...form, primary_color: v })} />
+                <ColorField label="Warna Sekunder" value={form.secondary_color} onChange={(v) => setForm({ ...form, secondary_color: v })} />
+                <ColorField label="Warna Aksen" value={form.accent_color} onChange={(v) => setForm({ ...form, accent_color: v })} />
+                <ColorField label="Warna Latar" value={form.background_color} onChange={(v) => setForm({ ...form, background_color: v })} />
+                <ColorField label="Warna Teks" value={form.text_color} onChange={(v) => setForm({ ...form, text_color: v })} />
 
                 {/* Logo upload */}
                 <div className="space-y-2">
@@ -675,9 +675,9 @@ export default function BrandKitPage() {
               {/* Actions */}
               <div className="mt-4 flex flex-wrap justify-end gap-2">
                 <Button variant="outline" className="min-h-10" onClick={resetForm}>
-                  Cancel
+                  Batal
                 </Button>
-                <Button onClick={handleSave} disabled={saving} className="h-auto min-h-10 whitespace-normal bg-gradient-to-r from-primary to-accent text-white">
+                <Button onClick={handleSave} disabled={saving} className="h-auto min-h-10 whitespace-normal bg-primary text-primary-foreground">
                   {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
                   {editingId ? 'Update Brand Kit' : 'Create Brand Kit'}
                 </Button>
@@ -690,7 +690,7 @@ export default function BrandKitPage() {
       {/* Search */}
       {brandKits.length > 0 && (
         <div className="w-full max-w-md">
-          <SearchInput value={search} onChange={setSearch} placeholder="Search brand kits..." />
+          <SearchInput value={search} onChange={setSearch} placeholder="Cari brand kit..." />
         </div>
       )}
 
@@ -698,16 +698,16 @@ export default function BrandKitPage() {
       {brandKits.length === 0 && !showForm ? (
         <EmptyState
           icon={Palette}
-          title="No brand kits yet"
-          description="Create your first brand kit to maintain consistent styling across all your thumbnails."
+          title="Belum ada brand kit"
+          description="Buat brand kit pertama agar gaya thumbnail-mu konsisten."
           action={
-            <Button onClick={() => setShowForm(true)} className="bg-gradient-to-r from-primary to-accent text-white">
-              <Plus className="mr-2 h-4 w-4" /> Create Brand Kit
+            <Button onClick={() => setShowForm(true)} className="bg-primary text-primary-foreground">
+              <Plus className="mr-2 h-4 w-4" /> Buat Brand Kit
             </Button>
           }
         />
       ) : filteredKits.length === 0 ? (
-        <EmptyState icon={Palette} title="No matching brand kits" description="Try a different search term." />
+        <EmptyState icon={Palette} title="Tidak ada brand kit yang cocok" description="Coba kata pencarian lain." />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filteredKits.map((kit, i) => (
@@ -717,7 +717,7 @@ export default function BrandKitPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.05 }}
             >
-              <Card className="glass glass-hover overflow-hidden">
+              <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 overflow-hidden">
                 {/* Preview */}
                 <div
                   className="relative flex h-32 items-center justify-center overflow-hidden"
@@ -760,7 +760,7 @@ export default function BrandKitPage() {
                   )}
                   {kit.is_default && (
                     <div className="absolute left-2 top-2">
-                      <Badge className="bg-primary text-white">
+                      <Badge className="bg-primary text-primary-foreground">
                         <Star className="mr-1 h-3 w-3 fill-current" /> Default
                       </Badge>
                     </div>
@@ -800,10 +800,10 @@ export default function BrandKitPage() {
                   {/* Actions */}
                   <div className="flex flex-wrap gap-1.5">
                     <Button variant="outline" size="sm" onClick={() => setPreviewKit(kit)}>
-                      <Eye className="mr-1 h-3.5 w-3.5" /> Preview
+                      <Eye className="mr-1 h-3.5 w-3.5" /> Pratinjau
                     </Button>
                     <Button variant="outline" size="sm" onClick={() => handleApplyToEditor(kit)}>
-                      <Wand2 className="mr-1 h-3.5 w-3.5" /> Apply
+                      <Wand2 className="mr-1 h-3.5 w-3.5" /> Terapkan
                     </Button>
                     {!kit.is_default && (
                       <Button variant="outline" size="sm" onClick={() => handleSetDefault(kit.id)}>
@@ -813,10 +813,10 @@ export default function BrandKitPage() {
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     <Button variant="ghost" size="sm" onClick={() => handleEdit(kit)}>
-                      <Edit3 className="mr-1 h-3.5 w-3.5" /> Edit
+                      <Edit3 className="mr-1 h-3.5 w-3.5" /> Ubah
                     </Button>
                     <Button variant="ghost" size="sm" onClick={() => handleDuplicate(kit)}>
-                      <Copy className="mr-1 h-3.5 w-3.5" /> Duplicate
+                      <Copy className="mr-1 h-3.5 w-3.5" /> Duplikat
                     </Button>
                     {deleteConfirm === kit.id ? (
                       <>
@@ -824,12 +824,12 @@ export default function BrandKitPage() {
                           <Check className="mr-1 h-3.5 w-3.5" /> Confirm
                         </Button>
                         <Button variant="ghost" size="sm" onClick={() => setDeleteConfirm(null)}>
-                          Cancel
+                          Batal
                         </Button>
                       </>
                     ) : (
                       <Button variant="ghost" size="sm" className="min-h-10 sm:min-h-9" onClick={() => setDeleteConfirm(kit.id)}>
-                        <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete
+                        <Trash2 className="mr-1 h-3.5 w-3.5" /> Hapus
                       </Button>
                     )}
                   </div>
@@ -847,7 +847,7 @@ export default function BrandKitPage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
             onClick={() => setPreviewKit(null)}
           >
             <motion.div
@@ -857,11 +857,11 @@ export default function BrandKitPage() {
               onClick={(e) => e.stopPropagation()}
               className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto"
             >
-              <Card className="glass p-4 sm:p-6">
+              <Card className="bg-card border border-border shadow-xs p-4 sm:p-6">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                   <h2 className="min-w-0 flex-1 truncate font-display text-xl font-bold" title={previewKit.name}>{previewKit.name}</h2>
                   <Button variant="ghost" size="sm" className="min-h-10 min-w-10 shrink-0 sm:min-h-9 sm:min-w-9" onClick={() => setPreviewKit(null)}>
-                    ✕
+                    <X className="h-4 w-4" />
                   </Button>
                 </div>
 
@@ -910,25 +910,25 @@ export default function BrandKitPage() {
                 {/* Details */}
                 <div className="grid grid-cols-1 gap-3 text-sm min-[480px]:grid-cols-2">
                   <div>
-                    <Label className="text-xs text-muted-foreground">Style Preset</Label>
+                    <Label className="text-xs text-muted-foreground">Preset Gaya</Label>
                     <p className="font-medium capitalize">{previewKit.style_preset}</p>
                   </div>
                   <div>
-                    <Label className="text-xs text-muted-foreground">Font Family</Label>
+                    <Label className="text-xs text-muted-foreground">Jenis Font</Label>
                     <p className="font-medium" style={{ fontFamily: previewKit.font_family }}>
                       {previewKit.font_family.split(',')[0]}
                     </p>
                   </div>
                   <div>
-                    <Label className="text-xs text-muted-foreground">Font Size</Label>
+                    <Label className="text-xs text-muted-foreground">Ukuran Font</Label>
                     <p className="font-medium capitalize">{previewKit.font_size}</p>
                   </div>
                   <div>
-                    <Label className="text-xs text-muted-foreground">Logo Position</Label>
+                    <Label className="text-xs text-muted-foreground">Posisi Logo</Label>
                     <p className="font-medium">{LOGO_POSITIONS.find((p) => p.value === previewKit.logo_position)?.label}</p>
                   </div>
                   <div>
-                    <Label className="text-xs text-muted-foreground">Watermark Opacity</Label>
+                    <Label className="text-xs text-muted-foreground">Opasitas Watermark</Label>
                     <p className="font-medium">{previewKit.watermark_opacity}%</p>
                   </div>
                 </div>
@@ -938,13 +938,13 @@ export default function BrandKitPage() {
                   <Label className="mb-2 block text-xs text-muted-foreground">Color Palette</Label>
                   <div className="flex flex-wrap gap-2">
                     {[
-                      { label: 'Primary', color: previewKit.primary_color },
-                      { label: 'Secondary', color: previewKit.secondary_color },
-                      { label: 'Accent', color: previewKit.accent_color },
-                      { label: 'Background', color: previewKit.background_color },
-                      { label: 'Text', color: previewKit.text_color },
+                      { label: 'Utama', color: previewKit.primary_color },
+                      { label: 'Sekunder', color: previewKit.secondary_color },
+                      { label: 'Aksen', color: previewKit.accent_color },
+                      { label: 'Latar', color: previewKit.background_color },
+                      { label: 'Teks', color: previewKit.text_color },
                     ].map((c) => (
-                      <div key={c.label} className="flex items-center gap-2 rounded-lg glass p-2">
+                      <div key={c.label} className="flex items-center gap-2 rounded-lg bg-card border border-border shadow-xs p-2">
                         <div className="h-6 w-6 rounded-full border border-border" style={{ background: c.color }} />
                         <div>
                           <p className="text-xs font-medium">{c.label}</p>
@@ -957,13 +957,13 @@ export default function BrandKitPage() {
 
                 <div className="mt-4 flex flex-wrap justify-end gap-2">
                   <Button variant="outline" className="min-h-10" onClick={() => setPreviewKit(null)}>
-                    Close
+                    Tutup
                   </Button>
                   <Button
                     onClick={() => {
                       handleApplyToEditor(previewKit);
                     }}
-                    className="h-auto min-h-10 whitespace-normal bg-gradient-to-r from-primary to-accent text-white"
+                    className="h-auto min-h-10 whitespace-normal bg-primary text-primary-foreground"
                   >
                     <Wand2 className="mr-2 h-4 w-4" /> Apply to Editor
                   </Button>

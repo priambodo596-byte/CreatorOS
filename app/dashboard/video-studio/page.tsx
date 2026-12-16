@@ -184,11 +184,11 @@ function getAssetIcon(type: string): typeof Film {
 
 function getSourceBadge(source: string): { label: string; color: string } {
   const s = (source || '').toLowerCase();
-  if (s.includes('youtube')) return { label: 'YouTube', color: 'bg-red-500/20 text-red-400' };
-  if (s.includes('upload') || s.includes('local')) return { label: 'Upload', color: 'bg-blue-500/20 text-blue-400' };
-  if (s.includes('drive')) return { label: 'Drive', color: 'bg-green-500/20 text-green-400' };
-  if (s.includes('dropbox')) return { label: 'Dropbox', color: 'bg-indigo-500/20 text-indigo-400' };
-  if (s.includes('project')) return { label: 'Project', color: 'bg-purple-500/20 text-purple-400' };
+  if (s.includes('youtube')) return { label: 'YouTube', color: 'bg-muted text-muted-foreground' };
+  if (s.includes('upload') || s.includes('local')) return { label: 'Upload', color: 'bg-muted text-muted-foreground' };
+  if (s.includes('drive')) return { label: 'Drive', color: 'bg-muted text-muted-foreground' };
+  if (s.includes('dropbox')) return { label: 'Dropbox', color: 'bg-muted text-muted-foreground' };
+  if (s.includes('project')) return { label: 'Proyek', color: 'bg-muted text-muted-foreground' };
   return { label: source || 'Video', color: 'bg-muted/30 text-muted-foreground' };
 }
 
@@ -285,7 +285,7 @@ export default function VideoStudioPage() {
         setAssets(assetsRes.value.data as AssetRow[]);
       }
     } catch (err) {
-      setDataError(err instanceof Error ? err.message : 'Failed to load data');
+      setDataError(err instanceof Error ? err.message : 'Gagal memuat data');
     } finally {
       setDataLoading(false);
     }
@@ -661,7 +661,7 @@ export default function VideoStudioPage() {
       // Supabase. Batas total 500 MB.
       setUploadProgress(0);
       toast({
-        title: 'Uploading...',
+        title: 'Mengupload…',
         description:
           file.size > CHUNK_THRESHOLD_BYTES
             ? `${file.name} diupload terpotong (chunking) karena di atas 40 MB.`
@@ -669,12 +669,12 @@ export default function VideoStudioPage() {
       });
       try {
         const row = await uploadVideoToLibrary(file, setUploadProgress);
-        toast({ title: 'Upload complete', description: `${file.name} uploaded and added to your library.` });
+        toast({ title: 'Upload selesai', description: `${file.name} sudah masuk library.` });
         await loadData();
         selectFromImports(row as VideoImportRow);
         addToTimeline(row, file.name);
       } catch (err) {
-        toast({ title: 'Upload failed', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
+        toast({ title: 'Upload gagal', description: err instanceof Error ? err.message : 'Kesalahan tidak dikenal', variant: 'destructive' });
       } finally {
         setUploadProgress(null);
       }
@@ -702,7 +702,7 @@ export default function VideoStudioPage() {
 
   const handleFetchYoutube = useCallback(async () => {
     if (!youtubeUrl.trim()) {
-      toast({ title: 'Enter a URL', description: 'Please paste a YouTube video URL.', variant: 'destructive' });
+      toast({ title: 'Isi URL dulu', description: 'Tempel URL video YouTube.', variant: 'destructive' });
       return;
     }
     const match = youtubeUrl.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/);
@@ -732,7 +732,7 @@ export default function VideoStudioPage() {
 
   const handleChannelSync = useCallback(() => {
     ytSync.triggerSync();
-    toast({ title: 'Syncing channel', description: 'Your YouTube channel is being synced.' });
+    toast({ title: 'Sinkronisasi channel', description: 'Channel YouTube kamu sedang disinkronkan.' });
   }, [ytSync, toast]);
 
   const handleGenerateShorts = useCallback(async () => {
@@ -770,7 +770,7 @@ export default function VideoStudioPage() {
       });
       toast({ title: 'Masuk antrean Muse', description: `Shorts belum dibuat; permintaan menunggu dikerjakan Muse (job ${job.id.slice(0, 8)}…).` });
     } catch (err) {
-      toast({ title: 'Gagal masuk antrean', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
+      toast({ title: 'Gagal masuk antrean', description: err instanceof Error ? err.message : 'Kesalahan tidak dikenal', variant: 'destructive' });
     } finally {
       setQueueingShorts(false);
     }
@@ -835,7 +835,7 @@ export default function VideoStudioPage() {
         description: `Worker ffmpeg menggabung ${clips.length} klip timeline (job ${job.id.slice(0, 8)}…); MP4 hasilnya tampil di panel hasil dan masuk Asset Library > Exports.`,
       });
     } catch (err) {
-      toast({ title: 'Gagal masuk antrean', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
+      toast({ title: 'Gagal masuk antrean', description: err instanceof Error ? err.message : 'Kesalahan tidak dikenal', variant: 'destructive' });
     } finally {
       setQueueingExport(false);
     }
@@ -915,7 +915,7 @@ export default function VideoStudioPage() {
           syncing={ytSync.syncing}
         />
         <div className="flex flex-1 items-center justify-center p-8">
-          <LoadingState message="Loading your videos, projects, and assets..." />
+          <LoadingState message="Memuat video, proyek, dan aset…" />
         </div>
       </div>
     );
@@ -954,16 +954,16 @@ export default function VideoStudioPage() {
         <div className="flex flex-1 items-center justify-center p-8">
           <EmptyState
             icon={Video}
-            title="No videos found"
-            description="Import a video, sync your YouTube channel, or upload from your computer. Setelah ada video di library, susun klipnya di timeline (trim/urutan) lalu Export jadi MP4 lewat antrean Muse."
+            title="Belum ada video"
+            description="Impor video, sinkronkan channel YouTube, atau upload dari komputer. Setelah ada video di library, susun klipnya di timeline (trim/urutan) lalu ekspor jadi MP4 lewat antrean Muse."
             action={
               <div className="flex flex-wrap justify-center gap-2">
                 <Button className="min-h-10 whitespace-normal" onClick={() => ytSync.triggerSync()} disabled={ytSync.syncing}>
                   {ytSync.syncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Youtube className="mr-2 h-4 w-4" />}
-                  Sync YouTube
+                  Sinkronkan YouTube
                 </Button>
                 <Button variant="outline" onClick={loadData}>
-                  <RefreshCw className="mr-2 h-4 w-4" /> Refresh
+                  <RefreshCw className="mr-2 h-4 w-4" /> Muat ulang
                 </Button>
               </div>
             }
@@ -1001,7 +1001,7 @@ export default function VideoStudioPage() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="flex max-h-[40dvh] w-full shrink-0 flex-col overflow-hidden border-b border-border/50 glass-strong xl:max-h-none xl:w-[280px] xl:border-b-0 xl:border-r"
+              className="flex max-h-[40dvh] w-full shrink-0 flex-col overflow-hidden border-b border-border/50 bg-card xl:max-h-none xl:w-[280px] xl:border-b-0 xl:border-r"
             >
               {/* Tabs */}
               <div className="flex border-b border-border/50">
@@ -1016,7 +1016,7 @@ export default function VideoStudioPage() {
                         : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
-                    {tab}
+                    {{ media: 'Media', import: 'Impor', cloud: 'Cloud' }[tab]}
                   </button>
                 ))}
               </div>
@@ -1026,9 +1026,9 @@ export default function VideoStudioPage() {
                 {leftTab === 'media' && (
                   <div className="space-y-4 p-3">
                     {/* Recent Videos */}
-                    <MediaSection title="Recent Videos" icon={Clock}>
+                    <MediaSection title="Video Terakhir" icon={Clock}>
                       {videoImports.length === 0 ? (
-                        <p className="px-2 py-3 text-xs text-muted-foreground">No imported videos yet.</p>
+                        <p className="px-2 py-3 text-xs text-muted-foreground">Belum ada video hasil impor.</p>
                       ) : (
                         videoImports.slice(0, 8).map((v) => (
                           <VideoListItem
@@ -1046,9 +1046,9 @@ export default function VideoStudioPage() {
                     </MediaSection>
 
                     {/* Project Videos */}
-                    <MediaSection title="Project Videos" icon={Layers}>
+                    <MediaSection title="Video Proyek" icon={Layers}>
                       {videoProjects.length === 0 ? (
-                        <p className="px-2 py-3 text-xs text-muted-foreground">No projects yet.</p>
+                        <p className="px-2 py-3 text-xs text-muted-foreground">Belum ada proyek.</p>
                       ) : (
                         videoProjects.slice(0, 8).map((v) => (
                           <VideoListItem
@@ -1065,13 +1065,13 @@ export default function VideoStudioPage() {
                     </MediaSection>
 
                     {/* YouTube Videos */}
-                    <MediaSection title="YouTube Videos" icon={Youtube}>
+                    <MediaSection title="Video YouTube" icon={Youtube}>
                       {ytSync.loading ? (
                         <div className="flex items-center gap-2 px-2 py-3 text-xs text-muted-foreground">
                           <Loader2 className="h-3 w-3 animate-spin" /> Loading...
                         </div>
                       ) : ytSync.videos.length === 0 ? (
-                        <p className="px-2 py-3 text-xs text-muted-foreground">No synced videos. Sync your channel.</p>
+                        <p className="px-2 py-3 text-xs text-muted-foreground">Belum ada video tersinkron. Sinkronkan channel dulu.</p>
                       ) : (
                         ytSync.videos.slice(0, 8).map((v) => (
                           <VideoListItem
@@ -1088,9 +1088,9 @@ export default function VideoStudioPage() {
                     </MediaSection>
 
                     {/* Favorite Videos */}
-                    <MediaSection title="Favorite Videos" icon={Star}>
+                    <MediaSection title="Video Favorit" icon={Star}>
                       {favoriteVideos.length === 0 ? (
-                        <p className="px-2 py-3 text-xs text-muted-foreground">No favorites yet.</p>
+                        <p className="px-2 py-3 text-xs text-muted-foreground">Belum ada favorit.</p>
                       ) : (
                         favoriteVideos.map((v) => (
                           <VideoListItem
@@ -1112,19 +1112,19 @@ export default function VideoStudioPage() {
                 {/* ─── IMPORT TAB ───────────────────────────────────────────── */}
                 {leftTab === 'import' && (
                   <div className="space-y-3 p-3">
-                    <label className="flex items-start gap-2 rounded-lg glass p-3 text-xs text-muted-foreground">
+                    <label className="flex items-start gap-2 rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
                       <Checkbox checked={uploadRights} onCheckedChange={(v) => setUploadRights(Boolean(v))} />
                       Video yang saya upload milik saya / saya punya hak mengolahnya.
                     </label>
                     {/* Local Computer */}
                     <label className="block">
                       <input type="file" accept="video/*" className="hidden" onChange={handleFileUpload} />
-                      <div className="flex cursor-pointer items-center gap-3 rounded-lg glass glass-hover p-3 transition-colors">
+                      <div className="flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-muted/40 hover:border-primary/40 p-3 transition-colors">
                         <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-500/20">
                           <HardDrive className="h-4 w-4 text-blue-400" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-sm font-medium">Local Computer</p>
+                          <p className="text-sm font-medium">Komputer Ini</p>
                           <p className="text-xs text-muted-foreground">
                             Upload dari device (maks {Math.round(MAX_UPLOAD_BYTES / 1024 / 1024)} MB;
                             di atas {Math.round(CHUNK_THRESHOLD_BYTES / 1024 / 1024)} MB otomatis
@@ -1140,7 +1140,7 @@ export default function VideoStudioPage() {
                       <div
                         onDragOver={(e) => e.preventDefault()}
                         onDrop={handleDrop}
-                        className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border/60 glass p-6 transition-colors hover:border-primary/50"
+                        className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border/60 border border-border bg-muted/40 p-6 transition-colors hover:border-primary/50"
                       >
                         <Upload className="h-6 w-6 text-muted-foreground" />
                         <p className="text-xs font-medium">Drag &amp; drop video di sini, atau klik untuk upload</p>
@@ -1151,7 +1151,7 @@ export default function VideoStudioPage() {
                     </label>
 
                     {uploadProgress !== null && (
-                      <div className="rounded-lg glass p-3">
+                      <div className="rounded-lg border border-border bg-muted/40 p-3">
                         <p className="mb-1.5 text-xs text-muted-foreground">
                           Mengupload… {uploadProgress}%
                         </p>
@@ -1160,7 +1160,7 @@ export default function VideoStudioPage() {
                     )}
 
                     {/* YouTube URL */}
-                    <div className="rounded-lg glass p-3">
+                    <div className="rounded-lg border border-border bg-muted/40 p-3">
                       <div className="mb-2 flex items-center gap-2">
                         <Youtube className="h-4 w-4 text-red-500" />
                         <p className="text-sm font-medium">YouTube URL</p>
@@ -1182,25 +1182,25 @@ export default function VideoStudioPage() {
                     <button
                       onClick={handleChannelSync}
                       disabled={ytSync.syncing}
-                      className="flex w-full items-center gap-3 rounded-lg glass glass-hover p-3 text-left transition-colors disabled:opacity-50"
+                      className="flex w-full items-center gap-3 rounded-lg border border-border bg-muted/40 hover:border-primary/40 p-3 text-left transition-colors disabled:opacity-50"
                     >
                       <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-500/20">
                         {ytSync.syncing ? <Loader2 className="h-4 w-4 animate-spin text-red-400" /> : <Youtube className="h-4 w-4 text-red-400" />}
                       </div>
                       <div className="min-w-0">
                         <p className="text-sm font-medium">YouTube Channel</p>
-                        <p className="text-xs text-muted-foreground">Sync entire channel</p>
+                        <p className="text-xs text-muted-foreground">Sinkronkan seluruh channel</p>
                       </div>
                     </button>
 
                     {/* CreatorOS Asset Library */}
-                    <div className="rounded-lg glass p-3">
+                    <div className="rounded-lg border border-border bg-muted/40 p-3">
                       <div className="mb-2 flex items-center gap-2">
                         <FolderOpen className="h-4 w-4 text-primary" />
-                        <p className="text-sm font-medium">CreatorOS Asset Library</p>
+                        <p className="text-sm font-medium">Library Aset CreatorOS</p>
                       </div>
                       {assets.length === 0 ? (
-                        <p className="text-xs text-muted-foreground">No assets available.</p>
+                        <p className="text-xs text-muted-foreground">Belum ada aset.</p>
                       ) : (
                         <div className="space-y-1">
                           {assets.slice(0, 5).map((a) => (
@@ -1214,17 +1214,17 @@ export default function VideoStudioPage() {
                     </div>
 
                     {/* Cloud Storage Buttons */}
-                    <ImportCloudButton icon={Cloud} label="Google Drive (belum tersedia)" onClick={() => toast({ title: 'Coming soon', description: 'Google Drive integration is coming soon.' })} />
-                    <ImportCloudButton icon={Cloud} label="Dropbox (belum tersedia)" onClick={() => toast({ title: 'Coming soon', description: 'Dropbox integration is coming soon.' })} />
+                    <ImportCloudButton icon={Cloud} label="Google Drive (belum tersedia)" onClick={() => toast({ title: 'Belum tersedia', description: 'Integrasi Google Drive belum dibangun.' })} />
+                    <ImportCloudButton icon={Cloud} label="Dropbox (belum tersedia)" onClick={() => toast({ title: 'Belum tersedia', description: 'Integrasi Dropbox belum dibangun.' })} />
 
                     {/* Supabase Storage */}
-                    <div className="rounded-lg glass p-3">
+                    <div className="rounded-lg border border-border bg-muted/40 p-3">
                       <div className="mb-2 flex items-center gap-2">
                         <HardDrive className="h-4 w-4 text-primary" />
                         <p className="text-sm font-medium">Supabase Storage</p>
                       </div>
                       {assets.length === 0 ? (
-                        <p className="text-xs text-muted-foreground">No stored assets.</p>
+                        <p className="text-xs text-muted-foreground">Belum ada aset tersimpan.</p>
                       ) : (
                         <div className="space-y-1">
                           {assets.slice(0, 5).map((a) => (
@@ -1238,7 +1238,7 @@ export default function VideoStudioPage() {
                     </div>
 
                     {/* Screen Recording */}
-                    <ImportCloudButton icon={Monitor} label="Screen Recording (belum tersedia)" onClick={() => toast({ title: 'Coming soon', description: 'Screen recording is coming soon.' })} />
+                    <ImportCloudButton icon={Monitor} label="Screen Recording (belum tersedia)" onClick={() => toast({ title: 'Belum tersedia', description: 'Rekam layar belum dibangun.' })} />
                   </div>
                 )}
 
@@ -1248,7 +1248,7 @@ export default function VideoStudioPage() {
                     {assets.length === 0 ? (
                       <div className="flex flex-col items-center gap-2 py-8 text-center">
                         <Cloud className="h-8 w-8 text-muted-foreground" />
-                        <p className="text-xs text-muted-foreground">No cloud assets available.</p>
+                        <p className="text-xs text-muted-foreground">Belum ada aset cloud.</p>
                       </div>
                     ) : (
                       Object.entries(assetGroups).map(([type, items]) => {
@@ -1294,7 +1294,7 @@ export default function VideoStudioPage() {
           {/* Video Preview */}
           <div className="relative flex shrink-0 items-center justify-center bg-black/40 p-3 md:p-6">
             {selectedVideo ? (
-              <div className="relative aspect-video max-h-[36dvh] w-full max-w-4xl overflow-hidden rounded-xl sm:max-h-[42dvh] xl:max-h-none bg-gradient-to-br from-primary/10 via-accent/10 to-info/10">
+              <div className="relative aspect-video max-h-[36dvh] w-full max-w-4xl overflow-hidden rounded-xl sm:max-h-[42dvh] xl:max-h-none bg-muted">
                 {previewUrl ? (
                   <video
                     ref={videoRef}
@@ -1321,20 +1321,20 @@ export default function VideoStudioPage() {
                 <div className="absolute inset-0 flex items-center justify-center">
                   <button
                     onClick={togglePlay}
-                    className="flex h-16 w-16 items-center justify-center rounded-full glass-strong transition-transform hover:scale-110"
+                    className="flex h-16 w-16 items-center justify-center rounded-full bg-card transition-transform hover:scale-110"
                   >
                     {playing ? <Pause className="h-6 w-6" /> : <Play className="ml-1 h-6 w-6" />}
                   </button>
                 </div>
 
                 {/* Time display */}
-                <div className="absolute bottom-3 left-3 rounded-lg glass-strong px-3 py-1 text-xs font-medium">
+                <div className="absolute bottom-3 left-3 rounded-lg bg-card px-3 py-1 text-xs font-medium">
                   {formatTimecode(currentTime)} / {formatTimecode(duration)}
                 </div>
 
                 {/* Metadata overlay */}
                 {selectedVideo.viewCount !== undefined && (
-                  <div className="absolute bottom-3 right-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-lg glass-strong px-3 py-1 text-xs">
+                  <div className="absolute bottom-3 right-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-lg bg-card px-3 py-1 text-xs">
                     <span className="flex items-center gap-1"><Eye className="h-3 w-3" /> {formatNumber(selectedVideo.viewCount)}</span>
                     {selectedVideo.likeCount !== undefined && (
                       <span className="hidden items-center gap-1 sm:flex"><ThumbsUp className="h-3 w-3" /> {formatNumber(selectedVideo.likeCount)}</span>
@@ -1349,7 +1349,7 @@ export default function VideoStudioPage() {
               <div className="flex aspect-video max-h-[36dvh] w-full max-w-4xl items-center justify-center rounded-xl bg-muted/20 sm:max-h-[42dvh] xl:max-h-none">
                 <div className="text-center">
                   <MonitorPlay className="mx-auto h-12 w-12 text-muted-foreground" />
-                  <p className="mt-2 text-sm text-muted-foreground">Select a video to preview</p>
+                  <p className="mt-2 text-sm text-muted-foreground">Pilih video untuk pratinjau</p>
                 </div>
               </div>
             )}
@@ -1406,7 +1406,7 @@ export default function VideoStudioPage() {
                 size="sm"
                 className="h-10 min-w-10 px-2 sm:h-9 sm:min-w-9"
                 disabled={!selectedVideo}
-                title="Fullscreen"
+                title="Layar penuh"
                 onClick={() => { videoRef.current?.requestFullscreen?.().catch(() => {}); }}
               >
                 <Maximize2 className="h-4 w-4" />
@@ -1419,7 +1419,7 @@ export default function VideoStudioPage() {
             <div className="border-b border-border/50 bg-warning/5 px-3 py-2">
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <Sparkles className="h-4 w-4 shrink-0 text-warning" />
-                <span>Timeline di bawah nyata: tambah klip dari library, trim, urutkan, lalu Export jadi MP4 lewat antrean Muse (ffmpeg). Analisis isi video &amp; saran AI belum tersedia.</span>
+                <span>Timeline di bawah nyata: tambah klip dari library, trim, urutkan, lalu ekspor jadi MP4 lewat antrean Muse (ffmpeg). Analisis isi video &amp; saran AI belum tersedia.</span>
               </div>
             </div>
           )}
@@ -1442,7 +1442,7 @@ export default function VideoStudioPage() {
                     <Clock className="ml-2 h-3.5 w-3.5" /> {formatTimecode(duration)}
                   </span>
                 </div>
-                <div className="relative h-11 cursor-pointer overflow-hidden rounded-lg glass" ref={timelineRef} onClick={handleTimelineClick}>
+                <div className="relative h-11 cursor-pointer overflow-hidden rounded-lg border border-border bg-muted/40" ref={timelineRef} onClick={handleTimelineClick}>
                   <div className="flex h-full">
                     {Array.from({ length: rulerSegments }).map((_, i) => (
                       <div key={i} className="min-w-0 flex-1 truncate border-l border-border/30 pl-1 pt-1 text-[10px] text-muted-foreground/60">
@@ -1461,7 +1461,7 @@ export default function VideoStudioPage() {
             )}
 
             {/* Panel klip timeline */}
-            <div className="rounded-lg glass p-3">
+            <div className="rounded-lg border border-border bg-muted/40 p-3">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="flex items-center gap-2 text-sm font-semibold">
                   <Film className="h-4 w-4 text-primary" /> Timeline
@@ -1631,7 +1631,7 @@ export default function VideoStudioPage() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="flex max-h-[40dvh] w-full shrink-0 flex-col overflow-hidden border-t border-border/50 glass-strong xl:max-h-none xl:w-[280px] xl:border-t-0 xl:border-l"
+              className="flex max-h-[40dvh] w-full shrink-0 flex-col overflow-hidden border-t border-border/50 bg-card xl:max-h-none xl:w-[280px] xl:border-t-0 xl:border-l"
             >
               {/* Tabs */}
               <div className="flex border-b border-border/50">
@@ -1646,7 +1646,7 @@ export default function VideoStudioPage() {
                         : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
-                    {tab}
+                    {{ analysis: 'Analisis', properties: 'Properti', shorts: 'Shorts' }[tab]}
                   </button>
                 ))}
               </div>
@@ -1690,7 +1690,7 @@ export default function VideoStudioPage() {
                   !selectedVideo ? (
                     <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
                       <Settings className="h-8 w-8 text-muted-foreground/50" />
-                      <p className="text-xs text-muted-foreground">Select a video to see properties</p>
+                      <p className="text-xs text-muted-foreground">Pilih video untuk melihat propertinya</p>
                     </div>
                   ) : (
                     <div className="space-y-4">
@@ -1719,16 +1719,16 @@ export default function VideoStudioPage() {
                       </AnalysisSection>
 
                       {/* SEO Information */}
-                      <AnalysisSection title="SEO Information" icon={TrendingUp}>
+                      <AnalysisSection title="Info SEO" icon={TrendingUp}>
                         <div className="space-y-2">
                           <div>
-                            <label className="mb-1 block text-xs text-muted-foreground">Title</label>
-                            <div className="break-words rounded-lg glass px-2 py-1.5 text-xs">{selectedVideo.title}</div>
+                            <label className="mb-1 block text-xs text-muted-foreground">Judul</label>
+                            <div className="break-words rounded-lg border border-border bg-muted/40 px-2 py-1.5 text-xs">{selectedVideo.title}</div>
                           </div>
                           {selectedVideo.description && (
                             <div>
-                              <label className="mb-1 block text-xs text-muted-foreground">Description</label>
-                              <div className="max-h-24 overflow-y-auto scrollbar-thin rounded-lg glass px-2 py-1.5 text-xs">{selectedVideo.description.slice(0, 300)}</div>
+                              <label className="mb-1 block text-xs text-muted-foreground">Deskripsi</label>
+                              <div className="max-h-24 overflow-y-auto scrollbar-thin rounded-lg border border-border bg-muted/40 px-2 py-1.5 text-xs">{selectedVideo.description.slice(0, 300)}</div>
                             </div>
                           )}
                           <div>
@@ -1739,7 +1739,7 @@ export default function VideoStudioPage() {
                                   <Badge key={t} variant="secondary" className="text-[10px]">{t}</Badge>
                                 ))
                               ) : (
-                                <span className="text-xs text-muted-foreground">No tags</span>
+                                <span className="text-xs text-muted-foreground">Tidak ada tag</span>
                               )}
                             </div>
                           </div>
@@ -1759,7 +1759,7 @@ export default function VideoStudioPage() {
                     </div>
                   ) : (
                     <div className="space-y-4">
-                      <div className="rounded-lg glass p-3">
+                      <div className="rounded-lg border border-border bg-muted/40 p-3">
                         <div className="mb-2 flex items-center gap-2">
                           <Wand2 className="h-4 w-4 text-primary" />
                           <p className="text-sm font-medium">Minta Usulan Klip Pendek</p>
@@ -1771,7 +1771,7 @@ export default function VideoStudioPage() {
                         </p>
                         <Button
                           size="sm"
-                          className="w-full bg-gradient-to-r from-primary to-accent text-white"
+                          className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
                           onClick={handleGenerateShorts}
                           disabled={queueingShorts}
                         >
@@ -1827,30 +1827,30 @@ function StudioHeader({
             {leftPanelOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeftOpen className="h-4 w-4" />}
           </Button>
         )}
-        <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent sm:flex">
+        <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground sm:flex">
           <Video className="h-5 w-5 text-white" />
         </div>
         <div className="min-w-0">
-          <h1 className="truncate font-display text-base font-semibold">Video Studio</h1>
+          <h1 className="truncate font-display text-base font-semibold">Studio Video</h1>
           <p className="hidden truncate text-xs text-muted-foreground sm:block">
             {channelTitle ? `${channelTitle} — ` : ''}
-            {videoCount} videos available
+            {videoCount} video tersedia
           </p>
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-        <Button variant="outline" size="sm" className="h-10 min-w-10 px-2 sm:h-9 sm:min-w-9 sm:px-3" onClick={onSync} disabled={syncing} aria-label="Sync">
+        <Button variant="outline" size="sm" className="h-10 min-w-10 px-2 sm:h-9 sm:min-w-9 sm:px-3" onClick={onSync} disabled={syncing} aria-label="Sinkronkan">
           {syncing ? <Loader2 className="h-3.5 w-3.5 animate-spin sm:mr-1.5" /> : <Youtube className="h-3.5 w-3.5 sm:mr-1.5" />}
-          <span className="hidden sm:inline">Sync</span>
+          <span className="hidden sm:inline">Sinkronkan</span>
         </Button>
         <Button variant="outline" size="sm" className="hidden xl:flex" disabled title="Saran AI belum tersedia di CreatorOS; minta via antrean AI Studio">
           <Sparkles className="mr-1.5 h-3.5 w-3.5 text-primary" />
-          AI Suggest (belum tersedia)
+          Saran AI (belum tersedia)
         </Button>
         {onExport && (
-          <Button size="sm" className="h-10 min-w-10 bg-gradient-to-r from-primary to-accent px-2 text-white sm:h-9 sm:min-w-9 sm:px-3" onClick={onExport} disabled={rendering} aria-label="Export">
+          <Button size="sm" className="h-10 min-w-10 px-2 sm:h-9 sm:min-w-9 sm:px-3" onClick={onExport} disabled={rendering} aria-label="Ekspor">
             {rendering ? <Loader2 className="h-3.5 w-3.5 animate-spin min-[480px]:mr-1.5" /> : <Download className="h-3.5 w-3.5 min-[480px]:mr-1.5" />}
-            <span className="hidden min-[480px]:inline">{rendering ? 'Mengirim ekspor…' : 'Export'}</span>
+            <span className="hidden min-[480px]:inline">{rendering ? 'Mengirim ekspor…' : 'Ekspor'}</span>
           </Button>
         )}
         {onToggleRight && (
@@ -1932,14 +1932,14 @@ function ImportCloudButton({ icon: Icon, label, onClick }: { icon: typeof Cloud;
   return (
     <button
       onClick={onClick}
-      className="flex w-full items-center gap-3 rounded-lg glass glass-hover p-3 text-left transition-colors"
+      className="flex w-full items-center gap-3 rounded-lg border border-border bg-muted/40 hover:border-primary/40 p-3 text-left transition-colors"
     >
       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted/40">
         <Icon className="h-4 w-4 text-muted-foreground" />
       </div>
       <div className="min-w-0">
         <p className="break-words text-sm font-medium">{label}</p>
-        <p className="text-xs text-muted-foreground">Connect to import</p>
+        <p className="text-xs text-muted-foreground">Belum tersedia</p>
       </div>
     </button>
   );
@@ -1947,7 +1947,7 @@ function ImportCloudButton({ icon: Icon, label, onClick }: { icon: typeof Cloud;
 
 function AnalysisSection({ title, icon: Icon, children }: { title: string; icon: typeof Film; children: React.ReactNode }) {
   return (
-    <div className="rounded-lg glass p-3">
+    <div className="rounded-lg border border-border bg-muted/40 p-3">
       <div className="mb-2 flex items-center gap-2">
         <Icon className="h-4 w-4 text-primary" />
         <h3 className="text-sm font-semibold">{title}</h3>
@@ -2011,7 +2011,7 @@ function BottomToolbar({
   ];
 
   return (
-    <div className="border-t border-border/50 glass-strong">
+    <div className="border-t border-border/50 bg-card">
       <div className="flex flex-wrap items-center gap-1 px-2 py-2">
         <Button variant="ghost" size="sm" className="h-10 min-w-10 px-2 sm:h-9 sm:min-w-9" onClick={onUndo} disabled={!canUndo} title="Undo operasi klip">
           <Undo className="h-4 w-4" />
@@ -2046,13 +2046,13 @@ function BottomToolbar({
 
         <Button
           size="sm"
-          className="h-10 shrink-0 bg-gradient-to-r from-primary to-accent text-white sm:h-9"
+          className="h-10 shrink-0 bg-primary text-primary-foreground hover:bg-primary/90 sm:h-9"
           onClick={onExport}
           disabled={!canExport || rendering}
           title={canExport ? 'Ekspor timeline jadi MP4 lewat antrean Muse' : 'Tambah klip ke timeline dulu'}
         >
           {rendering ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1.5 h-3.5 w-3.5" />}
-          {rendering ? 'Mengirim…' : 'Export'}
+          {rendering ? 'Mengirim…' : 'Ekspor'}
         </Button>
       </div>
       <JobQueue

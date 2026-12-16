@@ -121,7 +121,7 @@ const LANGUAGES = [
 
 const DIFFICULTY_COLORS: Record<DifficultyBand, string> = {
   Easy: 'bg-success/15 text-success border-success/30',
-  Medium: 'bg-yellow-500/15 text-yellow-600 border-yellow-500/30',
+  Medium: 'bg-warning/15 text-warning border-warning/30',
   Hard: 'bg-destructive/15 text-destructive border-destructive/30',
 };
 
@@ -145,7 +145,7 @@ function formatVolume(n: number): string {
 
 function getDifficultyColor(score: number): string {
   if (score >= 70) return 'text-destructive';
-  if (score >= 40) return 'text-yellow-500';
+  if (score >= 40) return 'text-warning';
   return 'text-success';
 }
 
@@ -417,12 +417,12 @@ export default function KeywordResearchPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Keyword Research"
+        title="Kata Kunci SEO"
         description="Ide keyword dari data YouTube asli. 'Estimasi volume' = total views video teratas terkait (bukan volume pencarian resmi); kompetisi = jumlah hasil pencarian; kesulitan & trend adalah estimasi rumus lokal. CPC/opportunity tidak tersedia dari backend, jadi tidak ditampilkan."
       />
 
       {/* Input form */}
-      <Card className="glass p-5">
+      <Card className="bg-card border border-border shadow-xs p-5">
         <div className="space-y-4">
           <div>
             <Label htmlFor="kw-seed" className="mb-2 block">Seed Keyword</Label>
@@ -438,7 +438,7 @@ export default function KeywordResearchPage() {
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <Label className="mb-2 block">Country</Label>
+              <Label className="mb-2 block">Negara</Label>
               <Select value={country} onValueChange={setCountry}>
                 <SelectTrigger>
                   <SelectValue />
@@ -451,7 +451,7 @@ export default function KeywordResearchPage() {
               </Select>
             </div>
             <div>
-              <Label className="mb-2 block">Language</Label>
+              <Label className="mb-2 block">Bahasa</Label>
               <Select value={language} onValueChange={setLanguage}>
                 <SelectTrigger>
                   <SelectValue />
@@ -486,7 +486,7 @@ export default function KeywordResearchPage() {
 
       {/* Search History */}
       {history.length > 0 && (
-        <Card className="glass p-4">
+        <Card className="bg-card border border-border shadow-xs p-4">
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <History className="h-4 w-4 text-muted-foreground" />
@@ -494,7 +494,7 @@ export default function KeywordResearchPage() {
             </div>
             <Button variant="ghost" size="sm" onClick={handleClearHistory}>
               <Trash2 className="mr-1 h-3 w-3" />
-              Clear
+              Bersihkan
             </Button>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -518,7 +518,7 @@ export default function KeywordResearchPage() {
       <AnimatePresence mode="wait">
         {searching ? (
           <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <Card className="glass p-8">
+            <Card className="bg-card border border-border shadow-xs p-8">
               <div className="flex flex-col items-center justify-center text-center">
                 <Loader2 className="h-10 w-10 animate-spin text-primary" />
                 <p className="mt-4 text-sm font-medium">Searching for keyword ideas...</p>
@@ -536,7 +536,7 @@ export default function KeywordResearchPage() {
           <motion.div key="result" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <div className="space-y-4">
               {/* Toolbar */}
-              <Card className="glass p-4">
+              <Card className="bg-card border border-border shadow-xs p-4">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                   <div>
                     <div className="flex items-center gap-2">
@@ -579,7 +579,7 @@ export default function KeywordResearchPage() {
                     <SearchInput
                       value={searchQuery}
                       onChange={setSearchQuery}
-                      placeholder="Search keywords..."
+                      placeholder="Cari kata kunci..."
                     />
                   </div>
                   <div className="flex min-w-0 items-center gap-2">
@@ -602,7 +602,7 @@ export default function KeywordResearchPage() {
               {/* Keyword cards (mobile <md) */}
               <div className="space-y-3 md:hidden">
                 {filteredAndSorted.map((k, i) => (
-                  <Card key={`card-${k.keyword}-${i}`} className="glass p-4">
+                  <Card key={`card-${k.keyword}-${i}`} className="bg-card border border-border shadow-xs p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <p className="min-w-0 flex-1 break-words text-sm font-medium">{k.keyword}</p>
                       <div className="flex shrink-0 items-center gap-1.5">
@@ -651,12 +651,12 @@ export default function KeywordResearchPage() {
               </div>
 
               {/* Keywords Table (md+) */}
-              <Card className="glass hidden overflow-hidden p-0 md:block">
+              <Card className="bg-card border border-border shadow-xs hidden overflow-hidden p-0 md:block">
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow className="hover:bg-transparent">
-                        <TableHead className="w-[28%]">Keyword</TableHead>
+                        <TableHead className="w-[28%]">Kata Kunci</TableHead>
                         <TableHead>
                           <button className="flex items-center gap-1 hover:text-foreground" onClick={() => handleSort('volume')}>
                             Estimasi volume*
@@ -753,16 +753,16 @@ export default function KeywordResearchPage() {
           <motion.div key="empty-results" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <EmptyState
               icon={Search}
-              title="No keyword ideas found"
-              description="Try a different seed keyword or adjust your country/language settings."
+              title="Tidak ada ide kata kunci"
+              description="Coba kata kunci awal lain atau ubah pengaturan negara/bahasa."
             />
           </motion.div>
         ) : (
           <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <EmptyState
               icon={Search}
-              title="No keywords searched yet"
-              description="Enter a seed keyword above, select your country and language, then click Search to discover keyword ideas."
+              title="Belum ada kata kunci dicari"
+              description="Masukkan kata kunci awal di atas, pilih negara dan bahasa, lalu klik Cari untuk menemukan ide kata kunci."
             />
           </motion.div>
         )}

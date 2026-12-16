@@ -213,45 +213,45 @@ export default function CalendarPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Content Calendar"
-        description="Calendar events, content terjadwal, draft publishing terjadwal, dan video YouTube tersinkron dalam satu kalender."
+        title="Kalender Konten"
+        description="Acara kalender, konten terjadwal, draf publikasi terjadwal, dan video YouTube tersinkron dalam satu kalender."
         actions={
           <Dialog open={createOpen} onOpenChange={setCreateOpen}>
             <DialogTrigger asChild>
-              <Button size="sm" className="bg-gradient-to-r from-primary to-accent text-white">
+              <Button size="sm" className="bg-primary text-primary-foreground">
                 <Plus className="mr-2 h-4 w-4" />
-                New Event
+                Acara Baru
               </Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Schedule New Content</DialogTitle>
+                <DialogTitle>Jadwalkan Konten Baru</DialogTitle>
               </DialogHeader>
               <div className="space-y-4 py-4">
                 <div className="space-y-2">
-                  <Label htmlFor="title">Title</Label>
-                  <Input id="title" value={newEvent.title} onChange={(e) => setNewEvent((p) => ({ ...p, title: e.target.value }))} placeholder="Video title or event" />
+                  <Label htmlFor="title">Judul</Label>
+                  <Input id="title" value={newEvent.title} onChange={(e) => setNewEvent((p) => ({ ...p, title: e.target.value }))} placeholder="Judul video atau acara" />
                 </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
-                    <Label>Type</Label>
+                    <Label>Jenis</Label>
                     <Select value={newEvent.type} onValueChange={(v) => setNewEvent((p) => ({ ...p, type: v }))}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="draft">Draft</SelectItem>
-                        <SelectItem value="scheduled">Scheduled</SelectItem>
-                        <SelectItem value="published">Published</SelectItem>
+                        <SelectItem value="draft">Draf</SelectItem>
+                        <SelectItem value="scheduled">Terjadwal</SelectItem>
+                        <SelectItem value="published">Terbit</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="date">Date</Label>
+                    <Label htmlFor="date">Tanggal</Label>
                     <Input id="date" type="date" value={newEvent.scheduledDate} onChange={(e) => setNewEvent((p) => ({ ...p, scheduledDate: e.target.value }))} />
                   </div>
                 </div>
               </div>
               <DialogFooter>
-                <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
+                <Button variant="outline" onClick={() => setCreateOpen(false)}>Batal</Button>
                 <Button onClick={handleCreate} disabled={creating || !newEvent.title.trim() || !newEvent.scheduledDate}>
                   {creating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Schedule
@@ -275,10 +275,10 @@ export default function CalendarPage() {
             <ChevronRight className="h-4 w-4" />
           </Button>
           <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9" onClick={() => setCurrentDate(new Date())}>
-            Today
+            Hari Ini
           </Button>
         </div>
-        <div className="flex w-full gap-1 rounded-lg glass p-1 sm:w-auto">
+        <div className="flex w-full gap-1 rounded-lg bg-card border border-border shadow-xs p-1 sm:w-auto">
           {(['day', 'week', 'month'] as ViewMode[]).map((m) => (
             <Button
               key={m}
@@ -298,7 +298,7 @@ export default function CalendarPage() {
       ) : error ? (
         <ErrorState message={error} onRetry={fetchEvents} />
       ) : viewMode === 'month' ? (
-        <Card className="glass p-2 sm:p-4">
+        <Card className="bg-card border border-border shadow-xs p-2 sm:p-4">
           <div className="grid grid-cols-7 gap-1 mb-2">
             {dayNames.map((d) => (
               <div key={d} className="text-center text-xs font-medium text-muted-foreground py-2">
@@ -356,7 +356,7 @@ export default function CalendarPage() {
           </div>
         </Card>
       ) : viewMode === 'week' ? (
-        <Card className="glass overflow-x-auto p-2 sm:p-4">
+        <Card className="bg-card border border-border shadow-xs overflow-x-auto p-2 sm:p-4">
           <div className="grid min-w-[560px] grid-cols-7 gap-2 sm:min-w-0">
             {getWeekDays().map((d, i) => {
               const dayEvents = allEvents.filter((e) => e.scheduled_date && new Date(e.scheduled_date).toDateString() === d.toDateString());
@@ -383,12 +383,12 @@ export default function CalendarPage() {
           </div>
         </Card>
       ) : (
-        <Card className="glass p-2 sm:p-4">
+        <Card className="bg-card border border-border shadow-xs p-2 sm:p-4">
           <div className="space-y-2">
             {allEvents
               .filter((e) => e.scheduled_date && new Date(e.scheduled_date).toDateString() === currentDate.toDateString())
               .map((e) => (
-                <div key={e.id} className="flex items-center gap-3 rounded-lg glass p-3">
+                <div key={e.id} className="flex items-center gap-3 rounded-lg bg-card border border-border shadow-xs p-3">
                   <Clock className="h-4 w-4 text-muted-foreground" />
                   <div className="min-w-0 flex-1">
                     {e.href ? (
@@ -405,7 +405,7 @@ export default function CalendarPage() {
                 </div>
               ))}
             {allEvents.filter((e) => e.scheduled_date && new Date(e.scheduled_date).toDateString() === currentDate.toDateString()).length === 0 && (
-              <EmptyState icon={CalendarDays} title="No events today" description="Schedule content for this day." />
+              <EmptyState icon={CalendarDays} title="Tidak ada acara hari ini" description="Jadwalkan konten untuk hari ini." />
             )}
           </div>
         </Card>
@@ -415,13 +415,13 @@ export default function CalendarPage() {
       {!loading && !error && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
           {[
-            { label: 'Drafts', count: allEvents.filter((e) => e.type === 'draft').length, color: 'text-muted-foreground' },
-            { label: 'Scheduled', count: allEvents.filter((e) => e.type === 'scheduled').length, color: 'text-primary' },
+            { label: 'Draf', count: allEvents.filter((e) => e.type === 'draft').length, color: 'text-muted-foreground' },
+            { label: 'Terjadwal', count: allEvents.filter((e) => e.type === 'scheduled').length, color: 'text-primary' },
             { label: 'Content Terjadwal', count: allEvents.filter((e) => e.source === 'content').length, color: 'text-info' },
             { label: 'Draft Publishing', count: allEvents.filter((e) => e.source === 'publishing').length, color: 'text-warning' },
-            { label: 'Published', count: allEvents.filter((e) => e.type === 'published').length, color: 'text-success' },
+            { label: 'Terbit', count: allEvents.filter((e) => e.type === 'published').length, color: 'text-success' },
           ].map((s) => (
-            <Card key={s.label} className="glass min-w-0 p-3 text-center sm:p-4">
+            <Card key={s.label} className="bg-card border border-border shadow-xs min-w-0 p-3 text-center sm:p-4">
               <p className={`font-display text-2xl font-bold ${s.color}`}>{s.count}</p>
               <p className="break-words text-xs text-muted-foreground sm:text-sm">{s.label}</p>
             </Card>

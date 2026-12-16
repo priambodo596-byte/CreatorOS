@@ -275,8 +275,8 @@ export default function PlaylistsPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Playlists"
-        description="Manage local playlists and sync playlists from your YouTube channel."
+        title="Playlist"
+        description="Kelola playlist lokal dan playlist hasil sinkronisasi dari channel YouTube-mu."
         actions={
           <div className="flex flex-wrap gap-2">
             {ytConnected && (
@@ -296,11 +296,11 @@ export default function PlaylistsPage() {
             )}
             <Button
               size="sm"
-              className="bg-gradient-to-r from-primary to-accent text-white"
+              className="bg-primary text-primary-foreground"
               onClick={() => setCreateOpen(true)}
             >
               <Plus className="mr-2 h-4 w-4" />
-              New Playlist
+              Playlist Baru
             </Button>
           </div>
         }
@@ -312,13 +312,13 @@ export default function PlaylistsPage() {
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search playlists..."
+          placeholder="Cari playlist..."
           className="pl-9"
         />
       </div>
 
       <Tabs defaultValue="local" className="space-y-6">
-        <TabsList className="glass">
+        <TabsList className="bg-muted border border-border">
           <TabsTrigger value="local" className="flex items-center gap-2">
             <ListMusic className="h-4 w-4" />
             Local Playlists
@@ -353,21 +353,21 @@ export default function PlaylistsPage() {
                   ? "No playlists match your search"
                   : "No playlists yet"
               }
-              description="Create a playlist to group related content together."
+              description="Buat playlist untuk mengelompokkan konten terkait."
               action={
                 <Button size="sm" onClick={() => setCreateOpen(true)}>
                   <Plus className="mr-2 h-4 w-4" />
-                  New Playlist
+                  Playlist Baru
                 </Button>
               }
             />
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {filteredLocal.map((pl) => (
-                <Card key={pl.id} className="glass glass-hover p-4 group">
+                <Card key={pl.id} className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 p-4 group">
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-primary/20 to-accent/20">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
                         <Music2 className="h-5 w-5 text-primary" />
                       </div>
                       <div>
@@ -403,21 +403,20 @@ export default function PlaylistsPage() {
         {/* ─── YOUTUBE PLAYLISTS ──────────────────────────────────────────── */}
         <TabsContent value="youtube">
           {!ytConnected ? (
-            <Card className="glass p-6">
+            <Card className="bg-card border border-border shadow-xs p-6">
               <div className="flex flex-col items-center justify-center py-8 text-center">
                 <Youtube className="mb-3 h-10 w-10 text-destructive" />
                 <h3 className="font-display text-lg font-semibold">
-                  Not Connected to YouTube
+                  Belum Terhubung ke YouTube
                 </h3>
                 <p className="mt-1 max-w-md text-sm text-muted-foreground">
-                  Connect your YouTube account to sync your playlists and import
-                  them for content management.
+                  Hubungkan akun YouTube untuk menyinkronkan playlist dan mengimpornya ke pengelolaan konten.
                 </p>
                 <div className="mt-4">
                   <Button asChild>
                     <Link href="/dashboard/settings?tab=integrations">
                       <Youtube className="mr-2 h-4 w-4" />
-                      Connect YouTube
+                      Hubungkan YouTube
                     </Link>
                   </Button>
                 </div>
@@ -435,7 +434,7 @@ export default function PlaylistsPage() {
                   ? "No YouTube playlists match your search"
                   : "No YouTube playlists found"
               }
-              description="Try syncing your YouTube channel to pull in playlists."
+              description="Coba sinkronkan channel YouTube-mu untuk menarik playlist."
               action={
                 <Button size="sm" onClick={handleSync} disabled={syncing}>
                   {syncing ? (
@@ -452,7 +451,7 @@ export default function PlaylistsPage() {
               {filteredYt.map((pl) => (
                 <Card
                   key={pl.playlist_id}
-                  className="glass glass-hover overflow-hidden"
+                  className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 overflow-hidden"
                 >
                   <div className="flex items-start gap-4 p-4">
                     {/* Thumbnail */}
@@ -555,7 +554,7 @@ export default function PlaylistsPage() {
                   {/* Expanded section - shows video count info */}
                   {expandedYtPlaylist === pl.playlist_id && (
                     <div className="border-t border-border/30 px-4 py-3">
-                      <div className="rounded-lg glass p-4 text-center">
+                      <div className="rounded-lg bg-card border border-border shadow-xs p-4 text-center">
                         <p className="text-sm text-muted-foreground">
                           This YouTube playlist has{" "}
                           <strong>{pl.item_count || 0}</strong> videos.
@@ -579,11 +578,11 @@ export default function PlaylistsPage() {
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>New Playlist</DialogTitle>
+            <DialogTitle>Playlist Baru</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div>
-              <Label>Name</Label>
+              <Label>Nama</Label>
               <Input
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
@@ -591,18 +590,18 @@ export default function PlaylistsPage() {
               />
             </div>
             <div>
-              <Label>Description</Label>
+              <Label>Deskripsi</Label>
               <Textarea
                 value={newDescription}
                 onChange={(e) => setNewDescription(e.target.value)}
                 rows={3}
-                placeholder="Optional description"
+                placeholder="Deskripsi (opsional)"
               />
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)}>
-              Cancel
+              Batal
             </Button>
             <Button onClick={handleCreate} disabled={saving || !newName.trim()}>
               {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -626,13 +625,13 @@ export default function PlaylistsPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               <Trash2 className="mr-2 h-4 w-4" />
-              Delete
+              Hapus
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -653,7 +652,7 @@ export default function PlaylistsPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
             <AlertDialogAction onClick={handleImport} disabled={importing}>
               {importing ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

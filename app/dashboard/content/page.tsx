@@ -300,11 +300,11 @@ function ContentPageInner() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Content"
-        description="Manage content items and their internal CreatorOS status (not YouTube publishing)."
+        title="Semua Konten"
+        description="Kelola item konten dan status internalnya di CreatorOS (bukan publikasi YouTube)."
         actions={
-          <Button size="sm" onClick={openCreate} className="bg-gradient-to-r from-primary to-accent text-white">
-            <Plus className="mr-2 h-4 w-4" /> New Content
+          <Button size="sm" onClick={openCreate} className="bg-primary text-primary-foreground">
+            <Plus className="mr-2 h-4 w-4" /> Konten Baru
           </Button>
         }
       />
@@ -312,11 +312,11 @@ function ContentPageInner() {
       <ContentStatusNotice />
 
       {/* Filters */}
-      <Card className="glass p-4">
+      <Card className="bg-card border border-border shadow-xs p-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="relative w-full md:max-w-xs">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search content..." className="h-10 pl-9 sm:h-9" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari konten..." className="h-10 pl-9 sm:h-9" />
             {tag && (
               <button
                 type="button"
@@ -332,34 +332,34 @@ function ContentPageInner() {
             <Select value={status} onValueChange={(v) => setStatus(v as ContentStatus | 'all')}>
               <SelectTrigger className="h-10 w-[calc(50%-4px)] sm:h-9 sm:w-[140px]"><SelectValue placeholder="Status" /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="draft">Draft</SelectItem>
-                <SelectItem value="scheduled">Scheduled</SelectItem>
-                <SelectItem value="published">Published</SelectItem>
-                <SelectItem value="archived">Archived</SelectItem>
+                <SelectItem value="all">Semua Status</SelectItem>
+                <SelectItem value="draft">Draf</SelectItem>
+                <SelectItem value="scheduled">Terjadwal</SelectItem>
+                <SelectItem value="published">Terbit</SelectItem>
+                <SelectItem value="archived">Diarsipkan</SelectItem>
               </SelectContent>
             </Select>
             <Select value={categoryId} onValueChange={setCategoryId}>
-              <SelectTrigger className="h-10 w-[calc(50%-4px)] sm:h-9 sm:w-[150px]"><SelectValue placeholder="Category" /></SelectTrigger>
+              <SelectTrigger className="h-10 w-[calc(50%-4px)] sm:h-9 sm:w-[150px]"><SelectValue placeholder="Kategori" /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
+                <SelectItem value="all">Semua Kategori</SelectItem>
                 {categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
               </SelectContent>
             </Select>
             <Select value={playlistId} onValueChange={setPlaylistId}>
               <SelectTrigger className="h-10 w-[calc(50%-4px)] sm:h-9 sm:w-[140px]"><SelectValue placeholder="Playlist" /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Playlists</SelectItem>
+                <SelectItem value="all">Semua Playlist</SelectItem>
                 {playlists.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
               </SelectContent>
             </Select>
             <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
-              <SelectTrigger className="h-10 w-[calc(50%-4px)] sm:h-9 sm:w-[140px]"><SelectValue placeholder="Sort" /></SelectTrigger>
+              <SelectTrigger className="h-10 w-[calc(50%-4px)] sm:h-9 sm:w-[140px]"><SelectValue placeholder="Urutkan" /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="updated_at">Last Updated</SelectItem>
-                <SelectItem value="created_at">Date Created</SelectItem>
-                <SelectItem value="published_at">Publish Date</SelectItem>
-                <SelectItem value="title">Title</SelectItem>
+                <SelectItem value="updated_at">Terakhir Diperbarui</SelectItem>
+                <SelectItem value="created_at">Tanggal Dibuat</SelectItem>
+                <SelectItem value="published_at">Tanggal Terbit</SelectItem>
+                <SelectItem value="title">Judul</SelectItem>
               </SelectContent>
             </Select>
             <Tabs value={view} onValueChange={(v) => setView(v as ViewMode)}>
@@ -375,12 +375,12 @@ function ContentPageInner() {
 
       {/* Bulk toolbar */}
       {selectedIds.length > 0 && (
-        <Card className="glass flex flex-wrap items-center justify-between gap-2 p-3">
+        <Card className="bg-card border border-border shadow-xs flex flex-wrap items-center justify-between gap-2 p-3">
           <span className="text-sm font-medium">{selectedIds.length} selected</span>
           <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-            <Button size="sm" variant="outline" className="min-h-10 flex-1 sm:min-h-0 sm:flex-none" onClick={handleBulkPublish}><Send className="mr-1.5 h-3.5 w-3.5" />Publish</Button>
-            <Button size="sm" variant="outline" className="min-h-10 flex-1 sm:min-h-0 sm:flex-none" onClick={handleBulkArchive}><Archive className="mr-1.5 h-3.5 w-3.5" />Archive</Button>
-            <Button size="sm" variant="outline" className="min-h-10 flex-1 text-destructive sm:min-h-0 sm:flex-none" onClick={() => setBulkDeleteOpen(true)}><Trash2 className="mr-1.5 h-3.5 w-3.5" />Delete</Button>
+            <Button size="sm" variant="outline" className="min-h-10 flex-1 sm:min-h-0 sm:flex-none" onClick={handleBulkPublish}><Send className="mr-1.5 h-3.5 w-3.5" />Terbitkan</Button>
+            <Button size="sm" variant="outline" className="min-h-10 flex-1 sm:min-h-0 sm:flex-none" onClick={handleBulkArchive}><Archive className="mr-1.5 h-3.5 w-3.5" />Arsipkan</Button>
+            <Button size="sm" variant="outline" className="min-h-10 flex-1 text-destructive sm:min-h-0 sm:flex-none" onClick={() => setBulkDeleteOpen(true)}><Trash2 className="mr-1.5 h-3.5 w-3.5" />Hapus</Button>
           </div>
         </Card>
       )}
@@ -393,26 +393,26 @@ function ContentPageInner() {
       ) : items.length === 0 ? (
         <EmptyState
           icon={Video}
-          title="No content found"
-          description="Try adjusting your filters, or create your first piece of content."
-          action={<Button size="sm" onClick={openCreate}><Plus className="mr-2 h-4 w-4" />New Content</Button>}
+          title="Konten tidak ditemukan"
+          description="Coba ubah filter, atau buat konten pertamamu."
+          action={<Button size="sm" onClick={openCreate}><Plus className="mr-2 h-4 w-4" />Konten Baru</Button>}
         />
       ) : view === 'table' ? (
-        <Card className="glass overflow-hidden p-0">
+        <Card className="bg-card border border-border shadow-xs overflow-hidden p-0">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead className="w-10">
                   <Checkbox checked={selectedIds.length === items.length} onCheckedChange={toggleSelectAll} />
                 </TableHead>
-                <TableHead>Title</TableHead>
+                <TableHead>Judul</TableHead>
                 <TableHead className="hidden md:table-cell">Channel</TableHead>
-                <TableHead className="hidden md:table-cell">Category</TableHead>
+                <TableHead className="hidden md:table-cell">Kategori</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="hidden md:table-cell">Visibility</TableHead>
-                <TableHead>Updated</TableHead>
-                <TableHead className="hidden md:table-cell">Author</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead className="hidden md:table-cell">Visibilitas</TableHead>
+                <TableHead>Diperbarui</TableHead>
+                <TableHead className="hidden md:table-cell">Penulis</TableHead>
+                <TableHead className="text-right">Aksi</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -469,22 +469,22 @@ function ContentPageInner() {
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div>
-              <Label>Title</Label>
-              <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Content title" />
+              <Label>Judul</Label>
+              <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Judul konten" />
             </div>
             <div>
-              <Label>Description</Label>
-              <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3} placeholder="Describe this content..." />
+              <Label>Deskripsi</Label>
+              <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3} placeholder="Jelaskan konten ini..." />
             </div>
             <div className="grid grid-cols-1 gap-3 min-[430px]:grid-cols-2">
               <div>
-                <Label>Type</Label>
+                <Label>Jenis</Label>
                 <Select value={form.content_type} onValueChange={(v) => setForm({ ...form, content_type: v })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="video">Video</SelectItem>
                     <SelectItem value="short">Short</SelectItem>
-                    <SelectItem value="post">Post</SelectItem>
+                    <SelectItem value="post">Postingan</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -493,21 +493,21 @@ function ContentPageInner() {
                 <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v as ContentStatus })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="draft">Draft</SelectItem>
-                    <SelectItem value="scheduled">Scheduled</SelectItem>
-                    <SelectItem value="published">Published</SelectItem>
-                    <SelectItem value="archived">Archived</SelectItem>
+                    <SelectItem value="draft">Draf</SelectItem>
+                    <SelectItem value="scheduled">Terjadwal</SelectItem>
+                    <SelectItem value="published">Terbit</SelectItem>
+                    <SelectItem value="archived">Diarsipkan</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
             <div className="grid grid-cols-1 gap-3 min-[430px]:grid-cols-2">
               <div>
-                <Label>Category</Label>
+                <Label>Kategori</Label>
                 <Select value={form.category_id || 'none'} onValueChange={(v) => setForm({ ...form, category_id: v === 'none' ? '' : v })}>
-                  <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder="Tidak ada" /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">None</SelectItem>
+                    <SelectItem value="none">Tidak ada</SelectItem>
                     {categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
@@ -515,9 +515,9 @@ function ContentPageInner() {
               <div>
                 <Label>Playlist</Label>
                 <Select value={form.playlist_id || 'none'} onValueChange={(v) => setForm({ ...form, playlist_id: v === 'none' ? '' : v })}>
-                  <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder="Tidak ada" /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">None</SelectItem>
+                    <SelectItem value="none">Tidak ada</SelectItem>
                     {playlists.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
@@ -525,24 +525,24 @@ function ContentPageInner() {
             </div>
             <div className="grid grid-cols-1 gap-3 min-[430px]:grid-cols-2">
               <div>
-                <Label>Visibility</Label>
+                <Label>Visibilitas</Label>
                 <Select value={form.visibility} onValueChange={(v) => setForm({ ...form, visibility: v as ContentFormState['visibility'] })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="private">Private</SelectItem>
-                    <SelectItem value="unlisted">Unlisted</SelectItem>
-                    <SelectItem value="public">Public</SelectItem>
+                    <SelectItem value="private">Pribadi</SelectItem>
+                    <SelectItem value="unlisted">Tidak Terdaftar</SelectItem>
+                    <SelectItem value="public">Publik</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div>
                 <Label>Channel</Label>
-                <Input value={form.channel_name} onChange={(e) => setForm({ ...form, channel_name: e.target.value })} placeholder="Channel name" />
+                <Input value={form.channel_name} onChange={(e) => setForm({ ...form, channel_name: e.target.value })} placeholder="Nama channel" />
               </div>
             </div>
             {form.status === 'scheduled' && (
               <div>
-                <Label>Scheduled at</Label>
+                <Label>Dijadwalkan pada</Label>
                 <Input type="datetime-local" value={form.scheduled_at} onChange={(e) => setForm({ ...form, scheduled_at: e.target.value })} />
               </div>
             )}
@@ -552,7 +552,7 @@ function ContentPageInner() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setFormOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setFormOpen(false)}>Batal</Button>
             <Button onClick={handleSave} disabled={saving}>
               {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {form.id ? 'Save Changes' : 'Create Content'}
@@ -569,8 +569,8 @@ function ContentPageInner() {
             <AlertDialogDescription>&quot;{deleteTarget?.title}&quot; will be moved to Trash. You can restore it later.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Move to Trash</AlertDialogAction>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Pindah ke Sampah</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -583,8 +583,8 @@ function ContentPageInner() {
             <AlertDialogDescription>&quot;{archiveTarget?.title}&quot; will be archived and hidden from active views.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleArchive}>Archive</AlertDialogAction>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction onClick={handleArchive}>Arsipkan</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -597,8 +597,8 @@ function ContentPageInner() {
             <AlertDialogDescription>These items will be moved to Trash. You can restore them later.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleBulkDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Move to Trash</AlertDialogAction>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction onClick={handleBulkDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Pindah ke Sampah</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -636,13 +636,13 @@ function RowActions({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem asChild>
-          <Link href={`/dashboard/content/${item.id}`}>Preview</Link>
+          <Link href={`/dashboard/content/${item.id}`}>Pratinjau</Link>
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onEdit(item)}>Edit</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onDuplicate(item)}><Copy className="mr-2 h-3.5 w-3.5" />Duplicate</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => onEdit(item)}>Ubah</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => onDuplicate(item)}><Copy className="mr-2 h-3.5 w-3.5" />Duplikat</DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => onArchive(item)}><Archive className="mr-2 h-3.5 w-3.5" />Archive</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onDelete(item)} className="text-destructive"><Trash2 className="mr-2 h-3.5 w-3.5" />Move to Trash</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => onArchive(item)}><Archive className="mr-2 h-3.5 w-3.5" />Arsipkan</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => onDelete(item)} className="text-destructive"><Trash2 className="mr-2 h-3.5 w-3.5" />Pindah ke Sampah</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -663,7 +663,7 @@ function ContentCard({
   onDelete: (item: ContentItem) => void;
 }) {
   return (
-    <Card className="glass glass-hover overflow-hidden">
+    <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 overflow-hidden">
       <div className="relative aspect-video bg-muted">
         {item.thumbnail_url ? (
           <RemoteImage src={item.thumbnail_url} alt={item.title} className="h-full w-full object-cover" />
@@ -699,7 +699,7 @@ function ContentRow({
   onDelete: (item: ContentItem) => void;
 }) {
   return (
-    <Card className="glass glass-hover flex items-center gap-3 p-3 sm:gap-4">
+    <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 flex items-center gap-3 p-3 sm:gap-4">
       <Checkbox checked={selected} onCheckedChange={onToggle} />
       <div className="h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-muted sm:h-14 sm:w-24">
         {item.thumbnail_url ? <RemoteImage src={item.thumbnail_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center"><Video className="h-5 w-5 text-muted-foreground" /></div>}

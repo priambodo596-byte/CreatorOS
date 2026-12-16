@@ -54,14 +54,14 @@ interface Asset {
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 const CATEGORIES: { value: AssetCategory; label: string; icon: typeof ImageIcon }[] = [
-  { value: 'thumbnails', label: 'Thumbnails', icon: ImageIcon },
-  { value: 'Backgrounds', label: 'Backgrounds', icon: ImageIcon },
-  { value: 'Logos', label: 'Logos', icon: Plus },
-  { value: 'Faces', label: 'Faces', icon: Eye },
-  { value: 'Icons', label: 'Icons', icon: Star },
-  { value: 'Shapes', label: 'Shapes', icon: Filter },
-  { value: 'Textures', label: 'Textures', icon: Grid3x3 },
-  { value: 'Overlays', label: 'Overlays', icon: FileImage },
+  { value: 'thumbnails', label: 'Thumbnail', icon: ImageIcon },
+  { value: 'Backgrounds', label: 'Latar', icon: ImageIcon },
+  { value: 'Logos', label: 'Logo', icon: Plus },
+  { value: 'Faces', label: 'Wajah', icon: Eye },
+  { value: 'Icons', label: 'Ikon', icon: Star },
+  { value: 'Shapes', label: 'Bentuk', icon: Filter },
+  { value: 'Textures', label: 'Tekstur', icon: Grid3x3 },
+  { value: 'Overlays', label: 'Overlay', icon: FileImage },
 ];
 
 const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/svg+xml', 'image/webp'];
@@ -415,8 +415,8 @@ export default function AssetLibraryPage() {
   if (loading) {
     return (
       <div className="space-y-6 p-4 md:p-6 lg:p-8">
-        <PageHeader title="Asset Library" description="Manage your thumbnail image assets" />
-        <Card className="glass p-5">
+        <PageHeader title="Pustaka Aset" description="Kelola aset gambar thumbnail-mu." />
+        <Card className="bg-card border border-border shadow-xs p-5">
           <div className="flex items-center gap-3">
             <Loader2 className="h-5 w-5 animate-spin text-primary" />
             <span className="text-sm text-muted-foreground">Loading assets...</span>
@@ -429,7 +429,7 @@ export default function AssetLibraryPage() {
   if (error) {
     return (
       <div className="space-y-6 p-4 md:p-6 lg:p-8">
-        <PageHeader title="Asset Library" description="Manage your thumbnail image assets" />
+        <PageHeader title="Pustaka Aset" description="Kelola aset gambar thumbnail-mu." />
         <ErrorState message={error} onRetry={loadAssets} />
       </div>
     );
@@ -439,13 +439,13 @@ export default function AssetLibraryPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Asset Library"
-        description="Upload and manage background images, logos, faces, icons, and overlays"
+        title="Pustaka Aset"
+        description="Upload dan kelola gambar latar, logo, wajah, ikon, dan overlay."
         actions={
           <Button
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
-            className="bg-gradient-to-r from-primary to-accent text-white"
+            className="bg-primary text-primary-foreground"
           >
             {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
             Upload Assets
@@ -470,10 +470,10 @@ export default function AssetLibraryPage() {
         onDrop={handleDrop}
         onClick={() => !uploading && fileInputRef.current?.click()}
         className={cn(
-          'cursor-pointer rounded-2xl border-2 border-dashed p-5 text-center transition sm:p-8',
+          'cursor-pointer rounded-xl border-2 border-dashed p-5 text-center transition sm:p-8',
           dragOver
             ? 'border-primary bg-primary/10'
-            : 'border-border/50 glass hover:border-primary/30 hover:bg-primary/5',
+            : 'border-border/50 bg-card border shadow-xs hover:border-primary/30 hover:bg-primary/5',
         )}
       >
         {uploading ? (
@@ -482,14 +482,14 @@ export default function AssetLibraryPage() {
             <p className="text-sm font-medium">Uploading... {uploadProgress}%</p>
             <div className="h-2 w-full max-w-48 overflow-hidden rounded-full bg-muted">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-primary to-accent transition-all"
+                className="h-full rounded-full bg-primary transition-all"
                 style={{ width: `${uploadProgress}%` }}
               />
             </div>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-2">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10">
+            <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10">
               <Upload className="h-7 w-7 text-primary" />
             </div>
             <p className="font-display text-base font-semibold">
@@ -510,8 +510,8 @@ export default function AssetLibraryPage() {
             className={cn(
               'min-h-10 rounded-lg px-3 py-1.5 text-sm font-medium transition sm:min-h-9',
               activeCategory === 'All'
-                ? 'bg-primary text-white'
-                : 'glass hover:bg-primary/10',
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-card border border-border shadow-xs hover:bg-primary/10',
             )}
           >
             All ({assets.length})
@@ -523,8 +523,8 @@ export default function AssetLibraryPage() {
               className={cn(
                 'flex min-h-10 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition sm:min-h-9',
                 activeCategory === cat.value
-                  ? 'bg-primary text-white'
-                  : 'glass hover:bg-primary/10',
+                  ? 'bg-primary text-primary-foreground'
+                  : 'bg-card border border-border shadow-xs hover:bg-primary/10',
               )}
             >
               <cat.icon className="h-3.5 w-3.5" />
@@ -537,14 +537,14 @@ export default function AssetLibraryPage() {
             onClick={() => setFavoritesOnly(!favoritesOnly)}
             className={cn(
               'flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition sm:min-h-9',
-              favoritesOnly ? 'bg-warning/20 text-warning' : 'glass hover:bg-warning/10',
+              favoritesOnly ? 'bg-warning/20 text-warning' : 'bg-card border border-border shadow-xs hover:bg-warning/10',
             )}
           >
             <Star className={cn('h-3.5 w-3.5', favoritesOnly && 'fill-current')} />
-            Favorites
+            Favorit
           </button>
           <div className="w-full sm:w-48">
-            <SearchInput value={search} onChange={setSearch} placeholder="Search assets..." />
+            <SearchInput value={search} onChange={setSearch} placeholder="Cari aset..." />
           </div>
         </div>
       </div>
@@ -553,7 +553,7 @@ export default function AssetLibraryPage() {
       {filteredAssets.length === 0 ? (
         <EmptyState
           icon={ImageIcon}
-          title={assets.length === 0 ? 'No assets yet' : 'No matching assets'}
+          title={assets.length === 0 ? 'Belum ada aset' : 'Tidak ada aset yang cocok'}
           description={
             assets.length === 0
               ? 'Upload images to build your asset library for thumbnail creation.'
@@ -563,7 +563,7 @@ export default function AssetLibraryPage() {
             assets.length === 0 ? (
               <Button
                 onClick={() => fileInputRef.current?.click()}
-                className="bg-gradient-to-r from-primary to-accent text-white"
+                className="bg-primary text-primary-foreground"
               >
                 <Upload className="mr-2 h-4 w-4" /> Upload First Asset
               </Button>
@@ -579,7 +579,7 @@ export default function AssetLibraryPage() {
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: Math.min(i * 0.03, 0.5) }}
             >
-              <Card className="glass glass-hover group overflow-hidden">
+              <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 group overflow-hidden">
                 {/* Thumbnail */}
                 <div
                   className="relative aspect-video cursor-pointer overflow-hidden bg-muted/30"
@@ -646,7 +646,7 @@ export default function AssetLibraryPage() {
                   )}
                   {/* Used count badge */}
                   {asset.used_count > 0 && (
-                    <div className="absolute left-1.5 top-1.5 rounded-full bg-primary/90 px-1.5 py-0.5 text-xs font-bold text-white">
+                    <div className="absolute left-1.5 top-1.5 rounded-full bg-primary/90 px-1.5 py-0.5 text-xs font-bold text-primary-foreground">
                       {asset.used_count}× used
                     </div>
                   )}
@@ -706,7 +706,7 @@ export default function AssetLibraryPage() {
                               handleAddTag(asset.id, tagInput);
                             }
                           }}
-                          placeholder="Tag name..."
+                          placeholder="Nama tag..."
                           className="h-10 min-w-0 flex-1 text-xs sm:h-7"
                         />
                         <Button
@@ -751,7 +751,7 @@ export default function AssetLibraryPage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
             onClick={() => setPreviewAsset(null)}
           >
             <motion.div
@@ -761,7 +761,7 @@ export default function AssetLibraryPage() {
               onClick={(e) => e.stopPropagation()}
               className="max-h-[90dvh] w-full max-w-3xl overflow-y-auto"
             >
-              <Card className="glass overflow-hidden p-0">
+              <Card className="bg-card border border-border shadow-xs overflow-hidden p-0">
                 {/* Image */}
                 <div className="relative flex max-h-[50dvh] items-center justify-center bg-black/30 sm:max-h-[60dvh]">
                   <RemoteImage
@@ -799,7 +799,7 @@ export default function AssetLibraryPage() {
                         {previewAsset.favorite ? 'Favorited' : 'Favorite'}
                       </Button>
                       <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9" onClick={() => handleDownload(previewAsset)}>
-                        <Download className="mr-1.5 h-3.5 w-3.5" /> Download
+                        <Download className="mr-1.5 h-3.5 w-3.5" /> Unduh
                       </Button>
                       <Button size="sm" className="min-h-10 sm:min-h-9" onClick={() => handleUseInEditor(previewAsset)}>
                         Pakai di Editor
@@ -809,7 +809,7 @@ export default function AssetLibraryPage() {
 
                   {/* Category selector */}
                   <div className="mb-3">
-                    <Label className="mb-1.5 block text-xs text-muted-foreground">Category</Label>
+                    <Label className="mb-1.5 block text-xs text-muted-foreground">Kategori</Label>
                     <div className="flex flex-wrap gap-1.5">
                       {CATEGORIES.map((cat) => (
                         <button
@@ -821,8 +821,8 @@ export default function AssetLibraryPage() {
                           className={cn(
                             'flex min-h-10 items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition sm:min-h-9',
                             previewAsset.category === cat.value
-                              ? 'bg-primary text-white'
-                              : 'glass hover:bg-primary/10',
+                              ? 'bg-primary text-primary-foreground'
+                              : 'bg-card border border-border shadow-xs hover:bg-primary/10',
                           )}
                         >
                           {previewAsset.category === cat.value && <CheckCircle2 className="h-3 w-3" />}
@@ -834,7 +834,7 @@ export default function AssetLibraryPage() {
 
                   {/* Tags */}
                   <div className="mb-3">
-                    <Label className="mb-1.5 block text-xs text-muted-foreground">Tags</Label>
+                    <Label className="mb-1.5 block text-xs text-muted-foreground">Tag</Label>
                     <div className="flex flex-wrap gap-1.5">
                       {previewAsset.tags.map((tag) => (
                         <span
@@ -869,7 +869,7 @@ export default function AssetLibraryPage() {
                             setPreviewAsset({ ...previewAsset, tags: [...previewAsset.tags, tagInput.trim().toLowerCase()] });
                           }
                         }}
-                        placeholder="Add a tag..."
+                        placeholder="Tambah tag..."
                         className="h-10 min-w-0 flex-1 text-sm sm:h-8"
                       />
                       <Button
@@ -886,7 +886,7 @@ export default function AssetLibraryPage() {
                   </div>
 
                   {/* Stats */}
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg glass p-3 text-sm">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-card border border-border shadow-xs p-3 text-sm">
                     <div>
                       <span className="text-muted-foreground">Used in thumbnails: </span>
                       <span className="font-bold">{previewAsset.used_count}</span>
@@ -904,7 +904,7 @@ export default function AssetLibraryPage() {
                     {deleteConfirm === previewAsset.id ? (
                       <>
                         <Button variant="outline" className="min-h-10" onClick={() => setDeleteConfirm(null)}>
-                          Cancel
+                          Batal
                         </Button>
                         <Button
                           variant="destructive"
@@ -942,7 +942,7 @@ export default function AssetLibraryPage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
             onClick={() => setDeleteConfirm(null)}
           >
             <motion.div
@@ -952,17 +952,17 @@ export default function AssetLibraryPage() {
               onClick={(e) => e.stopPropagation()}
               className="max-h-[90dvh] w-full max-w-md overflow-y-auto"
             >
-              <Card className="glass p-5 sm:p-6">
+              <Card className="bg-card border border-border shadow-xs p-5 sm:p-6">
                 <h3 className="mb-2 font-display text-lg font-bold">Delete this asset?</h3>
                 <p className="mb-4 text-sm text-muted-foreground">
                   This action cannot be undone. The image will be permanently removed from your library and storage.
                 </p>
                 <div className="flex flex-wrap justify-end gap-2">
                   <Button variant="outline" className="min-h-10" onClick={() => setDeleteConfirm(null)}>
-                    Cancel
+                    Batal
                   </Button>
                   <Button variant="destructive" className="min-h-10" onClick={() => handleDelete(deleteConfirm)}>
-                    <Trash2 className="mr-1.5 h-4 w-4" /> Delete
+                    <Trash2 className="mr-1.5 h-4 w-4" /> Hapus
                   </Button>
                 </div>
               </Card>

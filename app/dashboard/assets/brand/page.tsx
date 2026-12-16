@@ -88,11 +88,11 @@ function formatDate(iso: string): string {
 }
 
 const COLOR_FIELDS: Array<{ key: keyof BrandKitInput; label: string }> = [
-  { key: 'primary_color', label: 'Primary' },
-  { key: 'secondary_color', label: 'Secondary' },
-  { key: 'accent_color', label: 'Accent' },
-  { key: 'background_color', label: 'Background' },
-  { key: 'text_color', label: 'Text' },
+  { key: 'primary_color', label: 'Utama' },
+  { key: 'secondary_color', label: 'Sekunder' },
+  { key: 'accent_color', label: 'Aksen' },
+  { key: 'background_color', label: 'Latar' },
+  { key: 'text_color', label: 'Teks' },
 ];
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -357,21 +357,21 @@ export default function BrandAssetsPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Brand Assets"
-        description="Manage your brand kits — colors, fonts, logos, and watermarks for thumbnails and videos."
+        title="Aset Brand"
+        description="Kelola brand kit: warna, font, logo, dan watermark untuk thumbnail dan video."
         actions={
           <>
             <Button variant="outline" size="sm" onClick={load} disabled={loading}>
               <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
+              Muat ulang
             </Button>
             <Button
               size="sm"
               onClick={openCreate}
-              className="bg-gradient-to-r from-primary to-accent text-white"
+              className="bg-primary text-primary-foreground"
             >
               <Plus className="mr-2 h-4 w-4" />
-              New Brand Kit
+              Brand Kit Baru
             </Button>
           </>
         }
@@ -380,7 +380,7 @@ export default function BrandAssetsPage() {
       {/* Search */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="flex-1">
-          <SearchInput value={search} onChange={setSearch} placeholder="Search brand kits..." />
+          <SearchInput value={search} onChange={setSearch} placeholder="Cari brand kit..." />
         </div>
         <Badge variant="secondary" className="w-fit">
           {kits.length} kit{kits.length !== 1 ? 's' : ''}
@@ -395,7 +395,7 @@ export default function BrandAssetsPage() {
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={Palette}
-          title={kits.length === 0 ? 'No brand kits yet' : 'No matching kits'}
+          title={kits.length === 0 ? 'No brand kits yet' : 'Tidak ada kit yang cocok'}
           description={
             kits.length === 0
               ? 'Create a brand kit to save your colors, fonts, logos, and watermarks for reuse across thumbnails and videos.'
@@ -406,14 +406,14 @@ export default function BrandAssetsPage() {
               <Button
                 size="sm"
                 onClick={openCreate}
-                className="bg-gradient-to-r from-primary to-accent text-white"
+                className="bg-primary text-primary-foreground"
               >
                 <Plus className="mr-2 h-4 w-4" />
-                Create Brand Kit
+                Buat Brand Kit
               </Button>
             ) : (
               <Button variant="outline" size="sm" onClick={() => setSearch('')}>
-                Clear search
+                Hapus pencarian
               </Button>
             )
           }
@@ -430,7 +430,7 @@ export default function BrandAssetsPage() {
                 exit={{ opacity: 0, scale: 0.9 }}
                 transition={{ delay: i * 0.04 }}
               >
-                <Card className="glass glass-hover group overflow-hidden p-0">
+                <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 group overflow-hidden p-0">
                   {/* Color strip preview */}
                   <div className="relative h-28 overflow-hidden" style={{ backgroundColor: kit.background_color }}>
                     <div className="absolute inset-0 flex">
@@ -491,13 +491,13 @@ export default function BrandAssetsPage() {
                         className="basis-full min-[480px]:flex-1 min-[480px]:basis-auto"
                       >
                         <Eye className="mr-1 h-3.5 w-3.5" />
-                        Preview
+                        Pratinjau
                       </Button>
                       <Button
                         size="sm"
                         variant="ghost"
                         onClick={() => openEdit(kit)}
-                        title="Edit"
+                        title="Ubah"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                       </Button>
@@ -505,7 +505,7 @@ export default function BrandAssetsPage() {
                         size="sm"
                         variant="ghost"
                         onClick={() => handleDuplicate(kit)}
-                        title="Duplicate"
+                        title="Duplikat"
                       >
                         <Copy className="h-3.5 w-3.5" />
                       </Button>
@@ -514,7 +514,7 @@ export default function BrandAssetsPage() {
                           size="sm"
                           variant="ghost"
                           onClick={() => handleSetDefault(kit)}
-                          title="Set as default"
+                          title="Jadikan default"
                         >
                           <Star className="h-3.5 w-3.5" />
                         </Button>
@@ -523,7 +523,7 @@ export default function BrandAssetsPage() {
                         size="sm"
                         variant="ghost"
                         onClick={() => setDeleteTarget(kit)}
-                        title="Delete"
+                        title="Hapus"
                       >
                         <Trash2 className="h-3.5 w-3.5 text-destructive" />
                       </Button>
@@ -546,11 +546,11 @@ export default function BrandAssetsPage() {
           <div className="space-y-6">
             {/* Name */}
             <div>
-              <Label className="mb-1.5 block">Brand Kit Name</Label>
+              <Label className="mb-1.5 block">Nama Brand Kit</Label>
               <Input
                 value={formData.name}
                 onChange={(e) => updateField('name', e.target.value)}
-                placeholder="My Brand Kit"
+                placeholder="Brand Kit Saya"
               />
             </div>
 
@@ -673,7 +673,7 @@ export default function BrandAssetsPage() {
             <div>
               <Label className="mb-3 block">
                 <Droplet className="mr-1.5 inline h-4 w-4" />
-                Brand Colors
+                Warna Brand
               </Label>
               <div className="grid grid-cols-2 gap-3 min-[480px]:grid-cols-3 sm:grid-cols-5">
                 {COLOR_FIELDS.map(({ key, label }) => (
@@ -701,11 +701,11 @@ export default function BrandAssetsPage() {
             <div>
               <Label className="mb-3 block">
                 <Type className="mr-1.5 inline h-4 w-4" />
-                Typography
+                Tipografi
               </Label>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">Font Family</Label>
+                  <Label className="text-xs text-muted-foreground">Jenis Font</Label>
                   <Select
                     value={formData.font_family}
                     onValueChange={(v) => updateField('font_family', v)}
@@ -719,7 +719,7 @@ export default function BrandAssetsPage() {
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">Font Size</Label>
+                  <Label className="text-xs text-muted-foreground">Ukuran Font</Label>
                   <Select
                     value={formData.font_size}
                     onValueChange={(v) => updateField('font_size', v)}
@@ -733,7 +733,7 @@ export default function BrandAssetsPage() {
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">Logo Position</Label>
+                  <Label className="text-xs text-muted-foreground">Posisi Logo</Label>
                   <Select
                     value={formData.logo_position}
                     onValueChange={(v) => updateField('logo_position', v)}
@@ -753,7 +753,7 @@ export default function BrandAssetsPage() {
 
             {/* Style preset */}
             <div className="space-y-1.5">
-              <Label className="text-xs text-muted-foreground">Style Preset</Label>
+              <Label className="text-xs text-muted-foreground">Preset Gaya</Label>
               <Select
                 value={formData.style_preset}
                 onValueChange={(v) => updateField('style_preset', v)}
@@ -768,9 +768,9 @@ export default function BrandAssetsPage() {
             </div>
 
             {/* Default toggle */}
-            <div className="flex items-center justify-between rounded-lg glass p-3">
+            <div className="flex items-center justify-between rounded-lg bg-card border border-border shadow-xs p-3">
               <div>
-                <p className="text-sm font-medium">Set as default</p>
+                <p className="text-sm font-medium">Jadikan default</p>
                 <p className="text-xs text-muted-foreground">
                   This kit will be used automatically in thumbnail and video studios.
                 </p>
@@ -792,7 +792,7 @@ export default function BrandAssetsPage() {
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={closeEditor}>Cancel</Button>
+            <Button variant="outline" onClick={closeEditor}>Batal</Button>
             <Button onClick={handleSave} disabled={saving}>
               {saving ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -883,20 +883,20 @@ export default function BrandAssetsPage() {
                   <p className="font-medium">{previewKit.font_family}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground">Size</p>
+                  <p className="text-xs text-muted-foreground">Ukuran</p>
                   <p className="font-medium capitalize">{previewKit.font_size}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground">Logo Position</p>
+                  <p className="text-xs text-muted-foreground">Posisi Logo</p>
                   <p className="font-medium capitalize">{previewKit.logo_position.replace('-', ' ')}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground">Style</p>
+                  <p className="text-xs text-muted-foreground">Gaya</p>
                   <p className="font-medium capitalize">{previewKit.style_preset}</p>
                 </div>
                 {previewKit.watermark_url && (
                   <div>
-                    <p className="text-xs text-muted-foreground">Watermark Opacity</p>
+                    <p className="text-xs text-muted-foreground">Opasitas Watermark</p>
                     <p className="font-medium">{previewKit.watermark_opacity}%</p>
                   </div>
                 )}
@@ -917,7 +917,7 @@ export default function BrandAssetsPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleting}>Batal</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
               disabled={deleting}

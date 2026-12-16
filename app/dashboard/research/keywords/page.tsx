@@ -61,9 +61,9 @@ import {
 type SortKey = 'searchVolume' | 'competition' | 'difficulty' | 'avgViews';
 
 function getDifficultyColor(score: number): { color: string; bg: string; label: string } {
-  if (score >= 70) return { color: 'text-destructive', bg: 'bg-destructive/10', label: 'Hard' };
-  if (score >= 40) return { color: 'text-warning', bg: 'bg-warning/10', label: 'Medium' };
-  return { color: 'text-success', bg: 'bg-success/10', label: 'Easy' };
+  if (score >= 70) return { color: 'text-destructive', bg: 'bg-destructive/10', label: 'Sulit' };
+  if (score >= 40) return { color: 'text-warning', bg: 'bg-warning/10', label: 'Sedang' };
+  return { color: 'text-success', bg: 'bg-success/10', label: 'Mudah' };
 }
 
 function getTrendIcon(trend: KeywordSuggestion['trend']) {
@@ -103,7 +103,7 @@ export default function KeywordResearchPage() {
       setSuggestions(result.suggestions);
       setResultMeta({ keyword: trimmed, region, fetchedAt: result.fetchedAt });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch keyword data');
+      setError(err instanceof Error ? err.message : 'Gagal mengambil data kata kunci');
       setSuggestions([]);
     } finally {
       setLoading(false);
@@ -166,12 +166,12 @@ export default function KeywordResearchPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Keyword Research"
+        title="Riset Kata Kunci"
         description="Saran keyword dari data YouTube asli. Search volume = total views video terkait (estimasi heuristik, bukan volume pencarian resmi); difficulty & trend juga rumus lokal dari kompetisi/views video terkait."
       />
 
       {/* Search Bar */}
-      <Card className="glass p-5">
+      <Card className="p-5">
         <div className="flex flex-col gap-3 sm:flex-row">
           <div className="relative w-full min-w-0 sm:flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -179,7 +179,7 @@ export default function KeywordResearchPage() {
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Enter a keyword (e.g., 'content marketing', 'react tutorial')..."
+              placeholder="Kata kunci (mis. 'pejuang rupiah', 'drama chat')…"
               className="pl-9"
             />
           </div>
@@ -206,7 +206,7 @@ export default function KeywordResearchPage() {
       {/* States */}
       {loading && (
         <>
-          <LoadingState message={`Researching keywords for "${activeKeyword}"...`} />
+          <LoadingState message={`Meriset kata kunci "${activeKeyword}"…`} />
           <SkeletonTable rows={8} cols={6} />
         </>
       )}
@@ -218,7 +218,7 @@ export default function KeywordResearchPage() {
       {!loading && !error && !hasSearched && (
         <EmptyState
           icon={Hash}
-          title="Start your keyword research"
+          title="Mulai riset kata kunci"
           description="Masukkan keyword untuk melihat istilah terkait. Volume/difficulty/trend adalah estimasi heuristik dari data video YouTube terkait, bukan metrik resmi."
         />
       )}
@@ -226,7 +226,7 @@ export default function KeywordResearchPage() {
       {!loading && !error && hasSearched && sortedSuggestions.length === 0 && (
         <EmptyState
           icon={Hash}
-          title="No keyword suggestions found"
+          title="Tidak ada saran kata kunci"
           description="Try a different keyword or check your connection."
           action={
             <Button variant="outline" size="sm" onClick={handleSearch}>
@@ -251,25 +251,25 @@ export default function KeywordResearchPage() {
                 bg: 'bg-primary/10',
               },
               {
-                label: 'Avg Difficulty (heuristik lokal)',
+                label: 'Rata-rata Kesulitan (heuristik lokal)',
                 value: `${summaryStats.avgDifficulty}/100`,
                 icon: Gauge,
                 color: 'text-warning',
                 bg: 'bg-warning/10',
               },
               {
-                label: 'Easy Keywords',
+                label: 'Kata Kunci Mudah',
                 value: summaryStats.easyKeywords,
                 icon: Target,
                 color: 'text-success',
                 bg: 'bg-success/10',
               },
               {
-                label: 'Trending Up',
+                label: 'Sedang Naik',
                 value: summaryStats.trendingUp,
                 icon: TrendingUp,
-                color: 'text-accent',
-                bg: 'bg-accent/10',
+                color: 'text-primary',
+                bg: 'bg-primary/10',
               },
             ].map((stat, i) => (
               <motion.div
@@ -278,7 +278,7 @@ export default function KeywordResearchPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.1 }}
               >
-                <Card className="glass glass-hover p-5">
+                <Card className="transition-colors hover:border-primary/40 p-5">
                   <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${stat.bg}`}>
                     <stat.icon className={`h-5 w-5 ${stat.color}`} />
                   </div>
@@ -308,9 +308,9 @@ export default function KeywordResearchPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="searchVolume">Est. Volume (views terkait)</SelectItem>
-                <SelectItem value="competition">Competition</SelectItem>
+                <SelectItem value="competition">Kompetisi</SelectItem>
                 <SelectItem value="difficulty">Difficulty (heuristik)</SelectItem>
-                <SelectItem value="avgViews">Avg Views</SelectItem>
+                <SelectItem value="avgViews">Rata-rata Views</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -320,7 +320,7 @@ export default function KeywordResearchPage() {
             {sortedSuggestions.map((kw, i) => {
               const diff = getDifficultyColor(kw.difficulty);
               return (
-                <Card key={`card-${kw.keyword}-${i}`} className="glass p-4">
+                <Card key={`card-${kw.keyword}-${i}`} className="p-4">
                   <div className="flex items-start gap-2">
                     <Hash className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                     <p className="min-w-0 flex-1 break-words text-sm font-medium">{kw.keyword}</p>
@@ -339,7 +339,7 @@ export default function KeywordResearchPage() {
                       <dd className="mt-0.5 font-medium">{formatNumber(kw.searchVolume)}</dd>
                     </div>
                     <div className="rounded-lg bg-muted/30 p-2">
-                      <dt className="text-muted-foreground">Competition</dt>
+                      <dt className="text-muted-foreground">Kompetisi</dt>
                       <dd className="mt-0.5 font-medium">{formatNumber(kw.competition)}</dd>
                     </div>
                     <div className="rounded-lg bg-muted/30 p-2">
@@ -347,7 +347,7 @@ export default function KeywordResearchPage() {
                       <dd className={`mt-0.5 font-medium ${diff.color}`}>{kw.difficulty} · {diff.label}</dd>
                     </div>
                     <div className="rounded-lg bg-muted/30 p-2">
-                      <dt className="text-muted-foreground">Avg Views</dt>
+                      <dt className="text-muted-foreground">Rata-rata Views</dt>
                       <dd className="mt-0.5 font-medium">{formatNumber(kw.avgViews)}</dd>
                     </div>
                   </dl>
@@ -371,18 +371,18 @@ export default function KeywordResearchPage() {
           </div>
 
           {/* Results Table (md+) */}
-          <Card className="glass hidden p-5 md:block">
+          <Card className="hidden p-5 md:block">
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead className="min-w-[200px]">Keyword</TableHead>
                     <TableHead className="text-right">Est. Volume (views terkait)</TableHead>
-                    <TableHead className="text-right">Competition</TableHead>
+                    <TableHead className="text-right">Kompetisi</TableHead>
                     <TableHead className="text-right">Difficulty (heuristik)</TableHead>
-                    <TableHead className="text-right">Avg Views</TableHead>
+                    <TableHead className="text-right">Rata-rata Views</TableHead>
                     <TableHead className="text-center">Trend (heuristik)</TableHead>
-                    <TableHead className="min-w-[200px]">Top Video</TableHead>
+                    <TableHead className="min-w-[200px]">Video Teratas</TableHead>
                     <TableHead className="min-w-[220px]">Olah riset</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -472,12 +472,12 @@ export default function KeywordResearchPage() {
 
           {/* AI Insight */}
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
-            <Card className="glass p-5">
+            <Card className="p-5">
               <div className="mb-4 flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-accent">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                   <Lightbulb className="h-4 w-4 text-white" />
                 </div>
-                <h2 className="font-display text-lg font-semibold">Keyword Insights</h2>
+                <h2 className="font-display text-lg font-semibold">Wawasan Kata Kunci</h2>
               </div>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {[
@@ -493,12 +493,12 @@ export default function KeywordResearchPage() {
                     title: 'Keyword trending (estimasi heuristik)',
                     detail: summaryStats.trendingUp > 0
                       ? `${summaryStats.trendingUp} keywords are trending up. Create content around these topics while momentum is building.`
-                      : 'No keywords are currently trending up. Monitor for seasonal changes.',
+                      : 'Belum ada kata kunci yang sedang naik. Pantau lagi nanti.',
                     icon: TrendingUp,
                     color: 'text-primary',
                   },
                 ].map((insight, i) => (
-                  <div key={i} className="rounded-xl glass p-4 hover:border-primary/30 transition-colors">
+                  <div key={i} className="rounded-xl border border-border bg-muted/40 p-4 hover:border-primary/30 transition-colors">
                     <insight.icon className={`mb-2 h-5 w-5 ${insight.color}`} />
                     <p className="text-sm font-medium">{insight.title}</p>
                     <p className="mt-1 text-xs text-muted-foreground">{insight.detail}</p>

@@ -81,14 +81,14 @@ const LEVEL_META: Record<
     color: 'text-success',
     bg: 'bg-success/10',
     ring: 'ring-success/20',
-    label: 'Success',
+    label: 'Berhasil',
   },
   warning: {
     icon: AlertTriangle,
     color: 'text-warning',
     bg: 'bg-warning/10',
     ring: 'ring-warning/20',
-    label: 'Warning',
+    label: 'Peringatan',
   },
   error: {
     icon: AlertCircle,
@@ -178,7 +178,7 @@ function TimelineEntry({
         <LevelIcon className={cn('h-4 w-4', meta.color)} />
       </div>
 
-      <Card className={cn('glass glass-hover mb-3 p-4', busy && 'opacity-70')}>
+      <Card className={cn('bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 mb-3 p-4', busy && 'opacity-70')}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           {/* Left: content */}
           <div className="min-w-0 flex-1 space-y-1.5">
@@ -263,11 +263,11 @@ function TimelineEntry({
               size="sm"
               disabled={busy}
               onClick={() => onDelete(log)}
-              title="Delete log entry"
+              title="Hapus entri log"
               className="text-muted-foreground hover:text-destructive"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              <span className="sr-only">Delete</span>
+              <span className="sr-only">Hapus</span>
             </Button>
           </div>
         </div>
@@ -388,12 +388,12 @@ export default function ActivityLogsPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Activity Logs"
-        description="A timeline of all automation activity — workflow runs, agent actions, job executions, webhook deliveries, and system events."
+        title="Log Aktivitas"
+        description="Linimasa aktivitas otomasi: workflow, agen, job terjadwal, pengiriman webhook, dan event sistem."
         actions={
           <Button variant="outline" size="sm" onClick={loadLogs} disabled={loading}>
             <RefreshCw className={cn('mr-2 h-4 w-4', loading && 'animate-spin')} />
-            Refresh
+            Muat ulang
           </Button>
         }
       />
@@ -401,7 +401,7 @@ export default function ActivityLogsPage() {
       {/* Stats cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          label="Total Logs"
+          label="Total Log"
           value={stats.total}
           icon={Activity}
           color="text-primary"
@@ -409,7 +409,7 @@ export default function ActivityLogsPage() {
           delay={0}
         />
         <StatCard
-          label="Errors"
+          label="Error"
           value={stats.errors}
           icon={AlertCircle}
           color="text-destructive"
@@ -417,7 +417,7 @@ export default function ActivityLogsPage() {
           delay={0.05}
         />
         <StatCard
-          label="Warnings"
+          label="Peringatan"
           value={stats.warnings}
           icon={AlertTriangle}
           color="text-warning"
@@ -425,7 +425,7 @@ export default function ActivityLogsPage() {
           delay={0.1}
         />
         <StatCard
-          label="Success"
+          label="Berhasil"
           value={stats.success}
           icon={CheckCircle2}
           color="text-success"
@@ -435,11 +435,11 @@ export default function ActivityLogsPage() {
       </div>
 
       {/* Filters bar */}
-      <Card className="glass p-4">
+      <Card className="bg-card border border-border shadow-xs p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
             <Filter className="h-4 w-4" />
-            Filters
+            Filter
           </div>
 
           <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
@@ -449,7 +449,7 @@ export default function ActivityLogsPage() {
               onValueChange={(v) => setModuleFilter(v as ModuleFilter)}
             >
               <SelectTrigger className="w-full sm:w-[180px]">
-                <SelectValue placeholder="Module" />
+                <SelectValue placeholder="Modul" />
               </SelectTrigger>
               <SelectContent>
                 {MODULE_OPTIONS.map((m) => (
@@ -482,7 +482,7 @@ export default function ActivityLogsPage() {
               <SearchInput
                 value={search}
                 onChange={setSearch}
-                placeholder="Search by action…"
+                placeholder="Cari berdasarkan aksi…"
               />
             </div>
 
@@ -494,7 +494,7 @@ export default function ActivityLogsPage() {
                 onClick={handleClearFilters}
                 className="shrink-0"
               >
-                Clear
+                Bersihkan
               </Button>
             )}
           </div>
@@ -517,8 +517,8 @@ export default function ActivityLogsPage() {
       {!loading && !error && logs.length === 0 && (
         <EmptyState
           icon={Inbox}
-          title="No activity logs yet"
-          description="Activity from workflows, agents, jobs, webhooks, and system events will be recorded here automatically as you use the automation suite."
+          title="Belum ada log aktivitas"
+          description="Aktivitas workflow, agen, job, webhook, dan event sistem akan tercatat di sini otomatis saat kamu memakai otomasi."
         />
       )}
 
@@ -526,11 +526,11 @@ export default function ActivityLogsPage() {
       {!loading && !error && logs.length > 0 && filteredLogs.length === 0 && (
         <EmptyState
           icon={Search}
-          title="No matching logs"
-          description="No log entries match the current filters. Try adjusting your search or clearing filters."
+          title="Tidak ada log yang cocok"
+          description="Tidak ada log yang cocok dengan filter. Coba ubah pencarian atau hapus filter."
           action={
             <Button size="sm" variant="outline" onClick={handleClearFilters}>
-              Clear Filters
+              Hapus Filter
             </Button>
           }
         />
@@ -538,7 +538,7 @@ export default function ActivityLogsPage() {
 
       {/* Timeline */}
       {!loading && !error && filteredLogs.length > 0 && (
-        <Card className="glass p-4 md:p-6">
+        <Card className="bg-card border border-border shadow-xs p-4 md:p-6">
           <ScrollArea className="max-h-[70vh] pr-3">
             <div className="relative">
               <AnimatePresence mode="popLayout">

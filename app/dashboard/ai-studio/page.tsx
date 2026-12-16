@@ -40,7 +40,7 @@ export default function AIStudioPage() {
   const { toast } = useToast();
 
   const [mode, setMode] = useState<StudioMode>('chat');
-  const [model, setModel] = useState('gpt-4o');
+  const [model, setModel] = useState('antrean-muse');
   const [temperature, setTemperature] = useState(70);
   const [creativity, setCreativity] = useState(80);
   const [language, setLanguage] = useState('en');
@@ -91,7 +91,7 @@ export default function AIStudioPage() {
     const { data, error } = await supabase
       .from('ai_conversations')
       .insert({
-        title: `New ${getModeById(mode)?.label ?? 'Chat'}`,
+        title: `Baru — ${getModeById(mode)?.label ?? 'Chat'}`,
         mode,
         model,
       })
@@ -99,7 +99,7 @@ export default function AIStudioPage() {
       .single();
 
     if (error || !data) {
-      toast({ title: 'Failed to create conversation', description: error?.message, variant: 'destructive' });
+      toast({ title: 'Gagal membuat percakapan', description: error?.message, variant: 'destructive' });
       return;
     }
 
@@ -267,20 +267,20 @@ export default function AIStudioPage() {
 
   const handleSave = useCallback(async () => {
     if (!content.trim()) {
-      toast({ title: 'Nothing to save', variant: 'destructive' });
+      toast({ title: 'Belum ada yang bisa disimpan', variant: 'destructive' });
       return;
     }
     const { error } = await supabase.from('ai_documents').insert({
-      title: title || `Untitled ${getModeById(mode)?.label ?? 'Document'}`,
+      title: title || `Tanpa judul — ${getModeById(mode)?.label ?? 'Dokumen'}`,
       type: mode,
       content,
       model,
       metadata: { language, tone, audience },
     });
     if (error) {
-      toast({ title: 'Save failed', description: error.message, variant: 'destructive' });
+      toast({ title: 'Gagal menyimpan', description: error.message, variant: 'destructive' });
     } else {
-      toast({ title: 'Document saved' });
+      toast({ title: 'Dokumen tersimpan' });
     }
   }, [content, title, mode, model, language, tone, audience, toast]);
 
@@ -321,7 +321,7 @@ export default function AIStudioPage() {
     if (doc.type !== mode) {
       setMode(doc.type);
     }
-    toast({ title: `Loaded: ${doc.title}` });
+    toast({ title: `Dimuat: ${doc.title}` });
   }, [mode, toast]);
 
   useEffect(() => {
@@ -385,8 +385,9 @@ export default function AIStudioPage() {
 
       {/* Center Workspace */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <h1 className="sr-only">Studio AI — permintaan masuk antrean untuk dikerjakan Muse</h1>
         {/* Top bar */}
-        <div className="flex min-h-12 items-center justify-between gap-2 border-b border-border/50 glass-strong px-2 py-1 sm:px-3">
+        <div className="flex min-h-12 items-center justify-between gap-2 border-b border-border/50 bg-card px-2 py-1 sm:px-3">
           <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
             <Button
               variant="ghost"
@@ -428,7 +429,7 @@ export default function AIStudioPage() {
               )}
             </Badge>
 
-            <Button variant="ghost" size="sm" className="h-10 w-10 shrink-0 p-0 sm:h-8 sm:w-8" onClick={handleSave} title="Save (Ctrl+S)">
+            <Button variant="ghost" size="sm" className="h-10 w-10 shrink-0 p-0 sm:h-8 sm:w-8" onClick={handleSave} title="Simpan (Ctrl+S)">
               <Save className="h-4 w-4" />
             </Button>
             <Button
@@ -445,7 +446,7 @@ export default function AIStudioPage() {
               size="sm"
               className="h-10 w-10 shrink-0 p-0 sm:h-8 sm:w-8"
               onClick={() => setIsFullscreen((prev) => !prev)}
-              title="Toggle fullscreen"
+              title="Layar penuh"
             >
               {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
             </Button>
@@ -511,7 +512,7 @@ export default function AIStudioPage() {
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder={`Untitled ${currentMode?.label ?? 'Document'}`}
+                placeholder={`Judul ${currentMode?.label ?? 'dokumen'} (belum diberi nama)`}
                 className="w-full min-w-0 bg-transparent font-display text-lg font-bold tracking-tight outline-none placeholder:text-muted-foreground/40 sm:text-xl"
               />
             </div>
@@ -627,19 +628,19 @@ function CommandPalette({
 
   const commands = [
     ...STUDIO_MODES.map((m) => ({
-      label: `Switch to ${m.label}`,
+      label: `Buka mode ${m.label}`,
       icon: m.icon,
       action: () => { setMode(m.id); onClose(); },
       category: 'Mode',
     })),
     ...AI_MODELS.map((m) => ({
-      label: `Use ${m.name}`,
+      label: `Pakai preferensi ${m.name}`,
       icon: m.icon,
       action: () => { setModel(m.id); onClose(); },
       category: 'Model',
     })),
-    { label: 'New Conversation', icon: 'plus', action: () => { onNewConversation(); onClose(); }, category: 'Action' },
-    { label: 'Save Document', icon: 'save', action: () => { onSave(); onClose(); }, category: 'Action' },
+    { label: 'Percakapan baru', icon: 'plus', action: () => { onNewConversation(); onClose(); }, category: 'Aksi' },
+    { label: 'Simpan dokumen', icon: 'save', action: () => { onSave(); onClose(); }, category: 'Aksi' },
   ];
 
   const filtered = commands.filter((c) => c.label.toLowerCase().includes(query.toLowerCase()));
@@ -651,7 +652,7 @@ function CommandPalette({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={onClose}
-        className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"
+        className="fixed inset-0 z-50 bg-black/60"
       />
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: -20 }}
@@ -659,7 +660,7 @@ function CommandPalette({
         exit={{ opacity: 0, scale: 0.95, y: -20 }}
         className="fixed left-1/2 top-16 z-50 w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 sm:top-1/3"
       >
-        <div className="glass-strong rounded-2xl border border-border/50 shadow-2xl">
+        <div className="rounded-xl border border-border bg-card shadow-lg">
           <div className="flex items-center gap-2 border-b border-border/50 px-4 py-3">
             <Command className="h-4 w-4 text-muted-foreground" />
             <input
@@ -667,18 +668,18 @@ function CommandPalette({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Type a command..."
+              placeholder="Ketik perintah…"
               className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
               onKeyDown={(e) => {
                 if (e.key === 'Escape') onClose();
                 if (e.key === 'Enter' && filtered[0]) filtered[0].action();
               }}
             />
-            <kbd className="rounded glass px-1.5 py-0.5 text-xs text-muted-foreground">ESC</kbd>
+            <kbd className="rounded border border-border bg-muted/40 px-1.5 py-0.5 text-xs text-muted-foreground">ESC</kbd>
           </div>
           <div className="max-h-80 overflow-y-auto scrollbar-thin p-2">
             {filtered.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">No commands found</p>
+              <p className="py-8 text-center text-sm text-muted-foreground">Tidak ada perintah yang cocok</p>
             ) : (
               filtered.map((cmd, i) => (
                 <button
@@ -686,7 +687,7 @@ function CommandPalette({
                   onClick={cmd.action}
                   className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-primary/10 sm:min-h-0"
                 >
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg glass">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-muted/40">
                     <Sparkles className="h-3.5 w-3.5 text-primary" />
                   </span>
                   <span className="min-w-0 flex-1 truncate">{cmd.label}</span>

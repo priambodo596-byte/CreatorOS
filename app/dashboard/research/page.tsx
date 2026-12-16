@@ -286,7 +286,7 @@ export default function TrendingTopicsPage() {
           setError(
             err instanceof Error
               ? err.message
-              : "Failed to load trending videos"
+              : "Gagal memuat video trending"
           );
         }
       } finally {
@@ -367,7 +367,7 @@ export default function TrendingTopicsPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Trending Topics"
+        title="Topik Trending"
         description="Video trending asli dari YouTube Data API. Viral Score adalah estimasi heuristik lokal dari views/engagement/kecepatan views, bukan metrik resmi YouTube."
         actions={
           <Button
@@ -379,7 +379,7 @@ export default function TrendingTopicsPage() {
             <RefreshCw
               className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`}
             />
-            Refresh
+            Muat ulang
           </Button>
         }
       />
@@ -390,7 +390,7 @@ export default function TrendingTopicsPage() {
           <SearchInput
             value={search}
             onChange={setSearch}
-            placeholder="Search trending videos..."
+            placeholder="Cari video trending…"
           />
         </div>
         <Select value={region} onValueChange={setRegion}>
@@ -412,7 +412,7 @@ export default function TrendingTopicsPage() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="0">All Categories</SelectItem>
+            <SelectItem value="0">Semua kategori</SelectItem>
             {categories.map(([id, name]) => (
               <SelectItem key={id} value={id}>
                 {name}
@@ -427,10 +427,10 @@ export default function TrendingTopicsPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="viralScore">Viral Score (estimasi heuristik)</SelectItem>
-            <SelectItem value="viewCount">Views</SelectItem>
-            <SelectItem value="likeCount">Likes</SelectItem>
-            <SelectItem value="commentCount">Comments</SelectItem>
-            <SelectItem value="viewsPerDay">Views/Day</SelectItem>
+            <SelectItem value="viewCount">Jumlah views</SelectItem>
+            <SelectItem value="likeCount">Jumlah like</SelectItem>
+            <SelectItem value="commentCount">Jumlah komentar</SelectItem>
+            <SelectItem value="viewsPerDay">Views per hari</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -438,7 +438,7 @@ export default function TrendingTopicsPage() {
       {/* States */}
       {loading && (
         <>
-          <LoadingState message="Fetching trending videos from YouTube..." />
+          <LoadingState message="Mengambil video trending dari YouTube…" />
           <SkeletonGrid count={9} />
         </>
       )}
@@ -448,16 +448,16 @@ export default function TrendingTopicsPage() {
       {!loading && !error && filteredVideos.length === 0 && (
         <EmptyState
           icon={Flame}
-          title="No trending videos found"
+          title="Tidak ada video trending"
           description={
             videos.length === 0
-              ? "No trending videos are available for this region/category. Try a different region."
-              : "No videos match your search. Try a different search term."
+              ? "Tidak ada video trending untuk region/kategori ini. Coba region lain."
+              : "Tidak ada video yang cocok dengan pencarianmu. Coba kata lain."
           }
           action={
             <Button variant="outline" size="sm" onClick={refresh}>
               <RefreshCw className="mr-2 h-4 w-4" />
-              Try Again
+              Coba Lagi
             </Button>
           }
         />
@@ -469,7 +469,7 @@ export default function TrendingTopicsPage() {
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Flame className="h-4 w-4 text-warning" />
             <span>
-              {filteredVideos.length} trending videos in{" "}
+              {filteredVideos.length} video trending di{" "}
               {REGIONS.find((r) => r.code === region)?.label || region}
             </span>
           </div>
@@ -486,7 +486,7 @@ export default function TrendingTopicsPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.05 }}
               >
-                <Card className="glass glass-hover overflow-hidden p-0">
+                <Card className="transition-colors hover:border-primary/40 overflow-hidden p-0">
                   {/* Thumbnail */}
                   {video.thumbnail && (
                     <a
@@ -550,7 +550,7 @@ export default function TrendingTopicsPage() {
                         </span>
                       </div>
                       <div className="flex flex-col items-center gap-1 rounded-lg bg-muted/30 p-2">
-                        <MessageCircle className="h-3.5 w-3.5 text-accent" />
+                        <MessageCircle className="h-3.5 w-3.5 text-primary" />
                         <span className="font-medium">
                           {formatNumber(video.commentCount)}
                         </span>
@@ -587,7 +587,7 @@ export default function TrendingTopicsPage() {
                       </div>
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/40">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-primary to-accent"
+                          className="h-full rounded-full bg-primary"
                           style={{
                             width: `${Math.min(
                               100,

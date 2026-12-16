@@ -122,10 +122,10 @@ export default function VideoAnalyzerPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Video Analyzer"
+        title="Analisis Video"
         description="Analisis isi video (scene, emosi, retention, kecepatan bicara) belum tersedia di CreatorOS. Halaman ini menampilkan metadata nyata dan mengirim permintaan analisis ke antrean AI Studio untuk dikerjakan Muse."
       />
-      <Card className="glass border-warning/30 p-4">
+      <Card className="bg-card border shadow-xs border-warning/30 p-4">
         <div className="flex items-start gap-3">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
           <div className="text-sm text-muted-foreground">
@@ -141,7 +141,7 @@ export default function VideoAnalyzerPage() {
 
       {error ? <ErrorState message={error} onRetry={loadImports} /> : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Card className="glass space-y-3 p-5">
+          <Card className="bg-card border border-border shadow-xs space-y-3 p-5">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari video di library..." className="pl-9" />
@@ -172,7 +172,7 @@ export default function VideoAnalyzerPage() {
             )}
           </Card>
 
-          <Card className="glass space-y-4 p-5">
+          <Card className="bg-card border border-border shadow-xs space-y-4 p-5">
             {selected ? (
               <div className="space-y-2 text-sm">
                 <p className="font-medium">{selected.name}</p>
@@ -199,7 +199,7 @@ export default function VideoAnalyzerPage() {
               <Label className="mb-1.5 block">Catatan untuk Muse (opsional)</Label>
               <Textarea value={requestNote} onChange={(e) => setRequestNote(e.target.value)} placeholder="Mis. fokus hook 30 detik pertama..." rows={2} />
             </div>
-            <Button onClick={handleQueueRequest} disabled={queueing || (!selected && !urlInput.trim())} className="h-auto min-h-10 w-full whitespace-normal bg-gradient-to-r from-primary to-accent text-white sm:w-auto">
+            <Button onClick={handleQueueRequest} disabled={queueing || (!selected && !urlInput.trim())} className="h-auto min-h-10 w-full whitespace-normal bg-primary text-primary-foreground sm:w-auto">
               {queueing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengirim ke antrean...</> : <><Send className="mr-2 h-4 w-4" /> Minta Analisis via Antrean AI Studio</>}
             </Button>
             {queuedJobId && (

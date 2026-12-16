@@ -54,17 +54,17 @@ import {
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
-const LANGUAGES: { code: string; label: string; flag: string }[] = [
-  { code: 'id', label: 'Indonesian', flag: '🇮🇩' },
-  { code: 'auto', label: 'Deteksi otomatis', flag: '🌐' },
-  { code: 'en', label: 'English', flag: '🇺🇸' },
-  { code: 'es', label: 'Spanish', flag: '🇪🇸' },
-  { code: 'fr', label: 'French', flag: '🇫🇷' },
-  { code: 'de', label: 'German', flag: '🇩🇪' },
-  { code: 'ja', label: 'Japanese', flag: '🇯🇵' },
-  { code: 'pt', label: 'Portuguese', flag: '🇵🇹' },
-  { code: 'zh', label: 'Chinese', flag: '🇨🇳' },
-  { code: 'ar', label: 'Arabic', flag: '🇸🇦' },
+const LANGUAGES: { code: string; label: string }[] = [
+  { code: 'id', label: 'Bahasa Indonesia' },
+  { code: 'auto', label: 'Deteksi otomatis' },
+  { code: 'en', label: 'English' },
+  { code: 'es', label: 'Spanish' },
+  { code: 'fr', label: 'French' },
+  { code: 'de', label: 'German' },
+  { code: 'ja', label: 'Japanese' },
+  { code: 'pt', label: 'Portuguese' },
+  { code: 'zh', label: 'Chinese' },
+  { code: 'ar', label: 'Arabic' },
 ];
 
 const FONT_FAMILIES = [
@@ -79,26 +79,26 @@ const FONT_FAMILIES = [
 ];
 
 const FONT_SIZES = [
-  { value: 'sm', label: 'Small' },
-  { value: 'md', label: 'Medium' },
-  { value: 'lg', label: 'Large' },
-  { value: 'xl', label: 'Extra Large' },
+  { value: 'sm', label: 'Kecil' },
+  { value: 'md', label: 'Sedang' },
+  { value: 'lg', label: 'Besar' },
+  { value: 'xl', label: 'Sangat Besar' },
 ];
 
 const ANIMATION_STYLES = [
-  { value: 'none', label: 'None' },
+  { value: 'none', label: 'Tidak ada' },
   { value: 'fade', label: 'Fade' },
-  { value: 'slide', label: 'Slide Up' },
-  { value: 'typewriter', label: 'Typewriter' },
+  { value: 'slide', label: 'Geser ke Atas' },
+  { value: 'typewriter', label: 'Mesin Ketik' },
   { value: 'pop', label: 'Pop' },
   { value: 'karaoke', label: 'Karaoke' },
 ];
 
 const POSITIONS = [
-  { value: 'bottom', label: 'Bottom Center' },
-  { value: 'top', label: 'Top Center' },
-  { value: 'bottom-left', label: 'Bottom Left' },
-  { value: 'bottom-right', label: 'Bottom Right' },
+  { value: 'bottom', label: 'Bawah Tengah' },
+  { value: 'top', label: 'Atas Tengah' },
+  { value: 'bottom-left', label: 'Bawah Kiri' },
+  { value: 'bottom-right', label: 'Bawah Kanan' },
 ];
 
 const EXPORT_FORMATS = [
@@ -393,7 +393,7 @@ export default function SubtitlesPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Subtitles"
+        title="Subtitle"
         description="Transkripsi AssemblyAI (Universal-2, bahasa Indonesia) lewat worker Muse: pilih video dari library upload kamu, hasilnya transkrip + file SRT/VTT yang bisa diunduh. API key AssemblyAI sudah terpasang dan terverifikasi."
       />
 
@@ -417,26 +417,25 @@ export default function SubtitlesPage() {
               ═══════════════════════════════════════════════════════════════════════ */}
           <div className="min-w-0 space-y-4 xl:col-span-7">
             {/* Search + Language */}
-            <Card className="glass p-4">
+            <Card className="bg-card border border-border shadow-xs p-4">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <div className="flex-1">
                   <SearchInput
                     value={search}
                     onChange={setSearch}
-                    placeholder="Search videos..."
+                    placeholder="Cari video..."
                   />
                 </div>
                 <Select value={language} onValueChange={setLanguage}>
                   <SelectTrigger className="w-full sm:w-48">
                     <div className="flex items-center gap-2">
                       <Languages className="h-4 w-4 text-muted-foreground" />
-                      <SelectValue placeholder="Language" />
+                      <SelectValue placeholder="Bahasa" />
                     </div>
                   </SelectTrigger>
                   <SelectContent>
                     {LANGUAGES.map((lang) => (
                       <SelectItem key={lang.code} value={lang.code}>
-                        <span className="mr-2">{lang.flag}</span>
                         {lang.label}
                       </SelectItem>
                     ))}
@@ -447,7 +446,7 @@ export default function SubtitlesPage() {
 
             {/* Video library sendiri (video_imports) */}
             {filteredLibrary.length > 0 && (
-              <Card className="glass space-y-2 p-4">
+              <Card className="bg-card border border-border shadow-xs space-y-2 p-4">
                 <h3 className="text-sm font-semibold">Video dari Library Kamu</h3>
                 <p className="text-xs text-muted-foreground">
                   File upload sendiri (mis. dari AI Clipper). Job subtitle membawa storage_path-nya
@@ -499,7 +498,7 @@ export default function SubtitlesPage() {
                       : 'ring-1 ring-transparent hover:ring-muted'
                   }`}
                 >
-                  <Card className="glass glass-hover overflow-hidden p-0">
+                  <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 overflow-hidden p-0">
                     <div className="relative aspect-video w-full overflow-hidden bg-muted">
                       {video.thumbnail_url ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -516,7 +515,7 @@ export default function SubtitlesPage() {
                       <div className="absolute right-2 top-2 flex gap-1">
                         <Badge
                           variant={video.caption_status === 'true' ? 'default' : 'secondary'}
-                          className="glass text-xs"
+                          className="bg-card border border-border shadow-xs text-xs"
                         >
                           {video.caption_status === 'true' ? 'Has Captions' : 'No Captions'}
                         </Badge>
@@ -550,13 +549,13 @@ export default function SubtitlesPage() {
             {filteredVideos.length === 0 && filteredLibrary.length === 0 && (
               <EmptyState
                 icon={FileText}
-                title="No matching videos"
-                description="Try a different search term."
+                title="Tidak ada video yang cocok"
+                description="Coba kata pencarian lain."
               />
             )}
 
             {/* Options panel */}
-            <Card className="glass p-4 space-y-3">
+            <Card className="bg-card border border-border shadow-xs p-4 space-y-3">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-primary" />
                 <h3 className="text-sm font-semibold">Generation Options</h3>
@@ -565,14 +564,14 @@ export default function SubtitlesPage() {
                 <ToggleSwitch
                   checked={speakerDetection}
                   onChange={setSpeakerDetection}
-                  label="Speaker Detection"
+                  label="Deteksi Pembicara"
                   description="Diteruskan ke AssemblyAI sebagai speaker_labels"
                   icon={User}
                 />
                 <ToggleSwitch
                   checked={autoTiming}
                   onChange={setAutoTiming}
-                  label="Auto Timing"
+                  label="Timing Otomatis"
                   description="Timing cue SRT/VTT dari timestamp kata AssemblyAI"
                   icon={Clock}
                 />
@@ -594,7 +593,7 @@ export default function SubtitlesPage() {
                   className="space-y-4"
                 >
                   {/* Selected video + Generate button */}
-                  <Card className="glass p-5">
+                  <Card className="bg-card border border-border shadow-xs p-5">
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 flex-1">
                         <h3 className="font-display text-lg font-semibold line-clamp-2">
@@ -651,7 +650,7 @@ export default function SubtitlesPage() {
                         animate={{ opacity: 1, height: 'auto' }}
                         exit={{ opacity: 0, height: 0 }}
                       >
-                        <Card className="glass p-8">
+                        <Card className="bg-card border border-border shadow-xs p-8">
                           <div className="flex flex-col items-center justify-center gap-3 text-center">
                             <Loader2 className="h-8 w-8 animate-spin text-primary" />
                             <div>
@@ -674,7 +673,7 @@ export default function SubtitlesPage() {
                       className="space-y-4"
                     >
                       {/* Segment preview */}
-                      <Card className="glass p-5">
+                      <Card className="bg-card border border-border shadow-xs p-5">
                         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                           <div className="flex min-w-0 items-center gap-2">
                             <FileText className="h-5 w-5 text-primary" />
@@ -687,7 +686,7 @@ export default function SubtitlesPage() {
                         </div>
 
                         {/* Video-style preview frame */}
-                        <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-gradient-to-br from-slate-800 to-slate-900">
+                        <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-muted">
                           <div className={`absolute inset-0 flex p-4 ${previewPositionClass[position]}`}>
                             <div
                               className="max-w-[85%] rounded px-2 py-1 text-center"
@@ -703,7 +702,7 @@ export default function SubtitlesPage() {
                           </div>
                           {/* Time badge */}
                           <div className="absolute right-2 top-2">
-                            <Badge className="glass text-xs">{segments[0]?.start ?? '00:00:00,000'}</Badge>
+                            <Badge className="bg-card border border-border shadow-xs text-xs">{segments[0]?.start ?? '00:00:00,000'}</Badge>
                           </div>
                         </div>
 
@@ -735,7 +734,7 @@ export default function SubtitlesPage() {
                       </Card>
 
                       {/* Styling controls */}
-                      <Card className="glass p-5">
+                      <Card className="bg-card border border-border shadow-xs p-5">
                         <div className="mb-4 flex items-center gap-2">
                           <Palette className="h-4 w-4 text-primary" />
                           <h3 className="text-sm font-semibold">Subtitle Styling</h3>
@@ -746,7 +745,7 @@ export default function SubtitlesPage() {
                             <div className="space-y-2">
                               <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                                 <Type className="h-3 w-3" />
-                                Font Family
+                                Jenis Font
                               </label>
                               <Select value={fontFamily} onValueChange={setFontFamily}>
                                 <SelectTrigger className="w-full">
@@ -762,7 +761,7 @@ export default function SubtitlesPage() {
                               </Select>
                             </div>
                             <div className="space-y-2">
-                              <label className="text-xs font-medium text-muted-foreground">Font Size</label>
+                              <label className="text-xs font-medium text-muted-foreground">Ukuran Font</label>
                               <Select value={fontSize} onValueChange={setFontSize}>
                                 <SelectTrigger className="w-full">
                                   <SelectValue />
@@ -780,8 +779,8 @@ export default function SubtitlesPage() {
 
                           {/* Colors */}
                           <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2">
-                            <ColorPicker label="Text Color" value={fontColor} onChange={setFontColor} />
-                            <ColorPicker label="Background Color" value={bgColor} onChange={setBgColor} />
+                            <ColorPicker label="Warna Teks" value={fontColor} onChange={setFontColor} />
+                            <ColorPicker label="Warna Latar" value={bgColor} onChange={setBgColor} />
                           </div>
 
                           {/* Animation + Position */}
@@ -802,7 +801,7 @@ export default function SubtitlesPage() {
                               </Select>
                             </div>
                             <div className="space-y-2">
-                              <label className="text-xs font-medium text-muted-foreground">Position</label>
+                              <label className="text-xs font-medium text-muted-foreground">Posisi</label>
                               <Select value={position} onValueChange={setPosition}>
                                 <SelectTrigger className="w-full">
                                   <SelectValue />
@@ -821,10 +820,10 @@ export default function SubtitlesPage() {
                       </Card>
 
                       {/* Export options */}
-                      <Card className="glass p-5">
+                      <Card className="bg-card border border-border shadow-xs p-5">
                         <div className="mb-4 flex items-center gap-2">
                           <Download className="h-4 w-4 text-primary" />
-                          <h3 className="text-sm font-semibold">Export</h3>
+                          <h3 className="text-sm font-semibold">Ekspor</h3>
                         </div>
 
                         {/* Format selector */}
@@ -856,18 +855,18 @@ export default function SubtitlesPage() {
                             {copied ? (
                               <>
                                 <Check className="mr-2 h-3.5 w-3.5" />
-                                Copied
+                                Tersalin
                               </>
                             ) : (
                               <>
                                 <Copy className="mr-2 h-3.5 w-3.5" />
-                                Copy
+                                Salin
                               </>
                             )}
                           </Button>
                           <Button size="sm" onClick={() => handleDownload(exportFormat)} className="min-h-10 flex-1 sm:min-h-9">
                             <Download className="mr-2 h-3.5 w-3.5" />
-                            Download
+                            Unduh
                           </Button>
                         </div>
 
@@ -888,7 +887,7 @@ export default function SubtitlesPage() {
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                 >
-                  <Card className="glass p-6 sm:p-12">
+                  <Card className="bg-card border border-border shadow-xs p-6 sm:p-12">
                     <div className="flex flex-col items-center justify-center text-center">
                       <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
                         <Captions className="h-8 w-8 text-primary" />

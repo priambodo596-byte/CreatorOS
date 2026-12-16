@@ -145,16 +145,16 @@ export default function SchedulePage() {
     switch (status) {
       case 'scheduled':
         return (
-          <Badge className="bg-green-500 text-white">
+          <Badge className="bg-success text-success-foreground">
             <CheckCircle2 className="mr-1 h-3 w-3" />
-            Scheduled
+            Terjadwal
           </Badge>
         );
       case 'published':
         return (
-          <Badge className="bg-green-500 text-white">
+          <Badge className="bg-success text-success-foreground">
             <CheckCircle2 className="mr-1 h-3 w-3" />
-            Published
+            Terbit
           </Badge>
         );
       case 'ready':
@@ -169,21 +169,21 @@ export default function SchedulePage() {
         return (
           <Badge variant="secondary">
             <Clock className="mr-1 h-3 w-3" />
-            Private
+            Pribadi
           </Badge>
         );
       case 'draft':
         return (
           <Badge variant="outline">
             <AlertCircle className="mr-1 h-3 w-3" />
-            Draft
+            Draf
           </Badge>
         );
       case 'failed':
         return (
           <Badge variant="destructive">
             <XCircle className="mr-1 h-3 w-3" />
-            Failed
+            Gagal
           </Badge>
         );
       default:
@@ -194,8 +194,8 @@ export default function SchedulePage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Schedule"
-        description="Daftar video private/upcoming tersinkron, calendar events, dan draft terjadwal. Jadwal draft bisa dibatalkan di sini; mengatur jadwal upload tetap di Upload Center."
+        title="Jadwal Publikasi"
+        description="Daftar video privat/mendatang tersinkron, acara kalender, dan draf terjadwal. Jadwal draft bisa dibatalkan di sini; mengatur jadwal upload tetap di Upload Center."
         actions={
           <Button onClick={handleSync} disabled={syncing || !user}>
             {syncing ? (
@@ -219,10 +219,10 @@ export default function SchedulePage() {
       </p>
 
       {/* Search */}
-      <SearchInput value={search} onChange={setSearch} placeholder="Search scheduled content..." />
+      <SearchInput value={search} onChange={setSearch} placeholder="Cari konten terjadwal..." />
 
       {loading ? (
-        <Card className="glass p-8">
+        <Card className="bg-card border border-border shadow-xs p-8">
           <div className="flex items-center gap-3">
             <Loader2 className="h-5 w-5 animate-spin text-primary" />
             <span className="text-sm text-muted-foreground">Loading scheduled content...</span>
@@ -233,12 +233,12 @@ export default function SchedulePage() {
       ) : scheduledVideos.length === 0 && events.length === 0 && drafts.length === 0 ? (
         <EmptyState
           icon={CalendarClock}
-          title="No scheduled content"
+          title="Belum ada konten terjadwal"
           description="Synced private/upcoming YouTube videos, calendar events, and scheduled publishing drafts will appear here (read-only). Schedule an upload from Publishing (Upload Center)."
           action={
             <Button onClick={handleSync} disabled={syncing}>
               <Youtube className="mr-2 h-4 w-4" />
-              Sync Now
+              Sinkronisasi Sekarang
             </Button>
           }
         />
@@ -264,7 +264,7 @@ export default function SchedulePage() {
             {filteredVideos.length === 0 ? (
               <EmptyState
                 icon={ListVideo}
-                title={search ? 'No matching videos' : 'No scheduled videos'}
+                title={search ? 'No matching videos' : 'Belum ada video terjadwal'}
                 description={
                   search
                     ? 'Try a different search term.'
@@ -282,7 +282,7 @@ export default function SchedulePage() {
                       exit={{ opacity: 0 }}
                       transition={{ delay: i * 0.05 }}
                     >
-                      <Card className="glass glass-hover p-4">
+                      <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 p-4">
                         <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
                           {/* Thumbnail */}
                           <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-lg bg-muted sm:aspect-auto sm:h-16 sm:w-28">
@@ -321,7 +321,7 @@ export default function SchedulePage() {
                             {video.live_status === 'upcoming' && (
                               <Badge variant="outline" className="text-xs">
                                 <CalendarClock className="mr-1 h-3 w-3" />
-                                Upcoming
+                                Akan Datang
                               </Badge>
                             )}
                           </div>
@@ -339,7 +339,7 @@ export default function SchedulePage() {
             {filteredEvents.length === 0 ? (
               <EmptyState
                 icon={Calendar}
-                title={search ? 'No matching events' : 'No calendar events'}
+                title={search ? 'Tidak ada acara yang cocok' : 'Belum ada acara kalender'}
                 description={
                   search
                     ? 'Try a different search term.'
@@ -357,7 +357,7 @@ export default function SchedulePage() {
                       exit={{ opacity: 0 }}
                       transition={{ delay: i * 0.05 }}
                     >
-                      <Card className="glass glass-hover p-4">
+                      <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 p-4">
                         <div className="flex flex-wrap items-start gap-4">
                           {/* Icon */}
                           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10">
@@ -402,7 +402,7 @@ export default function SchedulePage() {
             {filteredDrafts.length === 0 ? (
               <EmptyState
                 icon={CalendarClock}
-                title={search ? 'No matching drafts' : 'No scheduled publishing drafts'}
+                title={search ? 'Tidak ada draf yang cocok' : 'Belum ada draf publikasi terjadwal'}
                 description={
                   search
                     ? 'Try a different search term.'
@@ -412,7 +412,7 @@ export default function SchedulePage() {
             ) : (
               <div className="space-y-3">
                 {filteredDrafts.map((draft) => (
-                  <Card key={draft.id} className="glass glass-hover p-4">
+                  <Card key={draft.id} className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 p-4">
                     <div className="flex flex-wrap items-start gap-4">
                       <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10">
                         <CalendarClock className="h-5 w-5 text-primary" />

@@ -91,29 +91,29 @@ const COUNTRIES = [
 ];
 
 const NICHES = [
-  { value: 'all', label: 'All Niches' },
+  { value: 'all', label: 'Semua Niche' },
   { value: 'gaming', label: 'Gaming' },
-  { value: 'beauty', label: 'Beauty' },
-  { value: 'tech', label: 'Tech' },
-  { value: 'food', label: 'Food' },
-  { value: 'travel', label: 'Travel' },
-  { value: 'fitness', label: 'Fitness' },
-  { value: 'education', label: 'Education' },
-  { value: 'entertainment', label: 'Entertainment' },
-  { value: 'music', label: 'Music' },
-  { value: 'comedy', label: 'Comedy' },
-  { value: 'finance', label: 'Finance' },
-  { value: 'lifestyle', label: 'Lifestyle' },
+  { value: 'beauty', label: 'Kecantikan' },
+  { value: 'tech', label: 'Teknologi' },
+  { value: 'food', label: 'Makanan' },
+  { value: 'travel', label: 'Perjalanan' },
+  { value: 'fitness', label: 'Kebugaran' },
+  { value: 'education', label: 'Pendidikan' },
+  { value: 'entertainment', label: 'Hiburan' },
+  { value: 'music', label: 'Musik' },
+  { value: 'comedy', label: 'Komedi' },
+  { value: 'finance', label: 'Keuangan' },
+  { value: 'lifestyle', label: 'Gaya Hidup' },
   { value: 'diy', label: 'DIY' },
-  { value: 'sports', label: 'Sports' },
+  { value: 'sports', label: 'Olahraga' },
 ];
 
 const TIME_RANGES = [
-  { value: '24h', label: 'Last 24 hours' },
-  { value: '7d', label: 'Last 7 days' },
-  { value: '30d', label: 'Last 30 days' },
-  { value: '90d', label: 'Last 90 days' },
-  { value: 'all', label: 'All time' },
+  { value: '24h', label: '24 jam terakhir' },
+  { value: '7d', label: '7 hari terakhir' },
+  { value: '30d', label: '30 hari terakhir' },
+  { value: '90d', label: '90 hari terakhir' },
+  { value: 'all', label: 'Sepanjang waktu' },
 ];
 
 // Niche -> kode kategori YouTube + kata kunci judul/channel. Filter lokal:
@@ -348,24 +348,24 @@ export default function ViralFinderPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-warning to-destructive">
-          <Flame className="h-5 w-5 text-white" />
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary">
+          <Flame className="h-5 w-5 text-primary-foreground" />
         </div>
         <div className="min-w-0">
-          <h1 className="truncate font-display text-xl font-bold">Viral Finder</h1>
-          <p className="text-sm text-muted-foreground">Discover rising videos by niche, country, and keywords</p>
+          <h1 className="truncate text-xl font-semibold tracking-tight text-foreground md:text-2xl">Pencari Momen Viral</h1>
+          <p className="text-sm text-muted-foreground">Temukan video yang sedang naik berdasarkan niche, negara, dan kata kunci.</p>
         </div>
       </div>
 
       {/* Search & Filters */}
-      <Card className="glass p-5">
+      <Card className="bg-card border border-border shadow-xs p-5">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by niche, keyword, or topic..."
+              placeholder="Cari berdasarkan niche, kata kunci, atau topik..."
               className="pl-10"
               onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
             />
@@ -419,45 +419,45 @@ export default function ViralFinderPage() {
 
       {/* Dashboard Cards */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Card className="glass p-4">
+        <Card className="bg-card border border-border shadow-xs p-4">
           <div className="flex items-center gap-2 text-muted-foreground">
             <Flame className="h-4 w-4" />
             <span className="text-xs">Viral Videos</span>
           </div>
           <p className="mt-2 font-display text-2xl font-bold">{filteredVideos.length}</p>
         </Card>
-        <Card className="glass p-4">
+        <Card className="bg-card border border-border shadow-xs p-4">
           <div className="flex items-center gap-2 text-muted-foreground">
             <TrendingUp className="h-4 w-4" />
             <span className="text-xs">Avg Growth</span>
           </div>
           <p className="mt-2 font-display text-2xl font-bold text-success">+{avgGrowth}%</p>
         </Card>
-        <Card className="glass p-4">
+        <Card className="bg-card border border-border shadow-xs p-4">
           <div className="flex items-center gap-2 text-muted-foreground">
             <Zap className="h-4 w-4" />
             <span className="text-xs">Avg Virality</span>
           </div>
           <p className="mt-2 font-display text-2xl font-bold">{avgVirality}</p>
         </Card>
-        <Card className="glass p-4">
+        <Card className="bg-card border border-border shadow-xs p-4">
           <div className="flex items-center gap-2 text-muted-foreground">
             <Eye className="h-4 w-4" />
             <span className="text-xs">Total Views</span>
           </div>
           <p className="mt-2 font-display text-2xl font-bold">{formatNumber(totalViews)}</p>
         </Card>
-        <Card className="glass p-4">
+        <Card className="bg-card border border-border shadow-xs p-4">
           <div className="flex items-center gap-2 text-muted-foreground">
             <Target className="h-4 w-4" />
             <span className="text-xs">Top Niche</span>
           </div>
           <p className="mt-2 font-display text-lg font-bold capitalize">{niche === 'all' ? 'Mixed' : niche}</p>
         </Card>
-        <Card className="glass p-4">
+        <Card className="bg-card border border-border shadow-xs p-4">
           <div className="flex items-center gap-2 text-muted-foreground">
             <Rocket className="h-4 w-4" />
-            <span className="text-xs">Fastest Growing</span>
+            <span className="text-xs">Tumbuh Tercepat</span>
           </div>
           <p className="mt-2 truncate text-sm font-bold">
             {fastestGrowing ? `+${Math.round(fastestGrowing.growth_rate)}%` : '--'}
@@ -467,10 +467,10 @@ export default function ViralFinderPage() {
 
       {/* Niche Insights */}
       {keywords.length > 0 && (
-        <Card className="glass p-5">
+        <Card className="bg-card border border-border shadow-xs p-5">
           <div className="mb-3 flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-primary" />
-            <h3 className="font-display text-sm font-semibold">Trending Keywords</h3>
+            <h3 className="font-display text-sm font-semibold">Kata Kunci Tren</h3>
           </div>
           <div className="flex flex-wrap gap-2">
             {keywords.map((kw) => (
@@ -486,7 +486,7 @@ export default function ViralFinderPage() {
 
       {/* Content */}
       {loading ? (
-        <Card className="glass p-8">
+        <Card className="bg-card border border-border shadow-xs p-8">
           <div className="flex items-center gap-3">
             <Loader2 className="h-5 w-5 animate-spin text-primary" />
             <span className="text-sm text-muted-foreground">Finding viral videos...</span>
@@ -509,7 +509,7 @@ export default function ViralFinderPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.04 }}
             >
-              <Card className="glass glass-hover overflow-hidden p-0">
+              <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 overflow-hidden p-0">
                 {/* Thumbnail */}
                 <div className="relative aspect-video w-full overflow-hidden bg-muted">
                   {video.thumbnail_url ? (
@@ -529,7 +529,7 @@ export default function ViralFinderPage() {
                   {/* Viral badge */}
                   {video.virality_score >= 80 && (
                     <div className="absolute right-2 top-2">
-                      <span className="flex items-center gap-1 rounded-md bg-destructive/80 px-2 py-0.5 text-xs font-bold text-white backdrop-blur">
+                      <span className="flex items-center gap-1 rounded-md bg-destructive/80 px-2 py-0.5 text-xs font-bold text-white">
                         <Flame className="h-3 w-3" /> VIRAL
                       </span>
                     </div>
@@ -571,13 +571,13 @@ export default function ViralFinderPage() {
                   {/* Actions */}
                   <div className="mt-3 flex flex-wrap gap-1">
                     <Button size="sm" variant="outline" className="h-10 text-xs sm:h-7" onClick={() => window.open(`/dashboard/video-studio/analyzer?video=${video.video_id}`, '_self')}>
-                      <Activity className="mr-1 h-3 w-3" />Analyze
+                      <Activity className="mr-1 h-3 w-3" />Analisis
                     </Button>
                     <Button size="sm" variant="outline" className="h-10 text-xs sm:h-7" onClick={() => window.open(`/dashboard/video-studio/clipper?video=${video.video_id}`, '_self')}>
                       <Scissors className="mr-1 h-3 w-3" />Shorts
                     </Button>
                     <Button size="sm" variant="outline" className="h-10 text-xs sm:h-7" onClick={() => window.open(`/dashboard/ai-studio?mode=script`, '_self')}>
-                      <PenLine className="mr-1 h-3 w-3" />Script
+                      <PenLine className="mr-1 h-3 w-3" />Naskah
                     </Button>
                     <Button size="sm" variant="ghost" className="h-10 w-10 p-0 sm:h-7 sm:w-7" onClick={() => handleSaveToLibrary(video)}>
                       <Bookmark className={cn('h-3 w-3', savedIds.has(video.id) && 'fill-primary text-primary')} />

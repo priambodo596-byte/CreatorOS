@@ -2,20 +2,20 @@
 import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useCallback, useEffect } from 'react';
-import { motion } from 'framer-motion';
 import {
   FolderKanban,
   Plus,
   Search,
   MoreHorizontal,
+  Pencil,
   Copy,
   Archive,
   Trash2,
   Video,
   Calendar,
-  Clock,
   TrendingUp,
   Loader2,
+  SearchX,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -33,6 +34,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -48,7 +50,7 @@ import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
 import { useDebounce } from '@/hooks/use-supabase-query';
 import { supabase } from '@/lib/supabase-client';
-import { PageHeader, EmptyState, ErrorState, LoadingState, formatNumber } from '@/components/dashboard/shared';
+import { PageHeader, EmptyState, ErrorState } from '@/components/dashboard/shared';
 import { useYouTubeSync } from '@/hooks/use-youtube-sync';
 
 interface Project {
@@ -64,18 +66,105 @@ interface Project {
   last_published_at: string | null;
 }
 
-const STATUS_OPTIONS = ['planning', 'in_progress', 'review', 'published', 'archived'];
-const STATUS_COLORS: Record<string, string> = {
-  planning: 'bg-muted/20 text-muted-foreground',
-  in_progress: 'bg-primary/15 text-primary',
-  review: 'bg-warning/15 text-warning',
-  published: 'bg-success/15 text-success',
-  archived: 'bg-muted/30 text-muted-foreground',
+const STATUS_OPTIONS = ['planning', 'in_progress', 'review', 'published', 'archived'] as const;
+
+const STATUS_LABELS: Record<string, string> = {
+  planning: 'Perencanaan',
+  in_progress: 'Dikerjakan',
+  review: 'Peninjauan',
+  published: 'Terbit',
+  archived: 'Arsip',
 };
+
+const STATUS_BADGE: Record<string, string> = {
+  planning: 'border-border bg-muted text-muted-foreground',
+  in_progress: 'border-primary/30 bg-primary/10 text-primary',
+  review: 'border-warning/30 bg-warning/10 text-warning',
+  published: 'border-success/30 bg-success/10 text-success',
+  archived: 'border-border bg-muted/60 text-muted-foreground',
+};
+
+const NAME_MAX = 120;
+const DESCRIPTION_MAX = 1000;
+
+interface ProjectFormValues {
+  name: string;
+  description: string;
+}
+
+function validateProjectForm(values: ProjectFormValues): string | null {
+  if (!values.name.trim()) return 'Nama proyek wajib diisi.';
+  if (values.name.trim().length > NAME_MAX) return `Nama proyek maksimal ${NAME_MAX} karakter.`;
+  if (values.description.length > DESCRIPTION_MAX)
+    return `Deskripsi maksimal ${DESCRIPTION_MAX} karakter.`;
+  return null;
+}
+
+function ProjectFormFields({
+  idPrefix,
+  values,
+  onChange,
+  error,
+  disabled,
+}: {
+  idPrefix: string;
+  values: ProjectFormValues;
+  onChange: (values: ProjectFormValues) => void;
+  error: string | null;
+  disabled: boolean;
+}) {
+  return (
+    <div className="space-y-4">
+      <div className="space-y-2">
+        <Label htmlFor={`${idPrefix}-name`}>Nama proyek</Label>
+        <Input
+          id={`${idPrefix}-name`}
+          value={values.name}
+          onChange={(e) => onChange({ ...values, name: e.target.value })}
+          placeholder="Contoh: Seri drama chat episode 7"
+          maxLength={NAME_MAX}
+          disabled={disabled}
+          autoFocus
+          aria-invalid={!!error && !values.name.trim()}
+        />
+      </div>
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <Label htmlFor={`${idPrefix}-description`}>Deskripsi</Label>
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {values.description.length}/{DESCRIPTION_MAX}
+          </span>
+        </div>
+        <Textarea
+          id={`${idPrefix}-description`}
+          value={values.description}
+          onChange={(e) => onChange({ ...values, description: e.target.value })}
+          placeholder="Tujuan, target penonton, atau catatan singkat proyek ini…"
+          maxLength={DESCRIPTION_MAX}
+          rows={4}
+          disabled={disabled}
+        />
+      </div>
+      {error && (
+        <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function formatDateId(iso: string): string {
+  return new Date(iso).toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
 
 export default function ProjectsPage() {
   const { toast } = useToast();
-  const sync = useYouTubeSync();
+  useYouTubeSync();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -83,10 +172,19 @@ export default function ProjectsPage() {
   const debouncedSearch = useDebounce(search);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<string>('updated_at');
+
   const [createOpen, setCreateOpen] = useState(false);
-  const [newProject, setNewProject] = useState({ name: '', description: '' });
+  const [newProject, setNewProject] = useState<ProjectFormValues>({ name: '', description: '' });
+  const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+
+  const [editing, setEditing] = useState<Project | null>(null);
+  const [editForm, setEditForm] = useState<ProjectFormValues>({ name: '', description: '' });
+  const [editError, setEditError] = useState<string | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const [confirmDelete, setConfirmDelete] = useState<Project | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchProjects = useCallback(async () => {
     setLoading(true);
@@ -100,7 +198,7 @@ export default function ProjectsPage() {
       if (err) throw err;
       setProjects(data || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load projects');
+      setError(err instanceof Error ? err.message : 'Gagal memuat proyek.');
     } finally {
       setLoading(false);
     }
@@ -110,24 +208,75 @@ export default function ProjectsPage() {
     fetchProjects();
   }, [fetchProjects]);
 
-  const handleCreate = async () => {
-    if (!newProject.name.trim()) return;
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const validation = validateProjectForm(newProject);
+    if (validation) {
+      setCreateError(validation);
+      return;
+    }
+    setCreateError(null);
     setCreating(true);
     try {
       const { data, error: err } = await supabase
         .from('projects')
-        .insert({ name: newProject.name, description: newProject.description })
+        .insert({
+          name: newProject.name.trim(),
+          description: newProject.description.trim() || null,
+        })
         .select()
         .single();
       if (err) throw err;
       setProjects((prev) => [data, ...prev]);
       setNewProject({ name: '', description: '' });
       setCreateOpen(false);
-      toast({ title: 'Project created', description: `"${data.name}" is ready.` });
+      toast({ title: 'Proyek dibuat', description: `“${data.name}” siap dikerjakan.` });
     } catch (err) {
-      toast({ title: 'Failed to create project', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
+      const message = err instanceof Error ? err.message : 'Terjadi kesalahan yang tidak diketahui.';
+      setCreateError(message);
+      toast({ title: 'Gagal membuat proyek', description: message, variant: 'destructive' });
     } finally {
       setCreating(false);
+    }
+  };
+
+  const openEdit = (project: Project) => {
+    setEditing(project);
+    setEditForm({ name: project.name, description: project.description ?? '' });
+    setEditError(null);
+  };
+
+  const handleEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    const validation = validateProjectForm(editForm);
+    if (validation) {
+      setEditError(validation);
+      return;
+    }
+    setEditError(null);
+    setSavingEdit(true);
+    try {
+      const { data, error: err } = await supabase
+        .from('projects')
+        .update({
+          name: editForm.name.trim(),
+          description: editForm.description.trim() || null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', editing.id)
+        .select()
+        .single();
+      if (err) throw err;
+      setProjects((prev) => prev.map((p) => (p.id === data.id ? data : p)));
+      setEditing(null);
+      toast({ title: 'Proyek diperbarui', description: `“${data.name}” sudah disimpan.` });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Terjadi kesalahan yang tidak diketahui.';
+      setEditError(message);
+      toast({ title: 'Gagal memperbarui proyek', description: message, variant: 'destructive' });
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -135,14 +284,18 @@ export default function ProjectsPage() {
     try {
       const { data, error: err } = await supabase
         .from('projects')
-        .insert({ name: `${p.name} (copy)`, description: p.description, channel_id: p.channel_id })
+        .insert({ name: `${p.name} (salinan)`, description: p.description, channel_id: p.channel_id })
         .select()
         .single();
       if (err) throw err;
       setProjects((prev) => [data, ...prev]);
-      toast({ title: 'Project duplicated', description: `"${data.name}" created.` });
+      toast({ title: 'Proyek diduplikat', description: `“${data.name}” dibuat.` });
     } catch (err) {
-      toast({ title: 'Failed to duplicate', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
+      toast({
+        title: 'Gagal menduplikat proyek',
+        description: err instanceof Error ? err.message : 'Terjadi kesalahan yang tidak diketahui.',
+        variant: 'destructive',
+      });
     }
   };
 
@@ -153,22 +306,38 @@ export default function ProjectsPage() {
         .update({ status: 'archived', updated_at: new Date().toISOString() })
         .eq('id', p.id);
       if (err) throw err;
-      setProjects((prev) => prev.map((x) => (x.id === p.id ? { ...x, status: 'archived' } : x)));
-      toast({ title: 'Project archived', description: `"${p.name}" archived.` });
+      setProjects((prev) =>
+        prev.map((x) =>
+          x.id === p.id ? { ...x, status: 'archived', updated_at: new Date().toISOString() } : x,
+        ),
+      );
+      toast({ title: 'Proyek diarsipkan', description: `“${p.name}” dipindah ke arsip.` });
     } catch (err) {
-      toast({ title: 'Failed to archive', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
+      toast({
+        title: 'Gagal mengarsipkan proyek',
+        description: err instanceof Error ? err.message : 'Terjadi kesalahan yang tidak diketahui.',
+        variant: 'destructive',
+      });
     }
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async () => {
+    if (!confirmDelete) return;
+    setDeleting(true);
     try {
-      const { error: err } = await supabase.from('projects').delete().eq('id', id);
+      const { error: err } = await supabase.from('projects').delete().eq('id', confirmDelete.id);
       if (err) throw err;
-      setProjects((prev) => prev.filter((x) => x.id !== id));
+      setProjects((prev) => prev.filter((x) => x.id !== confirmDelete.id));
+      toast({ title: 'Proyek dihapus', description: `“${confirmDelete.name}” sudah dihapus.` });
       setConfirmDelete(null);
-      toast({ title: 'Project deleted' });
     } catch (err) {
-      toast({ title: 'Failed to delete', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
+      toast({
+        title: 'Gagal menghapus proyek',
+        description: err instanceof Error ? err.message : 'Terjadi kesalahan yang tidak diketahui.',
+        variant: 'destructive',
+      });
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -179,207 +348,325 @@ export default function ProjectsPage() {
     archived: projects.filter((p) => p.status === 'archived').length,
   };
 
+  const isFiltering = debouncedSearch.trim() !== '' || statusFilter !== 'all';
+
+  const resetFilters = () => {
+    setSearch('');
+    setStatusFilter('all');
+  };
+
   return (
-    <div className="space-y-6 p-4 md:p-6 lg:p-8">
+    <div className="mx-auto w-full max-w-7xl space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Projects"
-        description="Manage your creator projects from ideation to publication."
+        title="Proyek"
+        description="Kelola proyek konten Anda dari ide sampai terbit."
         actions={
-          <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+          <Dialog
+            open={createOpen}
+            onOpenChange={(open) => {
+              setCreateOpen(open);
+              if (!open) setCreateError(null);
+            }}
+          >
             <DialogTrigger asChild>
-              <Button size="sm" className="bg-gradient-to-r from-primary to-accent text-white">
-                <Plus className="mr-2 h-4 w-4" />
-                New Project
+              <Button size="sm" className="h-9">
+                <Plus className="mr-1.5 h-4 w-4" aria-hidden />
+                Proyek Baru
               </Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Create New Project</DialogTitle>
+                <DialogTitle>Buat proyek baru</DialogTitle>
+                <DialogDescription>
+                  Beri nama yang mudah dikenali. Deskripsi bisa dilengkapi kapan saja lewat menu Ubah.
+                </DialogDescription>
               </DialogHeader>
-              <div className="space-y-4 py-4">
-                <div className="space-y-2">
-                  <Label htmlFor="name">Project Name</Label>
-                  <Input
-                    id="name"
-                    value={newProject.name}
-                    onChange={(e) => setNewProject((p) => ({ ...p, name: e.target.value }))}
-                    placeholder="My Awesome Video"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="desc">Description</Label>
-                  <Textarea
-                    id="desc"
-                    value={newProject.description}
-                    onChange={(e) => setNewProject((p) => ({ ...p, description: e.target.value }))}
-                    placeholder="Brief description of the project..."
-                  />
-                </div>
-              </div>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
-                <Button onClick={handleCreate} disabled={creating || !newProject.name.trim()}>
-                  {creating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Create
-                </Button>
-              </DialogFooter>
+              <form onSubmit={handleCreate} className="space-y-4">
+                <ProjectFormFields
+                  idPrefix="create-project"
+                  values={newProject}
+                  onChange={setNewProject}
+                  error={createError}
+                  disabled={creating}
+                />
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => setCreateOpen(false)} disabled={creating}>
+                    Batal
+                  </Button>
+                  <Button type="submit" disabled={creating || !newProject.name.trim()}>
+                    {creating && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+                    Buat proyek
+                  </Button>
+                </DialogFooter>
+              </form>
             </DialogContent>
           </Dialog>
         }
       />
 
-      {/* Stats */}
+      {/* Ringkasan */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {[
-          { label: 'Total Projects', value: stats.total, icon: FolderKanban, color: 'text-primary', bg: 'bg-primary/10' },
-          { label: 'In Progress', value: stats.inProgress, icon: TrendingUp, color: 'text-warning', bg: 'bg-warning/10' },
-          { label: 'Published', value: stats.published, icon: Video, color: 'text-success', bg: 'bg-success/10' },
-          { label: 'Archived', value: stats.archived, icon: Archive, color: 'text-muted-foreground', bg: 'bg-muted/20' },
-        ].map((s, i) => (
-          <motion.div key={s.label} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.1 }}>
-            <Card className="glass glass-hover p-4 sm:p-5">
-              <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${s.bg}`}>
-                <s.icon className={`h-5 w-5 ${s.color}`} />
-              </div>
-              <p className="mt-4 font-display text-2xl font-bold">{s.value}</p>
+          { label: 'Total proyek', value: stats.total, icon: FolderKanban },
+          { label: 'Sedang dikerjakan', value: stats.inProgress, icon: TrendingUp },
+          { label: 'Sudah terbit', value: stats.published, icon: Video },
+          { label: 'Diarsipkan', value: stats.archived, icon: Archive },
+        ].map((s) => (
+          <Card key={s.label} className="p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-3">
               <p className="text-sm text-muted-foreground">{s.label}</p>
-            </Card>
-          </motion.div>
+              <s.icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+            </div>
+            <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-foreground">
+              {s.value}
+            </p>
+          </Card>
         ))}
       </div>
 
-      {/* Filters */}
+      {/* Pencarian & filter */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search projects..."
-            className="pl-9"
+            placeholder="Cari nama proyek…"
+            aria-label="Cari nama proyek"
+            className="h-10 pl-9"
           />
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="h-10 w-full sm:w-32 lg:w-40">
-            <SelectValue placeholder="Status" />
+          <SelectTrigger className="h-10 w-full sm:w-44" aria-label="Filter status proyek">
+            <SelectValue placeholder="Semua status" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Status</SelectItem>
+            <SelectItem value="all">Semua status</SelectItem>
             {STATUS_OPTIONS.map((s) => (
-              <SelectItem key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</SelectItem>
+              <SelectItem key={s} value={s}>
+                {STATUS_LABELS[s]}
+              </SelectItem>
             ))}
           </SelectContent>
         </Select>
         <Select value={sortBy} onValueChange={setSortBy}>
-          <SelectTrigger className="h-10 w-full sm:w-32 lg:w-40">
-            <SelectValue placeholder="Sort by" />
+          <SelectTrigger className="h-10 w-full sm:w-44" aria-label="Urutkan proyek">
+            <SelectValue placeholder="Urutkan" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="updated_at">Last Updated</SelectItem>
-            <SelectItem value="created_at">Created Date</SelectItem>
-            <SelectItem value="name">Name</SelectItem>
-            <SelectItem value="progress">Progress</SelectItem>
+            <SelectItem value="updated_at">Terakhir diperbarui</SelectItem>
+            <SelectItem value="created_at">Tanggal dibuat</SelectItem>
+            <SelectItem value="name">Nama</SelectItem>
+            <SelectItem value="progress">Kemajuan</SelectItem>
           </SelectContent>
         </Select>
       </div>
 
-      {/* Content */}
+      {/* Isi */}
       {loading ? (
-        <LoadingState message="Loading projects..." />
+        <div
+          className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
+          aria-busy="true"
+          aria-label="Memuat daftar proyek"
+        >
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Card key={i} className="overflow-hidden p-0">
+              <div className="aspect-video w-full animate-pulse bg-muted/70" />
+              <div className="space-y-3 p-4">
+                <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
+                <div className="h-3 w-full animate-pulse rounded bg-muted/70" />
+                <div className="h-3 w-1/2 animate-pulse rounded bg-muted/70" />
+                <div className="h-1.5 w-full animate-pulse rounded-full bg-muted" />
+              </div>
+            </Card>
+          ))}
+        </div>
       ) : error ? (
         <ErrorState message={error} onRetry={fetchProjects} />
       ) : projects.length === 0 ? (
-        <EmptyState
-          icon={FolderKanban}
-          title="No projects yet"
-          description="Create your first project to start managing your content pipeline."
-          action={
-            <Button size="sm" className="bg-gradient-to-r from-primary to-accent text-white" onClick={() => setCreateOpen(true)}>
-              <Plus className="mr-2 h-4 w-4" />
-              Create Project
-            </Button>
-          }
-        />
+        isFiltering ? (
+          <EmptyState
+            icon={SearchX}
+            title="Tidak ada proyek yang cocok"
+            description="Coba ubah kata kunci pencarian atau filter status yang dipakai."
+            action={
+              <Button size="sm" variant="outline" onClick={resetFilters}>
+                Atur ulang pencarian &amp; filter
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={FolderKanban}
+            title="Belum ada proyek"
+            description="Buat proyek pertama Anda untuk mulai mengelola alur produksi konten."
+            action={
+              <Button size="sm" onClick={() => setCreateOpen(true)}>
+                <Plus className="mr-1.5 h-4 w-4" aria-hidden />
+                Buat proyek
+              </Button>
+            }
+          />
+        )
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {projects.map((p, i) => (
-            <motion.div key={p.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
-              <Card className="glass glass-hover overflow-hidden p-0">
+        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {projects.map((p) => (
+            <li key={p.id} className="min-w-0">
+              <Card className="flex h-full flex-col overflow-hidden p-0">
                 {p.thumbnail_url ? (
-                  <div className="relative aspect-video w-full overflow-hidden">
-                    <RemoteImage src={p.thumbnail_url} alt={p.name} className="h-full w-full object-cover" />
+                  <div className="relative aspect-video w-full shrink-0 overflow-hidden bg-muted">
+                    <RemoteImage src={p.thumbnail_url} alt="" className="h-full w-full object-cover" />
                   </div>
                 ) : (
-                  <div className="flex aspect-video w-full items-center justify-center bg-gradient-to-br from-muted/30 to-muted/10">
-                    <FolderKanban className="h-10 w-10 text-muted-foreground/50" />
+                  <div className="flex aspect-video w-full shrink-0 items-center justify-center bg-muted/60">
+                    <FolderKanban className="h-8 w-8 text-muted-foreground/60" aria-hidden />
                   </div>
                 )}
-                <div className="p-4">
+                <div className="flex flex-1 flex-col p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="min-w-0 font-medium text-sm line-clamp-1">{p.name}</h3>
+                    <h3 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground" title={p.name}>
+                      {p.name}
+                    </h3>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" aria-label="Menu lainnya" className="h-10 w-10 shrink-0 sm:h-8 sm:w-8">
-                          <MoreHorizontal className="h-4 w-4" />
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Menu proyek ${p.name}`}
+                          className="-mr-1.5 -mt-1.5 h-10 w-10 shrink-0 sm:h-8 sm:w-8"
+                        >
+                          <MoreHorizontal className="h-4 w-4" aria-hidden />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
+                      <DropdownMenuContent align="end" className="w-48">
+                        <DropdownMenuItem onClick={() => openEdit(p)}>
+                          <Pencil className="mr-2 h-4 w-4" aria-hidden /> Ubah nama &amp; deskripsi
+                        </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => handleDuplicate(p)}>
-                          <Copy className="mr-2 h-3.5 w-3.5" /> Duplicate
+                          <Copy className="mr-2 h-4 w-4" aria-hidden /> Duplikat
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleArchive(p)}>
-                          <Archive className="mr-2 h-3.5 w-3.5" /> Archive
+                        <DropdownMenuItem
+                          onClick={() => handleArchive(p)}
+                          disabled={p.status === 'archived'}
+                        >
+                          <Archive className="mr-2 h-4 w-4" aria-hidden />
+                          {p.status === 'archived' ? 'Sudah diarsipkan' : 'Arsipkan'}
                         </DropdownMenuItem>
-                        <DropdownMenuItem className="text-destructive" onClick={() => setConfirmDelete(p.id)}>
-                          <Trash2 className="mr-2 h-3.5 w-3.5" /> Delete
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          className="text-destructive focus:text-destructive"
+                          onClick={() => setConfirmDelete(p)}
+                        >
+                          <Trash2 className="mr-2 h-4 w-4" aria-hidden /> Hapus
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
-                  {p.description && (
-                    <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{p.description}</p>
+
+                  {p.description ? (
+                    <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{p.description}</p>
+                  ) : (
+                    <p className="mt-1 text-sm italic text-muted-foreground/70">Belum ada deskripsi.</p>
                   )}
+
                   <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <Badge variant="secondary" className={STATUS_COLORS[p.status] || ''}>
-                      {p.status.replace('_', ' ')}
+                    <Badge variant="outline" className={`font-normal ${STATUS_BADGE[p.status] ?? STATUS_BADGE.planning}`}>
+                      {STATUS_LABELS[p.status] ?? p.status}
                     </Badge>
                     <span className="text-xs text-muted-foreground">
-                      {new Date(p.updated_at).toLocaleDateString()}
+                      Diperbarui {formatDateId(p.updated_at)}
                     </span>
                   </div>
-                  <div className="mt-3">
-                    <div className="mb-1 flex items-center justify-between text-xs">
-                      <span className="text-muted-foreground">Progress</span>
-                      <span className="font-medium">{p.progress}%</span>
+
+                  <div className="mt-auto pt-4">
+                    <div className="mb-1.5 flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">Kemajuan</span>
+                      <span className="font-medium tabular-nums text-foreground">{p.progress}%</span>
                     </div>
-                    <Progress value={p.progress} className="h-1.5" />
+                    <Progress value={p.progress} className="h-1.5" aria-label={`Kemajuan ${p.progress}%`} />
+                    {p.last_published_at && (
+                      <p className="mt-2.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <Calendar className="h-3.5 w-3.5" aria-hidden />
+                        Terakhir terbit {formatDateId(p.last_published_at)}
+                      </p>
+                    )}
                   </div>
-                  {p.last_published_at && (
-                    <div className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
-                      <Calendar className="h-3 w-3" />
-                      Published {new Date(p.last_published_at).toLocaleDateString()}
-                    </div>
-                  )}
                 </div>
               </Card>
-            </motion.div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
-      {/* Delete Confirmation */}
-      <Dialog open={!!confirmDelete} onOpenChange={(o) => !o && setConfirmDelete(null)}>
+      {/* Dialog ubah proyek */}
+      <Dialog
+        open={!!editing}
+        onOpenChange={(open) => {
+          if (!open && !savingEdit) {
+            setEditing(null);
+            setEditError(null);
+          }
+        }}
+      >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete Project?</DialogTitle>
+            <DialogTitle>Ubah proyek</DialogTitle>
+            <DialogDescription>
+              Perbarui nama dan deskripsi proyek. Status dan kemajuan tidak berubah.
+            </DialogDescription>
           </DialogHeader>
-          <p className="text-sm text-muted-foreground py-2">
-            This action cannot be undone. The project and all its tasks will be permanently deleted.
-          </p>
+          <form onSubmit={handleEdit} className="space-y-4">
+            <ProjectFormFields
+              idPrefix="edit-project"
+              values={editForm}
+              onChange={setEditForm}
+              error={editError}
+              disabled={savingEdit}
+            />
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditing(null)}
+                disabled={savingEdit}
+              >
+                Batal
+              </Button>
+              <Button type="submit" disabled={savingEdit || !editForm.name.trim()}>
+                {savingEdit && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+                Simpan perubahan
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Konfirmasi hapus */}
+      <Dialog
+        open={!!confirmDelete}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setConfirmDelete(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Hapus proyek ini?</DialogTitle>
+            <DialogDescription>
+              {confirmDelete
+                ? `“${confirmDelete.name}” beserta tugas di dalamnya akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.`
+                : 'Proyek akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.'}
+            </DialogDescription>
+          </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmDelete(null)}>Cancel</Button>
-            <Button variant="destructive" onClick={() => confirmDelete && handleDelete(confirmDelete)}>
-              Delete
+            <Button variant="outline" onClick={() => setConfirmDelete(null)} disabled={deleting}>
+              Batal
+            </Button>
+            <Button variant="destructive" onClick={handleDelete} disabled={deleting}>
+              {deleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+              Hapus permanen
             </Button>
           </DialogFooter>
         </DialogContent>

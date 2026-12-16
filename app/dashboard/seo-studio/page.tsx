@@ -188,18 +188,18 @@ export default function SEOStudioPage() {
         className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between"
       >
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight md:text-3xl">
-            SEO Studio
+          <h1 className="text-xl font-semibold tracking-tight text-foreground md:text-2xl">
+            Optimasi SEO
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Local template tools (not AI) to draft titles, descriptions, tags, and hashtags from your own words. For AI-written copy, ask Muse via the AI Studio queue.
+            Alat template lokal (bukan AI) untuk menyusun judul, deskripsi, tag, dan hashtag dari kata-katamu sendiri. Untuk teks yang ditulis AI, minta Muse lewat antrean AI Studio.
           </p>
         </div>
       </motion.div>
 
       {/* Video selector + keyword/topic inputs */}
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
-        <Card className="glass p-5">
+        <Card className="bg-card border border-border shadow-xs p-5">
           <div className="space-y-4">
             <div>
               <Label className="mb-2 block">Select a synced video (optional)</Label>
@@ -209,12 +209,12 @@ export default function SEOStudioPage() {
                 </div>
               ) : videos.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  No synced videos found. Connect your YouTube channel in Settings to auto-fill, or enter a keyword and topic manually below.
+                  Belum ada video tersinkron. Hubungkan channel YouTube di Pengaturan untuk isi otomatis, atau masukkan kata kunci dan topik manual di bawah.
                 </p>
               ) : (
                 <Select value={selectedVideoId} onValueChange={setSelectedVideoId}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Choose a video to optimize" />
+                    <SelectValue placeholder="Pilih video untuk dioptimasi" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">— None —</SelectItem>
@@ -229,7 +229,7 @@ export default function SEOStudioPage() {
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <Label htmlFor="seo-keyword" className="mb-2 block">Keyword</Label>
+                <Label htmlFor="seo-keyword" className="mb-2 block">Kata Kunci</Label>
                 <Input
                   id="seo-keyword"
                   value={keyword}
@@ -253,7 +253,7 @@ export default function SEOStudioPage() {
 
       {/* SEO Score */}
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-        <Card className="glass p-5">
+        <Card className="bg-card border border-border shadow-xs p-5">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
             <div className="text-center">
               <div className="relative mx-auto h-24 w-24">
@@ -267,11 +267,11 @@ export default function SEOStudioPage() {
               <p className="mt-2 text-sm font-medium">Checklist Score (local heuristic)</p>
             </div>
             {[
-              { label: 'Title', score: titleScore, icon: Type },
-              { label: 'Description', score: descScore, icon: FileText },
-              { label: 'Tags', score: tagScore, icon: Hash },
+              { label: 'Judul', score: titleScore, icon: Type },
+              { label: 'Deskripsi', score: descScore, icon: FileText },
+              { label: 'Tag', score: tagScore, icon: Hash },
             ].map((item) => (
-              <div key={item.label} className="rounded-xl glass p-4">
+              <div key={item.label} className="rounded-xl bg-card border border-border shadow-xs p-4">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <item.icon className="h-4 w-4 text-muted-foreground" />
@@ -303,17 +303,17 @@ export default function SEOStudioPage() {
       </div>
 
       <Tabs defaultValue="titles">
-        <TabsList className="glass">
+        <TabsList className="bg-muted border border-border">
           <TabsTrigger value="titles">Title Generator</TabsTrigger>
-          <TabsTrigger value="description">Description</TabsTrigger>
-          <TabsTrigger value="tags">Tags</TabsTrigger>
+          <TabsTrigger value="description">Deskripsi</TabsTrigger>
+          <TabsTrigger value="tags">Tag</TabsTrigger>
           <TabsTrigger value="hashtags">Hashtags</TabsTrigger>
           <TabsTrigger value="timestamps">Timestamps</TabsTrigger>
         </TabsList>
 
         {/* Titles */}
         <TabsContent value="titles" className="space-y-4">
-          <Card className="glass p-5">
+          <Card className="bg-card border border-border shadow-xs p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-lg font-semibold">Template Titles (local, not AI)</h2>
               <Button variant="outline" size="sm" onClick={handleGenerateTitles} disabled={genTitles}>
@@ -330,7 +330,7 @@ export default function SEOStudioPage() {
               ) : titleResult ? (
                 <motion.div key="result" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-3">
                   {titleResult.titles.map((item, i) => (
-                    <div key={i} className="flex items-center gap-3 rounded-xl glass p-4 hover:border-primary/30 transition-colors">
+                    <div key={i} className="flex items-center gap-3 rounded-xl bg-card border border-border shadow-xs p-4 hover:border-primary/30 transition-colors">
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
                         <span className="font-display text-sm font-bold text-primary">{item.seoScore}</span>
                       </div>
@@ -358,7 +358,7 @@ export default function SEOStudioPage() {
 
         {/* Description */}
         <TabsContent value="description" className="space-y-4">
-          <Card className="glass p-5">
+          <Card className="bg-card border border-border shadow-xs p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-lg font-semibold">Template Description (local, not AI)</h2>
               <div className="flex gap-2">
@@ -378,7 +378,7 @@ export default function SEOStudioPage() {
               onChange={(e) => setDescription(e.target.value)}
               rows={18}
               placeholder="Click Regenerate to create an SEO-optimized description, or select a synced video to load its existing description."
-              className="glass font-mono text-sm"
+              className="bg-card border border-border shadow-xs font-mono text-sm"
             />
             {description && (
               <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">
@@ -393,7 +393,7 @@ export default function SEOStudioPage() {
 
         {/* Tags */}
         <TabsContent value="tags" className="space-y-4">
-          <Card className="glass p-5">
+          <Card className="bg-card border border-border shadow-xs p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-lg font-semibold">Template Tags (local, not AI)</h2>
               <Button variant="outline" size="sm" onClick={handleGenerateTags} disabled={genTags}>
@@ -411,7 +411,7 @@ export default function SEOStudioPage() {
                 <motion.div key="result" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                   <div className="flex flex-wrap gap-2">
                     {tagResult.tags.map((tag, i) => (
-                      <div key={i} className="flex items-center gap-2 rounded-lg glass px-3 py-2 text-sm hover:border-primary/30 transition-colors">
+                      <div key={i} className="flex items-center gap-2 rounded-lg bg-card border border-border shadow-xs px-3 py-2 text-sm hover:border-primary/30 transition-colors">
                         <Target className="h-3 w-3 text-muted-foreground" />
                         <span>{tag.tag}</span>
                         <Badge variant="outline" className="text-xs">{tag.relevanceScore}</Badge>
@@ -421,7 +421,7 @@ export default function SEOStudioPage() {
                       </div>
                     ))}
                   </div>
-                  <div className="mt-4 rounded-xl glass p-3 text-sm">
+                  <div className="mt-4 rounded-xl bg-card border border-border shadow-xs p-3 text-sm">
                     <div className="flex items-center gap-2">
                       <TrendingUp className="h-4 w-4 text-primary" />
                       <span className="font-medium">Tip:</span>
@@ -443,7 +443,7 @@ export default function SEOStudioPage() {
 
         {/* Hashtags */}
         <TabsContent value="hashtags" className="space-y-4">
-          <Card className="glass p-5">
+          <Card className="bg-card border border-border shadow-xs p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-lg font-semibold">Template Hashtags (local, not AI)</h2>
               <Button variant="outline" size="sm" onClick={handleGenerateHashtags} disabled={genHashtags}>
@@ -461,7 +461,7 @@ export default function SEOStudioPage() {
                 <motion.div key="result" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                   <div className="flex flex-wrap gap-2">
                     {hashtags.map((tag, i) => (
-                      <div key={i} className="flex items-center gap-2 rounded-lg glass px-3 py-2 text-sm hover:border-primary/30 transition-colors">
+                      <div key={i} className="flex items-center gap-2 rounded-lg bg-card border border-border shadow-xs px-3 py-2 text-sm hover:border-primary/30 transition-colors">
                         <Hash className="h-3 w-3 text-primary" />
                         <span>{tag.replace('#', '')}</span>
                         <button onClick={() => copy(tag, `hash-${i}`)} className="text-muted-foreground hover:text-foreground">
@@ -486,7 +486,7 @@ export default function SEOStudioPage() {
 
         {/* Timestamps */}
         <TabsContent value="timestamps" className="space-y-4">
-          <Card className="glass p-5">
+          <Card className="bg-card border border-border shadow-xs p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-lg font-semibold">Timestamps from Video Description</h2>
               <div className="flex gap-2">
@@ -510,7 +510,7 @@ export default function SEOStudioPage() {
               ) : timestamps.length > 0 ? (
                 <motion.div key="result" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-2">
                   {timestamps.map((ts, i) => (
-                    <div key={i} className="flex items-center gap-4 rounded-lg glass p-3">
+                    <div key={i} className="flex items-center gap-4 rounded-lg bg-card border border-border shadow-xs p-3">
                       <div className="flex items-center gap-2">
                         <Clock className="h-4 w-4 text-primary" />
                         <span className="font-mono text-sm font-medium text-primary">{ts.time}</span>

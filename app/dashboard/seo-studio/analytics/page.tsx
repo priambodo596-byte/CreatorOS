@@ -193,18 +193,18 @@ export default function SEOAnalyticsPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="SEO Analytics"
+        title="Analitik SEO"
         description="Ringkasan nyata dari video tersync (youtube_videos): kelengkapan judul/deskripsi/tag dan tag serta kata judul tersering. Ranking keyword & posisi pencarian belum tersedia di CreatorOS (menunggu data search terms disync) — tidak dikarang di sini."
         actions={
           <Button variant="outline" size="sm" onClick={load} disabled={loading}>
             <RefreshCw className={`mr-2 h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
+            Muat ulang
           </Button>
         }
       />
 
       {loading ? (
-        <Card className="glass p-8">
+        <Card className="bg-card border border-border shadow-xs p-8">
           <div className="flex items-center justify-center gap-3 text-sm text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin text-primary" />
             Memuat video tersync…
@@ -216,7 +216,7 @@ export default function SEOAnalyticsPage() {
         <EmptyState
           icon={BarChart3}
           title="Belum ada video tersync"
-          description="Connect dan sync channel YouTube dulu (Automation > Integrations), lalu ringkasan SEO dari judul/tag/video akan tampil di sini."
+          description="Hubungkan dan sinkronkan channel YouTube dulu (Otomasi > Integrasi), lalu ringkasan SEO dari judul/tag/video akan tampil di sini."
         />
       ) : (
         <>
@@ -235,31 +235,31 @@ export default function SEOAnalyticsPage() {
               label="Total views video tersync"
               value={formatNumber(summary.totalViews)}
               icon={Eye}
-              color="text-blue-500"
-              bg="bg-blue-500/10"
+              color="text-info"
+              bg="bg-info/10"
               delay={0.05}
             />
             <StatCard
               label="Rata-rata panjang judul"
               value={`${summary.avgTitleLength} karakter`}
               icon={Type}
-              color="text-purple-500"
-              bg="bg-purple-500/10"
+              color="text-primary"
+              bg="bg-primary/10"
               delay={0.1}
             />
             <StatCard
               label="Rata-rata tags per video"
               value={summary.avgTags.toFixed(1)}
               icon={Tags}
-              color="text-green-500"
-              bg="bg-green-500/10"
+              color="text-success"
+              bg="bg-success/10"
               change={`${summary.withoutTags} video tanpa tags`}
               delay={0.15}
             />
           </div>
 
           {/* Checklist kelengkapan metadata (lokal, bukan skor ranking) */}
-          <Card className="glass p-5">
+          <Card className="bg-card border border-border shadow-xs p-5">
             <h3 className="mb-1 font-display text-lg font-semibold">
               Kelengkapan Metadata SEO (checklist lokal)
             </h3>
@@ -291,7 +291,7 @@ export default function SEOAnalyticsPage() {
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* Tag tersering */}
-            <Card className="glass p-5">
+            <Card className="bg-card border border-border shadow-xs p-5">
               <h3 className="mb-1 font-display text-lg font-semibold">Tag Tersering</h3>
               <p className="mb-3 text-xs text-muted-foreground">
                 Views = total views video yang memakai tag itu (deskriptif, bukan bukti sebab-akibat).
@@ -315,7 +315,7 @@ export default function SEOAnalyticsPage() {
             </Card>
 
             {/* Kata judul tersering */}
-            <Card className="glass p-5">
+            <Card className="bg-card border border-border shadow-xs p-5">
               <h3 className="mb-1 font-display text-lg font-semibold">Kata Judul Tersering</h3>
               <p className="mb-3 text-xs text-muted-foreground">
                 Jumlah video tersync yang judulnya memuat kata itu (stopword dibuang).
@@ -336,7 +336,7 @@ export default function SEOAnalyticsPage() {
           </div>
 
           {/* Video teratas */}
-          <Card className="glass p-5">
+          <Card className="bg-card border border-border shadow-xs p-5">
             <div className="mb-4 flex flex-wrap items-center gap-2">
               <Trophy className="h-5 w-5 text-warning" />
               <h3 className="font-display text-lg font-semibold">
@@ -348,9 +348,9 @@ export default function SEOAnalyticsPage() {
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="w-[45%] min-w-[220px]">Video</TableHead>
-                    <TableHead>Views</TableHead>
+                    <TableHead>Penayangan</TableHead>
                     <TableHead>Panjang judul</TableHead>
-                    <TableHead>Tags</TableHead>
+                    <TableHead>Tag</TableHead>
                     <TableHead>Deskripsi</TableHead>
                   </TableRow>
                 </TableHeader>

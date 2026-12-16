@@ -264,15 +264,15 @@ export default function PublishedContentPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Published"
-        description="Items marked published inside CreatorOS. This status does not mean the video is live on YouTube."
+        title="Sudah Terbit"
+        description="Item yang ditandai terbit di CreatorOS. Status ini tidak berarti videonya sudah tayang di YouTube."
         actions={
           <Link href="/dashboard/content">
             <Button
               size="sm"
-              className="bg-gradient-to-r from-primary to-accent text-white"
+              className="bg-primary text-primary-foreground"
             >
-              <Plus className="mr-2 h-4 w-4" /> New Content
+              <Plus className="mr-2 h-4 w-4" /> Konten Baru
             </Button>
           </Link>
         }
@@ -282,7 +282,7 @@ export default function PublishedContentPage() {
 
       {/* Status summary */}
       <div className="flex flex-wrap gap-3">
-        <Card className="glass flex items-center gap-3 px-4 py-3">
+        <Card className="bg-card border border-border shadow-xs flex items-center gap-3 px-4 py-3">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-success/15">
             <Send className="h-4 w-4 text-success" />
           </div>
@@ -291,7 +291,7 @@ export default function PublishedContentPage() {
             <p className="text-xs text-muted-foreground">Total Published</p>
           </div>
         </Card>
-        <Card className="glass flex items-center gap-3 px-4 py-3">
+        <Card className="bg-card border border-border shadow-xs flex items-center gap-3 px-4 py-3">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
             <Eye className="h-4 w-4 text-primary" />
           </div>
@@ -299,30 +299,30 @@ export default function PublishedContentPage() {
             <p className="text-2xl font-bold">
               {selectedIds.length > 0 ? selectedIds.length : 0}
             </p>
-            <p className="text-xs text-muted-foreground">Selected</p>
+            <p className="text-xs text-muted-foreground">Dipilih</p>
           </div>
         </Card>
       </div>
 
       {/* Filters */}
-      <Card className="glass p-4">
+      <Card className="bg-card border border-border shadow-xs p-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="relative w-full md:max-w-xs">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search published..."
+              placeholder="Cari yang terbit..."
               className="h-10 pl-9 sm:h-9"
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Select value={categoryId} onValueChange={setCategoryId}>
               <SelectTrigger className="h-10 w-[calc(50%-4px)] sm:h-9 sm:w-[150px]">
-                <SelectValue placeholder="Category" />
+                <SelectValue placeholder="Kategori" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
+                <SelectItem value="all">Semua Kategori</SelectItem>
                 {categories.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     {c.name}
@@ -335,13 +335,13 @@ export default function PublishedContentPage() {
               onValueChange={(v) => setSortBy(v as typeof sortBy)}
             >
               <SelectTrigger className="h-10 w-[calc(50%-4px)] sm:h-9 sm:w-[140px]">
-                <SelectValue placeholder="Sort" />
+                <SelectValue placeholder="Urutkan" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="published_at">Publish Date</SelectItem>
-                <SelectItem value="updated_at">Last Updated</SelectItem>
-                <SelectItem value="created_at">Date Created</SelectItem>
-                <SelectItem value="title">Title</SelectItem>
+                <SelectItem value="published_at">Tanggal Terbit</SelectItem>
+                <SelectItem value="updated_at">Terakhir Diperbarui</SelectItem>
+                <SelectItem value="created_at">Tanggal Dibuat</SelectItem>
+                <SelectItem value="title">Judul</SelectItem>
               </SelectContent>
             </Select>
             <Tabs value={view} onValueChange={(v) => setView(v as ViewMode)}>
@@ -363,7 +363,7 @@ export default function PublishedContentPage() {
 
       {/* Bulk toolbar */}
       {selectedIds.length > 0 && (
-        <Card className="glass flex flex-wrap items-center justify-between gap-2 p-3">
+        <Card className="bg-card border border-border shadow-xs flex flex-wrap items-center justify-between gap-2 p-3">
           <span className="text-sm font-medium">
             {selectedIds.length} selected
           </span>
@@ -376,7 +376,7 @@ export default function PublishedContentPage() {
               disabled={bulkActionLoading}
             >
               <Clock className="mr-1.5 h-3.5 w-3.5" />
-              Unpublish
+              Batalkan Terbit
             </Button>
             <Button
               size="sm"
@@ -386,7 +386,7 @@ export default function PublishedContentPage() {
               disabled={bulkActionLoading}
             >
               <Archive className="mr-1.5 h-3.5 w-3.5" />
-              Archive
+              Arsipkan
             </Button>
             <Button
               size="sm"
@@ -396,7 +396,7 @@ export default function PublishedContentPage() {
               disabled={bulkActionLoading}
             >
               <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-              Delete
+              Hapus
             </Button>
           </div>
         </Card>
@@ -410,19 +410,19 @@ export default function PublishedContentPage() {
       ) : items.length === 0 ? (
         <EmptyState
           icon={Send}
-          title="No published content"
-          description="Published content will appear here once you publish your first item."
+          title="Belum ada konten terbit"
+          description="Konten terbit akan muncul di sini setelah item pertamamu diterbitkan."
           action={
             <Link href="/dashboard/content">
               <Button size="sm">
                 <Plus className="mr-2 h-4 w-4" />
-                New Content
+                Konten Baru
               </Button>
             </Link>
           }
         />
       ) : view === "table" ? (
-        <Card className="glass overflow-hidden p-0">
+        <Card className="bg-card border border-border shadow-xs overflow-hidden p-0">
           <Table>
             <TableHeader>
               <TableRow>
@@ -432,12 +432,12 @@ export default function PublishedContentPage() {
                     onCheckedChange={toggleSelectAll}
                   />
                 </TableHead>
-                <TableHead>Title</TableHead>
-                <TableHead className="hidden md:table-cell">Category</TableHead>
-                <TableHead className="hidden md:table-cell">Published</TableHead>
+                <TableHead>Judul</TableHead>
+                <TableHead className="hidden md:table-cell">Kategori</TableHead>
+                <TableHead className="hidden md:table-cell">Terbit</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="hidden md:table-cell">Visibility</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead className="hidden md:table-cell">Visibilitas</TableHead>
+                <TableHead className="text-right">Aksi</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -554,14 +554,14 @@ export default function PublishedContentPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
             <AlertDialogAction
               onClick={() =>
                 unpublishTarget && handleUnpublish(unpublishTarget.id)
               }
             >
               <Clock className="mr-2 h-4 w-4" />
-              Unpublish
+              Batalkan Terbit
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -581,12 +581,12 @@ export default function PublishedContentPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Move to Trash
+              Pindah ke Sampah
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -606,9 +606,9 @@ export default function PublishedContentPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
             <AlertDialogAction onClick={handleArchive}>
-              Archive
+              Arsipkan
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -672,27 +672,27 @@ function PublishedRowActions({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem asChild>
-          <Link href={`/dashboard/content/${item.id}`}>Preview</Link>
+          <Link href={`/dashboard/content/${item.id}`}>Pratinjau</Link>
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onUnpublish(item)}>
           <Clock className="mr-2 h-3.5 w-3.5" />
-          Unpublish
+          Batalkan Terbit
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => onDuplicate(item)}>
           <Copy className="mr-2 h-3.5 w-3.5" />
-          Duplicate
+          Duplikat
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onArchive(item)}>
           <Archive className="mr-2 h-3.5 w-3.5" />
-          Archive
+          Arsipkan
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => onDelete(item)}
           className="text-destructive"
         >
           <Trash2 className="mr-2 h-3.5 w-3.5" />
-          Move to Trash
+          Pindah ke Sampah
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -719,7 +719,7 @@ function PublishedCard({
   onDelete: (item: ContentItem) => void;
 }) {
   return (
-    <Card className="glass glass-hover overflow-hidden">
+    <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 overflow-hidden">
       <div className="relative aspect-video bg-muted">
         {item.thumbnail_url ? (
           <RemoteImage
@@ -745,9 +745,9 @@ function PublishedCard({
           />
         </div>
         <div className="absolute bottom-2 left-2">
-          <Badge variant="secondary" className="glass-strong">
+          <Badge variant="secondary" className="bg-card border border-border shadow-xs">
             <Send className="mr-1 h-3 w-3 text-success" />
-            Published
+            Terbit
           </Badge>
         </div>
       </div>
@@ -800,7 +800,7 @@ function PublishedRow({
   onDelete: (item: ContentItem) => void;
 }) {
   return (
-    <Card className="glass glass-hover flex items-center gap-3 p-3 sm:gap-4">
+    <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 flex items-center gap-3 p-3 sm:gap-4">
       <Checkbox checked={selected} onCheckedChange={onToggle} />
       <div className="h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-muted sm:h-14 sm:w-24">
         {item.thumbnail_url ? (
@@ -845,7 +845,7 @@ function PublishedRow({
           className="h-8 text-xs"
           onClick={() => onUnpublish(item)}
         >
-          Unpublish
+          Batalkan Terbit
         </Button>
         <PublishedRowActions
           {...{ item, onUnpublish, onDuplicate, onArchive, onDelete }}

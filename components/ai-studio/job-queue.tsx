@@ -67,7 +67,7 @@ export function JobQueue({
   }, [load]);
 
   return (
-    <Card className="glass space-y-3 p-4">
+    <Card className="bg-card border border-border shadow-xs space-y-3 p-4">
       <div className="flex items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold">{title}</h3>
@@ -76,7 +76,7 @@ export function JobQueue({
           </p>
         </div>
         <Button variant="ghost" size="sm" onClick={() => void load()} title="Muat ulang antrean">
-          <RefreshCw className="mr-1 h-3.5 w-3.5" /> Refresh
+          <RefreshCw className="mr-1 h-3.5 w-3.5" /> Muat ulang
         </Button>
       </div>
 

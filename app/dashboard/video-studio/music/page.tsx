@@ -47,17 +47,17 @@ import { cn } from '@/lib/utils';
 type SortBy = 'newest' | 'oldest' | 'largest' | 'smallest';
 
 const MUSIC_CATEGORIES = [
-  { id: 'all', label: 'All', icon: Music },
-  { id: 'background', label: 'Background', icon: AudioLines },
-  { id: 'cinematic', label: 'Cinematic', icon: Film },
+  { id: 'all', label: 'Semua', icon: Music },
+  { id: 'background', label: 'Latar', icon: AudioLines },
+  { id: 'cinematic', label: 'Sinematik', icon: Film },
   { id: 'vlog', label: 'Vlog', icon: Video },
-  { id: 'motivation', label: 'Motivation', icon: Flame },
-  { id: 'corporate', label: 'Corporate', icon: Briefcase },
-  { id: 'technology', label: 'Technology', icon: Cpu },
+  { id: 'motivation', label: 'Motivasi', icon: Flame },
+  { id: 'corporate', label: 'Korporat', icon: Briefcase },
+  { id: 'technology', label: 'Teknologi', icon: Cpu },
   { id: 'gaming', label: 'Gaming', icon: Gamepad2 },
   { id: 'podcast', label: 'Podcast', icon: Mic },
-  { id: 'happy', label: 'Happy', icon: Smile },
-  { id: 'sad', label: 'Sad', icon: Frown },
+  { id: 'happy', label: 'Senang', icon: Smile },
+  { id: 'sad', label: 'Sedih', icon: Frown },
   { id: 'epic', label: 'Epic', icon: Zap },
 ];
 
@@ -257,8 +257,8 @@ export default function MusicPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Music Library"
-        description="Library musik dari upload kamu sendiri. Rekomendasi AI & stock library belum tersedia; kartu di bawah hanya contoh kategori statis."
+        title="Pustaka Musik"
+        description="Pustaka musik dari upload kamu sendiri. Rekomendasi AI & pustaka stok belum tersedia; kartu di bawah hanya contoh kategori statis."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Select value={uploadCategory} onValueChange={setUploadCategory}>
@@ -286,7 +286,7 @@ export default function MusicPage() {
       </p>
 
       {/* Contoh kategori (statis, bukan AI) */}
-      <Card className="glass p-5">
+      <Card className="bg-card border border-border shadow-xs p-5">
         <div className="mb-4 flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-primary" />
           <h3 className="font-display text-sm font-semibold">Contoh Kategori Musik (bukan rekomendasi AI)</h3>
@@ -298,11 +298,11 @@ export default function MusicPage() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.1 }}
-              className="rounded-xl glass p-4 hover:border-primary/30 transition-colors"
+              className="rounded-xl bg-card border border-border shadow-xs p-4 hover:border-primary/30 transition-colors"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary/20 to-accent/20">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
                     <Headphones className="h-4 w-4 text-primary" />
                   </div>
                   <div>
@@ -337,7 +337,7 @@ export default function MusicPage() {
                 'flex min-h-10 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all sm:min-h-9',
                 activeCategory === cat.id
                   ? 'bg-primary/10 text-primary'
-                  : 'glass text-muted-foreground hover:text-foreground',
+                  : 'bg-card border border-border shadow-xs text-muted-foreground hover:text-foreground',
               )}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -350,23 +350,23 @@ export default function MusicPage() {
       {/* Filters */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="flex-1">
-          <SearchInput value={search} onChange={setSearch} placeholder="Search music assets..." />
+          <SearchInput value={search} onChange={setSearch} placeholder="Cari aset musik..." />
         </div>
         <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortBy)}>
           <SelectTrigger className="w-full sm:w-48">
-            <SelectValue placeholder="Sort by" />
+            <SelectValue placeholder="Urutkan berdasarkan" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="newest">Newest first</SelectItem>
-            <SelectItem value="oldest">Oldest first</SelectItem>
-            <SelectItem value="largest">Largest first</SelectItem>
-            <SelectItem value="smallest">Smallest first</SelectItem>
+            <SelectItem value="newest">Terbaru dulu</SelectItem>
+            <SelectItem value="oldest">Terlama dulu</SelectItem>
+            <SelectItem value="largest">Terbesar dulu</SelectItem>
+            <SelectItem value="smallest">Terkecil dulu</SelectItem>
           </SelectContent>
         </Select>
       </div>
 
       {/* Volume control */}
-      <Card className="glass p-4">
+      <Card className="bg-card border border-border shadow-xs p-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Volume2 className="h-4 w-4 text-muted-foreground" />
           <span className="text-xs font-medium text-muted-foreground">Master Volume</span>
@@ -381,9 +381,9 @@ export default function MusicPage() {
           onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
           onDragLeave={() => setDragOver(false)}
           onDrop={handleDrop}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
         >
-          <div className="mx-4 max-w-full rounded-2xl border-2 border-dashed border-primary p-6 text-center sm:p-12">
+          <div className="mx-4 max-w-full rounded-xl border-2 border-dashed border-primary p-6 text-center sm:p-12">
             <Upload className="mx-auto h-12 w-12 text-primary" />
             <p className="mt-4 text-lg font-semibold">Drop audio files here</p>
             <p className="text-sm text-muted-foreground">MP3, WAV, AAC, OGG, FLAC</p>
@@ -393,7 +393,7 @@ export default function MusicPage() {
 
       {/* Content */}
       {loading ? (
-        <Card className="glass p-8">
+        <Card className="bg-card border border-border shadow-xs p-8">
           <div className="flex items-center gap-3">
             <Loader2 className="h-5 w-5 animate-spin text-primary" />
             <span className="text-sm text-muted-foreground">Loading music assets...</span>
@@ -426,7 +426,7 @@ export default function MusicPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.03 }}
             >
-              <Card className="glass glass-hover p-3">
+              <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 p-3">
                 <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
                   {/* Play button */}
                   <Button
@@ -487,7 +487,7 @@ export default function MusicPage() {
                       variant={loopIds.has(asset.id) ? 'secondary' : 'ghost'}
                       className="h-8 w-8 p-0"
                       onClick={() => toggleLoop(asset.id)}
-                      title="Loop"
+                      title="Ulangi"
                     >
                       <Repeat className={cn('h-3.5 w-3.5', loopIds.has(asset.id) && 'text-primary')} />
                     </Button>
@@ -496,7 +496,7 @@ export default function MusicPage() {
                       variant={fadeInIds.has(asset.id) ? 'secondary' : 'ghost'}
                       className="h-8 w-8 p-0"
                       onClick={() => toggleFadeIn(asset.id)}
-                      title="Fade In"
+                      title="Fade Masuk"
                     >
                       <ArrowUp className={cn('h-3.5 w-3.5', fadeInIds.has(asset.id) && 'text-primary')} />
                     </Button>
@@ -505,7 +505,7 @@ export default function MusicPage() {
                       variant={fadeOutIds.has(asset.id) ? 'secondary' : 'ghost'}
                       className="h-8 w-8 p-0"
                       onClick={() => toggleFadeOut(asset.id)}
-                      title="Fade Out"
+                      title="Fade Keluar"
                     >
                       <ArrowDown className={cn('h-3.5 w-3.5', fadeOutIds.has(asset.id) && 'text-primary')} />
                     </Button>

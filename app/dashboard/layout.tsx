@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import DashboardSidebar from '@/components/dashboard/sidebar';
@@ -8,6 +8,30 @@ import { DashboardTopbar } from '@/components/dashboard/topbar';
 import { AICopilot } from '@/components/dashboard/ai-copilot';
 import { JobProcessCenter } from '@/components/ai-studio/job-process';
 import { Loader2 } from 'lucide-react';
+
+/**
+ * Sidebar & topbar membaca query string (mode AI Studio) untuk indikator
+ * halaman aktif, jadi keduanya dibungkus Suspense. Fallback menjaga
+ * dimensi shell yang sama agar tidak ada lompatan layout saat hidrasi.
+ */
+function SidebarFallback() {
+  return (
+    <>
+      <div
+        aria-hidden
+        className="sticky top-0 hidden h-dvh w-64 shrink-0 border-r border-border bg-card lg:block"
+      />
+      <div
+        aria-hidden
+        className="fixed left-3 top-1.5 z-40 h-11 w-11 rounded-md border border-border bg-card shadow-sm lg:hidden"
+      />
+    </>
+  );
+}
+
+function TopbarFallback() {
+  return <div aria-hidden className="sticky top-0 z-20 h-14 border-b border-border bg-card" />;
+}
 
 export default function DashboardLayout({
   children,
@@ -25,8 +49,9 @@ export default function DashboardLayout({
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-background">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" aria-hidden />
+        <p className="text-sm text-muted-foreground">Memuat CreatorOS…</p>
       </div>
     );
   }
@@ -36,10 +61,14 @@ export default function DashboardLayout({
   }
 
   return (
-    <div className="flex min-h-dvh bg-background">
-      <DashboardSidebar />
+    <div className="flex min-h-dvh bg-background text-foreground">
+      <Suspense fallback={<SidebarFallback />}>
+        <DashboardSidebar />
+      </Suspense>
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <DashboardTopbar />
+        <Suspense fallback={<TopbarFallback />}>
+          <DashboardTopbar />
+        </Suspense>
         <main className="min-w-0 flex-1 overflow-x-clip overflow-y-auto scrollbar-thin">
           {children}
         </main>

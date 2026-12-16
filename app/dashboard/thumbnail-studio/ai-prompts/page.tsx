@@ -152,12 +152,12 @@ export default function AIPromptStudioPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="AI Prompt Studio"
+        title="Studio Prompt Thumbnail"
         description="Generate gambar belum tersedia di CreatorOS. Prompt disimpan nyata dan permintaannya masuk antrean AI Studio untuk dikerjakan Muse; model/gaya hanya preferensi."
       />
 
       {/* Prompt Composer */}
-      <Card className="glass p-5 md:p-6">
+      <Card className="bg-card border border-border shadow-xs p-5 md:p-6">
         <div className="space-y-4">
           <div>
             <Label className="mb-1.5 block">Prompt</Label>
@@ -179,7 +179,7 @@ export default function AIPromptStudioPage() {
               </Select>
             </div>
             <div>
-              <Label className="mb-1.5 block">Style</Label>
+              <Label className="mb-1.5 block">Gaya</Label>
               <Select value={style} onValueChange={setStyle}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -191,7 +191,7 @@ export default function AIPromptStudioPage() {
               <Button
                 onClick={handleGenerate}
                 disabled={generating || !prompt.trim()}
-                className="h-auto min-h-10 w-full whitespace-normal bg-gradient-to-r from-primary to-accent text-white"
+                className="h-auto min-h-10 w-full whitespace-normal bg-primary text-primary-foreground"
               >
                 {generating ? (
                   <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengirim ke antrean...</>
@@ -209,7 +209,7 @@ export default function AIPromptStudioPage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="min-w-0 font-display text-lg font-semibold">Prompt History</h2>
           <div className="w-full shrink-0 sm:w-64">
-            <SearchInput value={search} onChange={setSearch} placeholder="Search prompts..." />
+            <SearchInput value={search} onChange={setSearch} placeholder="Cari prompt..." />
           </div>
         </div>
 
@@ -220,7 +220,7 @@ export default function AIPromptStudioPage() {
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={MessageSquare}
-            title="No prompts yet"
+            title="Belum ada prompt"
             description="Tulis prompt di atas; prompt tersimpan dan masuk antrean Muse. Belum ada gambar yang dihasilkan di sini."
           />
         ) : (
@@ -232,7 +232,7 @@ export default function AIPromptStudioPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.05 }}
               >
-                <Card className="glass glass-hover overflow-hidden">
+                <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 overflow-hidden">
                   {row.result_url && (
                     <div className="relative aspect-video">
                       {/* eslint-disable-next-line @next/next/no-img-element */}

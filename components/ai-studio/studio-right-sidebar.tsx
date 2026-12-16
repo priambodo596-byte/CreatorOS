@@ -180,12 +180,12 @@ interface PromptVariable {
 }
 
 const PROMPT_VARIABLES: PromptVariable[] = [
-  { token: '[TOPIC]', label: 'Topic', description: 'Main subject of the video' },
-  { token: '[AUDIENCE]', label: 'Audience', description: 'Who the video is for' },
-  { token: '[DURATION]', label: 'Duration', description: 'Target video length' },
-  { token: '[TONE]', label: 'Tone', description: 'Voice and mood of the script' },
-  { token: '[LANGUAGE]', label: 'Language', description: 'Output language' },
-  { token: '[KEYWORD]', label: 'Keyword', description: 'SEO target keyword' },
+  { token: '[TOPIC]', label: 'Topik', description: 'Main subject of the video' },
+  { token: '[AUDIENCE]', label: 'Audiens', description: 'Who the video is for' },
+  { token: '[DURATION]', label: 'Durasi', description: 'Target video length' },
+  { token: '[TONE]', label: 'Nada', description: 'Voice and mood of the script' },
+  { token: '[LANGUAGE]', label: 'Bahasa', description: 'Output language' },
+  { token: '[KEYWORD]', label: 'Kata Kunci', description: 'SEO target keyword' },
 ];
 
 // --- Component ------------------------------------------------------------
@@ -224,7 +224,7 @@ export function StudioRightSidebar({
           {/* ---------------------------------------------------------------- */}
           {/* AI Assistant                                                     */}
           {/* ---------------------------------------------------------------- */}
-          <Card className="glass-strong overflow-hidden border-primary/20 p-0">
+          <Card className="bg-card border shadow-xs overflow-hidden border-primary/20 p-0">
             <div className="flex items-center gap-2 border-b border-border/40 bg-primary/5 px-4 py-3">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
                 <Sparkles className="h-4 w-4 text-primary" />
@@ -271,17 +271,17 @@ export function StudioRightSidebar({
           {/* ---------------------------------------------------------------- */}
           {/* Score cards                                                      */}
           {/* ---------------------------------------------------------------- */}
-          <Card className="glass min-w-0 p-3 sm:p-4">
+          <Card className="bg-card border border-border shadow-xs min-w-0 p-3 sm:p-4">
             <div className="mb-3 flex items-center gap-2">
               <BarChart3 className="h-4 w-4 text-muted-foreground" />
               <h3 className="text-sm font-semibold">Content Analysis</h3>
             </div>
             <div className="grid grid-cols-3 gap-2">
-              <ScoreRing value={contentScore} label="Content" icon={Target} />
+              <ScoreRing value={contentScore} label="Konten" icon={Target} />
               <ScoreRing value={seoScore} label="SEO" icon={TrendingUp} />
               <ScoreRing
                 value={readabilityScore}
-                label="Readability"
+                label="Keterbacaan"
                 icon={BookOpen}
               />
             </div>
@@ -290,17 +290,17 @@ export function StudioRightSidebar({
             <div className="mt-4 space-y-3">
               <ScoreBar
                 icon={Target}
-                label="Content Score"
+                label="Skor Konten"
                 value={contentScore}
               />
               <ScoreBar
                 icon={TrendingUp}
-                label="SEO Score"
+                label="Skor SEO"
                 value={seoScore}
               />
               <ScoreBar
                 icon={BookOpen}
-                label="Readability"
+                label="Keterbacaan"
                 value={readabilityScore}
               />
             </div>
@@ -309,7 +309,7 @@ export function StudioRightSidebar({
           {/* ---------------------------------------------------------------- */}
           {/* Stats grid                                                       */}
           {/* ---------------------------------------------------------------- */}
-          <Card className="glass min-w-0 p-3 sm:p-4">
+          <Card className="bg-card border border-border shadow-xs min-w-0 p-3 sm:p-4">
             <div className="mb-3 flex items-center gap-2">
               <FileText className="h-4 w-4 text-muted-foreground" />
               <h3 className="text-sm font-semibold">Statistics</h3>
@@ -317,17 +317,17 @@ export function StudioRightSidebar({
             <div className="grid grid-cols-3 gap-2">
               <StatTile
                 icon={FileText}
-                label="Words"
+                label="Kata"
                 value={wordCount.toLocaleString()}
               />
               <StatTile
                 icon={Type}
-                label="Characters"
+                label="Karakter"
                 value={charCount.toLocaleString()}
               />
               <StatTile
                 icon={Clock}
-                label="Est. Duration"
+                label="Perkiraan Durasi"
                 value={videoDuration}
               />
             </div>
@@ -336,7 +336,7 @@ export function StudioRightSidebar({
           {/* ---------------------------------------------------------------- */}
           {/* Prompt variables                                                 */}
           {/* ---------------------------------------------------------------- */}
-          <Card className="glass min-w-0 p-3 sm:p-4">
+          <Card className="bg-card border border-border shadow-xs min-w-0 p-3 sm:p-4">
             <div className="mb-3 flex items-center gap-2">
               <Lightbulb className="h-4 w-4 text-muted-foreground" />
               <h3 className="text-sm font-semibold">Prompt Variables</h3>
@@ -369,7 +369,7 @@ export function StudioRightSidebar({
           {/* ---------------------------------------------------------------- */}
           {/* Suggestions                                                      */}
           {/* ---------------------------------------------------------------- */}
-          <Card className="glass min-w-0 p-3 sm:p-4">
+          <Card className="bg-card border border-border shadow-xs min-w-0 p-3 sm:p-4">
             <div className="mb-3 flex items-center gap-2">
               <Lightbulb className="h-4 w-4 text-muted-foreground" />
               <h3 className="text-sm font-semibold">Suggestions</h3>

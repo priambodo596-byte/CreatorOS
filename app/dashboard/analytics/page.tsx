@@ -67,8 +67,8 @@ function parseDuration(duration: string): string {
 }
 
 const COUNTRY_COLORS = [
-  'hsl(346 77% 55%)', 'hsl(265 83% 63%)', 'hsl(217 91% 60%)',
-  'hsl(142 71% 45%)', 'hsl(38 92% 50%)', 'hsl(240 5% 64.9%)',
+  'hsl(175 77% 30%)', 'hsl(174 50% 42%)', 'hsl(173 58% 55%)',
+  'hsl(240 5% 45%)', 'hsl(240 5% 60%)', 'hsl(240 5% 75%)',
 ];
 
 export default function AnalyticsPage() {
@@ -142,18 +142,18 @@ export default function AnalyticsPage() {
       icon: Eye, color: 'text-primary', bg: 'bg-primary/10',
     },
     {
-      label: 'Total Videos',
+      label: 'Total Video',
       value: formatNumber(channelVideoCount),
-      change: `${sync.videos.length} synced`,
+      change: `${sync.videos.length} tersinkron`,
       trend: 'up',
-      icon: Video, color: 'text-accent', bg: 'bg-accent/10',
+      icon: Video, color: 'text-primary', bg: 'bg-primary/10',
     },
     {
-      label: 'Watch Time (28 hari terakhir)',
-      value: `${formatNumber(totalWatchMinutes)} min`,
+      label: 'Waktu Tonton (28 hari terakhir)',
+      value: `${formatNumber(totalWatchMinutes)} mnt`,
       change: 'data sync 28 hari terakhir',
       trend: 'up',
-      icon: Clock, color: 'text-info', bg: 'bg-info/10',
+      icon: Clock, color: 'text-muted-foreground', bg: 'bg-muted',
     },
   ];
 
@@ -215,17 +215,17 @@ export default function AnalyticsPage() {
       >
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight md:text-3xl">
-            Analytics
+            Analitik
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Full channel synchronization with YouTube Data API &amp; Analytics API.
+            Data channel dari YouTube Data API &amp; Analytics API, sesuai hasil sinkronisasi terakhir.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           {sync.lastSyncAt && (
             <Badge variant="outline" className="text-xs">
               <Calendar className="mr-1 h-3 w-3" />
-              Last sync: {sync.lastSyncAt.toLocaleString()}
+              Sync terakhir: {sync.lastSyncAt.toLocaleString()}
             </Badge>
           )}
           <Button
@@ -239,11 +239,11 @@ export default function AnalyticsPage() {
             ) : (
               <RefreshCw className="mr-2 h-4 w-4" />
             )}
-            {sync.syncing ? 'Syncing...' : 'Sync Now'}
+            {sync.syncing ? 'Menyinkronkan…' : 'Sinkronkan Sekarang'}
           </Button>
           <Button variant="outline" size="sm" onClick={() => { sync.refresh(); yt.refresh(); }}>
             <RefreshCw className="mr-2 h-4 w-4" />
-            Refresh
+            Muat ulang
           </Button>
         </div>
       </motion.div>
@@ -251,13 +251,13 @@ export default function AnalyticsPage() {
       <YouTubeConnect />
 
       {sync.syncing && (
-        <Card className="glass p-5">
+        <Card className="p-5">
           <div className="flex items-center gap-3">
             <Loader2 className="h-5 w-5 animate-spin text-primary" />
             <div>
-              <p className="text-sm font-medium">Syncing your YouTube channel...</p>
+              <p className="text-sm font-medium">Menyinkronkan channel YouTube…</p>
               <p className="text-xs text-muted-foreground">
-                Fetching all videos, playlists, comments, and analytics. This may take a few minutes for large channels.
+                Mengambil video, playlist, komentar, dan analitik. Channel besar bisa butuh beberapa menit.
               </p>
             </div>
           </div>
@@ -265,21 +265,21 @@ export default function AnalyticsPage() {
       )}
 
       {isLoading && !sync.syncing && (
-        <Card className="glass p-5">
+        <Card className="p-5">
           <div className="flex items-center gap-3">
             <Loader2 className="h-5 w-5 animate-spin text-primary" />
-            <span className="text-sm text-muted-foreground">Loading analytics data...</span>
+            <span className="text-sm text-muted-foreground">Memuat data analitik…</span>
           </div>
         </Card>
       )}
 
       {hasError && !isLoading && !sync.syncing && (
-        <Card className="glass p-5">
+        <Card className="p-5">
           <div className="flex items-center gap-3">
             <AlertCircle className="h-5 w-5 text-warning" />
             <div>
-              <p className="text-sm font-medium">YouTube analytics unavailable</p>
-              <p className="text-xs text-muted-foreground">{errorMsg}. Connect your channel above to see real data.</p>
+              <p className="text-sm font-medium">Analitik YouTube belum tersedia</p>
+              <p className="text-xs text-muted-foreground">{errorMsg}. Hubungkan channel di atas untuk melihat data asli.</p>
             </div>
           </div>
         </Card>
@@ -290,7 +290,7 @@ export default function AnalyticsPage() {
           {/* Channel Header */}
           {channel && (
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-              <Card className="glass p-5">
+              <Card className="p-5">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-4">
                     <Avatar className="h-16 w-16">
@@ -320,7 +320,7 @@ export default function AnalyticsPage() {
                     </div>
                     <div className="text-center">
                       <p className="font-display text-2xl font-bold">{formatNumber(channelVideoCount)}</p>
-                      <p className="text-xs text-muted-foreground">Videos</p>
+                      <p className="text-xs text-muted-foreground">Video</p>
                     </div>
                   </div>
                 </div>
@@ -332,7 +332,7 @@ export default function AnalyticsPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {stats.map((stat, i) => (
               <motion.div key={stat.label} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.1 }}>
-                <Card className="glass glass-hover p-5">
+                <Card className="transition-colors hover:border-primary/40 p-5">
                   <div className="flex items-center justify-between">
                     <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${stat.bg}`}>
                       <stat.icon className={`h-5 w-5 ${stat.color}`} />
@@ -350,10 +350,10 @@ export default function AnalyticsPage() {
           </div>
 
           <Tabs defaultValue="overview">
-            <TabsList className="glass flex h-auto flex-wrap justify-start">
-              <TabsTrigger value="overview">Overview</TabsTrigger>
-              <TabsTrigger value="audience">Audience</TabsTrigger>
-              <TabsTrigger value="videos">All Videos</TabsTrigger>
+            <TabsList className="flex h-auto flex-wrap justify-start">
+              <TabsTrigger value="overview">Ringkasan</TabsTrigger>
+              <TabsTrigger value="audience">Penonton</TabsTrigger>
+              <TabsTrigger value="videos">Semua Video</TabsTrigger>
               <TabsTrigger value="shorts">Shorts</TabsTrigger>
               <TabsTrigger value="playlists">Playlists</TabsTrigger>
             </TabsList>
@@ -361,69 +361,69 @@ export default function AnalyticsPage() {
             {/* Overview */}
             <TabsContent value="overview" className="space-y-4">
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <Card className="glass p-5">
-                  <h2 className="mb-4 font-display text-lg font-semibold">Views &amp; Watch Time</h2>
+                <Card className="p-5">
+                  <h2 className="mb-4 font-display text-lg font-semibold">Views &amp; Waktu Tonton</h2>
                   {chartData.length > 0 ? (
                     <ResponsiveContainer width="100%" height={280}>
                       <AreaChart data={chartData}>
                         <defs>
                           <linearGradient id="vGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="hsl(346 77% 55%)" stopOpacity={0.4} />
-                            <stop offset="100%" stopColor="hsl(346 77% 55%)" stopOpacity={0} />
+                            <stop offset="0%" stopColor="hsl(175 77% 30%)" stopOpacity={0.18} />
+                            <stop offset="100%" stopColor="hsl(175 77% 30%)" stopOpacity={0} />
                           </linearGradient>
                           <linearGradient id="wGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="hsl(142 71% 45%)" stopOpacity={0.4} />
-                            <stop offset="100%" stopColor="hsl(142 71% 45%)" stopOpacity={0} />
+                            <stop offset="0%" stopColor="hsl(240 5% 55%)" stopOpacity={0.18} />
+                            <stop offset="100%" stopColor="hsl(240 5% 55%)" stopOpacity={0} />
                           </linearGradient>
                         </defs>
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 4% 16%)" />
                         <XAxis dataKey="name" stroke="hsl(240 5% 64.9%)" fontSize={12} interval="preserveStartEnd" minTickGap={24} />
                         <YAxis stroke="hsl(240 5% 64.9%)" fontSize={12} />
                         <Tooltip contentStyle={{ background: 'hsl(240 10% 5.5%)', border: '1px solid hsl(240 4% 16%)', borderRadius: '8px' }} />
-                        <Area type="monotone" dataKey="views" stroke="hsl(346 77% 55%)" strokeWidth={2} fill="url(#vGrad)" />
-                        <Area type="monotone" dataKey="watchTime" stroke="hsl(142 71% 45%)" strokeWidth={2} fill="url(#wGrad)" />
+                        <Area type="monotone" dataKey="views" stroke="hsl(175 77% 30%)" strokeWidth={2} fill="url(#vGrad)" />
+                        <Area type="monotone" dataKey="watchTime" stroke="hsl(240 5% 55%)" strokeWidth={2} fill="url(#wGrad)" />
                       </AreaChart>
                     </ResponsiveContainer>
                   ) : (
-                    <div className="flex h-[280px] items-center justify-center text-sm text-muted-foreground">No data available</div>
+                    <div className="flex h-[280px] items-center justify-center text-sm text-muted-foreground">Belum ada data</div>
                   )}
                 </Card>
 
-                <Card className="glass p-5">
-                  <h2 className="mb-4 font-display text-lg font-semibold">Subscriber Growth</h2>
+                <Card className="p-5">
+                  <h2 className="mb-4 font-display text-lg font-semibold">Pertumbuhan Subscriber</h2>
                   {subGrowthData.length > 0 ? (
                     <ResponsiveContainer width="100%" height={280}>
                       <AreaChart data={subGrowthData}>
                         <defs>
                           <linearGradient id="subGrowth" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="hsl(265 83% 63%)" stopOpacity={0.4} />
-                            <stop offset="100%" stopColor="hsl(265 83% 63%)" stopOpacity={0} />
+                            <stop offset="0%" stopColor="hsl(175 77% 30%)" stopOpacity={0.18} />
+                            <stop offset="100%" stopColor="hsl(175 77% 30%)" stopOpacity={0} />
                           </linearGradient>
                         </defs>
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 4% 16%)" />
                         <XAxis dataKey="name" stroke="hsl(240 5% 64.9%)" fontSize={12} interval="preserveStartEnd" minTickGap={24} />
                         <YAxis stroke="hsl(240 5% 64.9%)" fontSize={12} />
                         <Tooltip contentStyle={{ background: 'hsl(240 10% 5.5%)', border: '1px solid hsl(240 4% 16%)', borderRadius: '8px' }} />
-                        <Area type="monotone" dataKey="subs" stroke="hsl(265 83% 63%)" strokeWidth={2} fill="url(#subGrowth)" />
+                        <Area type="monotone" dataKey="subs" stroke="hsl(175 77% 30%)" strokeWidth={2} fill="url(#subGrowth)" />
                       </AreaChart>
                     </ResponsiveContainer>
                   ) : (
-                    <div className="flex h-[280px] items-center justify-center text-sm text-muted-foreground">No growth data</div>
+                    <div className="flex h-[280px] items-center justify-center text-sm text-muted-foreground">Belum ada data pertumbuhan</div>
                   )}
                 </Card>
               </div>
 
               {/* Monthly Uploads */}
               {monthlyUploadData.length > 0 && (
-                <Card className="glass p-5">
-                  <h2 className="mb-4 font-display text-lg font-semibold">Monthly Uploads <span className="text-sm font-normal text-muted-foreground">(dari {sync.videos.length} video tersync terakhir)</span></h2>
+                <Card className="p-5">
+                  <h2 className="mb-4 font-display text-lg font-semibold">Upload per Bulan <span className="text-sm font-normal text-muted-foreground">(dari {sync.videos.length} video tersync terakhir)</span></h2>
                   <ResponsiveContainer width="100%" height={250}>
                     <BarChart data={monthlyUploadData}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 4% 16%)" />
                       <XAxis dataKey="name" stroke="hsl(240 5% 64.9%)" fontSize={11} interval="preserveStartEnd" minTickGap={24} />
                       <YAxis stroke="hsl(240 5% 64.9%)" fontSize={12} />
                       <Tooltip contentStyle={{ background: 'hsl(240 10% 5.5%)', border: '1px solid hsl(240 4% 16%)', borderRadius: '8px' }} />
-                      <Bar dataKey="uploads" fill="hsl(217 91% 60%)" radius={[8, 8, 0, 0]} />
+                      <Bar dataKey="uploads" fill="hsl(174 50% 42%)" radius={[8, 8, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </Card>
@@ -433,12 +433,12 @@ export default function AnalyticsPage() {
               <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
                 {[
                   { metric: 'Likes (28 hari terakhir)', value: formatNumber(totalLikes), icon: ThumbsUp, color: 'text-success' },
-                  { metric: 'Comments (28 hari terakhir)', value: formatNumber(totalComments), icon: MessageCircle, color: 'text-primary' },
-                  { metric: 'Shares (28 hari terakhir)', value: formatNumber(totalShares), icon: Share2, color: 'text-accent' },
-                  { metric: 'Net Subs (28 hari terakhir)', value: formatNumber(netSubs), icon: Repeat, color: 'text-info' },
+                  { metric: 'Komentar (28 hari terakhir)', value: formatNumber(totalComments), icon: MessageCircle, color: 'text-primary' },
+                  { metric: 'Dibagikan (28 hari terakhir)', value: formatNumber(totalShares), icon: Share2, color: 'text-primary' },
+                  { metric: 'Subscriber Bersih (28 hari terakhir)', value: formatNumber(netSubs), icon: Repeat, color: 'text-muted-foreground' },
                 ].map((item, i) => (
                   <motion.div key={item.metric} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.1 }}>
-                    <Card className="glass glass-hover p-5 text-center">
+                    <Card className="transition-colors hover:border-primary/40 p-5 text-center">
                       <item.icon className={`mx-auto mb-2 h-6 w-6 ${item.color}`} />
                       <p className="font-display text-xl font-bold">{item.value}</p>
                       <p className="text-sm text-muted-foreground">{item.metric}</p>
@@ -451,8 +451,8 @@ export default function AnalyticsPage() {
             {/* Audience */}
             <TabsContent value="audience" className="space-y-4">
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <Card className="glass p-5">
-                  <h2 className="mb-4 font-display text-lg font-semibold">Top Countries</h2>
+                <Card className="p-5">
+                  <h2 className="mb-4 font-display text-lg font-semibold">Negara Teratas</h2>
                   {countryData.length > 0 ? (
                     <>
                       <ResponsiveContainer width="100%" height={250}>
@@ -478,12 +478,12 @@ export default function AnalyticsPage() {
                       </div>
                     </>
                   ) : (
-                    <div className="flex h-[250px] items-center justify-center text-sm text-muted-foreground">No audience data</div>
+                    <div className="flex h-[250px] items-center justify-center text-sm text-muted-foreground">Belum ada data penonton</div>
                   )}
                 </Card>
 
-                <Card className="glass p-5">
-                  <h2 className="mb-4 font-display text-lg font-semibold">Traffic Sources</h2>
+                <Card className="p-5">
+                  <h2 className="mb-4 font-display text-lg font-semibold">Sumber Trafik</h2>
                   {trafficData.length > 0 ? (
                     <ResponsiveContainer width="100%" height={280}>
                       <BarChart data={trafficData} layout="vertical">
@@ -491,11 +491,11 @@ export default function AnalyticsPage() {
                         <XAxis type="number" stroke="hsl(240 5% 64.9%)" fontSize={12} />
                         <YAxis dataKey="name" type="category" stroke="hsl(240 5% 64.9%)" fontSize={11} width={120} />
                         <Tooltip contentStyle={{ background: 'hsl(240 10% 5.5%)', border: '1px solid hsl(240 4% 16%)', borderRadius: '8px' }} />
-                        <Bar dataKey="value" fill="hsl(265 83% 63%)" radius={[0, 8, 8, 0]} />
+                        <Bar dataKey="value" fill="hsl(175 77% 30%)" radius={[0, 8, 8, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   ) : (
-                    <div className="flex h-[280px] items-center justify-center text-sm text-muted-foreground">No traffic data</div>
+                    <div className="flex h-[280px] items-center justify-center text-sm text-muted-foreground">Belum ada data trafik</div>
                   )}
                 </Card>
               </div>
@@ -507,7 +507,7 @@ export default function AnalyticsPage() {
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                   {recentVideos.map((v, i) => (
                     <motion.div key={v.video_id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
-                      <Card className="glass glass-hover overflow-hidden p-0">
+                      <Card className="transition-colors hover:border-primary/40 overflow-hidden p-0">
                         {v.thumbnail_url && (
                           <div className="relative aspect-video w-full overflow-hidden">
                             <RemoteImage src={v.thumbnail_url} alt={v.title} className="h-full w-full object-cover" />
@@ -532,27 +532,27 @@ export default function AnalyticsPage() {
                   ))}
                 </div>
               ) : (
-                <Card className="glass p-5">
+                <Card className="p-5">
                   <div className="flex h-[200px] items-center justify-center text-sm text-muted-foreground">
-                    No videos synced yet. Click &quot;Sync Now&quot; to fetch all videos.
+                    Belum ada video tersinkron. Klik &quot;Sinkronkan Sekarang&quot; untuk mengambil semua video.
                   </div>
                 </Card>
               )}
 
               {/* Top Performing Videos Table */}
               {topVideos.length > 0 && (
-                <Card className="glass p-5">
-                  <h2 className="mb-4 font-display text-lg font-semibold">Top Performing Videos</h2>
+                <Card className="p-5">
+                  <h2 className="mb-4 font-display text-lg font-semibold">Video dengan Performa Terbaik</h2>
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-[640px]">
                       <thead>
                         <tr className="border-b border-border/50 text-left text-xs uppercase text-muted-foreground">
                           <th className="pb-3 pr-4 font-medium">#</th>
-                          <th className="pb-3 pr-4 font-medium">Title</th>
+                          <th className="pb-3 pr-4 font-medium">Judul</th>
                           <th className="pb-3 pr-4 font-medium">Views</th>
                           <th className="pb-3 pr-4 font-medium">Like Rate (likes/views, bukan CTR)</th>
                           <th className="pb-3 pr-4 font-medium">Likes</th>
-                          <th className="pb-3 font-medium">Comments</th>
+                          <th className="pb-3 font-medium">Komentar</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -583,13 +583,13 @@ export default function AnalyticsPage() {
                   <div className="flex items-center gap-2">
                     <Zap className="h-5 w-5 text-destructive" />
                     <p className="text-sm text-muted-foreground">
-                      {sync.shorts.length} Shorts detected from your channel
+                      {sync.shorts.length} Shorts terdeteksi dari channel kamu
                     </p>
                   </div>
                   <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                     {recentShorts.map((v, i) => (
                       <motion.div key={v.video_id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
-                        <Card className="glass glass-hover overflow-hidden p-0">
+                        <Card className="transition-colors hover:border-primary/40 overflow-hidden p-0">
                           {v.thumbnail_url && (
                             <div className="relative aspect-[9/16] w-full overflow-hidden">
                               <RemoteImage src={v.thumbnail_url} alt={v.title} className="h-full w-full object-cover" />
@@ -612,9 +612,9 @@ export default function AnalyticsPage() {
                   </div>
                 </>
               ) : (
-                <Card className="glass p-5">
+                <Card className="p-5">
                   <div className="flex h-[200px] items-center justify-center text-sm text-muted-foreground">
-                    No Shorts detected. Sync your channel to detect Shorts automatically.
+                    Belum ada Shorts terdeteksi. Sinkronkan channel untuk mendeteksinya otomatis.
                   </div>
                 </Card>
               )}
@@ -626,12 +626,12 @@ export default function AnalyticsPage() {
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                   {sync.playlists.map((p, i) => (
                     <motion.div key={p.playlist_id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
-                      <Card className="glass glass-hover overflow-hidden p-0">
+                      <Card className="transition-colors hover:border-primary/40 overflow-hidden p-0">
                         {p.thumbnail_url && (
                           <div className="relative aspect-video w-full overflow-hidden">
                             <RemoteImage src={p.thumbnail_url} alt={p.title} className="h-full w-full object-cover" />
                             <div className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-0.5 text-xs font-medium text-white flex items-center gap-1">
-                              <ListVideo className="h-3 w-3" />{p.item_count} videos
+                              <ListVideo className="h-3 w-3" />{p.item_count} video
                             </div>
                           </div>
                         )}
@@ -649,9 +649,9 @@ export default function AnalyticsPage() {
                   ))}
                 </div>
               ) : (
-                <Card className="glass p-5">
+                <Card className="p-5">
                   <div className="flex h-[200px] items-center justify-center text-sm text-muted-foreground">
-                    No playlists synced yet. Click &quot;Sync Now&quot; to fetch all playlists.
+                    Belum ada playlist tersinkron. Klik &quot;Sinkronkan Sekarang&quot; untuk mengambil semua playlist.
                   </div>
                 </Card>
               )}
@@ -660,9 +660,9 @@ export default function AnalyticsPage() {
 
           {/* AI Insight */}
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>
-            <Card className="glass p-5">
+            <Card className="p-5">
               <div className="mb-4 flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-accent">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                   <Sparkles className="h-4 w-4 text-white" />
                 </div>
   <h2 className="font-display text-lg font-semibold">Ringkasan Data (bukan AI)</h2>
@@ -670,11 +670,11 @@ export default function AnalyticsPage() {
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {[
                   { title: 'Jam posting terbaik', detail: 'Belum ada data jam posting di CreatorOS; cek tab Audience di YouTube Studio.', icon: Calendar, color: 'text-primary' },
-                  { title: 'Retention', detail: 'Kurva retention per detik belum tersedia di CreatorOS; lihat YouTube Studio per video.', icon: TrendingUp, color: 'text-warning' },
+                  { title: 'Retensi', detail: 'Kurva retention per detik belum tersedia di CreatorOS; lihat YouTube Studio per video.', icon: TrendingUp, color: 'text-warning' },
                   { title: 'Likes (data sync)', detail: `${formatNumber(totalLikes)} likes pada periode data tersync.`, icon: ThumbsUp, color: 'text-success' },
-                  { title: 'Top traffic source', detail: yt.trafficSources[0] ? `${yt.trafficSources[0].source} is your top traffic source with ${formatNumber(yt.trafficSources[0].views)} views.` : 'Connect to see traffic data.', icon: Globe, color: 'text-info' },
+                  { title: 'Sumber trafik teratas', detail: yt.trafficSources[0] ? `${yt.trafficSources[0].source} adalah sumber trafik teratas dengan ${formatNumber(yt.trafficSources[0].views)} views.` : 'Hubungkan channel untuk melihat data trafik.', icon: Globe, color: 'text-muted-foreground' },
                 ].map((insight, i) => (
-                  <div key={i} className="rounded-xl glass p-4 hover:border-primary/30 transition-colors">
+                  <div key={i} className="rounded-xl border border-border bg-muted/40 p-4 hover:border-primary/30 transition-colors">
                     <insight.icon className={`mb-2 h-5 w-5 ${insight.color}`} />
                     <p className="text-sm font-medium">{insight.title}</p>
                     <p className="mt-1 text-xs text-muted-foreground">{insight.detail}</p>
@@ -686,11 +686,11 @@ export default function AnalyticsPage() {
 
           {/* Sync Status */}
           {sync.syncLogs.length > 0 && (
-            <Card className="glass p-5">
-              <h2 className="mb-4 font-display text-lg font-semibold">Sync History</h2>
+            <Card className="p-5">
+              <h2 className="mb-4 font-display text-lg font-semibold">Riwayat Sinkronisasi</h2>
               <div className="space-y-2">
                 {sync.syncLogs.map((log) => (
-                  <div key={log.id} className="flex items-center justify-between rounded-lg glass p-3 text-sm">
+                  <div key={log.id} className="flex items-center justify-between rounded-lg border border-border bg-muted/40 p-3 text-sm">
                     <div className="flex items-center gap-3">
                       <Badge className={log.status === 'completed' ? 'bg-success/15 text-success' : log.status === 'failed' ? 'bg-destructive/15 text-destructive' : 'bg-warning/15 text-warning'}>
                         {log.status}
@@ -700,9 +700,9 @@ export default function AnalyticsPage() {
                       </span>
                     </div>
                     <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                      {log.videos_synced > 0 && <span>{log.videos_synced} videos</span>}
-                      {log.comments_synced > 0 && <span>{log.comments_synced} comments</span>}
-                      {log.playlists_synced > 0 && <span>{log.playlists_synced} playlists</span>}
+                      {log.videos_synced > 0 && <span>{log.videos_synced} video</span>}
+                      {log.comments_synced > 0 && <span>{log.comments_synced} komentar</span>}
+                      {log.playlists_synced > 0 && <span>{log.playlists_synced} playlist</span>}
                       {log.error_message && <span className="text-destructive">{log.error_message}</span>}
                     </div>
                   </div>

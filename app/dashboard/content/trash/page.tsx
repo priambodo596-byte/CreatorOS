@@ -82,14 +82,14 @@ export default function TrashPage() {
 
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
-      <PageHeader title="Trash" description="Items here can be restored or permanently deleted." />
+      <PageHeader title="Sampah" description="Item di sini bisa dipulihkan atau dihapus permanen." />
 
       {selectedIds.length > 0 && (
-        <Card className="glass flex flex-wrap items-center justify-between gap-2 p-3">
+        <Card className="bg-card border border-border shadow-xs flex flex-wrap items-center justify-between gap-2 p-3">
           <span className="text-sm font-medium">{selectedIds.length} selected</span>
           <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-            <Button size="sm" variant="outline" className="min-h-10 flex-1 sm:min-h-0 sm:flex-none" onClick={handleBulkRestore}><RotateCcw className="mr-1.5 h-3.5 w-3.5" />Restore</Button>
-            <Button size="sm" variant="outline" className="min-h-10 flex-1 text-destructive sm:min-h-0 sm:flex-none" onClick={() => setPermDeleteTarget('bulk')}><Trash2 className="mr-1.5 h-3.5 w-3.5" />Delete Permanently</Button>
+            <Button size="sm" variant="outline" className="min-h-10 flex-1 sm:min-h-0 sm:flex-none" onClick={handleBulkRestore}><RotateCcw className="mr-1.5 h-3.5 w-3.5" />Pulihkan</Button>
+            <Button size="sm" variant="outline" className="min-h-10 flex-1 text-destructive sm:min-h-0 sm:flex-none" onClick={() => setPermDeleteTarget('bulk')}><Trash2 className="mr-1.5 h-3.5 w-3.5" />Hapus Permanen</Button>
           </div>
         </Card>
       )}
@@ -99,7 +99,7 @@ export default function TrashPage() {
       ) : error ? (
         <ErrorState message={error} onRetry={load} />
       ) : items.length === 0 ? (
-        <EmptyState icon={Trash2} title="Trash is empty" description="Deleted content will show up here." />
+        <EmptyState icon={Trash2} title="Sampah kosong" description="Konten yang dihapus akan muncul di sini." />
       ) : (
         <div className="space-y-3">
           <div className="flex items-center gap-2 px-1">
@@ -107,7 +107,7 @@ export default function TrashPage() {
             <span className="text-sm text-muted-foreground">Select all</span>
           </div>
           {items.map((item) => (
-            <Card key={item.id} className="glass flex flex-wrap items-center gap-3 p-3 sm:gap-4">
+            <Card key={item.id} className="bg-card border border-border shadow-xs flex flex-wrap items-center gap-3 p-3 sm:gap-4">
               <Checkbox checked={selectedIds.includes(item.id)} onCheckedChange={() => toggle(item.id)} />
               <div className="h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-muted sm:h-14 sm:w-24">
                 {item.thumbnail_url ? <RemoteImage src={item.thumbnail_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center"><Video className="h-5 w-5 text-muted-foreground" /></div>}
@@ -116,7 +116,7 @@ export default function TrashPage() {
                 <p className="truncate text-sm font-medium">{item.title}</p>
                 <p className="text-xs text-muted-foreground">Deleted {item.deleted_at ? new Date(item.deleted_at).toLocaleDateString() : ''}</p>
               </div>
-              <Button size="sm" variant="outline" className="min-h-10 sm:min-h-0" onClick={() => handleRestore(item.id)}><RotateCcw className="mr-1.5 h-3.5 w-3.5" />Restore</Button>
+              <Button size="sm" variant="outline" className="min-h-10 sm:min-h-0" onClick={() => handleRestore(item.id)}><RotateCcw className="mr-1.5 h-3.5 w-3.5" />Pulihkan</Button>
               <Button size="sm" variant="outline" className="min-h-10 min-w-10 text-destructive sm:min-h-0 sm:min-w-0" onClick={() => setPermDeleteTarget(item)}><Trash2 className="mr-1.5 h-3.5 w-3.5" /></Button>
             </Card>
           ))}
@@ -132,8 +132,8 @@ export default function TrashPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmPermanentDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete Permanently</AlertDialogAction>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmPermanentDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Hapus Permanen</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

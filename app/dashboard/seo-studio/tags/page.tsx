@@ -36,9 +36,9 @@ import {
 
 const CATEGORY_COLORS: Record<string, string> = {
   primary: 'bg-primary text-primary-foreground',
-  'title-derived': 'bg-blue-500 text-white',
-  broad: 'bg-purple-500 text-white',
-  'long-tail': 'bg-green-500 text-white',
+  'title-derived': 'bg-info text-info-foreground',
+  broad: 'bg-primary text-primary-foreground',
+  'long-tail': 'bg-success text-success-foreground',
 };
 
 export default function TagsPage() {
@@ -93,16 +93,16 @@ export default function TagsPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Tags Generator"
-        description="Local template tag variations (not AI) from your keyword and title. Scores are a local heuristic."
+        title="Generator Tag"
+        description="Variasi tag dari template lokal (bukan AI) berdasarkan kata kunci dan judulmu. Skor adalah heuristik lokal."
       />
 
       {/* Input form */}
-      <Card className="glass p-5">
+      <Card className="bg-card border border-border shadow-xs p-5">
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <Label htmlFor="tag-keyword" className="mb-2 block">Keyword</Label>
+              <Label htmlFor="tag-keyword" className="mb-2 block">Kata Kunci</Label>
               <Input
                 id="tag-keyword"
                 value={keyword}
@@ -111,7 +111,7 @@ export default function TagsPage() {
               />
             </div>
             <div>
-              <Label htmlFor="tag-video-title" className="mb-2 block">Video Title</Label>
+              <Label htmlFor="tag-video-title" className="mb-2 block">Judul Video</Label>
               <Input
                 id="tag-video-title"
                 value={videoTitle}
@@ -155,7 +155,7 @@ export default function TagsPage() {
       <AnimatePresence mode="wait">
         {generating ? (
           <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <Card className="glass p-8">
+            <Card className="bg-card border border-border shadow-xs p-8">
               <div className="flex flex-col items-center justify-center text-center">
                 <Loader2 className="h-10 w-10 animate-spin text-primary" />
                 <p className="mt-4 text-sm font-medium">Generating tags...</p>
@@ -185,13 +185,13 @@ export default function TagsPage() {
                 <Button variant="outline" onClick={handleCopyAll}>
                   {copiedAll ? (
                     <>
-                      <Check className="mr-2 h-4 w-4 text-green-500" />
+                      <Check className="mr-2 h-4 w-4 text-success" />
                       Copied All!
                     </>
                   ) : (
                     <>
                       <Copy className="mr-2 h-4 w-4" />
-                      Copy All
+                      Salin Semua
                     </>
                   )}
                 </Button>
@@ -204,13 +204,13 @@ export default function TagsPage() {
                   <span className="h-2.5 w-2.5 rounded-full bg-primary" /> Primary
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-blue-500" /> Title-Derived
+                  <span className="h-2.5 w-2.5 rounded-full bg-info" /> Title-Derived
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-purple-500" /> Broad
+                  <span className="h-2.5 w-2.5 rounded-full bg-primary" /> Broad
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-green-500" /> Long-Tail
+                  <span className="h-2.5 w-2.5 rounded-full bg-success" /> Long-Tail
                 </span>
               </div>
 
@@ -230,7 +230,7 @@ export default function TagsPage() {
                       className={`cursor-pointer gap-1.5 py-1.5 pl-3 pr-2 text-sm transition-transform hover:scale-105 ${CATEGORY_COLORS[item.category] ?? ''}`}
                     >
                       {item.tag}
-                      <span className="rounded bg-black/20 px-1 text-xs">
+                      <span className="rounded bg-muted px-1 text-xs text-muted-foreground">
                         {item.relevanceScore}
                       </span>
                       <Copy className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-70" />
@@ -240,7 +240,7 @@ export default function TagsPage() {
               </div>
 
               {/* Summary card */}
-              <Card className="glass p-4">
+              <Card className="bg-card border border-border shadow-xs p-4">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Layers className="h-4 w-4" />
                   <span>
@@ -257,8 +257,8 @@ export default function TagsPage() {
           <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <EmptyState
               icon={Tags}
-              title="No tags generated yet"
-              description="Enter a keyword and video title above, then click Generate to create SEO-optimized tags."
+              title="Belum ada tag"
+              description="Masukkan kata kunci dan judul video di atas, lalu klik Buat untuk menyusun tag."
             />
           </motion.div>
         )}

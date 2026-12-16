@@ -79,7 +79,7 @@ export function AICopilot() {
       <button
         onClick={() => setOpen(true)}
         title="AI Copilot — antrean Muse"
-        className="fixed bottom-6 right-4 z-40 flex h-14 w-14 sm:right-6 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-white neon-glow transition-transform hover:scale-110"
+        className="fixed bottom-6 right-4 z-40 flex h-14 w-14 sm:right-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md transition-colors hover:bg-primary/90"
       >
         <Sparkles className="h-6 w-6" />
       </button>
@@ -90,12 +90,12 @@ export function AICopilot() {
           initial={{ opacity: 0, y: 20, scale: 0.95 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 20, scale: 0.95 }}
-          className="fixed bottom-24 right-4 z-40 max-h-[calc(100dvh-8rem)] w-[400px] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl glass-strong p-4 sm:right-6"
+          className="fixed bottom-24 right-4 z-40 max-h-[calc(100dvh-8rem)] w-[400px] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-border bg-card p-4 shadow-xl sm:right-6"
         >
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-accent">
-                <Sparkles className="h-4 w-4 text-white" />
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <Sparkles className="h-4 w-4" />
               </div>
               <div>
                 <p className="text-sm font-semibold">AI Copilot</p>
@@ -160,7 +160,7 @@ export function AICopilot() {
             />
             <Button
               size="icon" aria-label="Kirim"
-              className="shrink-0 bg-gradient-to-r from-primary to-accent text-white"
+              className="shrink-0 bg-primary text-primary-foreground hover:bg-primary/90"
               onClick={() => void handleSend()}
               disabled={sending || !draft.trim()}
               title="Kirim ke antrean Muse"

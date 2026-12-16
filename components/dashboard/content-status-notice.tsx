@@ -11,7 +11,7 @@ import { Card } from '@/components/ui/card';
  */
 export function ContentStatusNotice() {
   return (
-    <Card className="glass border-info/30 p-4">
+    <Card className="border-info/30 p-4">
       <div className="flex items-start gap-3">
         <Info className="mt-0.5 h-5 w-5 shrink-0 text-info" />
         <p className="text-sm text-muted-foreground">

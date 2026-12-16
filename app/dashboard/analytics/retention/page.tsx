@@ -169,13 +169,13 @@ export default function RetentionAnalyticsPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Retention Analytics"
+        title="Retensi Penonton"
         description="Durasi tonton rata-rata harian asli dari sync (28 hari terakhir data sync; rata-rata keseluruhan berbobot views). Kurva retention per detik & drop-off belum ada datanya di CreatorOS (lihat YouTube Studio per video)."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={handleRefresh} disabled={loading}>
               <RefreshCw className="mr-2 h-4 w-4" />
-              Refresh
+              Muat ulang
             </Button>
             <Button size="sm" onClick={handleSync} disabled={sync.syncing}>
               {sync.syncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
@@ -187,7 +187,7 @@ export default function RetentionAnalyticsPage() {
 
       {/* Loading */}
       {loading && (
-        <Card className="glass p-5">
+        <Card className="bg-card border border-border shadow-xs p-5">
           <div className="flex items-center gap-3">
             <Loader2 className="h-5 w-5 animate-spin text-primary" />
             <span className="text-sm text-muted-foreground">Loading retention data…</span>
@@ -230,12 +230,12 @@ export default function RetentionAnalyticsPage() {
               label="Avg Retention Rate (belum ada data)"
               value="—"
               icon={Activity}
-              color="text-accent"
-              bg="bg-accent/10"
+              color="text-primary"
+              bg="bg-primary/10"
               delay={0.1}
             />
             <StatCard
-              label="Best Day"
+              label="Hari Terbaik"
               value={
                 computed.bestDay
                   ? new Date(computed.bestDay.day + 'T00:00:00').toLocaleDateString('en-US', {
@@ -267,14 +267,14 @@ export default function RetentionAnalyticsPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.35 }}
             >
-              <Card className="glass glass-hover p-5">
+              <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 p-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-warning/10">
                       <Award className="h-5 w-5 text-warning" />
                     </div>
                     <div>
-                      <p className="text-sm text-muted-foreground">Highest engagement day</p>
+                      <p className="text-sm text-muted-foreground">Hari keterlibatan tertinggi</p>
                       <p className="font-display text-lg font-semibold">
                         {new Date(computed.bestDay.day + 'T00:00:00').toLocaleDateString('en-US', {
                           weekday: 'long',
@@ -300,8 +300,8 @@ export default function RetentionAnalyticsPage() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* Retention curve: no data, labelled honestly */}
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
-              <Card className="glass p-5">
-                <h2 className="font-display text-lg font-semibold">Audience Retention Curve</h2>
+              <Card className="bg-card border border-border shadow-xs p-5">
+                <h2 className="font-display text-lg font-semibold">Kurva Retensi Audiens</h2>
                 <p className="mt-2 text-sm text-muted-foreground">
                   Belum ada data retention per detik di CreatorOS, jadi kurva tidak digambar
                   (versi lama adalah kurva sintetis exp(-kt) dari durasi rata-rata). Kurva
@@ -316,12 +316,12 @@ export default function RetentionAnalyticsPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.25 }}
             >
-              <Card className="glass p-5">
+              <Card className="bg-card border border-border shadow-xs p-5">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="font-display text-lg font-semibold">View Duration Over Time</h2>
+                    <h2 className="font-display text-lg font-semibold">Durasi Tonton dari Waktu ke Waktu</h2>
                     <p className="text-sm text-muted-foreground">
-                      Daily average view duration trend
+                      Tren rata-rata durasi tonton harian
                     </p>
                   </div>
                   <Badge variant="outline" className="text-xs">
@@ -365,8 +365,8 @@ export default function RetentionAnalyticsPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.35 }}
           >
-            <Card className="glass p-5">
-              <h2 className="mb-4 font-display text-lg font-semibold">Daily Average View Duration</h2>
+            <Card className="bg-card border border-border shadow-xs p-5">
+              <h2 className="mb-4 font-display text-lg font-semibold">Rata-rata Durasi Tonton Harian</h2>
               <p className="mb-3 text-xs text-muted-foreground">Bar &amp; persen bersifat relatif terhadap hari dengan durasi rata-rata tertinggi, bukan retention.</p>
               <div className="space-y-2">
                 {computed.durationOverTime
@@ -406,7 +406,7 @@ export default function RetentionAnalyticsPage() {
                           </div>
                           <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
                             <div
-                              className="h-full rounded-full bg-gradient-to-r from-primary to-accent"
+                              className="h-full rounded-full bg-primary"
                               style={{ width: `${Math.min(relativePct, 100)}%` }}
                             />
                           </div>
@@ -427,7 +427,7 @@ export default function RetentionAnalyticsPage() {
             animate={{ opacity: 1 }}
             transition={{ delay: 0.45 }}
           >
-            <Card className="glass p-4">
+            <Card className="bg-card border border-border shadow-xs p-4">
               <div className="flex items-start gap-3">
                 <Timer className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                 <p className="text-xs text-muted-foreground">

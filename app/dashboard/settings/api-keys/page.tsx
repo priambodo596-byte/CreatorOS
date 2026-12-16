@@ -263,12 +263,12 @@ export default function ApiKeysPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="API Keys"
+        title="API Key"
         description="Developer API belum tersedia: belum ada API yang memvalidasi key ini, jadi key belum bisa dipakai. Key disimpan hanya sebagai hash SHA-256."
         actions={
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="mr-2 h-4 w-4" />
-            Create API Key
+            Buat API Key
           </Button>
         }
       />
@@ -276,7 +276,7 @@ export default function ApiKeysPage() {
       {/* stats */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          label="Total Keys"
+          label="Total Key"
           value={stats.total}
           icon={KeyRound}
           color="text-primary"
@@ -284,27 +284,27 @@ export default function ApiKeysPage() {
           delay={0}
         />
         <StatCard
-          label="Active (30d)"
+          label="Aktif (30 hari)"
           value={stats.active}
           icon={Check}
-          color="text-emerald-500"
-          bg="bg-emerald-500/10"
+          color="text-success"
+          bg="bg-success/10"
           delay={0.05}
         />
         <StatCard
-          label="Unused"
+          label="Belum Dipakai"
           value={stats.unused}
           icon={Clock}
-          color="text-amber-500"
-          bg="bg-amber-500/10"
+          color="text-warning"
+          bg="bg-warning/10"
           delay={0.1}
         />
         <StatCard
-          label="Recently Created (7d)"
+          label="Baru Dibuat (7 hari)"
           value={stats.recent}
           icon={Plus}
-          color="text-sky-500"
-          bg="bg-sky-500/10"
+          color="text-info"
+          bg="bg-info/10"
           delay={0.15}
         />
       </div>
@@ -317,27 +317,27 @@ export default function ApiKeysPage() {
       ) : keys.length === 0 ? (
         <EmptyState
           icon={KeyRound}
-          title="No API keys yet"
-          description="No API keys yet. The Developer API is not available yet, so a key cannot be used yet."
+          title="Belum ada API key"
+          description="Belum ada API key. Developer API belum tersedia, jadi key belum bisa dipakai."
           action={
             <Button onClick={() => setCreateOpen(true)}>
               <Plus className="mr-2 h-4 w-4" />
-              Create API Key
+              Buat API Key
             </Button>
           }
         />
       ) : (
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-          <Card className="glass overflow-hidden p-0">
+          <Card className="bg-card border border-border shadow-xs overflow-hidden p-0">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px] text-sm">
                 <thead>
                   <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
-                    <th className="px-4 py-3 font-medium">Name</th>
+                    <th className="px-4 py-3 font-medium">Nama</th>
                     <th className="px-4 py-3 font-medium">Key</th>
                     <th className="px-4 py-3 font-medium">Last Used</th>
-                    <th className="px-4 py-3 font-medium">Created</th>
-                    <th className="px-4 py-3 text-right font-medium">Actions</th>
+                    <th className="px-4 py-3 font-medium">Dibuat</th>
+                    <th className="px-4 py-3 text-right font-medium">Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -370,10 +370,10 @@ export default function ApiKeysPage() {
                               size="icon" aria-label="Salin"
                               className="h-7 w-7"
                               onClick={() => copyText(k.key_prefix, k.id)}
-                              title="Copy key prefix"
+                              title="Salin awalan key"
                             >
                               {copiedId === k.id ? (
-                                <Check className="h-3.5 w-3.5 text-emerald-500" />
+                                <Check className="h-3.5 w-3.5 text-success" />
                               ) : (
                                 <Copy className="h-3.5 w-3.5" />
                               )}
@@ -387,7 +387,7 @@ export default function ApiKeysPage() {
                               className={cn(
                                 'font-normal',
                                 isActive
-                                  ? 'border-emerald-500/30 text-emerald-600'
+                                  ? 'border-success/30 text-success'
                                   : 'text-muted-foreground',
                               )}
                             >
@@ -404,7 +404,7 @@ export default function ApiKeysPage() {
                             size="icon" aria-label="Hapus"
                             className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
                             onClick={() => setDeleteTarget(k)}
-                            title="Delete key"
+                            title="Hapus key"
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -423,14 +423,14 @@ export default function ApiKeysPage() {
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Create API Key</DialogTitle>
+            <DialogTitle>Buat API Key</DialogTitle>
             <DialogDescription>
               Give this key a descriptive name so you can identify it later. The full key value will
               be shown only once after creation.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
-            <Label htmlFor="api-key-name">Name</Label>
+            <Label htmlFor="api-key-name">Nama</Label>
             <Input
               id="api-key-name"
               placeholder="e.g. Production automation"
@@ -444,7 +444,7 @@ export default function ApiKeysPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)} disabled={creating}>
-              Cancel
+              Batal
             </Button>
             <Button onClick={handleCreate} disabled={creating || !newName.trim()}>
               {creating ? 'Creating...' : 'Create Key'}
@@ -474,9 +474,9 @@ export default function ApiKeysPage() {
 
           <div className="space-y-4 py-2">
             {/* warning */}
-            <div className="flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
-              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
-              <p className="text-sm text-amber-700 dark:text-amber-400">
+            <div className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-3">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
+              <p className="text-sm text-warning dark:text-warning">
                 You will <strong>not</strong> be able to see this key again. If you lose it, you will
                 need to create a new one and update any integrations using it.
               </p>
@@ -493,12 +493,12 @@ export default function ApiKeysPage() {
                   {copiedReveal ? (
                     <>
                       <Check className="mr-1.5 h-4 w-4" />
-                      Copied
+                      Tersalin
                     </>
                   ) : (
                     <>
                       <Copy className="mr-1.5 h-4 w-4" />
-                      Copy
+                      Salin
                     </>
                   )}
                 </Button>
@@ -549,7 +549,7 @@ export default function ApiKeysPage() {
               onClick={() => setDeleteTarget(null)}
               disabled={deleting}
             >
-              Cancel
+              Batal
             </Button>
             <Button variant="destructive" onClick={handleDelete} disabled={deleting}>
               {deleting ? 'Revoking...' : 'Revoke Key'}

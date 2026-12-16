@@ -13,44 +13,14 @@ export interface AIModel {
 
 export const AI_MODELS: AIModel[] = [
   {
-    id: 'gpt-4o',
-    name: 'ChatGPT 4o',
-    provider: 'OpenAI',
-    description: 'Best for script writing, creative content, and general tasks',
+    id: 'antrean-muse',
+    name: 'Muse (antrean)',
+    provider: 'CreatorOS',
+    description: 'Permintaan masuk antrean dan dikerjakan Muse secara pribadi. Bukan API provider eksternal.',
     icon: 'sparkles',
-    color: 'text-success',
-    bg: 'bg-success/10',
-    capabilities: ['Script Writing', 'Creative', 'Analysis', 'Code'],
-  },
-  {
-    id: 'gemini-pro',
-    name: 'Gemini Pro',
-    provider: 'Google',
-    description: 'Best for research, multi-modal analysis, and data synthesis',
-    icon: 'brain',
-    color: 'text-info',
-    bg: 'bg-info/10',
-    capabilities: ['Research', 'Multi-modal', 'Analysis', 'Search'],
-  },
-  {
-    id: 'storyshort-ai',
-    name: 'StoryShort AI',
-    provider: 'StoryShort',
-    description: 'Best for storyboards, viral shorts, and scene generation',
-    icon: 'clapperboard',
-    color: 'text-warning',
-    bg: 'bg-warning/10',
-    capabilities: ['Storyboard', 'Viral Shorts', 'Scenes', 'Visual'],
-  },
-  {
-    id: 'heygen-ai',
-    name: 'HeyGen AI',
-    provider: 'HeyGen',
-    description: 'Best for AI avatar videos, voice generation, and talking heads',
-    icon: 'video',
-    color: 'text-accent',
-    bg: 'bg-accent/10',
-    capabilities: ['AI Avatar', 'Voice', 'Video', 'Talking Head'],
+    color: 'text-primary',
+    bg: 'bg-primary/10',
+    capabilities: ['Naskah', 'Hook', 'Storyboard', 'Analisis'],
   },
 ];
 
@@ -66,13 +36,13 @@ export interface StudioModeConfig {
 }
 
 export const STUDIO_MODES: StudioModeConfig[] = [
-  { id: 'chat', label: 'AI Chat', description: 'Chat with AI about anything', icon: 'message-square', color: 'text-primary', bg: 'bg-primary/10' },
-  { id: 'script', label: 'Script Generator', description: 'Generate complete video scripts', icon: 'pen-line', color: 'text-success', bg: 'bg-success/10' },
-  { id: 'storyboard', label: 'Storyboard', description: 'Convert scripts to visual scenes', icon: 'clapperboard', color: 'text-warning', bg: 'bg-warning/10' },
-  { id: 'hooks', label: 'Hook Generator', description: 'Generate viral opening hooks', icon: 'zap', color: 'text-accent', bg: 'bg-accent/10' },
-  { id: 'cta', label: 'CTA Generator', description: 'Generate call-to-action variations', icon: 'link', color: 'text-info', bg: 'bg-info/10' },
-  { id: 'rewrite', label: 'Rewrite Script', description: 'Rewrite in different styles', icon: 'edit-3', color: 'text-destructive', bg: 'bg-destructive/10' },
-  { id: 'translate', label: 'Translate Script', description: 'Translate preserving tone & SEO', icon: 'languages', color: 'text-primary', bg: 'bg-primary/10' },
+  { id: 'chat', label: 'Chat AI', description: 'Tanya jawab dan brainstorming konten', icon: 'message-square', color: 'text-primary', bg: 'bg-primary/10' },
+  { id: 'script', label: 'Generator Naskah', description: 'Buat naskah video lengkap', icon: 'pen-line', color: 'text-success', bg: 'bg-success/10' },
+  { id: 'storyboard', label: 'Storyboard', description: 'Ubah naskah jadi adegan visual', icon: 'clapperboard', color: 'text-warning', bg: 'bg-warning/10' },
+  { id: 'hooks', label: 'Generator Hook', description: 'Buat hook pembuka yang kuat', icon: 'zap', color: 'text-primary', bg: 'bg-primary/10' },
+  { id: 'cta', label: 'Generator CTA', description: 'Buat variasi ajakan bertindak', icon: 'link', color: 'text-info', bg: 'bg-info/10' },
+  { id: 'rewrite', label: 'Tulis Ulang', description: 'Tulis ulang dengan gaya berbeda', icon: 'edit-3', color: 'text-destructive', bg: 'bg-destructive/10' },
+  { id: 'translate', label: 'Terjemahkan', description: 'Terjemahkan dengan menjaga nada dan SEO', icon: 'languages', color: 'text-primary', bg: 'bg-primary/10' },
 ];
 
 export const REWRITE_STYLES = [
@@ -87,14 +57,14 @@ export const REWRITE_STYLES = [
 ];
 
 export const TRANSLATE_LANGUAGES = [
-  { value: 'en', label: 'English', flag: '🇬🇧' },
-  { value: 'id', label: 'Indonesia', flag: '🇮🇩' },
-  { value: 'ja', label: 'Japanese', flag: '🇯🇵' },
-  { value: 'zh', label: 'Chinese', flag: '🇨🇳' },
-  { value: 'es', label: 'Spanish', flag: '🇪🇸' },
-  { value: 'fr', label: 'French', flag: '🇫🇷' },
-  { value: 'de', label: 'German', flag: '🇩🇪' },
-  { value: 'ar', label: 'Arabic', flag: '🇸🇦' },
+  { value: 'en', label: 'English' },
+  { value: 'id', label: 'Indonesia' },
+  { value: 'ja', label: 'Japanese' },
+  { value: 'zh', label: 'Chinese' },
+  { value: 'es', label: 'Spanish' },
+  { value: 'fr', label: 'French' },
+  { value: 'de', label: 'German' },
+  { value: 'ar', label: 'Arabic' },
 ];
 
 export const TONES = [

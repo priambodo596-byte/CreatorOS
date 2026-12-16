@@ -46,12 +46,12 @@ import { ApplyToDraftButton } from '@/components/seo-studio/apply-to-draft-butto
 const YOUTUBE_CHAR_LIMIT = 5000;
 
 const TONES = [
-  { value: 'professional', label: 'Professional' },
-  { value: 'casual', label: 'Casual & Friendly' },
-  { value: 'enthusiastic', label: 'Enthusiastic' },
-  { value: 'educational', label: 'Educational' },
-  { value: 'entertaining', label: 'Entertaining' },
-  { value: 'informative', label: 'Informative' },
+  { value: 'professional', label: 'Profesional' },
+  { value: 'casual', label: 'Santai & Ramah' },
+  { value: 'enthusiastic', label: 'Antusias' },
+  { value: 'educational', label: 'Edukatif' },
+  { value: 'entertaining', label: 'Menghibur' },
+  { value: 'informative', label: 'Informatif' },
   { value: 'inspirational', label: 'Inspirational' },
 ];
 
@@ -77,7 +77,7 @@ interface DescriptionResult {
 
 function getScoreColor(score: number): string {
   if (score >= 80) return 'text-success';
-  if (score >= 60) return 'text-yellow-500';
+  if (score >= 60) return 'text-warning';
   return 'text-destructive';
 }
 
@@ -275,16 +275,16 @@ export default function DescriptionGeneratorPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Description Generator (Template)"
-        description="Build a YouTube description from a local template using your title, topic, and keywords"
+        title="Generator Deskripsi (Template)"
+        description="Susun deskripsi YouTube dari template lokal memakai judul, topik, dan kata kuncimu."
       />
       <p className="rounded-xl border border-border bg-muted/20 p-3 text-xs text-muted-foreground">{SEO_TEMPLATE_NOTE}</p>
 
       {/* Input form */}
-      <Card className="glass p-5">
+      <Card className="bg-card border border-border shadow-xs p-5">
         <div className="space-y-4">
           <div>
-            <Label htmlFor="desc-title" className="mb-2 block">Video Title</Label>
+            <Label htmlFor="desc-title" className="mb-2 block">Judul Video</Label>
             <Input
               id="desc-title"
               value={title}
@@ -313,7 +313,7 @@ export default function DescriptionGeneratorPage() {
               />
             </div>
             <div>
-              <Label className="mb-2 block">Tone</Label>
+              <Label className="mb-2 block">Nada</Label>
               <Select value={tone} onValueChange={setTone}>
                 <SelectTrigger>
                   <SelectValue />
@@ -350,7 +350,7 @@ export default function DescriptionGeneratorPage() {
       <AnimatePresence mode="wait">
         {generating ? (
           <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <Card className="glass p-8">
+            <Card className="bg-card border border-border shadow-xs p-8">
               <div className="flex flex-col items-center justify-center text-center">
                 <Loader2 className="h-10 w-10 animate-spin text-primary" />
                 <p className="mt-4 text-sm font-medium">Building description from template...</p>
@@ -368,10 +368,10 @@ export default function DescriptionGeneratorPage() {
           <motion.div key="result" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <div className="space-y-4">
               {/* SEO Score + Stats Bar */}
-              <Card className="glass p-5">
+              <Card className="bg-card border border-border shadow-xs p-5">
                 <div className="flex flex-wrap items-center gap-4">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10">
+                    <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10">
                       <span className={cn('font-display text-xl font-bold', getScoreColor(result.seoScore))}>
                         {result.seoScore}
                       </span>
@@ -400,7 +400,7 @@ export default function DescriptionGeneratorPage() {
               </Card>
 
               {/* Editable description */}
-              <Card className="glass p-5">
+              <Card className="bg-card border border-border shadow-xs p-5">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                   <h3 className="font-display text-lg font-semibold">Template Description — edit before publishing</h3>
                   <div className="flex flex-wrap gap-2">
@@ -422,13 +422,13 @@ export default function DescriptionGeneratorPage() {
                       ) : (
                         <>
                           <Copy className="mr-2 h-3.5 w-3.5" />
-                          Copy
+                          Salin
                         </>
                       )}
                     </Button>
                     <Button variant="outline" size="sm" onClick={handleDownload} disabled={!editedDescription}>
                       <Download className="mr-2 h-3.5 w-3.5" />
-                      Download
+                      Unduh
                     </Button>
                     <Button variant="outline" size="sm" onClick={handleSave} disabled={saving || !editedDescription}>
                       {saving ? (
@@ -449,8 +449,8 @@ export default function DescriptionGeneratorPage() {
                   value={editedDescription}
                   onChange={(e) => setEditedDescription(e.target.value)}
                   rows={16}
-                  className="glass font-mono text-sm"
-                  placeholder="Your generated description will appear here. You can edit it before copying or saving."
+                  className="bg-card border border-border shadow-xs font-mono text-sm"
+                  placeholder="Deskripsi hasil susunan akan muncul di sini. Kamu bisa mengeditnya sebelum menyalin atau menyimpan."
                 />
 
                 {/* Character count bar */}
@@ -464,7 +464,7 @@ export default function DescriptionGeneratorPage() {
                         </span>
                       )}
                     </span>
-                    <span className={cn('font-medium', isOverLimit ? 'text-destructive' : charCount > 4000 ? 'text-yellow-500' : 'text-success')}>
+                    <span className={cn('font-medium', isOverLimit ? 'text-destructive' : charCount > 4000 ? 'text-warning' : 'text-success')}>
                       {Math.round(charPercentage)}%
                     </span>
                   </div>
@@ -477,7 +477,7 @@ export default function DescriptionGeneratorPage() {
 
               {/* Suggestions */}
               {result.suggestions.length > 0 && (
-                <Card className="glass p-5">
+                <Card className="bg-card border border-border shadow-xs p-5">
                   <div className="mb-3 flex flex-wrap items-center gap-2">
                     <TrendingUp className="h-4 w-4 text-primary" />
                     <h3 className="font-display text-sm font-semibold">SEO Suggestions</h3>
@@ -504,15 +504,15 @@ export default function DescriptionGeneratorPage() {
           <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <EmptyState
               icon={FileText}
-              title="No description generated yet"
-              description="Enter your video title, topic, and target keywords above, then click Build from Template. The result is a local template, not AI writing."
+              title="Belum ada deskripsi"
+              description="Masukkan judul video, topik, dan kata kunci target di atas, lalu klik Susun dari Template. Hasilnya template lokal, bukan tulisan AI."
             />
           </motion.div>
         )}
       </AnimatePresence>
 
       {/* Hasil SEO tersimpan (seo_saved_content) */}
-      <Card className="glass p-5">
+      <Card className="bg-card border border-border shadow-xs p-5">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <History className="h-4 w-4 text-primary" />
           <h3 className="font-display text-lg font-semibold">Hasil SEO Tersimpan</h3>

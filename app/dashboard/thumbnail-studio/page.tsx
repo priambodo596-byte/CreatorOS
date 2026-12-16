@@ -179,14 +179,14 @@ export default function ThumbnailStudioPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Thumbnail Generator"
+        title="Generator Thumbnail"
         description="Belum ada provider gambar AI terhubung. Permintaan masuk antrean Muse: worker render lokal membuat gambar 1280x720 nyata (frame video upload atau latar gradien + teks hook) dan menyimpannya otomatis ke Saved Thumbnails + Asset Library. Itu render lokal, bukan AI image generator; tidak ada skor CTR/visual yang dikarang."
       />
 
       <ProviderStatusCard capability="image" />
 
       {/* Generation Form */}
-      <Card className="glass p-5 md:p-6">
+      <Card className="bg-card border border-border shadow-xs p-5 md:p-6">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <div className="space-y-4">
             <div>
@@ -228,7 +228,7 @@ export default function ThumbnailStudioPage() {
               <Textarea
                 value={script}
                 onChange={(e) => setScript(e.target.value)}
-                placeholder="Paste your video script for context..."
+                placeholder="Tempel naskah videomu sebagai konteks..."
                 rows={3}
               />
             </div>
@@ -237,7 +237,7 @@ export default function ThumbnailStudioPage() {
               <Textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Video description..."
+                placeholder="Deskripsi video..."
                 rows={2}
               />
             </div>
@@ -257,12 +257,12 @@ export default function ThumbnailStudioPage() {
               <Input
                 value={audience}
                 onChange={(e) => setAudience(e.target.value)}
-                placeholder="Tech enthusiasts, developers..."
+                placeholder="Pecinta teknologi, developer..."
               />
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
-                <Label className="mb-1.5 block">Category</Label>
+                <Label className="mb-1.5 block">Kategori</Label>
                 <Select value={category} onValueChange={setCategory}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -271,7 +271,7 @@ export default function ThumbnailStudioPage() {
                 </Select>
               </div>
               <div>
-                <Label className="mb-1.5 block">Emotion</Label>
+                <Label className="mb-1.5 block">Emosi</Label>
                 <Select value={emotion} onValueChange={setEmotion}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -280,7 +280,7 @@ export default function ThumbnailStudioPage() {
                 </Select>
               </div>
               <div>
-                <Label className="mb-1.5 block">Brand Style</Label>
+                <Label className="mb-1.5 block">Gaya Brand</Label>
                 <Select value={brandStyle} onValueChange={setBrandStyle}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -296,7 +296,7 @@ export default function ThumbnailStudioPage() {
           <Button
             onClick={handleGenerate}
             disabled={generating || !title.trim()}
-            className="h-auto min-h-10 w-full whitespace-normal bg-gradient-to-r from-primary to-accent text-white sm:w-auto"
+            className="h-auto min-h-10 w-full whitespace-normal bg-primary text-primary-foreground sm:w-auto"
           >
             {generating ? (
               <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengirim ke antrean...</>
@@ -308,7 +308,7 @@ export default function ThumbnailStudioPage() {
       </Card>
 
       {queuedJobId && (
-        <Card className="glass border-warning/30 p-4 text-sm text-muted-foreground">
+        <Card className="bg-card border shadow-xs border-warning/30 p-4 text-sm text-muted-foreground">
           Status: menunggu dikerjakan Muse (job {queuedJobId.slice(0, 8)}…). Worker render lokal
           akan membuat gambarnya dan menyimpannya otomatis ke Saved Thumbnails di bawah; tidak ada
           skor yang dihitung.
@@ -335,13 +335,13 @@ export default function ThumbnailStudioPage() {
         ) : savedThumbnails.length === 0 ? (
           <EmptyState
             icon={ImageIcon}
-            title="No saved thumbnails yet"
+            title="Belum ada thumbnail tersimpan"
             description="Belum ada thumbnail di library assets. Export dari editor canvas akan tersimpan otomatis ke sini; hasil job generator muncul setelah worker menyimpannya ke assets category thumbnails."
           />
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {savedThumbnails.map((thumb) => (
-              <Card key={thumb.id} className="glass glass-hover overflow-hidden">
+              <Card key={thumb.id} className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 overflow-hidden">
                 <div className="relative aspect-video bg-muted/30">
                   {thumb.url && (
                     /* eslint-disable-next-line @next/next/no-img-element */

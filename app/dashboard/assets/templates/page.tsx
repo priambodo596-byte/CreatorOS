@@ -153,11 +153,11 @@ export default function TemplatesPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Templates"
-        description="Reusable workflow, prompt, thumbnail, and script templates."
+        title="Template"
+        description="Template workflow, prompt, thumbnail, dan naskah yang bisa dipakai ulang."
         actions={
-          <Button size="sm" onClick={() => setShowCreate(true)} className="bg-gradient-to-r from-primary to-accent text-white">
-            <Plus className="mr-2 h-4 w-4" /> Create Template
+          <Button size="sm" onClick={() => setShowCreate(true)} className="bg-primary text-primary-foreground">
+            <Plus className="mr-2 h-4 w-4" /> Buat Template
           </Button>
         }
       />
@@ -167,15 +167,15 @@ export default function TemplatesPage() {
         <Select value={nicheFilter} onValueChange={setNicheFilter}>
           <SelectTrigger className="w-full sm:w-40"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="All">All Niches</SelectItem>
+            <SelectItem value="All">Semua Niche</SelectItem>
             {NICHES.map((n) => <SelectItem key={n} value={n}>{n}</SelectItem>)}
           </SelectContent>
         </Select>
         <div className="flex-1">
-          <SearchInput value={search} onChange={setSearch} placeholder="Search templates..." />
+          <SearchInput value={search} onChange={setSearch} placeholder="Cari template..." />
         </div>
         <Button variant="outline" size="sm" onClick={load} disabled={loading}>
-          <RefreshCw className="mr-2 h-4 w-4" /> Refresh
+          <RefreshCw className="mr-2 h-4 w-4" /> Muat ulang
         </Button>
       </div>
 
@@ -186,11 +186,11 @@ export default function TemplatesPage() {
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={LayoutTemplate}
-          title="No templates found"
-          description="Create a template to reuse across workflows, prompts, and thumbnails."
+          title="Tidak ada template"
+          description="Buat template untuk dipakai ulang di workflow, prompt, dan thumbnail."
           action={
             <Button size="sm" onClick={() => setShowCreate(true)}>
-              <Plus className="mr-2 h-4 w-4" /> Create Template
+              <Plus className="mr-2 h-4 w-4" /> Buat Template
             </Button>
           }
         />
@@ -203,7 +203,7 @@ export default function TemplatesPage() {
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: i * 0.05 }}
             >
-              <Card className="glass glass-hover overflow-hidden">
+              <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 overflow-hidden">
                 <div className="relative aspect-video">
                   {template.preview_url && (
                     /* eslint-disable-next-line @next/next/no-img-element */
@@ -221,7 +221,7 @@ export default function TemplatesPage() {
                   </div>
                   <div className="flex gap-1.5">
                     <Button size="sm" variant="outline" onClick={() => setPreview(template)} className="flex-1">
-                      <Eye className="mr-1 h-3.5 w-3.5" /> Preview
+                      <Eye className="mr-1 h-3.5 w-3.5" /> Pratinjau
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => handleDelete(template.id)}>
                       <Trash2 className="h-3.5 w-3.5 text-destructive" />
@@ -238,12 +238,12 @@ export default function TemplatesPage() {
       <Dialog open={showCreate} onOpenChange={setShowCreate}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Create Template</DialogTitle>
+            <DialogTitle>Buat Template</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label className="mb-1.5 block">Name</Label>
-              <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="My Workflow Template" />
+              <Label className="mb-1.5 block">Nama</Label>
+              <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Template Workflow Saya" />
             </div>
             <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2">
               <div>
@@ -256,7 +256,7 @@ export default function TemplatesPage() {
                 </Select>
               </div>
               <div>
-                <Label className="mb-1.5 block">Style</Label>
+                <Label className="mb-1.5 block">Gaya</Label>
                 <Select value={newStyle} onValueChange={setNewStyle}>
                   <SelectTrigger className="max-w-full"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -271,7 +271,7 @@ export default function TemplatesPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setShowCreate(false)}>Batal</Button>
             <Button onClick={handleCreate} disabled={creating}>
               {creating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
               Create

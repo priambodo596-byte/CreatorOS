@@ -180,19 +180,19 @@ export default function AudienceAnalyticsPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Audience Analytics"
+        title="Analitik Audiens"
         description="Negara & sumber traffic asli dari YouTube Analytics. Demografi umur/gender belum ditampilkan di CreatorOS."
         actions={
           <Button variant="outline" size="sm" onClick={handleRefresh} disabled={loading}>
             <RefreshCw className="mr-2 h-4 w-4" />
-            Refresh
+            Muat ulang
           </Button>
         }
       />
 
       {/* Loading */}
       {loading && (
-        <Card className="glass p-5">
+        <Card className="bg-card border border-border shadow-xs p-5">
           <div className="flex items-center gap-3">
             <Loader2 className="h-5 w-5 animate-spin text-primary" />
             <span className="text-sm text-muted-foreground">Loading audience data…</span>
@@ -207,12 +207,12 @@ export default function AudienceAnalyticsPage() {
       {!loading && !error && !hasData && (
         <EmptyState
           icon={Inbox}
-          title="No audience data available"
-          description="Connect your YouTube channel and fetch analytics to see geographic and traffic source breakdowns."
+          title="Belum ada data audiens"
+          description="Hubungkan channel YouTube-mu dan ambil analitik untuk melihat rincian negara dan sumber traffic."
           action={
             <Button size="sm" onClick={handleRefresh}>
               <RefreshCw className="mr-2 h-4 w-4" />
-              Fetch Data
+              Ambil Data
             </Button>
           }
         />
@@ -224,7 +224,7 @@ export default function AudienceAnalyticsPage() {
           {/* Stats grid */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
-              label="Total Views"
+              label="Total Penayangan"
               value={formatNumber(stats.totalViews)}
               icon={Eye}
               color="text-primary"
@@ -232,15 +232,15 @@ export default function AudienceAnalyticsPage() {
               delay={0}
             />
             <StatCard
-              label="Top Country"
+              label="Negara Teratas"
               value={stats.topCountry?.country ?? '—'}
               icon={Globe}
-              color="text-accent"
-              bg="bg-accent/10"
+              color="text-primary"
+              bg="bg-primary/10"
               delay={0.1}
             />
             <StatCard
-              label="Top Traffic Source"
+              label="Sumber Traffic Teratas"
               value={stats.topTraffic?.source ?? '—'}
               icon={Share2}
               color="text-info"
@@ -248,7 +248,7 @@ export default function AudienceAnalyticsPage() {
               delay={0.2}
             />
             <StatCard
-              label="Countries Reached"
+              label="Negara Terjangkau"
               value={topCountries.length}
               icon={MapPin}
               color="text-success"
@@ -266,12 +266,12 @@ export default function AudienceAnalyticsPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.15 }}
               >
-                <Card className="glass p-5">
+                <Card className="bg-card border border-border shadow-xs p-5">
                   <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h2 className="font-display text-lg font-semibold">Top Countries</h2>
+                      <h2 className="font-display text-lg font-semibold">Negara Teratas</h2>
                       <p className="text-sm text-muted-foreground">
-                        Geographic distribution of views
+                        Distribusi geografis penayangan
                       </p>
                     </div>
                     <Badge variant="outline" className="text-xs">
@@ -327,12 +327,12 @@ export default function AudienceAnalyticsPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.25 }}
               >
-                <Card className="glass p-5">
+                <Card className="bg-card border border-border shadow-xs p-5">
                   <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h2 className="font-display text-lg font-semibold">Traffic Sources</h2>
+                      <h2 className="font-display text-lg font-semibold">Sumber Traffic</h2>
                       <p className="text-sm text-muted-foreground">
-                        How viewers discover your content
+                        Cara penonton menemukan kontenmu
                       </p>
                     </div>
                     <Badge variant="outline" className="text-xs">
@@ -397,8 +397,8 @@ export default function AudienceAnalyticsPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.35 }}
             >
-              <Card className="glass p-5">
-                <h2 className="mb-4 font-display text-lg font-semibold">Country Breakdown</h2>
+              <Card className="bg-card border border-border shadow-xs p-5">
+                <h2 className="mb-4 font-display text-lg font-semibold">Rincian Negara</h2>
                 <div className="space-y-2">
                   {topCountries.map((c, i) => {
                     const pct =
@@ -410,7 +410,7 @@ export default function AudienceAnalyticsPage() {
                         key={c.country}
                         className="flex items-center gap-3 rounded-lg p-2 hover:bg-muted/30"
                       >
-                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-xs font-bold text-accent">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-xs font-bold text-primary">
                           {i + 1}
                         </div>
                         <div className="min-w-0 flex-1">

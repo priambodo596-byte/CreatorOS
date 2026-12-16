@@ -14,6 +14,7 @@ import {
   Eye,
   Loader2,
   RefreshCw,
+  Star,
 } from 'lucide-react';
 import { PageHeader, EmptyState, ErrorState, LoadingState, StatCard } from '@/components/dashboard/shared';
 import { Card } from '@/components/ui/card';
@@ -24,16 +25,16 @@ import { useToast } from '@/hooks/use-toast';
 import { fetchAssets, deleteAsset, insertActivityLog, type AssetRow } from '@/lib/automation';
 
 const CATEGORIES = [
-  { key: 'videos', label: 'Videos', icon: Video, color: 'text-destructive', bg: 'bg-destructive/10' },
-  { key: 'images', label: 'Images', icon: ImageIcon, color: 'text-primary', bg: 'bg-primary/10' },
-  { key: 'thumbnails', label: 'Thumbnails', icon: ImageIcon, color: 'text-accent', bg: 'bg-accent/10' },
+  { key: 'videos', label: 'Video', icon: Video, color: 'text-destructive', bg: 'bg-destructive/10' },
+  { key: 'images', label: 'Gambar', icon: ImageIcon, color: 'text-primary', bg: 'bg-primary/10' },
+  { key: 'thumbnails', label: 'Thumbnail', icon: ImageIcon, color: 'text-primary', bg: 'bg-primary/10' },
   { key: 'audio', label: 'Audio', icon: Music, color: 'text-info', bg: 'bg-info/10' },
-  { key: 'voice_overs', label: 'Voice Overs', icon: Music, color: 'text-success', bg: 'bg-success/10' },
-  { key: 'subtitles', label: 'Subtitles', icon: FileText, color: 'text-warning', bg: 'bg-warning/10' },
-  { key: 'documents', label: 'Documents', icon: FileText, color: 'text-primary', bg: 'bg-primary/10' },
-  { key: 'brand_assets', label: 'Brand Assets', icon: ImageIcon, color: 'text-accent', bg: 'bg-accent/10' },
-  { key: 'ai_generated', label: 'AI Generated', icon: ImageIcon, color: 'text-success', bg: 'bg-success/10' },
-  { key: 'exports', label: 'Exports', icon: Download, color: 'text-warning', bg: 'bg-warning/10' },
+  { key: 'voice_overs', label: 'Voice Over', icon: Music, color: 'text-success', bg: 'bg-success/10' },
+  { key: 'subtitles', label: 'Subtitle', icon: FileText, color: 'text-warning', bg: 'bg-warning/10' },
+  { key: 'documents', label: 'Dokumen', icon: FileText, color: 'text-primary', bg: 'bg-primary/10' },
+  { key: 'brand_assets', label: 'Aset Brand', icon: ImageIcon, color: 'text-primary', bg: 'bg-primary/10' },
+  { key: 'ai_generated', label: 'Hasil AI', icon: ImageIcon, color: 'text-success', bg: 'bg-success/10' },
+  { key: 'exports', label: 'Ekspor', icon: Download, color: 'text-warning', bg: 'bg-warning/10' },
 ];
 
 function formatBytes(bytes: number): string {
@@ -107,11 +108,11 @@ export default function StoragePage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Storage"
-        description="Monitor Supabase Storage usage, capacity, and file statistics."
+        title="Penyimpanan"
+        description="Pantau pemakaian Supabase Storage, kapasitas, dan statistik file."
         actions={
           <Button variant="outline" size="sm" onClick={load} disabled={loading}>
-            <RefreshCw className="mr-2 h-4 w-4" /> Refresh
+            <RefreshCw className="mr-2 h-4 w-4" /> Muat ulang
           </Button>
         }
       />
@@ -124,16 +125,16 @@ export default function StoragePage() {
         <>
           {/* Stats */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="Total Storage" value={formatBytes(totalBytes)} icon={HardDrive} color="text-primary" bg="bg-primary/10" delay={0} />
-            <StatCard label="File Count" value={fileCount} icon={Database} color="text-accent" bg="bg-accent/10" delay={0.1} />
-            <StatCard label="Largest File" value={largestFile ? formatBytes(largestFile.size_bytes) : '—'} icon={FileText} color="text-warning" bg="bg-warning/10" delay={0.2} />
-            <StatCard label="Avg File Size" value={formatBytes(avgSize)} icon={HardDrive} color="text-success" bg="bg-success/10" delay={0.3} />
+            <StatCard label="Total Penyimpanan" value={formatBytes(totalBytes)} icon={HardDrive} color="text-primary" bg="bg-primary/10" delay={0} />
+            <StatCard label="Jumlah File" value={fileCount} icon={Database} color="text-primary" bg="bg-primary/10" delay={0.1} />
+            <StatCard label="File Terbesar" value={largestFile ? formatBytes(largestFile.size_bytes) : '—'} icon={FileText} color="text-warning" bg="bg-warning/10" delay={0.2} />
+            <StatCard label="Rata-rata Ukuran File" value={formatBytes(avgSize)} icon={HardDrive} color="text-success" bg="bg-success/10" delay={0.3} />
           </div>
 
           {/* Usage bar */}
-          <Card className="glass p-5">
+          <Card className="bg-card border border-border shadow-xs p-5">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-display text-sm font-semibold">Storage Usage</h3>
+              <h3 className="font-display text-sm font-semibold">Pemakaian Penyimpanan</h3>
               <span className="text-sm text-muted-foreground">{formatBytes(totalBytes)} used</span>
             </div>
             <Progress value={Math.min(100, (totalBytes / (1024 * 1024 * 1024)) * 100)} className="h-3" />
@@ -142,7 +143,7 @@ export default function StoragePage() {
 
           {/* Category breakdown */}
           {byCategory.length > 0 && (
-            <Card className="glass p-5">
+            <Card className="bg-card border border-border shadow-xs p-5">
               <h3 className="mb-4 font-display text-sm font-semibold">By Category</h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {byCategory.map((cat, i) => {
@@ -175,20 +176,20 @@ export default function StoragePage() {
             {assets.length === 0 ? (
               <EmptyState
                 icon={Database}
-                title="No files stored"
-                description="Upload assets from the Media Library or other modules to see them here."
+                title="Belum ada file tersimpan"
+                description="Upload aset dari Pustaka Media atau modul lain untuk melihatnya di sini."
               />
             ) : (
-              <Card className="glass overflow-hidden">
+              <Card className="bg-card border border-border shadow-xs overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[640px]">
                     <thead>
                       <tr className="border-b border-border/30 text-left text-xs text-muted-foreground">
-                        <th className="p-3 font-medium">Name</th>
-                        <th className="p-3 font-medium">Category</th>
-                        <th className="p-3 font-medium">Size</th>
-                        <th className="p-3 font-medium">Created</th>
-                        <th className="p-3 font-medium text-right">Actions</th>
+                        <th className="p-3 font-medium">Nama</th>
+                        <th className="p-3 font-medium">Kategori</th>
+                        <th className="p-3 font-medium">Ukuran</th>
+                        <th className="p-3 font-medium">Dibuat</th>
+                        <th className="p-3 font-medium text-right">Aksi</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -202,7 +203,7 @@ export default function StoragePage() {
                         >
                           <td className="p-3">
                             <div className="flex items-center gap-2">
-                              {asset.is_favorite && <span className="text-xs text-warning">★</span>}
+                              {asset.is_favorite && <Star className="h-3.5 w-3.5 shrink-0 fill-warning text-warning" aria-label="Favorit" />}
                               <span className="max-w-[220px] truncate text-sm font-medium sm:max-w-xs" title={asset.name}>{asset.name}</span>
                             </div>
                           </td>

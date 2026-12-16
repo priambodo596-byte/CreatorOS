@@ -117,11 +117,11 @@ export default function ExportsPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Exports"
-        description="Central hub for all exported files stored in Supabase Storage."
+        title="Ekspor"
+        description="Semua file hasil ekspor yang tersimpan di Supabase Storage."
         actions={
           <Button variant="outline" size="sm" onClick={load} disabled={loading}>
-            <RefreshCw className="mr-2 h-4 w-4" /> Refresh
+            <RefreshCw className="mr-2 h-4 w-4" /> Muat ulang
           </Button>
         }
       />
@@ -134,10 +134,10 @@ export default function ExportsPage() {
         <>
           {/* Stats */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="Total Exports" value={assets.length} icon={FileOutput} color="text-primary" bg="bg-primary/10" delay={0} />
-            <StatCard label="Total Size" value={formatBytes(totalSize)} icon={Archive} color="text-accent" bg="bg-accent/10" delay={0.1} />
-            <StatCard label="Videos" value={assets.filter((a) => a.category === 'videos').length} icon={Video} color="text-destructive" bg="bg-destructive/10" delay={0.2} />
-            <StatCard label="Thumbnails" value={assets.filter((a) => a.category === 'thumbnails').length} icon={ImageIcon} color="text-warning" bg="bg-warning/10" delay={0.3} />
+            <StatCard label="Total Ekspor" value={assets.length} icon={FileOutput} color="text-primary" bg="bg-primary/10" delay={0} />
+            <StatCard label="Total Ukuran" value={formatBytes(totalSize)} icon={Archive} color="text-primary" bg="bg-primary/10" delay={0.1} />
+            <StatCard label="Video" value={assets.filter((a) => a.category === 'videos').length} icon={Video} color="text-destructive" bg="bg-destructive/10" delay={0.2} />
+            <StatCard label="Thumbnail" value={assets.filter((a) => a.category === 'thumbnails').length} icon={ImageIcon} color="text-warning" bg="bg-warning/10" delay={0.3} />
           </div>
 
           {/* Filter */}
@@ -154,8 +154,8 @@ export default function ExportsPage() {
           {filtered.length === 0 ? (
             <EmptyState
               icon={FileOutput}
-              title="No exports yet"
-              description="Exported videos, thumbnails, subtitles, and documents will appear here."
+              title="Belum ada ekspor"
+              description="Video, thumbnail, subtitle, dan dokumen hasil ekspor akan muncul di sini."
             />
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -168,7 +168,7 @@ export default function ExportsPage() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: i * 0.05 }}
                   >
-                    <Card className="glass glass-hover overflow-hidden">
+                    <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 overflow-hidden">
                       <div className="flex items-center gap-3 p-4">
                         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-muted/30">
                           <Icon className="h-6 w-6 text-muted-foreground" />
@@ -187,7 +187,7 @@ export default function ExportsPage() {
                       <div className="flex gap-1.5 border-t border-border/20 p-3">
                         <Button size="sm" variant="outline" asChild className="flex-1">
                           <a href={asset.url} target="_blank" rel="noopener noreferrer">
-                            <Eye className="mr-1 h-3.5 w-3.5" /> View
+                            <Eye className="mr-1 h-3.5 w-3.5" /> Lihat
                           </a>
                         </Button>
                         <Button size="sm" variant="outline" asChild>

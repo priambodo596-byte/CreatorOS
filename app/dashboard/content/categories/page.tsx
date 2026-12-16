@@ -75,9 +75,9 @@ export default function CategoriesPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        title="Categories"
-        description="Organize your content into categories."
-        actions={<Button size="sm" onClick={() => setOpen(true)}><Plus className="mr-2 h-4 w-4" />New Category</Button>}
+        title="Kategori"
+        description="Atur kontenmu ke dalam kategori."
+        actions={<Button size="sm" onClick={() => setOpen(true)}><Plus className="mr-2 h-4 w-4" />Kategori Baru</Button>}
       />
 
       {loading ? (
@@ -85,11 +85,11 @@ export default function CategoriesPage() {
       ) : error ? (
         <ErrorState message={error} onRetry={load} />
       ) : categories.length === 0 ? (
-        <EmptyState icon={Tag} title="No categories yet" description="Create your first category to organize content." action={<Button size="sm" onClick={() => setOpen(true)}>New Category</Button>} />
+        <EmptyState icon={Tag} title="Belum ada kategori" description="Buat kategori pertama untuk mengatur konten." action={<Button size="sm" onClick={() => setOpen(true)}>Kategori Baru</Button>} />
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {categories.map((cat) => (
-            <Card key={cat.id} className="glass flex min-w-0 items-center justify-between gap-2 p-4">
+            <Card key={cat.id} className="bg-card border border-border shadow-xs flex min-w-0 items-center justify-between gap-2 p-4">
               <div className="flex items-center gap-3">
                 <span className="h-3 w-3 rounded-full" style={{ backgroundColor: cat.color }} />
                 <span className="text-sm font-medium">{cat.name}</span>
@@ -104,14 +104,14 @@ export default function CategoriesPage() {
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>New Category</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Kategori Baru</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
             <div>
-              <Label>Name</Label>
+              <Label>Nama</Label>
               <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Tutorials" />
             </div>
             <div>
-              <Label>Color</Label>
+              <Label>Warna</Label>
               <div className="mt-1 flex gap-2">
                 {COLORS.map((c) => (
                   <button key={c} onClick={() => setColor(c)} className="h-10 w-10 rounded-full ring-offset-2 ring-offset-background sm:h-7 sm:w-7" style={{ backgroundColor: c, outline: color === c ? '2px solid white' : 'none' }} />
@@ -120,7 +120,7 @@ export default function CategoriesPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setOpen(false)}>Batal</Button>
             <Button onClick={handleCreate} disabled={saving}>{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Create</Button>
           </DialogFooter>
         </DialogContent>
@@ -133,8 +133,8 @@ export default function CategoriesPage() {
             <AlertDialogDescription>&quot;{deleteTarget?.name}&quot; will be removed. Content using it will become uncategorized.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete</AlertDialogAction>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Hapus</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
