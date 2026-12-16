@@ -16,6 +16,7 @@ import {
   type SyncedPlaylist,
   type AnalyticsRow,
   type SyncLog,
+  type SyncResult,
 } from '@/lib/youtube';
 
 const SYNC_INTERVAL = 10 * 60 * 1000;
@@ -33,7 +34,7 @@ interface YouTubeSyncState {
   loading: boolean;
   error: string | null;
   lastSyncAt: Date | null;
-  triggerSync: () => Promise<void>;
+  triggerSync: () => Promise<SyncResult | undefined>;
   refresh: () => void;
 }
 
@@ -97,6 +98,7 @@ export function useYouTubeSync(): YouTubeSyncState {
       setLastSyncAt(new Date());
       sessionStorage.setItem(SYNC_STORAGE_KEY, Date.now().toString());
       await loadSyncedData();
+      return result;
     } catch (err) {
       console.error('[useYouTubeSync] Sync failed:', err);
       setError(err instanceof Error ? err.message : 'Sync failed');

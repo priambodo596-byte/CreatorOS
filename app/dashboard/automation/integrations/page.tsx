@@ -47,7 +47,8 @@ import {
 } from "@/lib/integrations";
 import {
   disconnectYouTube,
-  getAuthUrl,
+  startYouTubeOAuth,
+  hasMonetaryScope,
   getConnection,
   getSyncLogs,
   getSyncedChannel,
@@ -248,11 +249,13 @@ export default function IntegrationsCenterPage() {
         if (!userId) {
           throw new Error("No active session. Please sign in again.");
         }
-        await exchangeCode(code, userId);
+        const result = await exchangeCode(code, userId);
         sessionStorage.removeItem("youtube_oauth_state");
         toast({
           title: "YouTube connected",
-          description: "Connection saved. Sync can be started now.",
+          description: result.hasMonetaryScope
+            ? "Izin pendapatan aktif. Klik Sync Now agar Revenue (estimatedRevenue) terisi."
+            : "Koneksi tersimpan, tapi izin pendapatan belum aktif. Reconnect dan setujui izin laporan pendapatan di Google agar Revenue terisi.",
         });
         cleanUrl();
         await refreshYouTube();
@@ -269,13 +272,14 @@ export default function IntegrationsCenterPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Connect dan reconnect memakai jalur yang sama: URL OAuth dari Edge
+  // Function (termasuk izin pendapatan, prompt consent + access offline).
+  // Koneksi lama tidak diputus dulu; ia hanya diganti setelah consent
+  // baru di Google berhasil.
   const handleConnect = async () => {
     setAuthLoading(true);
     try {
-      const { authUrl, state } = await getAuthUrl();
-      if (state) sessionStorage.setItem("youtube_oauth_state", state);
-      // Redirect to Google OAuth (real backend edge function)
-      window.location.href = authUrl;
+      await startYouTubeOAuth();
     } catch (e: any) {
       toast({
         title: "Connect failed",
@@ -321,7 +325,7 @@ export default function IntegrationsCenterPage() {
       const userId = data.session?.user?.id;
       if (!userId) throw new Error("No active session.");
 
-      await triggerFullSync(userId, {
+      const result = await triggerFullSync(userId, {
         syncComments,
         syncAnalytics,
         analyticsStartDate: analyticsStartDate || undefined,
@@ -329,8 +333,10 @@ export default function IntegrationsCenterPage() {
       });
 
       toast({
-        title: "Sync started",
-        description: "Full sync has been queued. Refreshing status…",
+        title: "Sync selesai",
+        description:
+          result.analyticsSync?.message ??
+          "Sync selesai. Refreshing status…",
       });
 
       // Best-effort refresh
@@ -422,7 +428,7 @@ export default function IntegrationsCenterPage() {
                   <EmptyState
                     icon={Globe}
                     title="YouTube not connected"
-                    description="Connect your YouTube account to enable channel sync, uploads, analytics, and reporting."
+                    description="Connect your YouTube account to enable channel sync, uploads, analytics, and reporting. Persetujuan Google termasuk izin laporan pendapatan agar Revenue bisa ditampilkan."
                     action={
                       <Button onClick={handleConnect} disabled={authLoading}>
                         <Youtube className="mr-2 h-4 w-4" />
@@ -516,6 +522,50 @@ export default function IntegrationsCenterPage() {
                           {ytChannel?.view_count?.toLocaleString?.() ?? "—"}
                         </p>
                       </div>
+                    </div>
+
+                    <div className="rounded-lg border border-border/50 bg-background/30 p-3">
+                      {hasMonetaryScope(ytConnection?.scope) ? (
+                        <p className="text-xs text-muted-foreground">
+                          <span className="font-medium text-success">
+                            Izin pendapatan aktif.
+                          </span>{" "}
+                          Revenue (estimatedRevenue) diambil saat sync.
+                          Bila tetap $0, channel kemungkinan belum
+                          monetisasi/YPP atau belum ada pendapatan pada
+                          rentang data.
+                        </p>
+                      ) : (
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <p className="text-xs text-muted-foreground">
+                            <span className="font-medium text-warning">
+                              Izin pendapatan belum aktif
+                            </span>{" "}
+                            — karena itu Revenue masih kosong. Reconnect
+                            akan mengarahkanmu ke Google untuk menyetujui
+                            izin laporan pendapatan; koneksi lama tetap
+                            utuh sampai persetujuan baru berhasil. Setelah
+                            reconnect, klik Sync Now agar Revenue terisi.
+                          </p>
+                          <Button
+                            size="sm"
+                            onClick={handleConnect}
+                            disabled={authLoading}
+                          >
+                            {authLoading ? (
+                              <span className="inline-flex items-center">
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />{" "}
+                                Mengarahkan ke Google…
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center">
+                                <Youtube className="mr-2 h-4 w-4" />{" "}
+                                Reconnect YouTube (izin pendapatan)
+                              </span>
+                            )}
+                          </Button>
+                        </div>
+                      )}
                     </div>
 
                     <div className="rounded-lg border border-border/50 bg-background/30 p-3">

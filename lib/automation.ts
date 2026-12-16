@@ -34,6 +34,11 @@ export interface WorkflowExecutionRow {
   duration_ms: number | null;
   retry_count: number;
   created_at: string;
+  /** Executor summary (migration 20261216140000); absent before it runs. */
+  result?: Record<string, unknown> | null;
+  updated_at?: string;
+  lock_token?: string | null;
+  locked_at?: string | null;
 }
 
 export interface WorkflowVersionRow {
@@ -80,6 +85,9 @@ export interface AgentRunRow {
   completed_at: string | null;
   duration_ms: number | null;
   created_at: string;
+  updated_at?: string;
+  lock_token?: string | null;
+  locked_at?: string | null;
 }
 
 export interface ScheduledJobRow {
@@ -99,6 +107,7 @@ export interface ScheduledJobRow {
   error_message: string | null;
   result: Record<string, unknown> | null;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface WebhookRow {
@@ -389,6 +398,7 @@ export async function insertAgent(row: {
   description?: string;
   config?: Record<string, unknown>;
   schedule?: string;
+  next_run_at?: string | null;
 }): Promise<AIAgentRow> {
   const { data, error } = await supabase
     .from('ai_agents')
@@ -398,6 +408,7 @@ export async function insertAgent(row: {
       description: row.description ?? '',
       config: row.config ?? {},
       schedule: row.schedule ?? null,
+      next_run_at: row.next_run_at ?? null,
     })
     .select('*')
     .single();

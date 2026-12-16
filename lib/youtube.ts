@@ -8,6 +8,27 @@ export interface YouTubeConnection {
   channel_title: string;
   channel_thumbnail: string;
   connected_at: string;
+  /** Scope OAuth yang benar-benar diberikan Google (dipisah spasi).
+   *  Kolom ini aman dibaca frontend; token tidak pernah ikut. */
+  scope: string | null;
+}
+
+export const YOUTUBE_ANALYTICS_SCOPE =
+  'https://www.googleapis.com/auth/yt-analytics.readonly';
+export const YOUTUBE_MONETARY_SCOPE =
+  'https://www.googleapis.com/auth/yt-analytics-monetary.readonly';
+
+/** Cek scope per token persis (scope monetary bukan scope analytics biasa). */
+export function hasYouTubeScope(
+  scope: string | null | undefined,
+  wanted: string,
+): boolean {
+  if (!scope) return false;
+  return scope.split(/\s+/).includes(wanted);
+}
+
+export function hasMonetaryScope(scope: string | null | undefined): boolean {
+  return hasYouTubeScope(scope, YOUTUBE_MONETARY_SCOPE);
 }
 
 export interface ChannelStats {
@@ -31,10 +52,12 @@ export interface AnalyticsRow {
   likes: number;
   comments: number;
   shares: number;
-  /** estimatedRevenue dari sync (USD). Scope monetary
-   *  (yt-analytics-monetary.readonly) BELUM diminta saat connect, jadi nilai
-   *  ini belum bisa diambil dan 0 di sini BUKAN bukti revenue $0 / channel
-   *  belum monetisasi. Never fabricate from RPM. */
+  /** estimatedRevenue dari sync (USD). Hanya terisi bila izin monetary
+   *  (yt-analytics-monetary.readonly) sudah diberikan lewat reconnect dan
+   *  sync sesudahnya berhasil mengambilnya. 0 di sini bisa berarti izin
+   *  belum ada, channel belum monetisasi/YPP, atau memang belum ada
+   *  pendapatan — cek status scope koneksi, jangan menyimpulkan dari 0
+   *  saja. Never fabricate from RPM. */
   estimatedRevenue: number;
 }
 
@@ -125,6 +148,19 @@ export interface SyncLog {
   completed_at: string | null;
 }
 
+export interface AnalyticsSyncStatus {
+  status:
+    | 'ok'
+    | 'monetary_scope_missing'
+    | 'revenue_unavailable'
+    | 'no_rows'
+    | 'error'
+    | 'skipped';
+  hasMonetaryScope: boolean;
+  revenueIncluded: boolean;
+  message: string;
+}
+
 export interface SyncResult {
   success: boolean;
   channel: {
@@ -139,6 +175,8 @@ export interface SyncResult {
     commentsSynced: number;
     playlistsSynced: number;
   };
+  /** Status jujur bagian analytics/revenue dari sync (Edge Function baru). */
+  analyticsSync?: AnalyticsSyncStatus;
 }
 
 // ─── Edge Function Helper ────────────────────────────────────────────────────
@@ -198,7 +236,11 @@ async function requireSessionToken(): Promise<string> {
   return token;
 }
 
-export async function getAuthUrl(): Promise<{ authUrl: string; state: string }> {
+export async function getAuthUrl(): Promise<{
+  authUrl: string;
+  state: string;
+  scopes?: string[];
+}> {
   const token = await requireSessionToken();
   const res = await fetch(
     `${supabaseUrl}/functions/v1/youtube-oauth?action=auth-url`,
@@ -214,11 +256,36 @@ export async function getAuthUrl(): Promise<{ authUrl: string; state: string }> 
 }
 
 /**
+ * Mulai connect/reconnect YouTube: ambil URL OAuth dari Edge Function
+ * (scope termasuk izin pendapatan, prompt consent + access offline),
+ * simpan state untuk verifikasi callback, lalu arahkan browser ke Google.
+ * Koneksi lama tidak disentuh di sini; ia baru diganti Edge Function
+ * setelah consent baru + token exchange berhasil.
+ */
+export async function startYouTubeOAuth(): Promise<void> {
+  const { authUrl, state } = await getAuthUrl();
+  if (state) sessionStorage.setItem('youtube_oauth_state', state);
+  sessionStorage.setItem('youtube-oauth-pending', 'true');
+  window.location.href = authUrl;
+}
+
+export interface ExchangeCodeResult {
+  success: boolean;
+  channel?: { id?: string; title?: string; thumbnail?: string };
+  scope?: string;
+  hasMonetaryScope?: boolean;
+  hasAnalyticsScope?: boolean;
+}
+
+/**
  * Tukar OAuth code. Identitas user diambil Edge Function dari session JWT
  * (Authorization header), bukan dari body. Parameter userId dipertahankan
  * hanya untuk kompatibilitas pemanggil lama dan tidak dikirim.
  */
-export async function exchangeCode(code: string, _userId?: string) {
+export async function exchangeCode(
+  code: string,
+  _userId?: string,
+): Promise<ExchangeCodeResult> {
   return callOAuthEdgeFunction('youtube-oauth', { action: 'callback', code });
 }
 
@@ -244,7 +311,7 @@ export async function getConnection(): Promise<YouTubeConnection | null> {
   // Kolom aman saja: access_token/refresh_token tidak pernah dibaca frontend.
   const { data, error } = await supabase
     .from('youtube_connections')
-    .select('id, channel_id, channel_title, channel_thumbnail, connected_at')
+    .select('id, channel_id, channel_title, channel_thumbnail, connected_at, scope')
     .maybeSingle();
 
   if (error) throw error;

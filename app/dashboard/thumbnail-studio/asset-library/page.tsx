@@ -31,7 +31,9 @@ import { supabase } from '@/lib/supabase-client';
 import { PageHeader, EmptyState, ErrorState, SearchInput, formatBytes } from '@/components/dashboard/shared';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
-type AssetCategory = 'Backgrounds' | 'Logos' | 'Faces' | 'Icons' | 'Shapes' | 'Textures' | 'Overlays';
+// 'thumbnails' (huruf kecil) adalah category hasil worker thumbnail +
+// export editor di tabel assets; kategori lain kapital dari upload manual.
+type AssetCategory = 'thumbnails' | 'Backgrounds' | 'Logos' | 'Faces' | 'Icons' | 'Shapes' | 'Textures' | 'Overlays';
 
 interface Asset {
   id: string;
@@ -52,6 +54,7 @@ interface Asset {
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 const CATEGORIES: { value: AssetCategory; label: string; icon: typeof ImageIcon }[] = [
+  { value: 'thumbnails', label: 'Thumbnails', icon: ImageIcon },
   { value: 'Backgrounds', label: 'Backgrounds', icon: ImageIcon },
   { value: 'Logos', label: 'Logos', icon: Plus },
   { value: 'Faces', label: 'Faces', icon: Eye },
@@ -378,15 +381,22 @@ export default function AssetLibraryPage() {
   };
 
   // ─── Filtered assets ────────────────────────────────────────────────────────
+  // Chip Thumbnails mencakup category worker/editor ('thumbnails') dan
+  // export lama ('exports'), sama seperti panel Saved Thumbnails.
+  const inCategory = (a: Asset, cat: AssetCategory) =>
+    cat === 'thumbnails'
+      ? a.category === 'thumbnails' || a.category === 'exports'
+      : a.category === cat;
+
   const filteredAssets = assets.filter((a) => {
     if (favoritesOnly && !a.favorite) return false;
-    if (activeCategory !== 'All' && a.category !== activeCategory) return false;
+    if (activeCategory !== 'All' && !inCategory(a, activeCategory)) return false;
     if (search) {
       const q = search.toLowerCase();
       return (
         a.name.toLowerCase().includes(q) ||
-        a.tags.some((t) => t.includes(q)) ||
-        a.category.toLowerCase().includes(q)
+        (a.tags ?? []).some((t) => t.includes(q)) ||
+        (a.category ?? '').toLowerCase().includes(q)
       );
     }
     return true;
@@ -395,7 +405,7 @@ export default function AssetLibraryPage() {
   // Category counts
   const categoryCounts = CATEGORIES.reduce(
     (acc, cat) => {
-      acc[cat.value] = assets.filter((a) => a.category === cat.value).length;
+      acc[cat.value] = assets.filter((a) => inCategory(a, cat.value)).length;
       return acc;
     },
     {} as Record<string, number>,

@@ -1,0 +1,96 @@
+/**
+ * Type declarations for lib/automation-engine.mjs — the pure step logic
+ * shared by the browser executor adapter and scripts/automation-worker.mjs.
+ * Keep in sync with the .mjs implementation.
+ */
+
+export const AUTOMATION_FEATURE: string;
+export const MAX_DELAY_MS: number;
+export const AUTOMATION_LIMITS_NOTE: string;
+export const SUPPORTED_NODE_KINDS: Record<string, string>;
+export const UNSUPPORTED_NODE_REASONS: Record<string, string>;
+export const SUPPORTED_AGENT_KINDS: Record<string, string>;
+export const UNSUPPORTED_AGENT_REASONS: Record<string, string>;
+
+export interface AutomationNodeLike {
+  id?: string;
+  type?: string;
+  label?: string;
+  config?: Record<string, unknown>;
+}
+
+export interface AutomationStepContext {
+  workflowId?: string | null;
+  workflowName?: string;
+  executionId?: string | null;
+  previousResults?: Array<{
+    label?: string | null;
+    node_type?: string | null;
+    result_text?: string | null;
+  }>;
+}
+
+export function classifyNode(node: AutomationNodeLike): {
+  supported: boolean;
+  kind: string;
+  type: string;
+  reason?: string;
+};
+
+export type AiStepBuild =
+  | { ok: true; kind: string; prompt: string; params: Record<string, unknown> }
+  | { ok: false; error: string };
+
+export function buildAiStep(
+  node: AutomationNodeLike,
+  context?: AutomationStepContext,
+): AiStepBuild;
+
+export type AgentAiBuild =
+  | {
+      ok: true;
+      kind: string;
+      prompt: string;
+      params: Record<string, unknown>;
+      taskSummary: string;
+    }
+  | { ok: false; error: string };
+
+export function buildAgentAi(agent: {
+  name?: string;
+  type?: string;
+  description?: string | null;
+  config?: Record<string, unknown> | null;
+}): AgentAiBuild;
+
+export function parseDelayMs(
+  node: AutomationNodeLike,
+): { ok: true; ms: number } | { ok: false; error: string };
+
+export function nextRunAt(schedule: string | null | undefined, from?: Date): string | null;
+
+export function isPrivateIp(ip: string): boolean;
+export function validateWebhookUrl(rawUrl: string): string | null;
+
+export type WebhookStepBuild =
+  | {
+      ok: true;
+      url: string | null;
+      webhookId: string | null;
+      method: string;
+      event: string;
+      payload: unknown;
+    }
+  | { ok: false; error: string };
+
+export function buildWebhookStep(
+  node: AutomationNodeLike,
+  context?: AutomationStepContext,
+): WebhookStepBuild;
+
+export function buildNotifyMessage(
+  node: AutomationNodeLike,
+  context?: AutomationStepContext,
+): string;
+
+export function summarizeNodeResults(nodeResults: unknown): string;

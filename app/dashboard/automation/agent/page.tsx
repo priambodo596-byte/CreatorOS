@@ -67,6 +67,12 @@ import {
   type AIAgentRow,
   type AgentRunRow,
 } from '@/lib/automation';
+import {
+  runAgent,
+  reconcileAutomation,
+  nextRunAt,
+  AUTOMATION_LIMITS_NOTE,
+} from '@/lib/automation-executor';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -180,6 +186,7 @@ export default function AutomationAgentPage() {
     schedule: 'manual',
   });
   const [creating, setCreating] = useState(false);
+  const [runningAgentId, setRunningAgentId] = useState<string | null>(null);
 
   // History dialog state
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -205,6 +212,27 @@ export default function AutomationAgentPage() {
     loadAgents();
   }, [loadAgents]);
 
+  // Lanjutkan run yang menunggu hasil AI + jalankan agent yang jatuh tempo
+  // saat halaman dibuka (worker cron Muse melakukan hal yang sama).
+  useEffect(() => {
+    let cancelled = false;
+    const tick = async () => {
+      await reconcileAutomation({ runDue: true }).catch(() => undefined);
+      if (cancelled) return;
+      try {
+        setAgents(await fetchAgents());
+      } catch {
+        // Pertahankan daftar terakhir bila refresh gagal.
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 15_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, []);
+
   // ── Create agent ─────────────────────────────────────────────────────────
   const handleCreate = async () => {
     if (!createForm.name.trim()) {
@@ -218,6 +246,7 @@ export default function AutomationAgentPage() {
         type: createForm.type,
         description: createForm.description.trim(),
         schedule: createForm.schedule,
+        next_run_at: nextRunAt(createForm.schedule),
       });
       setAgents((prev) => [agent, ...prev]);
       await insertActivityLog({
@@ -228,7 +257,13 @@ export default function AutomationAgentPage() {
         details: { name: agent.name, type: agent.type },
         level: 'info',
       });
-      toast({ title: 'Agent tersimpan', description: `"${agent.name}" tersimpan sebagai rancangan — belum ada executor yang menjalankannya.` });
+      toast({
+        title: 'Agent tersimpan',
+        description:
+          createForm.schedule === 'manual'
+            ? `"${agent.name}" tersimpan. Tekan Run untuk menjalankannya sekarang lewat antrean Muse.`
+            : `"${agent.name}" tersimpan dan dijadwalkan (${createForm.schedule}); worker Muse menjalankannya saat jatuh tempo.`,
+      });
       setCreateOpen(false);
       setCreateForm({ name: '', type: 'research', description: '', schedule: 'manual' });
     } catch (e: any) {
@@ -257,8 +292,34 @@ export default function AutomationAgentPage() {
     }
   };
 
-  // No agent executor exists yet: Start/Pause/Resume/Stop are disabled in
-  // the UI and no agent_run row is written. CRUD only stores the design.
+  // Executor nyata: Run membuat agent_run dan memasukkan tugas agent ke
+  // antrean ai_studio_jobs untuk dikerjakan Muse; run tetap running sampai
+  // hasilnya masuk (worker cron / polling halaman ini yang memfinalkan).
+  const handleRunAgent = async (agent: AIAgentRow) => {
+    setRunningAgentId(agent.id);
+    try {
+      const run = await runAgent(agent.id, { source: 'manual' });
+      setAgents(await fetchAgents());
+      if (run.status === 'completed') {
+        toast({ title: 'Agent selesai', description: `"${agent.name}" selesai. Hasilnya ada di History.` });
+      } else if (run.status === 'failed') {
+        toast({
+          title: 'Agent gagal',
+          description: run.error_message ?? 'Agent run gagal; lihat History.',
+          variant: 'destructive',
+        });
+      } else {
+        toast({
+          title: 'Agent berjalan — menunggu Muse',
+          description: `Tugas "${agent.name}" masuk antrean dan dikerjakan Muse (cron ±2 menit). Status diperbarui otomatis di halaman ini.`,
+        });
+      }
+    } catch (e: any) {
+      toast({ title: 'Run gagal dimulai', description: e?.message, variant: 'destructive' });
+    } finally {
+      setRunningAgentId(null);
+    }
+  };
 
   // ── View history ─────────────────────────────────────────────────────────
   const handleViewHistory = async (agent: AIAgentRow) => {
@@ -298,7 +359,7 @@ export default function AutomationAgentPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="AI Agents"
-        description="Rancangan AI agent. Belum ada executor — agent tidak berjalan sendiri."
+        description="AI agent yang dijalankan Muse lewat antrean: Run sekarang, atau terjadwal saat jatuh tempo."
         actions={
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="mr-2 h-4 w-4" />
@@ -308,8 +369,10 @@ export default function AutomationAgentPage() {
       />
 
       <Card className="glass border-warning/40 p-4 text-sm text-muted-foreground">
-        <span className="font-medium text-warning">Executor belum tersedia.</span>{" "}
-        Agent di halaman ini adalah rancangan yang tersimpan di database; jadwal, progress, dan riwayat run lama (sebelum perbaikan ini) mungkin hasil simulasi versi sebelumnya, bukan eksekusi nyata.
+        <span className="font-medium text-warning">Batas executor:</span> {AUTOMATION_LIMITS_NOTE}{" "}
+        Tipe agent thumbnail/shorts/publishing belum didukung dan Run-nya akan gagal dengan alasan jelas.
+        Progress hanya 0% saat menunggu Muse dan 100% saat selesai — tidak ada progress simulasi.
+        Riwayat run lama (sebelum executor ini) mungkin hasil simulasi versi sebelumnya.
       </Card>
 
       {/* Stats */}
@@ -329,7 +392,7 @@ export default function AutomationAgentPage() {
         <EmptyState
           icon={Bot}
           title="No agents yet"
-          description="Buat rancangan agent pertama. Eksekusinya belum tersedia."
+          description="Buat agent pertama, lalu Run untuk menjalankannya lewat antrean Muse."
           action={
             <Button onClick={() => setCreateOpen(true)}>
               <Plus className="mr-2 h-4 w-4" />
@@ -410,11 +473,16 @@ export default function AutomationAgentPage() {
                     <Button
                       size="sm"
                       variant="default"
-                      disabled
-                      title="Executor agent belum tersedia — agent hanya tersimpan sebagai rancangan"
+                      disabled={runningAgentId === agent.id || agent.status === 'running'}
+                      onClick={() => handleRunAgent(agent)}
+                      title="Jalankan agent sekarang lewat antrean Muse"
                     >
-                      <Play className="mr-1 h-3.5 w-3.5" />
-                      Start (executor belum tersedia)
+                      {runningAgentId === agent.id ? (
+                        <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Play className="mr-1 h-3.5 w-3.5" />
+                      )}
+                      {agent.status === 'running' ? 'Berjalan…' : 'Run'}
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => handleViewHistory(agent)}>
                       <History className="mr-1 h-3.5 w-3.5" />
@@ -577,6 +645,18 @@ export default function AutomationAgentPage() {
                           <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />
                           <span>{run.error_message}</span>
                         </div>
+                      )}
+
+                      {/* Result text from the AI queue job */}
+                      {typeof (run.result as Record<string, unknown> | null)?.result_text === 'string' && (
+                        <details className="mt-2">
+                          <summary className="cursor-pointer text-xs font-medium text-primary">
+                            Lihat hasil agent
+                          </summary>
+                          <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-muted/30 p-2 text-xs text-muted-foreground">
+                            {String((run.result as Record<string, unknown>).result_text)}
+                          </pre>
+                        </details>
                       )}
 
                       {/* Logs */}

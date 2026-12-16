@@ -40,13 +40,30 @@ function getRedirectUri(): string {
   return uri;
 }
 
-// youtube.upload dibutuhkan youtube-publish. User yang sudah terhubung
-// sebelum scope ini ditambah harus reconnect agar scope baru berlaku.
+// youtube.upload dibutuhkan youtube-publish.
+// yt-analytics-monetary.readonly dibutuhkan metrik revenue
+// (estimatedRevenue) di youtube-sync / youtube-analytics; tanpa scope ini
+// Google menolak metrik monetary dan Revenue tampil kosong. User yang
+// sudah terhubung sebelum scope ditambah harus reconnect (consent ulang)
+// agar scope baru berlaku — token lama tidak otomatis mendapat scope baru.
+const MONETARY_SCOPE =
+  "https://www.googleapis.com/auth/yt-analytics-monetary.readonly";
+const ANALYTICS_SCOPE =
+  "https://www.googleapis.com/auth/yt-analytics.readonly";
 const SCOPES = [
   "https://www.googleapis.com/auth/youtube.readonly",
-  "https://www.googleapis.com/auth/yt-analytics.readonly",
+  ANALYTICS_SCOPE,
+  MONETARY_SCOPE,
   "https://www.googleapis.com/auth/youtube.upload",
 ].join(" ");
+
+// Scope tersimpan sebagai string dipisah spasi (format balasan Google).
+// Cek per token persis: "yt-analytics-monetary.readonly" BUKAN
+// "yt-analytics.readonly", jadi includes() substring bisa menyesatkan.
+function hasScope(scope: string | null | undefined, wanted: string): boolean {
+  if (!scope) return false;
+  return scope.split(/\s+/).includes(wanted);
+}
 
 // Verifikasi JWT user dari Authorization header. userId HANYA diambil dari
 // token yang terverifikasi auth server (auth.getUser), tidak pernah dari body
@@ -107,12 +124,17 @@ Deno.serve(async (req: Request) => {
         redirect_uri: getRedirectUri(),
         response_type: "code",
         scope: SCOPES,
+        // access_type offline + prompt consent wajib untuk reconnect:
+        // memaksa layar persetujuan Google tampil lagi (termasuk izin
+        // pendapatan yang baru) dan membuat Google menerbitkan refresh
+        // token baru. Tanpa prompt consent, reconnect bisa diam-diam
+        // memakai persetujuan lama tanpa scope monetary.
         access_type: "offline",
         prompt: "consent",
         state,
       });
       const authUrl = `https://accounts.google.com/o/oauth2/auth?${params.toString()}`;
-      return json(req, { authUrl, state });
+      return json(req, { authUrl, state, scopes: SCOPES.split(" ") });
     }
 
     if (action === "callback") {
@@ -147,24 +169,14 @@ Deno.serve(async (req: Request) => {
 
       const tokens = await tokenRes.json();
 
-      const channelRes = await fetch(
-        "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true",
-        { headers: { Authorization: `Bearer ${tokens.access_token}` } },
-      );
-
-      let channelInfo: {
-        id?: string;
-        snippet?: { title?: string; thumbnails?: { default?: { url?: string } } };
-      } = {};
-      if (channelRes.ok) {
-        const channelData = await channelRes.json();
-        channelInfo = channelData.items?.[0] || {};
-      }
-
       const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
       const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-      const upsertRes = await fetch(
+      // Koneksi lama dibaca dulu dan TIDAK disentuh sampai token exchange
+      // di atas sukses DAN consent baru terbukti memberi scope monetary.
+      // Kalau user membatalkan / tidak mencentang izin pendapatan di layar
+      // Google, koneksi lama tetap utuh dan tetap bisa sync seperti biasa.
+      const existingRes = await fetch(
         `${supabaseUrl}/rest/v1/youtube_connections?user_id=eq.${userId}`,
         {
           method: "GET",
@@ -175,25 +187,74 @@ Deno.serve(async (req: Request) => {
           },
         },
       );
-      const existing = await upsertRes.json();
+      if (!existingRes.ok) {
+        console.error("[youtube-oauth] Existing connection lookup failed:", existingRes.status);
+        return json(req, {
+          error: "Gagal membaca koneksi YouTube yang ada; koneksi lama tidak diubah. Coba reconnect lagi.",
+        }, 502);
+      }
+      const existing = await existingRes.json();
       const exists = Array.isArray(existing) && existing.length > 0;
+      const grantedScope: string = tokens.scope || existing[0]?.scope || "";
+      const hasMonetaryScope = hasScope(grantedScope, MONETARY_SCOPE);
+
+      if (exists && tokens.scope && !hasMonetaryScope) {
+        return json(req, {
+          error:
+            "Izin pendapatan (yt-analytics-monetary.readonly) belum disetujui di layar Google, jadi koneksi lama tidak diubah. Klik Reconnect lagi dan setujui/centang izin melihat laporan pendapatan YouTube.",
+          code: "MONETARY_PERMISSION_NOT_GRANTED",
+          hasMonetaryScope: false,
+        }, 400);
+      }
+
+      const channelRes = await fetch(
+        "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true",
+        { headers: { Authorization: `Bearer ${tokens.access_token}` } },
+      );
+
+      if (!channelRes.ok) {
+        const err = await channelRes.text();
+        console.error("[youtube-oauth] Channel lookup failed:", {
+          httpStatus: channelRes.status,
+          responseBody: err,
+        });
+        return json(req, {
+          error: "Consent Google berhasil tapi data channel gagal diambil; koneksi lama tidak diubah. Coba reconnect lagi.",
+        }, 502);
+      }
+      const channelData = await channelRes.json();
+      const channelInfo: {
+        id?: string;
+        snippet?: { title?: string; thumbnails?: { default?: { url?: string } } };
+      } = channelData.items?.[0] || {};
+      if (!channelInfo.id) {
+        return json(req, {
+          error: "Akun Google yang disetujui tidak punya channel YouTube; koneksi lama tidak diubah. Reconnect dengan akun pemilik channel.",
+        }, 400);
+      }
 
       const body = {
         user_id: userId,
-        channel_id: channelInfo.id || "unknown",
-        channel_title: channelInfo.snippet?.title || "Unknown Channel",
-        channel_thumbnail: channelInfo.snippet?.thumbnails?.default?.url || "",
+        channel_id: channelInfo.id,
+        channel_title: channelInfo.snippet?.title || existing[0]?.channel_title || "Unknown Channel",
+        channel_thumbnail:
+          channelInfo.snippet?.thumbnails?.default?.url ||
+          existing[0]?.channel_thumbnail ||
+          "",
         access_token: tokens.access_token,
+        // prompt=consent + access_type=offline seharusnya menerbitkan
+        // refresh token baru; kalau Google tidak mengirimnya, pertahankan
+        // refresh token lama daripada mengosongkannya.
         refresh_token: tokens.refresh_token || existing[0]?.refresh_token || "",
         token_expires_at: new Date(
           Date.now() + (tokens.expires_in || 3600) * 1000,
         ).toISOString(),
-        scope: tokens.scope || "",
+        scope: grantedScope,
         updated_at: new Date().toISOString(),
       };
 
-      if (exists) {
-        await fetch(
+      const writeRes = exists
+        ? await fetch(
           `${supabaseUrl}/rest/v1/youtube_connections?user_id=eq.${userId}`,
           {
             method: "PATCH",
@@ -205,10 +266,8 @@ Deno.serve(async (req: Request) => {
             },
             body: JSON.stringify(body),
           },
-        );
-      } else {
-        await fetch(`${supabaseUrl}/rest/v1/youtube_connections`, {
-          POST: "POST" as unknown,
+        )
+        : await fetch(`${supabaseUrl}/rest/v1/youtube_connections`, {
           method: "POST",
           headers: {
             apikey: serviceKey,
@@ -221,6 +280,16 @@ Deno.serve(async (req: Request) => {
             connected_at: new Date().toISOString(),
           }),
         });
+
+      if (!writeRes.ok) {
+        const err = await writeRes.text();
+        console.error("[youtube-oauth] Connection save failed:", {
+          httpStatus: writeRes.status,
+          responseBody: err,
+        });
+        return json(req, {
+          error: "Consent Google berhasil tapi koneksi gagal disimpan; koneksi lama tidak diubah. Coba reconnect lagi.",
+        }, 502);
       }
 
       return json(req, {
@@ -230,6 +299,9 @@ Deno.serve(async (req: Request) => {
           title: channelInfo.snippet?.title,
           thumbnail: channelInfo.snippet?.thumbnails?.default?.url,
         },
+        scope: grantedScope,
+        hasMonetaryScope,
+        hasAnalyticsScope: hasScope(grantedScope, ANALYTICS_SCOPE),
       });
     }
 
@@ -311,6 +383,9 @@ Deno.serve(async (req: Request) => {
             token_expires_at: new Date(
               Date.now() + (tokens.expires_in || 3600) * 1000,
             ).toISOString(),
+            // Refresh kadang mengembalikan scope yang berlaku; simpan agar
+            // status izin pendapatan di UI tetap akurat.
+            ...(tokens.scope ? { scope: tokens.scope } : {}),
             updated_at: new Date().toISOString(),
           }),
         },

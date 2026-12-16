@@ -75,11 +75,19 @@ import {
   fetchVersions,
   insertVersion,
   deleteVersion,
+  fetchExecutions,
   insertActivityLog,
   type WorkflowRow,
   type WorkflowExecutionRow,
   type WorkflowVersionRow,
 } from "@/lib/automation";
+import {
+  runWorkflow,
+  reconcileAutomation,
+  classifyNode,
+  summarizeNodeResults,
+  AUTOMATION_LIMITS_NOTE,
+} from "@/lib/automation-executor";
 
 // NOTE: This file is intentionally reconstructed to keep the automation module stable.
 // Integrations UI issue should not depend on the exact automation UI internals.
@@ -177,6 +185,15 @@ const NODE_CATALOG: NodeCatalogEntry[] = [
     color: "text-accent",
     bg: "bg-accent/10",
     description: "Create scene-by-scene storyboard from script",
+    category: "content",
+  },
+  {
+    type: "seo_optimizer",
+    label: "SEO Optimizer",
+    icon: TrendingUp,
+    color: "text-success",
+    bg: "bg-success/10",
+    description: "Judul, deskripsi, dan kata kunci via antrean Muse",
     category: "content",
   },
   {
@@ -289,20 +306,20 @@ const NODE_CATALOG: NodeCatalogEntry[] = [
   },
   {
     type: "save_to_database",
-    label: "Save to Database",
+    label: "Save Output (Activity Log)",
     icon: Database,
     color: "text-success",
     bg: "bg-success/10",
-    description: "Persist workflow output to the database",
+    description: "Simpan hasil langkah sebelumnya sebagai catatan Activity Logs",
     category: "distribution",
   },
   {
     type: "send_notification",
-    label: "Send Notification",
+    label: "Notification (Activity Log)",
     icon: Bell,
     color: "text-warning",
     bg: "bg-warning/10",
-    description: "Send a push / in-app notification",
+    description: "Catat notifikasi di Activity Logs (bukan push/email)",
     category: "notification",
   },
   {
@@ -372,7 +389,7 @@ function dbToWorkflow(row: WorkflowRow): WorkflowDef {
           id: genNodeId(),
           type: "trigger",
           label: "Start",
-          config: { schedule: "every 24h" },
+          config: {},
         };
 
   const actionNodes: WorkflowNode[] = Array.isArray(row.actions)
@@ -407,10 +424,9 @@ function getConfigFields(
 ): { key: string; label: string; placeholder: string }[] {
   switch (type) {
     case "trigger":
-      return [
-        { key: "schedule", label: "Schedule", placeholder: "every 24h" },
-        { key: "event", label: "Event", placeholder: "on_new_video" },
-      ];
+      // Trigger tidak punya config executor: workflow dimulai manual (Run)
+      // atau lewat Scheduled Job jatuh tempo.
+      return [];
     case "generate_script":
       return [
         { key: "topic", label: "Topic", placeholder: "AI in 2026" },
@@ -439,9 +455,30 @@ function getConfigFields(
       ];
     case "generate_subtitle":
       return [
-        { key: "language", label: "Language", placeholder: "en" },
-        { key: "format", label: "Format", placeholder: "srt" },
+        { key: "transcript", label: "Transcript / Script", placeholder: "Naskah yang disusun jadi SRT" },
+        { key: "language", label: "Language", placeholder: "id" },
       ];
+    case "research_topic":
+      return [{ key: "topic", label: "Topic", placeholder: "pejuang rupiah" }];
+    case "seo_optimizer":
+      return [
+        { key: "topic", label: "Topic / Title", placeholder: "Judul atau topik konten" },
+        { key: "keyword", label: "Keyword", placeholder: "kata kunci utama" },
+      ];
+    case "webhook":
+    case "http_request":
+      return [
+        { key: "url", label: "URL tujuan", placeholder: "https://example.com/webhook" },
+        { key: "webhook_id", label: "Webhook ID (opsional, dari halaman Webhooks)", placeholder: "uuid webhook tersimpan" },
+        { key: "method", label: "Method", placeholder: "POST" },
+        { key: "event", label: "Event", placeholder: "automation.webhook" },
+        { key: "message", label: "Message", placeholder: "Pesan yang dikirim" },
+      ];
+    case "delay":
+      return [{ key: "duration", label: "Duration (maks 60s)", placeholder: "30s" }];
+    case "send_notification":
+    case "save_to_database":
+      return [{ key: "message", label: "Message", placeholder: "Catatan untuk Activity Logs" }];
     default:
       return [];
   }
@@ -492,11 +529,26 @@ function NodeCard({
                   >
                     {meta.label}
                   </Badge>
+                  {node.type !== "trigger" &&
+                    (classifyNode(node).supported ? (
+                      <Badge variant="outline" className="bg-success/10 text-xs text-success">
+                        Didukung executor
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="bg-destructive/10 text-xs text-destructive">
+                        Belum didukung — Run akan gagal di langkah ini
+                      </Badge>
+                    ))}
                 </div>
                 <h3 className="mt-1 font-display text-sm font-semibold">
                   {node.label}
                 </h3>
-                {Object.keys(node.config).length > 0 && (
+                {node.type === "trigger" && (
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Mulai manual lewat Run, atau terjadwal lewat Scheduled Job. Config schedule/event lama tidak dipakai executor.
+                  </p>
+                )}
+                {node.type !== "trigger" && Object.keys(node.config).length > 0 && (
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {Object.entries(node.config)
                       .map(([k, v]) => `${k}: ${v}`)
@@ -513,14 +565,16 @@ function NodeCard({
                 >
                   <Settings2 className="h-3.5 w-3.5" />
                 </Button>
-                <Button
-                  size="icon" aria-label="Hapus"
-                  variant="ghost"
-                  className="h-7 w-7 text-destructive"
-                  onClick={onRemove}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
+                {node.type !== "trigger" && (
+                  <Button
+                    size="icon" aria-label="Hapus"
+                    variant="ghost"
+                    className="h-7 w-7 text-destructive"
+                    onClick={onRemove}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                )}
               </div>
             </div>
           </div>
@@ -641,9 +695,10 @@ export default function WorkflowBuilderPage() {
   const [versions, setVersions] = useState<WorkflowVersionRow[]>([]);
   const [versionsLoading, setVersionsLoading] = useState(false);
 
-  const [execDialogOpen, setExecDialogOpen] = useState(false);
   const [executions, setExecutions] = useState<WorkflowExecutionRow[]>([]);
   const [executionsLoading, setExecutionsLoading] = useState(false);
+  const [runningWorkflow, setRunningWorkflow] = useState(false);
+  const [newStepType, setNewStepType] = useState<NodeType>("research_topic");
 
   const dropZoneRef = useRef<HTMLDivElement>(null);
 
@@ -667,6 +722,38 @@ export default function WorkflowBuilderPage() {
   useEffect(() => {
     loadWorkflows();
   }, [loadWorkflows]);
+
+  const loadExecutions = useCallback(async (workflowId: string) => {
+    setExecutionsLoading(true);
+    try {
+      setExecutions(await fetchExecutions(workflowId, 20));
+    } catch {
+      // Panel riwayat bukan jalur kritis; kegagalan baca tidak memblokir Run.
+      setExecutions([]);
+    } finally {
+      setExecutionsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (selectedId) loadExecutions(selectedId);
+  }, [selectedId, loadExecutions]);
+
+  // Lanjutkan execution yang menunggu hasil AI (worker cron juga melakukan
+  // ini; polling halaman membuat status tetap jujur tanpa menunggu cron).
+  useEffect(() => {
+    let cancelled = false;
+    const tick = async () => {
+      await reconcileAutomation().catch(() => undefined);
+      if (!cancelled && selectedId) loadExecutions(selectedId);
+    };
+    tick();
+    const timer = setInterval(tick, 15_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [selectedId, loadExecutions]);
 
   const persistWorkflow = useCallback(
     async (wf: WorkflowDef, changeNote?: string) => {
@@ -733,7 +820,7 @@ export default function WorkflowBuilderPage() {
         id: genNodeId(),
         type: "trigger",
         label: "Start",
-        config: { schedule: "every 24h" },
+        config: {},
       };
 
       const data = await insertWorkflow({
@@ -812,7 +899,7 @@ export default function WorkflowBuilderPage() {
       await updateWorkflow(id, { enabled: newActive });
       toast({
         title: newActive ? "Workflow ditandai aktif" : "Workflow ditandai paused",
-        description: `Flag enabled "${wf.name}" tersimpan. Belum ada executor/cron yang menjalankannya.`,
+        description: `Flag enabled "${wf.name}" tersimpan. Flag ini tidak menjadwalkan apa pun; yang menjalankan workflow adalah tombol Run, Scheduled Job jatuh tempo, atau agent terjadwal.`,
       });
     } catch (e) {
       setWorkflows((prev) =>
@@ -826,8 +913,68 @@ export default function WorkflowBuilderPage() {
     }
   };
 
-  // No workflow executor exists yet: Run is disabled in the UI and no
-  // execution row is written. CRUD below only stores the design.
+  // Executor nyata: Run membuat workflow_executions dan menjalankan langkah
+  // yang didukung sekarang juga; langkah AI masuk antrean Muse dan
+  // execution tetap running sampai hasilnya masuk (worker/polling halaman).
+  const handleRunWorkflow = async (wf: WorkflowDef) => {
+    setRunningWorkflow(true);
+    try {
+      // Simpan definisi terbaru dulu agar snapshot execution = yang terlihat.
+      await updateWorkflow(wf.id, workflowToDb(wf));
+      const execution = await runWorkflow(wf.id, { source: "manual" });
+      await loadExecutions(wf.id);
+      if (execution.status === "completed") {
+        toast({ title: "Workflow selesai", description: `"${wf.name}" selesai dijalankan. Detail per langkah ada di riwayat eksekusi.` });
+      } else if (execution.status === "failed") {
+        toast({
+          title: "Workflow gagal",
+          description: execution.error_message ?? "Eksekusi gagal; lihat riwayat eksekusi.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Workflow berjalan — menunggu Muse",
+          description: `Langkah AI "${wf.name}" masuk antrean dan dikerjakan Muse (cron ±2 menit). Execution tetap running sampai hasilnya masuk; halaman ini memantau otomatis.`,
+        });
+      }
+    } catch (e) {
+      toast({
+        title: "Run gagal dimulai",
+        description: e instanceof Error ? e.message : "Unknown error",
+        variant: "destructive",
+      });
+    } finally {
+      setRunningWorkflow(false);
+    }
+  };
+
+  const handleAddStep = async (wf: WorkflowDef) => {
+    const meta = getNodeTypeMeta(newStepType);
+    const node: WorkflowNode = {
+      id: genNodeId(),
+      type: newStepType,
+      label: meta.label,
+      config: {},
+    };
+    const updated = { ...wf, nodes: [...wf.nodes, node], updatedAt: new Date().toISOString() };
+    setWorkflows((prev) => prev.map((w) => (w.id === wf.id ? updated : w)));
+    try {
+      await updateWorkflow(wf.id, workflowToDb(updated));
+      toast({
+        title: "Langkah ditambah",
+        description: classifyNode(node).supported
+          ? `"${meta.label}" ditambah. Klik ikon pengaturan pada langkah untuk mengisi config-nya sebelum Run.`
+          : `"${meta.label}" ditambah, tetapi executor belum mendukungnya — Run akan gagal di langkah ini dengan alasan jelas.`,
+      });
+    } catch (e) {
+      setWorkflows((prev) => prev.map((w) => (w.id === wf.id ? wf : w)));
+      toast({
+        title: "Gagal menambah langkah",
+        description: e instanceof Error ? e.message : "Unknown error",
+        variant: "destructive",
+      });
+    }
+  };
 
   const handleEditNode = (node: WorkflowNode, workflow: WorkflowDef) => {
     setEditingNode({ ...workflow, nodes: [node] });
@@ -898,7 +1045,7 @@ export default function WorkflowBuilderPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Workflow Builder"
-        description="Rancangan pipeline konten. Node di katalog adalah desain — belum ada executor yang menjalankannya."
+        description="Pipeline konten dengan executor nyata: Run menjalankan langkah yang didukung; langkah AI dikerjakan Muse lewat antrean."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button
@@ -923,8 +1070,8 @@ export default function WorkflowBuilderPage() {
       />
 
       <Card className="glass border-warning/40 p-4 text-sm text-muted-foreground">
-        <span className="font-medium text-warning">Executor belum tersedia.</span>{" "}
-        Workflow dan katalog node di halaman ini adalah rancangan yang tersimpan di database; tidak ada yang dijalankan, dan riwayat eksekusi lama (sebelum perbaikan ini) mungkin hasil simulasi versi sebelumnya.
+        <span className="font-medium text-warning">Batas executor:</span> {AUTOMATION_LIMITS_NOTE}{" "}
+        Riwayat eksekusi lama (sebelum executor ini) mungkin hasil simulasi versi sebelumnya.
       </Card>
 
       {workflows.length === 0 ? (
@@ -1055,14 +1202,19 @@ export default function WorkflowBuilderPage() {
                       {selected.nodes.length} steps
                     </Badge>
                   </div>
-                  <div className="mt-4 flex flex-wrap gap-2">
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
                     <Button
                       size="sm"
-                      disabled
-                      title="Executor workflow belum tersedia — workflow hanya tersimpan sebagai rancangan"
+                      onClick={() => handleRunWorkflow(selected)}
+                      disabled={runningWorkflow || saving}
+                      title="Jalankan workflow sekarang; langkah AI masuk antrean Muse"
                     >
-                      <Play className="mr-2 h-4 w-4" />
-                      Run (executor belum tersedia)
+                      {runningWorkflow ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : (
+                        <Play className="mr-2 h-4 w-4" />
+                      )}
+                      Run
                     </Button>
                     <Button
                       size="sm"
@@ -1072,6 +1224,24 @@ export default function WorkflowBuilderPage() {
                     >
                       <Save className="mr-2 h-4 w-4" />
                       Save
+                    </Button>
+                    <span className="mx-1 hidden h-6 w-px bg-border sm:block" />
+                    <select
+                      aria-label="Tipe langkah baru"
+                      className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                      value={newStepType}
+                      onChange={(e) => setNewStepType(e.target.value as NodeType)}
+                    >
+                      {NODE_CATALOG.filter((n) => n.type !== "trigger").map((n) => (
+                        <option key={n.type} value={n.type}>
+                          {n.label}
+                          {classifyNode({ type: n.type }).supported ? "" : " (belum didukung)"}
+                        </option>
+                      ))}
+                    </select>
+                    <Button size="sm" variant="outline" onClick={() => handleAddStep(selected)}>
+                      <Plus className="mr-2 h-4 w-4" />
+                      Tambah Langkah
                     </Button>
                   </div>
                 </Card>
@@ -1113,6 +1283,103 @@ export default function WorkflowBuilderPage() {
                     ))}
                   </AnimatePresence>
                 </div>
+
+                <Card className="glass p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="flex items-center gap-2 font-display text-sm font-semibold">
+                      <History className="h-4 w-4" />
+                      Riwayat Eksekusi
+                    </h3>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={async () => {
+                        await reconcileAutomation().catch(() => undefined);
+                        loadExecutions(selected.id);
+                      }}
+                    >
+                      <Clock className="mr-1 h-3.5 w-3.5" />
+                      Perbarui
+                    </Button>
+                  </div>
+                  {executionsLoading ? (
+                    <p className="mt-3 text-sm text-muted-foreground">Memuat riwayat…</p>
+                  ) : executions.length === 0 ? (
+                    <p className="mt-3 text-sm text-muted-foreground">
+                      Belum ada eksekusi untuk workflow ini. Tekan Run untuk menjalankannya.
+                    </p>
+                  ) : (
+                    <div className="mt-3 space-y-3">
+                      {executions.map((execution) => (
+                        <div key={execution.id} className="rounded-lg border border-border/30 p-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {execution.status === "completed" ? (
+                              <CheckCircle2 className="h-4 w-4 text-success" />
+                            ) : execution.status === "failed" ? (
+                              <XCircle className="h-4 w-4 text-destructive" />
+                            ) : (
+                              <Loader2 className="h-4 w-4 animate-spin text-warning" />
+                            )}
+                            <Badge variant="outline" className="text-xs">
+                              {execution.status === "completed"
+                                ? "Selesai"
+                                : execution.status === "failed"
+                                  ? "Gagal"
+                                  : execution.status === "running"
+                                    ? "Berjalan / menunggu Muse"
+                                    : execution.status}
+                            </Badge>
+                            <span className="text-xs text-muted-foreground">
+                              {new Date(execution.created_at).toLocaleString("id-ID")}
+                              {execution.duration_ms != null
+                                ? ` · ${(execution.duration_ms / 1000).toFixed(1)} detik`
+                                : ""}
+                            </span>
+                          </div>
+                          <pre className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground">
+                            {summarizeNodeResults(execution.node_results)}
+                          </pre>
+                          {execution.error_message && (
+                            <p className="mt-2 flex items-start gap-1.5 rounded-md bg-destructive/10 p-2 text-xs text-destructive">
+                              <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />
+                              <span>{execution.error_message}</span>
+                            </p>
+                          )}
+                          {Array.isArray(execution.node_results) &&
+                            execution.node_results.some(
+                              (entry) =>
+                                typeof (entry as Record<string, unknown>).result_text === "string" &&
+                                (entry as Record<string, unknown>).result_text,
+                            ) && (
+                              <details className="mt-2">
+                                <summary className="cursor-pointer text-xs font-medium text-primary">
+                                  Lihat hasil langkah AI
+                                </summary>
+                                <div className="mt-2 space-y-2">
+                                  {execution.node_results
+                                    .filter(
+                                      (entry) =>
+                                        typeof (entry as Record<string, unknown>).result_text === "string" &&
+                                        (entry as Record<string, unknown>).result_text,
+                                    )
+                                    .map((entry, i) => (
+                                      <div key={i} className="rounded-md bg-muted/30 p-2">
+                                        <p className="text-xs font-medium">
+                                          {String((entry as Record<string, unknown>).label ?? "Langkah AI")}
+                                        </p>
+                                        <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap text-xs text-muted-foreground">
+                                          {String((entry as Record<string, unknown>).result_text)}
+                                        </pre>
+                                      </div>
+                                    ))}
+                                </div>
+                              </details>
+                            )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </Card>
               </div>
             ) : (
               <Card className="glass flex h-64 items-center justify-center p-5">

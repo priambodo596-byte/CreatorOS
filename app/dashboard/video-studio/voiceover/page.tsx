@@ -41,6 +41,8 @@ import { useToast } from '@/hooks/use-toast';
 import { type VoiceoverResult } from '@/lib/video-tools';
 import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
 import { JobQueue } from '@/components/ai-studio/job-queue';
+import { ProviderStatusCard } from '@/components/providers/provider-status';
+import { providerJobParams } from '@/lib/providers';
 import { supabase } from '@/lib/supabase-client';
 import {
   videoJobParams,
@@ -300,6 +302,7 @@ export default function VoiceoverPage() {
           `\n\nNaskah:\n${text}`,
         params: {
           feature: 'voiceover',
+          ...providerJobParams('tts'),
           provider_preference: provider, voice_preference: voiceModel, language, emotion, speed, pitch,
           script: text,
           ...(selectedLibrary ? videoJobParams(selectedLibrary) : {}),
@@ -442,6 +445,8 @@ export default function VoiceoverPage() {
           </Badge>
         }
       />
+
+      <ProviderStatusCard capability="tts" />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         {/* ═══════════════════════════════════════════════════════════════════════

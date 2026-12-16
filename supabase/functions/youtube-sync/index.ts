@@ -379,14 +379,39 @@ async function syncComments(
   return totalComments;
 }
 
-async function syncAnalytics(
+const MONETARY_SCOPE =
+  "https://www.googleapis.com/auth/yt-analytics-monetary.readonly";
+
+function hasScope(scope: string | null | undefined, wanted: string): boolean {
+  if (!scope) return false;
+  return scope.split(/\s+/).includes(wanted);
+}
+
+export interface AnalyticsSyncStatus {
+  status:
+    | "ok"
+    | "monetary_scope_missing"
+    | "revenue_unavailable"
+    | "no_rows"
+    | "error"
+    | "skipped";
+  hasMonetaryScope: boolean;
+  revenueIncluded: boolean;
+  message: string;
+}
+
+const BASE_ANALYTICS_METRICS =
+  "views,estimatedMinutesWatched,averageViewDuration,impressions,impressionsClickThroughRate,subscribersGained,subscribersLost,likes,comments,shares";
+
+async function fetchAnalyticsReport(
   token: string,
-  userId: string,
-  channelId: string,
   startDate: string,
   endDate: string,
-): Promise<void> {
-  const metrics = "views,estimatedMinutesWatched,averageViewDuration,impressions,impressionsClickThroughRate,subscribersGained,subscribersLost,likes,comments,shares,estimatedRevenue";
+  includeRevenue: boolean,
+): Promise<Record<string, unknown>> {
+  const metrics = includeRevenue
+    ? `${BASE_ANALYTICS_METRICS},estimatedRevenue`
+    : BASE_ANALYTICS_METRICS;
   const qs = new URLSearchParams();
   qs.set("ids", "channel==MINE");
   qs.set("start-date", startDate);
@@ -395,22 +420,64 @@ async function syncAnalytics(
   qs.set("dimensions", "day");
   qs.set("sort", "day");
   const url = `https://youtubeanalytics.googleapis.com/v2/reports?${qs.toString()}`;
+  const res = await fetchWithRetry(url, { headers: { Authorization: `Bearer ${token}` } });
+  return await res.json();
+}
+
+async function syncAnalytics(
+  token: string,
+  userId: string,
+  channelId: string,
+  startDate: string,
+  endDate: string,
+  hasMonetaryScope: boolean,
+): Promise<AnalyticsSyncStatus> {
+  // estimatedRevenue HANYA diminta bila scope monetary sudah diberikan.
+  // Sebelumnya metrik itu selalu diminta: tanpa scope, Google menolak
+  // seluruh request analytics (bukan cuma revenue-nya), error-nya ditelan
+  // diam-diam, dan Revenue kosong tanpa penjelasan. Sekarang analytics
+  // non-revenue tetap tersync, dan status revenue dilaporkan jujur.
+  let revenueIncluded = hasMonetaryScope;
+  let revenueUnavailableMessage = "";
 
   try {
-    const res = await fetchWithRetry(url, { headers: { Authorization: `Bearer ${token}` } });
-    const data = await res.json();
+    let data = await fetchAnalyticsReport(token, startDate, endDate, revenueIncluded);
+
+    if (data.error && revenueIncluded) {
+      // Scope ada tapi Google tetap menolak metrik monetary — misalnya
+      // channel belum masuk YouTube Partner Program / belum monetisasi.
+      // Ulangi tanpa revenue supaya analytics lain tetap tersync, dan
+      // laporkan apa adanya; jangan pura-pura revenue $0 terverifikasi.
+      console.error(`[sync] Analytics revenue error, retrying without revenue: ${JSON.stringify(data.error)}`);
+      revenueUnavailableMessage =
+        "Google menolak metrik pendapatan untuk channel ini (kemungkinan belum monetisasi/YPP atau izin pendapatan belum berlaku). Analytics lain tetap tersync; revenue belum bisa dipastikan, bukan bukti $0.";
+      revenueIncluded = false;
+      data = await fetchAnalyticsReport(token, startDate, endDate, false);
+    }
 
     if (data.error) {
       console.error(`[sync] Analytics error: ${JSON.stringify(data.error)}`);
-      return;
+      return {
+        status: "error",
+        hasMonetaryScope,
+        revenueIncluded: false,
+        message: `YouTube Analytics gagal diambil: ${JSON.stringify(data.error)}`,
+      };
     }
 
-    if (!data.rows || data.rows.length === 0) {
-      return;
+    const rows = data.rows as (string | number)[][] | undefined;
+    if (!rows || rows.length === 0) {
+      return {
+        status: "no_rows",
+        hasMonetaryScope,
+        revenueIncluded,
+        message: "YouTube Analytics tidak mengembalikan baris data untuk rentang ini.",
+      };
     }
 
-    const headers = data.columnHeaders?.map((h: { name: string }) => h.name) || [];
-    const analyticsRows = data.rows.map((row: (string | number)[]) => {
+    const headers = (data.columnHeaders as { name: string }[] | undefined)
+      ?.map((h) => h.name) || [];
+    const analyticsRows = rows.map((row) => {
       const obj: Record<string, string | number> = {};
       headers.forEach((h: string, idx: number) => { obj[h] = row[idx]; });
       return {
@@ -427,20 +494,55 @@ async function syncAnalytics(
         likes: Number(obj.likes || 0),
         comments: Number(obj.comments || 0),
         shares: Number(obj.shares || 0),
-        estimated_revenue: Number(obj.estimatedRevenue || 0),
+        // Tanpa data revenue, kolom ini sengaja TIDAK dikirim supaya
+        // upsert tidak menimpa estimated_revenue lama dengan 0 karangan.
+        ...(revenueIncluded
+          ? { estimated_revenue: Number(obj.estimatedRevenue || 0) }
+          : {}),
         fetched_at: new Date().toISOString(),
       };
     });
 
     await supabaseUpsert("youtube_analytics_daily", analyticsRows, "user_id,channel_id,date");
+
+    if (!hasMonetaryScope) {
+      return {
+        status: "monetary_scope_missing",
+        hasMonetaryScope,
+        revenueIncluded: false,
+        message:
+          "Analytics tersync tanpa revenue: izin pendapatan (yt-analytics-monetary.readonly) belum diberikan. Reconnect YouTube (izin pendapatan), lalu sync lagi.",
+      };
+    }
+    if (revenueUnavailableMessage) {
+      return {
+        status: "revenue_unavailable",
+        hasMonetaryScope,
+        revenueIncluded: false,
+        message: revenueUnavailableMessage,
+      };
+    }
+    return {
+      status: "ok",
+      hasMonetaryScope,
+      revenueIncluded: true,
+      message:
+        "Analytics termasuk estimatedRevenue tersync. Bila tetap $0, channel kemungkinan belum monetisasi/YPP atau belum ada pendapatan pada rentang ini.",
+    };
   } catch (err) {
     console.error(`[sync] Analytics sync failed: ${err.message}`);
+    return {
+      status: "error",
+      hasMonetaryScope,
+      revenueIncluded: false,
+      message: `Sync analytics gagal: ${err.message}`,
+    };
   }
 }
 
-async function getConnection(userId: string): Promise<{ accessToken: string; refreshToken: string; channelId: string }> {
+async function getConnection(userId: string): Promise<{ accessToken: string; refreshToken: string; channelId: string; scope: string }> {
   const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/youtube_connections?user_id=eq.${userId}&select=access_token,refresh_token,token_expires_at,channel_id`,
+    `${SUPABASE_URL}/rest/v1/youtube_connections?user_id=eq.${userId}&select=access_token,refresh_token,token_expires_at,channel_id,scope`,
     {
       headers: {
         apikey: SERVICE_KEY,
@@ -458,10 +560,11 @@ async function getConnection(userId: string): Promise<{ accessToken: string; ref
     accessToken: conn.access_token,
     refreshToken: conn.refresh_token,
     channelId: conn.channel_id || "unknown",
+    scope: conn.scope || "",
   };
 }
 
-async function updateConnectionToken(userId: string, newToken: string, expiresIn: number) {
+async function updateConnectionToken(userId: string, newToken: string, expiresIn: number, scope?: string) {
   await fetch(`${SUPABASE_URL}/rest/v1/youtube_connections?user_id=eq.${userId}`, {
     method: "PATCH",
     headers: {
@@ -473,6 +576,7 @@ async function updateConnectionToken(userId: string, newToken: string, expiresIn
     body: JSON.stringify({
       access_token: newToken,
       token_expires_at: new Date(Date.now() + expiresIn * 1000).toISOString(),
+      ...(scope ? { scope } : {}),
       updated_at: new Date().toISOString(),
     }),
   });
@@ -524,7 +628,8 @@ Deno.serve(async (req: Request) => {
       }
       const tokens = await tokenRes.json();
       token = tokens.access_token;
-      await updateConnectionToken(userId, tokens.access_token, tokens.expires_in);
+      if (tokens.scope) conn.scope = tokens.scope;
+      await updateConnectionToken(userId, tokens.access_token, tokens.expires_in, tokens.scope);
     }
 
     const syncLogRes = await fetch(`${SUPABASE_URL}/rest/v1/youtube_sync_logs`, {
@@ -554,8 +659,21 @@ Deno.serve(async (req: Request) => {
       commentCount = await syncComments(token, userId, conn.channelId, videoIds);
     }
 
+    let analyticsSync: AnalyticsSyncStatus = {
+      status: "skipped",
+      hasMonetaryScope: hasScope(conn.scope, MONETARY_SCOPE),
+      revenueIncluded: false,
+      message: "Sync analytics dilewati atas permintaan.",
+    };
     if (shouldSyncAnalytics) {
-      await syncAnalytics(token, userId, conn.channelId, analyticsStartDate, analyticsEndDate);
+      analyticsSync = await syncAnalytics(
+        token,
+        userId,
+        conn.channelId,
+        analyticsStartDate,
+        analyticsEndDate,
+        hasScope(conn.scope, MONETARY_SCOPE),
+      );
     }
 
     await fetch(`${SUPABASE_URL}/rest/v1/youtube_sync_logs?id=eq.${syncLogId}&user_id=eq.${userId}`, {
@@ -589,6 +707,7 @@ Deno.serve(async (req: Request) => {
         commentsSynced: commentCount,
         playlistsSynced: playlistCount,
       },
+      analyticsSync,
     });
   } catch (err) {
     console.error("[sync] Fatal error:", err instanceof Error ? { message: err.message, stack: err.stack } : err);

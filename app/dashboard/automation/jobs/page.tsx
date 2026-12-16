@@ -57,10 +57,17 @@ import {
   updateJob,
   deleteJob,
   fetchWorkflows,
+  fetchAgents,
   insertActivityLog,
   type ScheduledJobRow,
   type WorkflowRow,
+  type AIAgentRow,
 } from '@/lib/automation';
+import {
+  runScheduledJob,
+  reconcileAutomation,
+  AUTOMATION_LIMITS_NOTE,
+} from '@/lib/automation-executor';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -119,6 +126,7 @@ export default function ScheduledJobsPage() {
 
   const [jobs, setJobs] = useState<ScheduledJobRow[]>([]);
   const [workflows, setWorkflows] = useState<WorkflowRow[]>([]);
+  const [agents, setAgents] = useState<AIAgentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<TabValue>('all');
@@ -126,7 +134,9 @@ export default function ScheduledJobsPage() {
   // Schedule-new-job dialog state
   const [dialogOpen, setDialogOpen] = useState(false);
   const [newName, setNewName] = useState('');
+  const [newTargetType, setNewTargetType] = useState<'workflow' | 'agent'>('workflow');
   const [newWorkflowId, setNewWorkflowId] = useState<string>('');
+  const [newAgentId, setNewAgentId] = useState<string>('');
   const [newScheduledFor, setNewScheduledFor] = useState<string>('');
   const [newPriority, setNewPriority] = useState<string>('5');
   const [submitting, setSubmitting] = useState(false);
@@ -159,10 +169,40 @@ export default function ScheduledJobsPage() {
     }
   }, []);
 
+  const loadAgents = useCallback(async () => {
+    try {
+      setAgents(await fetchAgents());
+    } catch {
+      // Non-fatal: agent selector will just be empty.
+    }
+  }, []);
+
   useEffect(() => {
     loadJobs();
     loadWorkflows();
-  }, [loadJobs, loadWorkflows]);
+    loadAgents();
+  }, [loadJobs, loadWorkflows, loadAgents]);
+
+  // Jalankan job jatuh tempo + lanjutkan job yang menunggu hasil AI saat
+  // halaman dibuka (worker cron Muse melakukan hal yang sama tiap ±2 menit).
+  useEffect(() => {
+    let cancelled = false;
+    const tick = async () => {
+      await reconcileAutomation({ runDue: true }).catch(() => undefined);
+      if (cancelled) return;
+      try {
+        setJobs(await fetchJobs());
+      } catch {
+        // Pertahankan daftar terakhir bila refresh gagal.
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 15_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, []);
 
   // -------------------------------------------------------------------------
   // Derived data
@@ -213,6 +253,12 @@ export default function ScheduledJobsPage() {
     return m;
   }, [workflows]);
 
+  const agentMap = useMemo(() => {
+    const m = new Map<string, AIAgentRow>();
+    agents.forEach((a) => m.set(a.id, a));
+    return m;
+  }, [agents]);
+
   // -------------------------------------------------------------------------
   // Busy helpers
   // -------------------------------------------------------------------------
@@ -257,7 +303,7 @@ export default function ScheduledJobsPage() {
         details: { name: job.name, retry_count: job.retry_count + 1 },
         level: 'info',
       });
-      toast({ title: 'Job ditandai queued', description: `"${job.name}" kembali berstatus queued. Belum ada cron runner yang menjalankannya.` });
+      toast({ title: 'Job ditandai queued', description: `"${job.name}" kembali berstatus queued dan akan dijalankan worker Muse (cron ±2 menit) karena waktunya sudah lewat, atau tekan Run Now.` });
     } catch (e: any) {
       toast({
         title: 'Retry failed',
@@ -282,7 +328,7 @@ export default function ScheduledJobsPage() {
         details: { name: job.name },
         level: 'warning',
       });
-      toast({ title: 'Job cancelled', description: `"${job.name}" was cancelled.` });
+      toast({ title: 'Job cancelled', description: `"${job.name}" dibatalkan. Bila execution/agent run anaknya sudah berjalan, proses itu tetap menyelesaikan langkahnya; hasil akhirnya tidak menimpa status cancelled job ini.` });
     } catch (e: any) {
       toast({
         title: 'Cancel failed',
@@ -294,8 +340,38 @@ export default function ScheduledJobsPage() {
     }
   };
 
-  // No cron runner / executor exists yet: Run Now is disabled in the UI and
-  // no job is marked completed. Jobs below are stored records only.
+  // Executor nyata: Run Now menjalankan workflow/agent target sekarang;
+  // langkah AI masuk antrean Muse dan job tetap running sampai anaknya
+  // (execution/agent run) selesai.
+  const handleRunNow = async (job: ScheduledJobRow) => {
+    setBusy(job.id, true);
+    try {
+      const updated = await runScheduledJob(job.id);
+      patchJob(job.id, updated);
+      if (updated.status === 'completed') {
+        toast({ title: 'Job selesai', description: `"${job.name}" selesai dijalankan.` });
+      } else if (updated.status === 'failed') {
+        toast({
+          title: 'Job gagal',
+          description: updated.error_message ?? 'Job gagal; lihat detail job.',
+          variant: 'destructive',
+        });
+      } else {
+        toast({
+          title: 'Job berjalan — menunggu Muse',
+          description: `"${job.name}" sedang berjalan; langkah AI dikerjakan Muse (cron ±2 menit) dan status job diperbarui otomatis.`,
+        });
+      }
+    } catch (e: any) {
+      toast({
+        title: 'Run Now gagal',
+        description: e?.message ?? 'Could not run job.',
+        variant: 'destructive',
+      });
+    } finally {
+      setBusy(job.id, false);
+    }
+  };
 
   const handleDuplicate = async (job: ScheduledJobRow) => {
     setBusy(job.id, true);
@@ -366,7 +442,8 @@ export default function ScheduledJobsPage() {
         : new Date().toISOString();
       const created = await insertJob({
         name: newName.trim(),
-        workflow_id: newWorkflowId || undefined,
+        workflow_id: newTargetType === 'workflow' ? newWorkflowId || undefined : undefined,
+        agent_id: newTargetType === 'agent' ? newAgentId || undefined : undefined,
         scheduled_for: scheduledFor,
         priority: Number(newPriority) || 5,
       });
@@ -379,10 +456,11 @@ export default function ScheduledJobsPage() {
         details: { name: created.name, scheduled_for: scheduledFor },
         level: 'success',
       });
-      toast({ title: 'Job tersimpan', description: `"${created.name}" tersimpan berstatus queued. Belum ada cron runner, jadi job tidak akan berjalan sendiri pada waktunya.` });
+      toast({ title: 'Job tersimpan', description: `"${created.name}" tersimpan berstatus queued dan akan dijalankan worker Muse (cron ±2 menit) pada waktunya. Job tanpa target workflow/agent akan gagal dengan alasan jelas.` });
       // Reset form
       setNewName('');
       setNewWorkflowId('');
+      setNewAgentId('');
       setNewScheduledFor('');
       setNewPriority('5');
       setDialogOpen(false);
@@ -436,16 +514,17 @@ export default function ScheduledJobsPage() {
           </Button>
         )}
 
-        {/* Run Now — disabled: no executor/cron runner exists yet */}
+        {/* Run Now — executor nyata */}
         {!isRunning && (
           <Button
             variant="ghost"
             size="sm"
-            disabled
-            title="Run Now belum tersedia — belum ada executor/cron runner"
+            disabled={busy}
+            onClick={() => handleRunNow(job)}
+            title="Run Now — jalankan workflow/agent target sekarang"
           >
-            <Play className="h-4 w-4" />
-            <span className="sr-only">Run Now (executor belum tersedia)</span>
+            <Play className={cn('h-4 w-4', busy && 'animate-pulse')} />
+            <span className="sr-only">Run Now</span>
           </Button>
         )}
 
@@ -484,7 +563,7 @@ export default function ScheduledJobsPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Scheduled Jobs"
-        description="Catatan job terjadwal. Belum ada cron runner — job tidak berjalan sendiri."
+        description="Job terjadwal yang dijalankan worker Muse (cron ±2 menit) saat jatuh tempo, atau Run Now sekarang."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={loadJobs} disabled={loading}>
@@ -502,7 +581,7 @@ export default function ScheduledJobsPage() {
                 <DialogHeader>
                   <DialogTitle>Schedule New Job</DialogTitle>
                   <DialogDescription>
-                    Simpan catatan job yang terhubung ke workflow. Belum ada cron runner, jadi job hanya tersimpan berstatus queued dan tidak dieksekusi pada waktunya.
+                    Hubungkan job ke satu workflow atau agent. Worker Muse menjalankannya pada waktu terjadwal (cron ±2 menit); langkah AI tetap menunggu antrean Muse.
                   </DialogDescription>
                 </DialogHeader>
 
@@ -518,28 +597,68 @@ export default function ScheduledJobsPage() {
                     />
                   </div>
 
-                  {/* Workflow selector */}
+                  {/* Target selector: satu workflow ATAU satu agent */}
                   <div className="space-y-2">
-                    <Label>Workflow</Label>
-                    <Select value={newWorkflowId} onValueChange={setNewWorkflowId}>
+                    <Label>Target</Label>
+                    <Select
+                      value={newTargetType}
+                      onValueChange={(v) => setNewTargetType(v as 'workflow' | 'agent')}
+                    >
                       <SelectTrigger>
-                        <SelectValue placeholder="Select a workflow" />
+                        <SelectValue placeholder="Pilih jenis target" />
                       </SelectTrigger>
                       <SelectContent>
-                        {workflows.length === 0 ? (
-                          <SelectItem value="__none" disabled>
-                            No workflows available
-                          </SelectItem>
-                        ) : (
-                          workflows.map((w) => (
-                            <SelectItem key={w.id} value={w.id}>
-                              {w.name}
-                            </SelectItem>
-                          ))
-                        )}
+                        <SelectItem value="workflow">Workflow</SelectItem>
+                        <SelectItem value="agent">AI Agent</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
+
+                  {newTargetType === 'workflow' ? (
+                    <div className="space-y-2">
+                      <Label>Workflow</Label>
+                      <Select value={newWorkflowId} onValueChange={setNewWorkflowId}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select a workflow" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {workflows.length === 0 ? (
+                            <SelectItem value="__none" disabled>
+                              No workflows available
+                            </SelectItem>
+                          ) : (
+                            workflows.map((w) => (
+                              <SelectItem key={w.id} value={w.id}>
+                                {w.name}
+                              </SelectItem>
+                            ))
+                          )}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <Label>AI Agent</Label>
+                      <Select value={newAgentId} onValueChange={setNewAgentId}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select an agent" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {agents.length === 0 ? (
+                            <SelectItem value="__none" disabled>
+                              No agents available
+                            </SelectItem>
+                          ) : (
+                            agents.map((a) => (
+                              <SelectItem key={a.id} value={a.id}>
+                                {a.name}
+                              </SelectItem>
+                            ))
+                          )}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
 
                   {/* Scheduled for */}
                   <div className="space-y-2">
@@ -586,8 +705,8 @@ export default function ScheduledJobsPage() {
       />
 
       <Card className="glass border-warning/40 p-4 text-sm text-muted-foreground">
-        <span className="font-medium text-warning">Executor belum tersedia.</span>{" "}
-        Job di halaman ini hanya catatan tersimpan; tidak ada cron yang menjalankannya. Status completed/running lama (sebelum perbaikan ini) mungkin hasil simulasi versi sebelumnya.
+        <span className="font-medium text-warning">Batas executor:</span> {AUTOMATION_LIMITS_NOTE}{" "}
+        Retry otomatis tidak dijalankan (retry_count hanya catatan; gunakan tombol Retry/Run Now) agar langkah webhook/AI tidak terulang tanpa persetujuan. Status lama sebelum executor ini mungkin hasil simulasi versi sebelumnya.
       </Card>
 
       {/* Stats cards */}
@@ -637,7 +756,7 @@ export default function ScheduledJobsPage() {
         <EmptyState
           icon={Inbox}
           title="No scheduled jobs yet"
-          description="Simpan catatan job pertama. Eksekusi/cron belum tersedia."
+          description="Jadwalkan job pertama yang terhubung ke workflow atau agent."
           action={
             <Button size="sm" onClick={() => setDialogOpen(true)}>
               <Plus className="mr-2 h-4 w-4" />
@@ -675,6 +794,11 @@ export default function ScheduledJobsPage() {
                   const meta = getStatusMeta(job.status);
                   const StatusIcon = meta.icon;
                   const wf = job.workflow_id ? workflowMap.get(job.workflow_id) : null;
+                  const linkedAgent = job.agent_id ? agentMap.get(job.agent_id) : null;
+                  const resultSummary =
+                    typeof (job.result as Record<string, unknown> | null)?.summary === 'string'
+                      ? String((job.result as Record<string, unknown>).summary)
+                      : null;
                   const duration = job.duration_ms ?? computeDuration(job.started_at, job.finished_at);
                   const busy = busyIds.has(job.id);
 
@@ -733,10 +857,26 @@ export default function ScheduledJobsPage() {
                                   <Zap className="h-3 w-3" />
                                   Workflow: <span className="font-mono">{job.workflow_id.slice(0, 8)}…</span>
                                 </span>
+                              ) : linkedAgent ? (
+                                <span className="flex items-center gap-1">
+                                  <Zap className="h-3 w-3" />
+                                  Agent:{' '}
+                                  <a
+                                    href={`/dashboard/automation/agent`}
+                                    className="font-medium text-primary hover:underline"
+                                  >
+                                    {linkedAgent.name}
+                                  </a>
+                                </span>
+                              ) : job.agent_id ? (
+                                <span className="flex items-center gap-1">
+                                  <Zap className="h-3 w-3" />
+                                  Agent: <span className="font-mono">{job.agent_id.slice(0, 8)}…</span>
+                                </span>
                               ) : (
                                 <span className="flex items-center gap-1">
                                   <Zap className="h-3 w-3" />
-                                  No workflow linked
+                                  Tidak terhubung workflow/agent — Run akan gagal dengan alasan jelas
                                 </span>
                               )}
                             </div>
@@ -764,6 +904,13 @@ export default function ScheduledJobsPage() {
                                 Retries: {job.retry_count}
                               </span>
                             </div>
+
+                            {/* Executor result summary */}
+                            {resultSummary && (
+                              <pre className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">
+                                {resultSummary}
+                              </pre>
+                            )}
 
                             {/* Error message */}
                             {job.error_message && (

@@ -48,3 +48,6 @@ verify_jwt = true
 
 [functions.youtube-trending]
 verify_jwt = true
+
+[functions.automation-webhook]
+verify_jwt = true

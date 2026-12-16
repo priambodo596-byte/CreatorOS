@@ -110,11 +110,17 @@
 
 ### 🔄 Automation
 
-- **Workflow Builder** — UI + CRUD workflow (eksekusi nyata belum ada)
-- **AI Agents** — UI/tabel agent (eksekusi agent nyata belum ada)
-- **Scheduled Jobs** — UI/tabel job (cron runner belum ada)
+- **Workflow Builder** — executor nyata pribadi: langkah AI masuk antrean
+  Muse, webhook/HTTP POST sungguhan, delay maks 60 detik; langkah
+  video/voice/thumbnail/upload/email/condition/loop gagal dengan alasan jelas
+- **AI Agents** — Run/terjadwal lewat antrean Muse (tipe
+  thumbnail/shorts/publishing belum didukung, gagal jelas)
+- **Scheduled Jobs** — dijalankan worker Muse (cron ±2 menit) saat jatuh
+  tempo atau Run Now; target satu workflow atau agent
 - **Integrations Center** — YouTube nyata; tab lain belum ada backend-nya
-- **Webhooks** — CRUD webhook (pengiriman keluar belum terverifikasi)
+- **Webhooks** — pengiriman event workflow/agent/job nyata lewat Edge
+  Function `automation-webhook` (HMAC, anti-SSRF); lihat
+  `scripts/README-automation-worker.md`
 - **Activity Logs** — Audit trail for all actions
 
 ### 🔗 Integrations
@@ -336,9 +342,14 @@ npm start
 ### Automation
 
 - Workflow builder UI + CRUD workflow/version/execution di Supabase
-- Eksekusi workflow/agent/scheduled job yang nyata **belum ada** (belum ada
-  executor/cron runner); jangan anggap hasil "Run" sebagai pekerjaan nyata
-  sampai executor dibangun — lihat `AUDIT.md`
+- Executor pribadi nyata (`lib/automation-executor.ts` +
+  `scripts/automation-worker.mjs` di cron Muse ±2 menit + Edge Function
+  `automation-webhook`): langkah AI diantrekan ke `ai_studio_jobs`
+  (`params.feature="automation"`) dan execution tetap `running` sampai
+  Muse selesai; webhook POST sungguhan; langkah tak didukung gagal jelas.
+  Prasyarat deploy: migration `20261216140000_automation_executor.sql`,
+  deploy Edge Function, lalu aktifkan worker — urutan dan batas jujurnya di
+  `scripts/README-automation-worker.md`
 
 ### Security
 

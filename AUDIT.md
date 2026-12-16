@@ -558,3 +558,31 @@ keputusan = butuh pilihan Rio/provider):
 Menunggu keputusan Rio: executor automation, provider berbayar
 (TTS/transkripsi/gambar/render), scope monetary revenue + reconnect,
 Team/Billing/Developer API multi-user, integrasi eksternal berikutnya.
+
+## Sisa menu dikerjakan 16 Des 2026 (Rio: "ya lakukan")
+
+- **Executor Automation nyata**: Run workflow/agent/scheduled job benar-benar
+  mengeksekusi langkah yang didukung (AI -> antrean ai_studio_jobs dikerjakan
+  Muse, webhook POST nyata via Edge Function automation-webhook dengan HMAC +
+  anti-SSRF, delay maks 60 dtk, notify/save = activity log), langkah tak
+  didukung gagal jujur. Worker cron `scripts/automation-worker-run.py run`
+  jalan di cron antrean 2 menit yang sama. Migration
+  20261216140000_automation_executor dijalankan ke live. Uji end-to-end:
+  workflow riset -> execution completed dengan hasil AI tersimpan.
+- **Thumbnail Generator simpan-otomatis**: worker
+  `scripts/thumbnail-worker.py` merender gambar 1280x720 lokal (frame video
+  upload / gradien + teks hook, label "Render lokal Muse"), menyimpan ke
+  bucket assets + baris assets, tampil di Saved Thumbnails dan Asset Library.
+  Uji end-to-end job 7119d3e6 done, gambar HTTP 200.
+- **Lapisan provider**: katalog kemampuan TTS/transkripsi/gambar/render
+  (`lib/providers.ts`, `docs/providers.md`), status jujur "belum terhubung" di
+  UI, migration 20261216130000_provider_capability_config dijalankan ke live.
+  Tidak ada langganan/pembayaran. Mesin worker tidak punya TTS/transkripsi
+  lokal; antrean Muse pengganti sementara sebatas naskah. Pilihan berbayar
+  untuk keputusan Rio ada di docs/providers.md (rekomendasi: AssemblyAI
+  transkripsi, ElevenLabs TTS).
+- **YouTube scope monetary**: scope yt-analytics-monetary.readonly ditambah,
+  youtube-oauth/sync/analytics di-deploy ulang, tombol "Reconnect YouTube
+  (izin pendapatan)" di Revenue + Integrations. Koneksi lama utuh sampai
+  consent baru berhasil. Menunggu klik consent Rio sendiri; Revenue bisa
+  tetap $0 bila channel belum YPP/monetisasi.

@@ -57,6 +57,7 @@ import {
   insertActivityLog,
   type WebhookRow,
 } from '@/lib/automation';
+import { sendWebhookTest } from '@/lib/automation-executor';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -423,90 +424,30 @@ export default function WebhooksPage() {
   };
 
   const handleTest = async (webhook: WebhookRow) => {
-    let url: URL;
-    try {
-      url = new URL(webhook.url);
-      if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('protocol');
-    } catch {
-      toast({
-        title: 'URL webhook tidak valid',
-        description: 'URL harus diawali http:// atau https://.',
-        variant: 'destructive',
-      });
-      return;
-    }
     setTesting(webhook.id, true);
-    const attemptedAt = new Date().toISOString();
-    let responseCode: number | null = null;
-    let failureReason: string | null = null;
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 10_000);
-      try {
-        const res = await fetch(url.toString(), {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CreatorOS-Event': 'webhook.test',
-          },
-          body: JSON.stringify({
-            event: 'webhook.test',
-            webhook_id: webhook.id,
-            sent_at: attemptedAt,
-          }),
-          signal: controller.signal,
-        });
-        responseCode = res.status;
-        if (!res.ok) failureReason = `Endpoint membalas HTTP ${res.status}.`;
-      } finally {
-        clearTimeout(timer);
-      }
-    } catch (e) {
-      failureReason =
-        e instanceof Error && e.name === 'AbortError'
-          ? 'Timeout 10 detik — endpoint tidak membalas.'
-          : 'Request gagal dari browser (jaringan/CORS). Endpoint tanpa header CORS akan selalu gagal dibaca dari sini.';
-    }
-    const succeeded = failureReason === null;
-    try {
-      const updated = await updateWebhook(webhook.id, {
-        last_triggered_at: attemptedAt,
-        last_status: succeeded ? 'success' : 'failed',
-        last_response_code: responseCode,
-        delivery_count: webhook.delivery_count + 1,
-        failure_count: webhook.failure_count + (succeeded ? 0 : 1),
-      });
-      patchWebhook(webhook.id, updated);
-      await insertActivityLog({
-        module: 'automation',
-        action: 'webhook.test',
-        entity_type: 'webhook',
-        entity_id: webhook.id,
-        details: {
-          name: webhook.name,
-          url: webhook.url,
-          response_code: responseCode,
-          status: succeeded ? 'success' : 'failed',
-          ...(failureReason ? { error: failureReason } : {}),
-        },
-        level: succeeded ? 'success' : 'warning',
-      });
+      // Pengiriman nyata lewat Edge Function automation-webhook (bertanda
+      // tangan secret, tanpa CORS); bila function belum ter-deploy, fallback
+      // langsung dari browser dan hasilnya dicatat apa adanya.
+      const delivery = await sendWebhookTest(webhook);
+      // Counter sudah diperbarui pengirim; muat ulang agar angka tampil asli.
+      await load();
       toast(
-        succeeded
+        delivery.ok
           ? {
               title: 'Test terkirim',
-              description: `"${webhook.name}" membalas HTTP ${responseCode}.`,
+              description: `"${webhook.name}" membalas HTTP ${delivery.statusCode} (via ${delivery.via}${delivery.signed ? ', bertanda tangan' : ''}).`,
             }
           : {
               title: 'Test gagal',
-              description: failureReason ?? 'Endpoint tidak membalas sukses.',
+              description: delivery.error ?? 'Endpoint tidak membalas sukses.',
               variant: 'destructive',
             },
       );
     } catch (e) {
       toast({
-        title: 'Hasil test gagal dicatat',
-        description: e instanceof Error ? e.message : 'Tidak bisa menyimpan hasil test.',
+        title: 'Test gagal',
+        description: e instanceof Error ? e.message : 'Tidak bisa mengirim test.',
         variant: 'destructive',
       });
     } finally {
@@ -568,7 +509,7 @@ export default function WebhooksPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Webhooks"
-        description="Endpoint webhook tersimpan. Event otomatis belum dikirim (belum ada executor); tombol Test mengirim POST sungguhan dari browser."
+        description="Endpoint webhook untuk event Automation dan langkah Webhook/HTTP. Pengiriman POST sungguhan lewat Edge Function (bertanda tangan secret)."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={load} disabled={loading}>
@@ -585,7 +526,7 @@ export default function WebhooksPage() {
 
       <Card className="glass border-warning/40 p-4 text-sm text-muted-foreground">
         <span className="font-medium text-warning">Catatan jujur:</span>{" "}
-        Tidak ada pengiriman webhook otomatis untuk event workflow/agent/job karena executor belum ada. Tombol Test benar-benar mengirim POST event webhook.test dari browser kamu ke URL tujuan (timeout 10 detik) dan mencatat status HTTP asli; endpoint tanpa CORS akan tercatat gagal dari browser meski mungkin menerima request-nya. Status lama sebelum perbaikan ini mungkin hasil simulasi.
+        Event workflow/agent/job .completed/.failed dikirim otomatis oleh executor ke webhook aktif yang berlangganan event tersebut. Pengiriman lewat Edge Function automation-webhook (server-side, header X-CreatorOS-Signature HMAC bila secret terisi, timeout 10 detik, redirect tidak diikuti, host privat ditolak). Bila Edge Function belum ter-deploy, tombol Test dan langkah webhook jatuh ke pengiriman langsung dari browser tanpa tanda tangan dan bisa gagal karena CORS — hasilnya dicatat apa adanya. Event video.published/thumbnail.generated belum dipancarkan executor. Status lama sebelum executor ini mungkin hasil simulasi.
       </Card>
 
       {/* Stats grid */}

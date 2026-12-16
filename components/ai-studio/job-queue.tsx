@@ -214,6 +214,38 @@ function JobCard({
               ))}
             </div>
           ) : null}
+          {job.result?.thumbnail != null && typeof job.result.thumbnail === 'object' && (
+            <div className="overflow-hidden rounded-md border border-border/50 bg-background/50">
+              {typeof (job.result.thumbnail as Record<string, unknown>).public_url === 'string' && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={(job.result.thumbnail as Record<string, unknown>).public_url as string}
+                  alt={String((job.result.thumbnail as Record<string, unknown>).title ?? 'Thumbnail')}
+                  className="aspect-video w-full object-cover"
+                />
+              )}
+              <div className="flex flex-wrap items-center gap-2 p-2 text-xs">
+                <span className="font-medium">
+                  {String((job.result.thumbnail as Record<string, unknown>).hook_text ?? '')}
+                </span>
+                <span className="text-muted-foreground">
+                  {String((job.result.thumbnail as Record<string, unknown>).source_label ?? 'render lokal Muse')}
+                  {' · tersimpan di Saved Thumbnails + Asset Library'}
+                </span>
+                {typeof (job.result.thumbnail as Record<string, unknown>).public_url === 'string' && (
+                  <a
+                    href={(job.result.thumbnail as Record<string, unknown>).public_url as string}
+                    download
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ml-auto font-medium text-primary underline"
+                  >
+                    Unduh thumbnail
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
           {Array.isArray(job.result?.scenes) && ((job.result?.scenes as Array<Record<string, unknown>>).length > 0) && (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
               {(job.result?.scenes as Array<Record<string, unknown>>).map((sc, i) => (
@@ -242,7 +274,7 @@ function JobCard({
               ))}
             </div>
           )}
-          {job.result && !Array.isArray(job.result?.clips) && !Array.isArray(job.result?.scenes) && !Array.isArray(job.result?.frames) ? (
+          {job.result && !Array.isArray(job.result?.clips) && !Array.isArray(job.result?.scenes) && !Array.isArray(job.result?.frames) && job.result?.thumbnail == null ? (
             <pre className="overflow-x-auto rounded-md border border-border/50 bg-background/50 p-3 text-xs">
               {JSON.stringify(job.result, null, 2)}
             </pre>

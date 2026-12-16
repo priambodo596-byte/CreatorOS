@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AreaChart,
@@ -25,6 +25,7 @@ import {
   Wallet,
   Gauge,
   Eye,
+  Youtube,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,11 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useYouTubeSync } from '@/hooks/use-youtube-sync';
 import { useToast } from '@/hooks/use-toast';
+import {
+  getConnection,
+  hasMonetaryScope,
+  startYouTubeOAuth,
+} from '@/lib/youtube';
 import {
   PageHeader,
   EmptyState,
@@ -43,11 +49,12 @@ import { Inbox } from 'lucide-react';
 
 // ---------------------------------------------------------------------------
 // Revenue: estimatedRevenue dari YouTube Analytics sync saja, tidak dikarang
-// dari RPM. PENTING: scope monetary (yt-analytics-monetary.readonly) BELUM
-// diminta saat connect YouTube (keputusan scope belum diambil), jadi
-// CreatorOS saat ini belum bisa mengambil estimatedRevenue. estimatedRevenue
-// 0/kosong di sini BUKAN bukti channel belum monetisasi atau revenue $0, dan
-// sync ulang tidak akan mengubahnya sampai scope itu diminta + reconnect.
+// dari RPM. Metrik ini butuh izin monetary
+// (yt-analytics-monetary.readonly): koneksi lama yang dibuat sebelum izin
+// itu diminta harus reconnect sekali (tombol di halaman ini / Integrations)
+// lalu sync lagi. estimatedRevenue 0/kosong BUKAN bukti channel belum
+// monetisasi atau revenue $0 — bisa juga izin belum ada. Sebaliknya,
+// setelah izin aktif pun channel yang belum monetisasi/YPP bisa tetap $0.
 // RPM di bawah diturunkan dari revenue asli / views asli bila datanya ada;
 // CPM tidak tersedia dari data ini.
 function rowRevenue(row: { estimatedRevenue?: number }): number {
@@ -117,6 +124,57 @@ export default function RevenueAnalyticsPage() {
   const sync = useYouTubeSync();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState('daily');
+  // Status izin pendapatan dari scope koneksi tersimpan. null = belum
+  // diketahui (belum termuat / tidak ada koneksi / gagal dibaca) — UI
+  // menyebutnya apa adanya, tidak mengklaim aktif atau belum.
+  const [monetaryScope, setMonetaryScope] = useState<boolean | null>(null);
+  const [connected, setConnected] = useState<boolean | null>(null);
+  const [reconnecting, setReconnecting] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    getConnection()
+      .then((conn) => {
+        if (cancelled) return;
+        setConnected(Boolean(conn));
+        setMonetaryScope(conn ? hasMonetaryScope(conn.scope) : null);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setConnected(null);
+        setMonetaryScope(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleReconnect = async () => {
+    setReconnecting(true);
+    try {
+      await startYouTubeOAuth();
+    } catch (e: any) {
+      setReconnecting(false);
+      toast({
+        title: 'Reconnect gagal dimulai',
+        description: e?.message ?? 'Tidak bisa membuka persetujuan Google.',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const reconnectButton = (
+    <Button size="sm" onClick={handleReconnect} disabled={reconnecting}>
+      {reconnecting ? (
+        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+      ) : (
+        <Youtube className="mr-2 h-4 w-4" />
+      )}
+      {reconnecting
+        ? 'Mengarahkan ke Google…'
+        : 'Reconnect YouTube (izin pendapatan)'}
+    </Button>
+  );
 
   const loading = sync.loading;
   const error = sync.error;
@@ -234,8 +292,13 @@ export default function RevenueAnalyticsPage() {
 
   const handleSync = async () => {
     try {
-      await sync.triggerSync();
-      toast({ title: 'Sync started', description: 'Pulling fresh data from YouTube.' });
+      const result = await sync.triggerSync();
+      toast({
+        title: 'Sync selesai',
+        description:
+          result?.analyticsSync?.message ??
+          'Data terbaru diambil dari YouTube.',
+      });
     } catch (e: any) {
       toast({
         title: 'Sync failed',
@@ -252,7 +315,7 @@ export default function RevenueAnalyticsPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Revenue Analytics"
-        description="Revenue (estimatedRevenue) dari YouTube Analytics hasil sync, 28 hari terakhir. Scope monetary belum diminta saat connect, jadi data revenue belum bisa diambil — halaman ini tidak mengarang angka dari RPM dan tidak menyimpulkan channel belum monetisasi."
+        description="Revenue (estimatedRevenue) dari YouTube Analytics hasil sync, 28 hari terakhir. Halaman ini tidak mengarang angka dari RPM. Revenue hanya terisi setelah izin pendapatan diberikan lewat reconnect lalu sync; channel yang belum monetisasi/YPP bisa tetap $0."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={handleRefresh} disabled={loading}>
@@ -266,6 +329,36 @@ export default function RevenueAnalyticsPage() {
           </div>
         }
       />
+
+      {/* Status izin pendapatan */}
+      <Card className="glass p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <Wallet className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
+            <div>
+              <p className="text-sm font-medium">
+                {connected === false
+                  ? 'YouTube belum terhubung'
+                  : monetaryScope === true
+                    ? 'Izin pendapatan aktif'
+                    : monetaryScope === false
+                      ? 'Izin pendapatan belum aktif — Revenue masih kosong karena ini'
+                      : 'Status izin pendapatan belum diketahui'}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {connected === false
+                  ? 'Hubungkan YouTube dulu; persetujuan Google termasuk izin laporan pendapatan agar Revenue bisa ditampilkan.'
+                  : monetaryScope === true
+                    ? 'estimatedRevenue diambil saat sync. Klik Sync Now untuk memperbarui. Bila tetap $0, channel kemungkinan belum monetisasi/YPP, belum ada pendapatan pada rentang ini, atau data Google belum tersedia.'
+                    : monetaryScope === false
+                      ? 'Reconnect akan mengarahkanmu ke Google untuk menyetujui izin laporan pendapatan (yt-analytics-monetary.readonly). Koneksi lama tetap utuh sampai persetujuan baru berhasil — tidak perlu disconnect. Setelah reconnect, klik Sync Now agar Revenue terisi.'
+                      : 'Status scope koneksi tidak bisa dibaca saat ini. Bila Revenue kosong, coba reconnect izin pendapatan; koneksi lama tetap utuh sampai persetujuan baru di Google berhasil, lalu sync lagi.'}
+              </p>
+            </div>
+          </div>
+          {monetaryScope !== true && reconnectButton}
+        </div>
+      </Card>
 
       {/* Loading */}
       {loading && (
@@ -287,12 +380,15 @@ export default function RevenueAnalyticsPage() {
         <EmptyState
           icon={Inbox}
           title="No analytics data yet"
-          description="Sync channel untuk melihat revenue asli (estimatedRevenue) dari YouTube Analytics."
+          description="Sync channel untuk melihat revenue asli (estimatedRevenue) dari YouTube Analytics. Bila izin pendapatan belum aktif, reconnect dulu lalu sync."
           action={
-            <Button size="sm" onClick={handleSync} disabled={sync.syncing}>
-              {sync.syncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              {sync.syncing ? 'Syncing…' : 'Sync Channel'}
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              {monetaryScope !== true && reconnectButton}
+              <Button size="sm" variant="outline" onClick={handleSync} disabled={sync.syncing}>
+                {sync.syncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                {sync.syncing ? 'Syncing…' : 'Sync Channel'}
+              </Button>
+            </div>
           }
         />
       )}
@@ -300,13 +396,24 @@ export default function RevenueAnalyticsPage() {
       {!loading && !error && analytics.length > 0 && !hasRevenue && (
         <EmptyState
           icon={Wallet}
-          title="Revenue belum bisa diambil: scope monetary belum diminta"
-          description="Data analytics tersync ada, tapi estimatedRevenue semuanya 0/kosong karena scope monetary YouTube Analytics (yt-analytics-monetary.readonly) belum diminta saat connect YouTube. Ini bukan bukti channel belum monetisasi atau revenue $0. Sync ulang tidak akan mengisinya; perlu keputusan menambah scope itu lalu reconnect. Angka revenue tidak dikarang dari RPM di halaman ini."
+          title={
+            monetaryScope === true
+              ? 'Revenue masih $0 pada data tersync'
+              : 'Revenue belum bisa diambil: izin pendapatan belum aktif'
+          }
+          description={
+            monetaryScope === true
+              ? 'Izin pendapatan sudah aktif dan analytics tersync, tapi estimatedRevenue masih 0. Ini bisa berarti channel belum monetisasi/YPP, belum ada pendapatan pada rentang ini, atau data pendapatan Google belum tersedia/terlambat. Sync ulang setelah ada pendapatan untuk memperbaruinya. Angka tidak dikarang dari RPM.'
+              : 'Data analytics tersync ada, tapi estimatedRevenue semuanya 0/kosong karena izin pendapatan YouTube Analytics (yt-analytics-monetary.readonly) belum diberikan. Ini bukan bukti channel belum monetisasi atau revenue $0. Sync ulang saja tidak akan mengisinya: reconnect izin pendapatan dulu (kamu akan diarahkan ke Google; koneksi lama tetap utuh sampai persetujuan berhasil), lalu sync lagi. Angka revenue tidak dikarang dari RPM di halaman ini.'
+          }
           action={
-            <Button size="sm" onClick={handleSync} disabled={sync.syncing}>
-              {sync.syncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              {sync.syncing ? 'Syncing…' : 'Sync Ulang'}
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              {monetaryScope !== true && reconnectButton}
+              <Button size="sm" variant="outline" onClick={handleSync} disabled={sync.syncing}>
+                {sync.syncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                {sync.syncing ? 'Syncing…' : 'Sync Ulang'}
+              </Button>
+            </div>
           }
         />
       )}
@@ -569,7 +676,8 @@ export default function RevenueAnalyticsPage() {
                   Angka di halaman ini adalah estimatedRevenue asli dari YouTube Analytics
                   hasil sync (nama metriknya memang &quot;estimated&quot; dari Google), bukan hitungan
                   RPM karangan. RPM diturunkan dari revenue asli dibagi views asli; CPM tidak
-                  tersedia dari data ini.
+                  tersedia dari data ini. Channel yang belum monetisasi/YPP bisa tetap
+                  menampilkan $0 meski izin pendapatan sudah aktif.
                 </p>
               </div>
             </Card>

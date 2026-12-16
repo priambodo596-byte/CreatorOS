@@ -43,6 +43,8 @@ import { getSyncedVideos, type SyncedVideo } from '@/lib/youtube';
 import { type SubtitleResult } from '@/lib/video-tools';
 import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
 import { JobQueue } from '@/components/ai-studio/job-queue';
+import { ProviderStatusCard } from '@/components/providers/provider-status';
+import { providerJobParams } from '@/lib/providers';
 import { supabase } from '@/lib/supabase-client';
 import {
   videoJobParams,
@@ -304,6 +306,7 @@ export default function SubtitlesPage() {
           ` Preferensi gaya: font=${fontFamily}, ukuran=${fontSize}, posisi=${position}, animasi=${animationStyle}, speakerDetection=${speakerDetection}, autoTiming=${autoTiming}.`,
         params: {
           feature: 'subtitles',
+          ...providerJobParams('transcription'),
           // Library: bawa storage_path/chunked parts; YouTube sync: video_id.
           ...(selectedLibrary
             ? videoJobParams(selectedLibrary)
@@ -387,6 +390,8 @@ export default function SubtitlesPage() {
         title="Subtitles"
         description="Transkripsi/subtitle belum tersedia di CreatorOS (belum ada provider transkripsi). Pilih video + gaya, lalu kirim permintaan ke antrean AI Studio untuk dikerjakan Muse."
       />
+
+      <ProviderStatusCard capability="transcription" />
 
       {/* Top-level states */}
       {loadingVideos ? (

@@ -9,9 +9,10 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/lib/auth-context';
 import {
-  getAuthUrl,
+  startYouTubeOAuth,
   getConnection,
   disconnectYouTube,
+  hasMonetaryScope,
   type YouTubeConnection,
 } from '@/lib/youtube';
 import { toast } from 'sonner';
@@ -60,9 +61,7 @@ export function YouTubeConnect() {
     }
     setConnecting(true);
     try {
-      const { authUrl } = await getAuthUrl();
-      sessionStorage.setItem(PENDING_KEY, 'true');
-      window.location.href = authUrl;
+      await startYouTubeOAuth();
     } catch {
       setConnecting(false);
       toast.error('Failed to start YouTube connection');
@@ -123,6 +122,31 @@ export function YouTubeConnect() {
               </Button>
             </div>
           </div>
+          <div className="mt-4 rounded-lg border border-border/50 bg-background/30 p-3">
+            {hasMonetaryScope(connection.scope) ? (
+              <p className="text-xs text-muted-foreground">
+                <span className="font-medium text-success">Izin pendapatan aktif.</span>{' '}
+                Revenue (estimatedRevenue) diambil saat sync berikutnya. Bila tetap $0,
+                channel kemungkinan belum monetisasi/YPP atau belum ada pendapatan.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-muted-foreground">
+                  <span className="font-medium text-warning">Izin pendapatan belum aktif</span>{' '}
+                  — karena itu Revenue masih kosong. Reconnect akan mengarahkanmu ke Google
+                  untuk menyetujui izin laporan pendapatan; koneksi lama tetap utuh sampai
+                  persetujuan baru berhasil. Setelah reconnect, klik Sync Now agar Revenue terisi.
+                </p>
+                <Button size="sm" onClick={handleConnect} disabled={connecting || !user}>
+                  {connecting ? (
+                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Mengarahkan ke Google…</>
+                  ) : (
+                    <><Youtube className="mr-2 h-4 w-4" />Reconnect YouTube (izin pendapatan)</>
+                  )}
+                </Button>
+              </div>
+            )}
+          </div>
         </Card>
       </motion.div>
     );
@@ -139,6 +163,7 @@ export function YouTubeConnect() {
             <h3 className="font-display text-base font-semibold">Connect YouTube Channel</h3>
             <p className="text-sm text-muted-foreground">
               Connect your channel to fetch real analytics, video data, and audience insights.
+              Persetujuan Google termasuk izin laporan pendapatan agar Revenue bisa ditampilkan.
             </p>
           </div>
           <Button

@@ -39,6 +39,28 @@ interface ConnectionRow {
   channel_id: string;
 }
 
+const ANALYTICS_SCOPE =
+  "https://www.googleapis.com/auth/yt-analytics.readonly";
+const MONETARY_SCOPE =
+  "https://www.googleapis.com/auth/yt-analytics-monetary.readonly";
+
+// Cek per token persis: scope monetary BUKAN scope analytics biasa.
+function hasScope(scope: string | null | undefined, wanted: string): boolean {
+  if (!scope) return false;
+  return scope.split(/\s+/).includes(wanted);
+}
+
+// Metrik yang hanya boleh diminta dengan scope monetary.
+const MONETARY_METRICS = new Set([
+  "estimatedRevenue",
+  "estimatedAdRevenue",
+  "grossRevenue",
+  "cpm",
+  "playbackBasedCpm",
+  "adImpressions",
+  "monetizedPlaybacks",
+]);
+
 async function getConnection(userId: string): Promise<ConnectionRow | null> {
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -65,7 +87,7 @@ async function getConnection(userId: string): Promise<ConnectionRow | null> {
   return rows[0] as ConnectionRow;
 }
 
-async function updateTokens(userId: string, accessToken: string, expiresInSeconds: number) {
+async function updateTokens(userId: string, accessToken: string, expiresInSeconds: number, scope?: string) {
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
@@ -82,6 +104,7 @@ async function updateTokens(userId: string, accessToken: string, expiresInSecond
       body: JSON.stringify({
         access_token: accessToken,
         token_expires_at: new Date(Date.now() + expiresInSeconds * 1000).toISOString(),
+        ...(scope ? { scope } : {}),
         updated_at: new Date().toISOString(),
       }),
     },
@@ -92,7 +115,7 @@ async function updateTokens(userId: string, accessToken: string, expiresInSecond
   }
 }
 
-async function refreshAccessToken(refreshToken: string): Promise<{ access_token: string; expires_in: number }> {
+async function refreshAccessToken(refreshToken: string): Promise<{ access_token: string; expires_in: number; scope?: string }> {
   const creds = getOAuthCredentials();
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -118,22 +141,25 @@ async function refreshAccessToken(refreshToken: string): Promise<{ access_token:
   }
 
   const tokens = await res.json();
-  return { access_token: tokens.access_token, expires_in: tokens.expires_in };
+  return { access_token: tokens.access_token, expires_in: tokens.expires_in, scope: tokens.scope };
 }
 
-async function getValidToken(req: Request, userId: string): Promise<{ token: string; error: Response | null }> {
+async function getValidToken(req: Request, userId: string): Promise<{ token: string; scope: string; hasMonetaryScope: boolean; error: Response | null }> {
   const conn = await getConnection(userId);
   if (!conn) {
     return {
       token: "",
+      scope: "",
+      hasMonetaryScope: false,
       error: errorResponse(req, "YOUTUBE_CONNECTION_NOT_FOUND", "YouTube account is not connected. Please connect your YouTube account first.", 404),
     };
   }
 
-  const hasAnalyticsScope = conn.scope?.includes("yt-analytics.readonly");
-  if (!hasAnalyticsScope) {
+  if (!hasScope(conn.scope, ANALYTICS_SCOPE)) {
     return {
       token: "",
+      scope: conn.scope || "",
+      hasMonetaryScope: hasScope(conn.scope, MONETARY_SCOPE),
       error: errorResponse(req, "ANALYTICS_PERMISSION_MISSING", "YouTube Analytics permission is required. Please reconnect your YouTube account to grant analytics access.", 403),
     };
   }
@@ -143,24 +169,38 @@ async function getValidToken(req: Request, userId: string): Promise<{ token: str
     : true;
 
   if (!isExpired) {
-    return { token: conn.access_token, error: null };
+    return {
+      token: conn.access_token,
+      scope: conn.scope || "",
+      hasMonetaryScope: hasScope(conn.scope, MONETARY_SCOPE),
+      error: null,
+    };
   }
-
 
   if (!conn.refresh_token) {
     return {
       token: "",
+      scope: conn.scope || "",
+      hasMonetaryScope: hasScope(conn.scope, MONETARY_SCOPE),
       error: errorResponse(req, "YOUTUBE_REAUTH_REQUIRED", "YouTube authorization has expired and no refresh token is available. Please reconnect your account.", 401),
     };
   }
 
   try {
     const refreshed = await refreshAccessToken(conn.refresh_token);
-    await updateTokens(userId, refreshed.access_token, refreshed.expires_in);
-    return { token: refreshed.access_token, error: null };
+    await updateTokens(userId, refreshed.access_token, refreshed.expires_in, refreshed.scope);
+    const scope = refreshed.scope || conn.scope || "";
+    return {
+      token: refreshed.access_token,
+      scope,
+      hasMonetaryScope: hasScope(scope, MONETARY_SCOPE),
+      error: null,
+    };
   } catch (err) {
     return {
       token: "",
+      scope: conn.scope || "",
+      hasMonetaryScope: hasScope(conn.scope, MONETARY_SCOPE),
       error: errorResponse(req, "YOUTUBE_REAUTH_REQUIRED", `Failed to refresh YouTube token: ${err.message}. Please reconnect your account.`, 401),
     };
   }
@@ -254,7 +294,7 @@ Deno.serve(async (req: Request) => {
     }
 
 
-    const { token, error } = await getValidToken(req, userId);
+    const { token, hasMonetaryScope, error } = await getValidToken(req, userId);
     if (error) return error;
 
     const params = payload.params || {};
@@ -279,8 +319,29 @@ Deno.serve(async (req: Request) => {
         startDate: params.startDate as string | undefined,
         endDate: params.endDate as string | undefined,
       });
-      const metricsStr = (params.metrics as string) ||
-        "views,estimatedMinutesWatched,averageViewDuration,impressions,impressionsClickThroughRate,subscribersGained,subscribersLost,likes,comments,shares";
+      // Default ikutkan estimatedRevenue hanya bila izin monetary sudah
+      // diberikan; tanpa scope itu Google menolak seluruh request.
+      // Permintaan eksplisit metrik monetary tanpa scope dibalas error
+      // jelas (bukan angka 0 karangan) agar UI bisa mengarahkan reconnect.
+      const requestedMetrics = params.metrics as string | undefined;
+      if (requestedMetrics && !hasMonetaryScope) {
+        const monetaryRequested = requestedMetrics
+          .split(",")
+          .map((m) => m.trim())
+          .filter((m) => MONETARY_METRICS.has(m));
+        if (monetaryRequested.length > 0) {
+          return errorResponse(
+            req,
+            "MONETARY_PERMISSION_MISSING",
+            `Metrik pendapatan (${monetaryRequested.join(", ")}) butuh izin yt-analytics-monetary.readonly. Reconnect YouTube (izin pendapatan) lalu coba lagi; ini bukan bukti revenue $0.`,
+            403,
+            { hasMonetaryScope: false },
+          );
+        }
+      }
+      const metricsStr = requestedMetrics ||
+        ("views,estimatedMinutesWatched,averageViewDuration,impressions,impressionsClickThroughRate,subscribersGained,subscribersLost,likes,comments,shares" +
+          (hasMonetaryScope ? ",estimatedRevenue" : ""));
 
 
       if (new Date(startDate) > new Date(endDate)) {

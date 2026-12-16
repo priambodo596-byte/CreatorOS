@@ -39,6 +39,13 @@ import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase-client';
 import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
 import { JobQueue } from '@/components/ai-studio/job-queue';
+import { ProviderStatusCard } from '@/components/providers/provider-status';
+import { providerJobParams } from '@/lib/providers';
+import {
+  videoJobParams,
+  VIDEO_IMPORT_COLUMNS,
+  type VideoImportRow as LibraryVideo,
+} from '@/lib/video-library';
 
 const CATEGORIES = [
   'General', 'Gaming', 'Education', 'Tech', 'Vlog', 'Finance', 'Podcast', 'Review', 'Music', 'Sports',
@@ -69,6 +76,11 @@ export default function ThumbnailStudioPage() {
   const [category, setCategory] = useState('General');
   const [emotion, setEmotion] = useState('exciting');
   const [brandStyle, setBrandStyle] = useState('Bold');
+  const [hookText, setHookText] = useState('');
+  // Video library opsional: bila dipilih dan file-nya tersimpan, worker
+  // memakai frame video itu sebagai latar thumbnail.
+  const [libraryVideos, setLibraryVideos] = useState<LibraryVideo[]>([]);
+  const [selectedLibraryId, setSelectedLibraryId] = useState<string>('none');
 
   const [generating, setGenerating] = useState(false);
   const [queuedJobId, setQueuedJobId] = useState<string | null>(null);
@@ -76,8 +88,8 @@ export default function ThumbnailStudioPage() {
   const [loadingSaved, setLoadingSaved] = useState(true);
   const [savedError, setSavedError] = useState<string | null>(null);
 
-  const loadSaved = useCallback(async () => {
-    setLoadingSaved(true);
+  const loadSaved = useCallback(async (initial = false) => {
+    if (initial) setLoadingSaved(true);
     setSavedError(null);
     try {
       const { data, error } = await supabase
@@ -99,13 +111,29 @@ export default function ThumbnailStudioPage() {
 
   useEffect(() => {
     loadSaved();
+    // Hasil worker muncul tanpa refresh manual saat job selesai.
+    const t = setInterval(() => void loadSaved(), 15000);
+    return () => clearInterval(t);
   }, [loadSaved]);
+
+  useEffect(() => {
+    void supabase
+      .from('video_imports')
+      .select(VIDEO_IMPORT_COLUMNS)
+      .order('created_at', { ascending: false })
+      .limit(100)
+      .then(({ data }) => setLibraryVideos((data ?? []) as LibraryVideo[]));
+  }, []);
+
+  const selectedLibrary =
+    libraryVideos.find((v) => v.id === selectedLibraryId) ?? null;
 
   // P1 honesty fix: no image-generation provider is connected. The old
   // backend returned Pexels stock photos with hash-derived CTR/visual/SEO
-  // scores. Requests now go to the ai_studio_jobs queue for Muse; the
-  // canvas editor remains the real manual path. Nothing is generated or
-  // scored here.
+  // scores. Requests go to the ai_studio_jobs queue; Muse's thumbnail
+  // worker (scripts/thumbnail-worker.py) renders a real 1280x720 image
+  // locally (video frame or gradient + hook text, labelled as local
+  // render, not AI) and saves it to assets automatically.
   const handleGenerate = async () => {
     if (!title.trim()) {
       toast({ title: 'Video title is required', variant: 'destructive' });
@@ -121,12 +149,18 @@ export default function ThumbnailStudioPage() {
           `Kategori=${category}, emosi=${emotion}, gaya=${brandStyle}` +
           (audience ? `, audiens=${audience}` : '') +
           (keywords ? `, kata kunci=${keywords}` : '') +
+          (hookText ? `, teks hook="${hookText}"` : '') +
+          (selectedLibrary
+            ? `, video library="${selectedLibrary.name}"${selectedLibrary.storage_path ? ' (frame video jadi latar, lihat params.storage_path)' : ' (tanpa file tersimpan, latar gradien)'}`
+            : ', tanpa video terlampir (latar gradien)') +
           (description ? `\nDeskripsi: ${description}` : '') +
           (script ? `\nKonteks naskah: ${script.slice(0, 1000)}` : '') +
-          '\nBuatkan thumbnailnya bila alat gambar tersedia, atau beri konsep + teks thumbnail yang siap dibuat di editor. Jangan mengarang skor CTR/visual/SEO.' +
-          '\nKalau gambar benar-benar dibuat, simpan hasilnya ke library: upload ke bucket assets lalu insert baris assets (type=image, category=thumbnails, storage_path terisi, metadata.source=thumbnail-generate, metadata.job_title=judul video) supaya muncul di panel Saved Thumbnails halaman ini.',
+          '\nKerjakan dengan worker render lokal: python3 scripts/thumbnail-worker.py <job-id>. Worker merender gambar 1280x720 nyata (frame video bila storage_path ada, selain itu gradien + teks hook besar), upload ke bucket assets, insert assets (type=image, category=thumbnails), dan job result berisi URL gambar. Labeli jujur "render lokal Muse", bukan AI image generator. Jangan mengarang skor CTR/visual/SEO.',
         params: {
-          feature: 'thumbnail-generate', title, category, emotion, brandStyle, audience, keywords,
+          feature: 'thumbnail-generate', title, hook_text: hookText || null,
+          category, emotion, brandStyle, audience, keywords,
+          ...providerJobParams('image'),
+          ...(selectedLibrary ? videoJobParams(selectedLibrary) : {}),
           save_to: {
             table: 'assets', type: 'image', category: 'thumbnails',
             storage_bucket: 'assets', metadata_source: 'thumbnail-generate',
@@ -146,8 +180,10 @@ export default function ThumbnailStudioPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Thumbnail Generator"
-        description="Generate thumbnail AI belum tersedia di CreatorOS (belum ada provider gambar). Kirim permintaan ke antrean AI Studio untuk dikerjakan Muse, atau buat manual di editor canvas. Tidak ada skor CTR/visual yang dikarang di sini."
+        description="Belum ada provider gambar AI terhubung. Permintaan masuk antrean Muse: worker render lokal membuat gambar 1280x720 nyata (frame video upload atau latar gradien + teks hook) dan menyimpannya otomatis ke Saved Thumbnails + Asset Library. Itu render lokal, bukan AI image generator; tidak ada skor CTR/visual yang dikarang."
       />
+
+      <ProviderStatusCard capability="image" />
 
       {/* Generation Form */}
       <Card className="glass p-5 md:p-6">
@@ -160,6 +196,32 @@ export default function ThumbnailStudioPage() {
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. I Built an AI App in 24 Hours"
               />
+            </div>
+            <div>
+              <Label className="mb-1.5 block">Teks Hook di Thumbnail (opsional)</Label>
+              <Input
+                value={hookText}
+                onChange={(e) => setHookText(e.target.value)}
+                placeholder="mis. GAJI UMR BISA NABUNG! (kosong = diambil dari judul)"
+                maxLength={80}
+              />
+            </div>
+            <div>
+              <Label className="mb-1.5 block">Video dari Library untuk Latar Frame (opsional)</Label>
+              <Select value={selectedLibraryId} onValueChange={setSelectedLibraryId}>
+                <SelectTrigger><SelectValue placeholder="Tanpa video — latar gradien" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Tanpa video — latar gradien</SelectItem>
+                  {libraryVideos.map((v) => (
+                    <SelectItem key={v.id} value={v.id}>
+                      {v.name}{v.storage_path ? ' · file tersimpan' : ' · tanpa file'}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Video dengan file tersimpan: frame-nya jadi latar. Tanpa video: latar gradien + teks besar.
+              </p>
             </div>
             <div>
               <Label className="mb-1.5 block">Script (optional)</Label>
@@ -247,9 +309,9 @@ export default function ThumbnailStudioPage() {
 
       {queuedJobId && (
         <Card className="glass border-warning/30 p-4 text-sm text-muted-foreground">
-          Status: menunggu dikerjakan Muse (job {queuedJobId.slice(0, 8)}…). Belum ada gambar
-          thumbnail yang dihasilkan dan tidak ada skor yang dihitung. Hasilnya muncul di antrean
-          AI Studio saat selesai.
+          Status: menunggu dikerjakan Muse (job {queuedJobId.slice(0, 8)}…). Worker render lokal
+          akan membuat gambarnya dan menyimpannya otomatis ke Saved Thumbnails di bawah; tidak ada
+          skor yang dihitung.
         </Card>
       )}
 
@@ -257,7 +319,7 @@ export default function ThumbnailStudioPage() {
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-lg font-semibold">Saved Thumbnails</h2>
-          <Button variant="outline" size="sm" onClick={loadSaved} disabled={loadingSaved}>
+          <Button variant="outline" size="sm" onClick={() => void loadSaved(true)} disabled={loadingSaved}>
             <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loadingSaved ? 'animate-spin' : ''}`} />
             Muat Ulang
           </Button>
@@ -269,7 +331,7 @@ export default function ThumbnailStudioPage() {
         {loadingSaved ? (
           <LoadingState message="Loading saved thumbnails..." />
         ) : savedError ? (
-          <ErrorState message={savedError} onRetry={loadSaved} />
+          <ErrorState message={savedError} onRetry={() => void loadSaved(true)} />
         ) : savedThumbnails.length === 0 ? (
           <EmptyState
             icon={ImageIcon}

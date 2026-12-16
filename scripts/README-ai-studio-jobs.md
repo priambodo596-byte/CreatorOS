@@ -52,3 +52,39 @@ Catatan:
   `result_text`; gunakan `--json-file` hanya bila hasil terstruktur membantu.
 - Jangan mengarang status: klaim dulu sebelum mengerjakan, selesaikan hanya
   setelah hasil benar-benar ditulis.
+
+## Worker khusus per fitur
+
+Job dengan `params.feature` tertentu dikerjakan worker lokal, bukan teks
+bebas. Cron antrean (tiap 2 menit) memilih berdasarkan feature:
+
+```bash
+# Thumbnail Generator: render lokal 1280x720 (frame video bila
+# params.storage_path ada, selain itu gradien + teks hook), upload ke
+# bucket assets, insert baris assets (category=thumbnails) sehingga
+# muncul di Saved Thumbnails + Asset Library, job result berisi URL.
+# Label jujur: render lokal Muse, bukan AI image generator.
+python3 scripts/thumbnail-worker.py --list-pending   # job thumbnail menunggu
+python3 scripts/thumbnail-worker.py <job-id>
+
+# Uji render tanpa database/storage:
+python3 scripts/thumbnail-worker.py --render-only \
+  --title "Judul Video" --hook "TEKS HOOK" --category Finance \
+  --out /tmp/thumbnail.jpg
+```
+
+Worker lain: `scripts/video-clipper.py` (video-clipper),
+`scripts/video-worker.py` (hook-analyzer/scene-detect/scene-export).
+
+## Provider berbayar (belum terhubung)
+
+TTS/transkripsi/gambar/render belum punya provider terhubung; antrean
+Muse adalah pengganti sementara dengan batas sarana mesin yang dinyatakan
+di UI (`lib/providers.ts`). Konfigurasi nanti diisi di `ai_provider_keys`
+(`capability`/`model`/`config`, migration `20261216130000`) tanpa mengubah
+UI fitur. Pilihan + harga untuk keputusan Rio: `docs/providers.md`.
+
+Catatan: job dengan `params.feature = "automation"` berasal dari executor
+Automation (langkah AI workflow/agent). Kerjakan seperti job lain; hasilmu
+dipakai `scripts/automation-worker.mjs` untuk melanjutkan execution-nya.
+Lihat `scripts/README-automation-worker.md`.
