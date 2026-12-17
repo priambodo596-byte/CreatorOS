@@ -183,7 +183,7 @@ export async function getUpcomingItems(limit = 5): Promise<UpcomingItem[]> {
       type: 'content terjadwal (internal)',
       scheduled_date: c.scheduled_at,
       source: 'content' as const,
-      href: `/dashboard/content/${c.id}`,
+      href: `/dashboard/content/detail?id=${c.id}`,
     })),
     ...(drafts.data || []).map((d: any) => ({
       id: `publishing-${d.id}`,

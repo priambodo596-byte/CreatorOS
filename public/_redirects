@@ -1,0 +1,5 @@
+# URL lama detail konten /dashboard/content/<uuid> -> rute statis detail?id=
+# (deploy zip statis: rute dinamis [id] tidak punya HTML prerender -> 404).
+# Halaman statis yang benar-benar ada (archived, draft, dll.) tetap menang
+# karena redirect ini tidak dipaksa (!).
+/dashboard/content/:id  /dashboard/content/detail?id=:id  302

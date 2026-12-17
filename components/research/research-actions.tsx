@@ -88,7 +88,7 @@ export function ResearchActions({
       setStatus({
         kind: 'success',
         message: 'Tersimpan ke Content sebagai draft riset.',
-        href: `/dashboard/content/${saved.id}`,
+        href: `/dashboard/content/detail?id=${saved.id}`,
         hrefLabel: 'Buka di Content',
       });
     } catch (e) {

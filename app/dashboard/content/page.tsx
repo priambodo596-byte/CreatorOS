@@ -420,7 +420,7 @@ function ContentPageInner() {
                 <TableRow key={item.id}>
                   <TableCell><Checkbox checked={selectedIds.includes(item.id)} onCheckedChange={() => toggleSelect(item.id)} /></TableCell>
                   <TableCell className="max-w-[150px] sm:max-w-[220px] lg:max-w-[280px]">
-                    <Link href={`/dashboard/content/${item.id}`} className="flex min-w-0 items-center gap-3 hover:underline">
+                    <Link href={`/dashboard/content/detail?id=${item.id}`} className="flex min-w-0 items-center gap-3 hover:underline">
                       <div className="hidden h-9 w-16 shrink-0 overflow-hidden rounded bg-muted min-[430px]:block">
                         {item.thumbnail_url ? <RemoteImage src={item.thumbnail_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center"><Video className="h-4 w-4 text-muted-foreground" /></div>}
                       </div>
@@ -636,7 +636,7 @@ function RowActions({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem asChild>
-          <Link href={`/dashboard/content/${item.id}`}>Pratinjau</Link>
+          <Link href={`/dashboard/content/detail?id=${item.id}`}>Pratinjau</Link>
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onEdit(item)}>Ubah</DropdownMenuItem>
         <DropdownMenuItem onClick={() => onDuplicate(item)}><Copy className="mr-2 h-3.5 w-3.5" />Duplikat</DropdownMenuItem>
@@ -674,7 +674,7 @@ function ContentCard({
         <div className="absolute right-2 top-2"><RowActions item={item} onEdit={onEdit} onDuplicate={onDuplicate} onArchive={onArchive} onDelete={onDelete} /></div>
       </div>
       <div className="p-3">
-        <Link href={`/dashboard/content/${item.id}`} className="line-clamp-2 text-sm font-medium hover:underline">{item.title}</Link>
+        <Link href={`/dashboard/content/detail?id=${item.id}`} className="line-clamp-2 text-sm font-medium hover:underline">{item.title}</Link>
         <div className="mt-2 flex items-center justify-between">
           <Badge variant="secondary" className={STATUS_COLORS[item.status]}>{item.status}</Badge>
           <span className="text-xs text-muted-foreground">{categories.find((c) => c.id === item.category_id)?.name || '—'}</span>
@@ -705,7 +705,7 @@ function ContentRow({
         {item.thumbnail_url ? <RemoteImage src={item.thumbnail_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center"><Video className="h-5 w-5 text-muted-foreground" /></div>}
       </div>
       <div className="min-w-0 flex-1">
-        <Link href={`/dashboard/content/${item.id}`} className="truncate text-sm font-medium hover:underline">{item.title}</Link>
+        <Link href={`/dashboard/content/detail?id=${item.id}`} className="truncate text-sm font-medium hover:underline">{item.title}</Link>
         <p className="mt-0.5 text-xs text-muted-foreground">{item.description || 'No description'}</p>
         <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
           <span>{categories.find((c) => c.id === item.category_id)?.name || 'Uncategorized'}</span>

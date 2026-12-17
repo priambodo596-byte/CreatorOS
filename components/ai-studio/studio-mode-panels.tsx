@@ -226,7 +226,7 @@ function SaveResultToContent({
         </div>
         {savedId ? (
           <Button asChild variant="outline" size="sm">
-            <Link href={`/dashboard/content/${savedId}`}>
+            <Link href={`/dashboard/content/detail?id=${savedId}`}>
               Buka di Content <ExternalLink className="ml-2 h-3.5 w-3.5" />
             </Link>
           </Button>

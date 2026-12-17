@@ -2,7 +2,8 @@
 import { RemoteImage } from '@/components/ui/remote-image';
 
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
@@ -17,7 +18,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
-import { ErrorState, LoadingState } from '@/components/dashboard/shared';
+import { LoadingState } from '@/components/dashboard/shared';
 import {
   getContentById, getContentActivities, deleteContent, duplicateContent, archiveContent,
   sendContentToPublishing,
@@ -31,11 +32,15 @@ const STATUS_COLORS: Record<string, string> = {
   archived: 'bg-muted text-muted-foreground',
 };
 
-export default function ContentDetailPage() {
-  const params = useParams();
+function ContentDetail() {
+  const searchParams = useSearchParams();
   const router = useRouter();
   const { toast } = useToast();
-  const id = params?.id as string;
+  // Rute statis detail?id=<uuid>: deploy CreatorOS berupa zip statis di
+  // Netlify, jadi rute dinamis [id] tidak punya HTML hasil prerender dan
+  // URL langsung/refresh selalu 404. URL lama /dashboard/content/<uuid>
+  // dialihkan ke sini lewat public/_redirects.
+  const id = searchParams?.get('id') || '';
 
   const [item, setItem] = useState<ContentItem | null>(null);
   const [activities, setActivities] = useState<ContentActivity[]>([]);
@@ -62,7 +67,7 @@ export default function ContentDetailPage() {
     }
   }, [id]);
 
-  useEffect(() => { if (id) load(); }, [id, load]);
+  useEffect(() => { if (id) load(); else setLoading(false); }, [id, load]);
 
   async function handleSendToPublishing() {
     if (!item || sending) return;
@@ -88,10 +93,10 @@ export default function ContentDetailPage() {
     if (!item) return;
     try {
       const copy = await duplicateContent(item.id);
-      toast({ title: 'Content duplicated' });
-      router.push(`/dashboard/content/${copy.id}`);
+      toast({ title: 'Konten diduplikat' });
+      router.push(`/dashboard/content/detail?id=${copy.id}`);
     } catch {
-      toast({ title: 'Duplicate failed', variant: 'destructive' });
+      toast({ title: 'Gagal menduplikat konten', variant: 'destructive' });
     }
   }
 
@@ -99,11 +104,11 @@ export default function ContentDetailPage() {
     if (!item) return;
     try {
       await archiveContent(item.id);
-      toast({ title: 'Content archived' });
+      toast({ title: 'Konten diarsipkan' });
       setArchiveOpen(false);
       load();
     } catch {
-      toast({ title: 'Archive failed', variant: 'destructive' });
+      toast({ title: 'Gagal mengarsipkan konten', variant: 'destructive' });
     }
   }
 
@@ -111,17 +116,17 @@ export default function ContentDetailPage() {
     if (!item) return;
     try {
       await deleteContent(item.id);
-      toast({ title: 'Moved to trash' });
+      toast({ title: 'Konten dipindah ke sampah' });
       router.push('/dashboard/content');
     } catch {
-      toast({ title: 'Delete failed', variant: 'destructive' });
+      toast({ title: 'Gagal menghapus konten', variant: 'destructive' });
     }
   }
 
   if (loading) {
     return (
       <div className="space-y-6 p-4 md:p-6 lg:p-8">
-        <LoadingState message="Loading content..." />
+        <LoadingState message="Memuat konten..." />
       </div>
     );
   }
@@ -129,7 +134,22 @@ export default function ContentDetailPage() {
   if (error || !item) {
     return (
       <div className="space-y-6 p-4 md:p-6 lg:p-8">
-        <ErrorState message={error || 'Content not found'} onRetry={load} />
+        <Card className="mx-auto max-w-lg border border-border bg-card p-6 text-center shadow-xs">
+          <h1 className="text-lg font-semibold text-foreground">Konten tidak ditemukan</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {error
+              ? 'Konten ini gagal dimuat. Coba lagi, atau kembali ke daftar konten.'
+              : 'Konten dengan tautan ini tidak ada, sudah dihapus, atau bukan milik akunmu.'}
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <Link href="/dashboard/content">
+              <Button size="sm"><ArrowLeft className="mr-2 h-4 w-4" />Kembali ke daftar konten</Button>
+            </Link>
+            {id && (
+              <Button variant="outline" size="sm" onClick={load}>Coba lagi</Button>
+            )}
+          </div>
+        </Card>
       </div>
     );
   }
@@ -172,7 +192,7 @@ export default function ContentDetailPage() {
                   <Badge variant="outline" className="capitalize">{item.content_type}</Badge>
                 </div>
                 <h1 className="mt-3 text-xl font-semibold tracking-tight text-foreground md:text-2xl">{item.title}</h1>
-                <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{item.description || 'No description provided.'}</p>
+                <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{item.description || 'Belum ada deskripsi.'}</p>
                 {item.tags?.length > 0 && (
                   <div className="mt-4 flex flex-wrap gap-2">
                     {item.tags.map((tag) => (
@@ -209,7 +229,7 @@ export default function ContentDetailPage() {
                   ))}
                 </div>
               ) : (
-                <p className="py-6 text-center text-sm text-muted-foreground">No activity recorded yet.</p>
+                <p className="py-6 text-center text-sm text-muted-foreground">Belum ada aktivitas tercatat.</p>
               )}
             </Card>
           </motion.div>
@@ -224,10 +244,10 @@ export default function ContentDetailPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-muted-foreground"><Calendar className="h-4 w-4" />Dibuat</span><span>{new Date(item.created_at).toLocaleDateString()}</span></div>
                 <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-muted-foreground"><Calendar className="h-4 w-4" />Diperbarui</span><span>{new Date(item.updated_at).toLocaleDateString()}</span></div>
                 {item.scheduled_at && (
-                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-muted-foreground"><Clock className="h-4 w-4" />Scheduled (internal)</span><span>{new Date(item.scheduled_at).toLocaleString()}</span></div>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-muted-foreground"><Clock className="h-4 w-4" />Jadwal (internal)</span><span>{new Date(item.scheduled_at).toLocaleString()}</span></div>
                 )}
                 {item.published_at && (
-                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-muted-foreground"><Clock className="h-4 w-4" />Marked published (internal)</span><span>{new Date(item.published_at).toLocaleString()}</span></div>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-muted-foreground"><Clock className="h-4 w-4" />Ditandai terbit (internal)</span><span>{new Date(item.published_at).toLocaleString()}</span></div>
                 )}
               </div>
             </Card>
@@ -240,13 +260,13 @@ export default function ContentDetailPage() {
                 <div>
                   <div className="mb-1 flex items-center justify-between text-sm">
                     <span className="flex items-center gap-2 text-muted-foreground"><Gauge className="h-4 w-4" />SEO Score</span>
-                    <span className="font-medium">{item.seo_score != null ? `${item.seo_score}/100` : 'Not scored'}</span>
+                    <span className="font-medium">{item.seo_score != null ? `${item.seo_score}/100` : 'Belum dinilai'}</span>
                   </div>
                 </div>
                 <div>
                   <div className="mb-1 flex items-center justify-between text-sm">
                     <span className="flex items-center gap-2 text-muted-foreground"><ImageIcon className="h-4 w-4" />Thumbnail Score</span>
-                    <span className="font-medium">{item.thumbnail_score != null ? `${item.thumbnail_score}/100` : 'Not scored'}</span>
+                    <span className="font-medium">{item.thumbnail_score != null ? `${item.thumbnail_score}/100` : 'Belum dinilai'}</span>
                   </div>
                 </div>
               </div>
@@ -258,8 +278,8 @@ export default function ContentDetailPage() {
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Move to Trash?</AlertDialogTitle>
-            <AlertDialogDescription>&quot;{item.title}&quot; will be moved to Trash. You can restore it later.</AlertDialogDescription>
+            <AlertDialogTitle>Pindah ke Sampah?</AlertDialogTitle>
+            <AlertDialogDescription>&quot;{item.title}&quot; akan dipindah ke Sampah. Kamu bisa memulihkannya nanti.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Batal</AlertDialogCancel>
@@ -271,8 +291,8 @@ export default function ContentDetailPage() {
       <AlertDialog open={archiveOpen} onOpenChange={setArchiveOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Archive Content?</AlertDialogTitle>
-            <AlertDialogDescription>&quot;{item.title}&quot; will be archived and hidden from active views.</AlertDialogDescription>
+            <AlertDialogTitle>Arsipkan Konten?</AlertDialogTitle>
+            <AlertDialogDescription>&quot;{item.title}&quot; akan diarsipkan dan disembunyikan dari tampilan aktif.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Batal</AlertDialogCancel>
@@ -281,5 +301,13 @@ export default function ContentDetailPage() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+export default function ContentDetailPage() {
+  return (
+    <Suspense fallback={<div className="space-y-6 p-4 md:p-6 lg:p-8"><LoadingState message="Memuat konten..." /></div>}>
+      <ContentDetail />
+    </Suspense>
   );
 }

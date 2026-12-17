@@ -109,7 +109,7 @@ export default function CalendarPage() {
           video_id: null,
           project_id: null,
           source: 'content' as const,
-          href: `/dashboard/content/${c.id}`,
+          href: `/dashboard/content/detail?id=${c.id}`,
         })),
         ...(draftsRes.data || []).map((d: any) => ({
           id: `publishing-${d.id}`,

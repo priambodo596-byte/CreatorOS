@@ -643,7 +643,7 @@ export default function DashboardPage() {
               {dash.recentContent.map((item) => (
                 <li key={item.id}>
                   <Link
-                    href={`/dashboard/content/${item.id}`}
+                    href={`/dashboard/content/detail?id=${item.id}`}
                     className="flex items-center gap-3 rounded-md px-2 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-4"
                   >
                     <span className="relative block h-12 w-20 shrink-0 overflow-hidden rounded-md bg-muted sm:h-14 sm:w-24">

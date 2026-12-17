@@ -456,7 +456,7 @@ export default function ArchivedContentPage() {
                   </TableCell>
                   <TableCell className="max-w-[150px] sm:max-w-[220px] lg:max-w-[300px]">
                     <Link
-                      href={`/dashboard/content/${item.id}`}
+                      href={`/dashboard/content/detail?id=${item.id}`}
                       className="flex items-center gap-3 hover:underline"
                     >
                       <div className="hidden h-9 w-16 shrink-0 overflow-hidden rounded bg-muted min-[430px]:block">
@@ -672,7 +672,7 @@ function ArchivedRowActions({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem asChild>
-          <Link href={`/dashboard/content/${item.id}`}>Pratinjau</Link>
+          <Link href={`/dashboard/content/detail?id=${item.id}`}>Pratinjau</Link>
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onRestore(item)}>
           <RotateCcw className="mr-2 h-3.5 w-3.5" />
@@ -753,7 +753,7 @@ function ArchivedCard({
       </div>
       <div className="p-3">
         <Link
-          href={`/dashboard/content/${item.id}`}
+          href={`/dashboard/content/detail?id=${item.id}`}
           className="line-clamp-2 text-sm font-medium hover:underline"
         >
           {item.title}
@@ -828,7 +828,7 @@ function ArchivedRow({
       </div>
       <div className="min-w-0 flex-1">
         <Link
-          href={`/dashboard/content/${item.id}`}
+          href={`/dashboard/content/detail?id=${item.id}`}
           className="truncate text-sm font-medium hover:underline"
         >
           {item.title}
