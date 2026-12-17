@@ -40,6 +40,8 @@ const GROUP_SPECS: { title: string; subGroups: { title: string; items: ItemSpec[
         items: [
           ['/dashboard', 'Dashboard'],
           ['/dashboard/approval', 'Approval'],
+          // Di grup Utama agar ketemu dari HP tanpa scroll jauh ke Sistem.
+          ['/dashboard/automation/integrations', 'Pusat Integrasi'],
           ['/dashboard/projects', 'Proyek'],
           ['/dashboard/calendar', 'Kalender Konten'],
           ['/dashboard/tasks', 'Tugas'],
@@ -177,7 +179,6 @@ const GROUP_SPECS: { title: string; subGroups: { title: string; items: ItemSpec[
           ['/dashboard/automation/agent', 'Agen AI'],
           ['/dashboard/automation/pipeline', 'Pipeline Video'],
           ['/dashboard/automation/jobs', 'Job Terjadwal'],
-          ['/dashboard/automation/integrations', 'Integrasi'],
           ['/dashboard/automation/webhooks', 'Webhook'],
           ['/dashboard/automation/logs', 'Log Aktivitas'],
         ],

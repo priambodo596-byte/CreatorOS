@@ -73,7 +73,7 @@ export function FacebookPublishPanel({ draft }: {
         <p className="mt-2 text-xs text-muted-foreground">
           Facebook Page belum terhubung ke CreatorOS. Profil pribadi Antonius Prio tetap bisa
           dipublish lewat Muse dengan approval-mu; API resmi Meta hanya untuk Page.{" "}
-          <Link className="text-primary underline" href="/dashboard/automation/integrations">
+          <Link className="text-primary underline" href="/dashboard/automation/integrations?tab=facebook">
             Buka Pusat Integrasi &gt; Facebook
           </Link>{" "}
           untuk langkah menyambungkannya.

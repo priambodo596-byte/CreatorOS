@@ -140,6 +140,29 @@ export default function IntegrationsCenterPage() {
 
   const [tab, setTab] = useState<IntegrationTab>("youtube");
 
+  // Tautan langsung ?tab=facebook membuka tab itu (jalan pintas Dashboard),
+  // dan callback OAuth Facebook (state fb_) juga mendarat di tab Facebook.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const wanted = params.get("tab");
+    const tabs: IntegrationTab[] = [
+      "youtube", "facebook", "google", "ai", "storage",
+      "social", "automation", "notifications", "developer", "webhooks",
+    ];
+    if (wanted && tabs.includes(wanted as IntegrationTab)) {
+      setTab(wanted as IntegrationTab);
+    } else if (params.get("state")?.startsWith("fb_")) {
+      setTab("facebook");
+    }
+  }, []);
+
+  const changeTab = (value: string) => {
+    setTab(value as IntegrationTab);
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", value);
+    window.history.replaceState({}, "", url.toString());
+  };
+
   // YouTube state
   const [ytLoading, setYtLoading] = useState(false);
   const [ytError, setYtError] = useState<string | null>(null);
@@ -383,10 +406,10 @@ export default function IntegrationsCenterPage() {
         }
       />
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v as IntegrationTab)}>
-        <TabsList className="bg-muted border border-border flex flex-wrap gap-2 h-auto">
-          <TabsTrigger value="youtube">YouTube</TabsTrigger>
-          <TabsTrigger value="facebook">Facebook</TabsTrigger>
+      <Tabs value={tab} onValueChange={changeTab}>
+        <TabsList className="bg-muted border border-border flex flex-wrap gap-2 h-auto p-2">
+          <TabsTrigger value="youtube" className="min-h-11 px-4">YouTube</TabsTrigger>
+          <TabsTrigger value="facebook" className="min-h-11 px-4">Facebook</TabsTrigger>
           <TabsTrigger value="google">Akun Google</TabsTrigger>
           <TabsTrigger value="ai">Provider AI</TabsTrigger>
           <TabsTrigger value="storage">Penyimpanan</TabsTrigger>

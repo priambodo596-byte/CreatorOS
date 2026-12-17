@@ -22,6 +22,7 @@ import {
   Trash2,
   RefreshCw,
   Plus,
+  Plug,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -43,6 +44,7 @@ import {
 } from 'recharts';
 
 const QUICK_ACTIONS = [
+  { label: 'Pusat Integrasi', description: 'Hubungkan Facebook, YouTube, dan layanan lain', icon: Plug, href: '/dashboard/automation/integrations?tab=facebook' },
   { label: 'Upload Video', description: 'Terbitkan ke YouTube', icon: Upload, href: '/dashboard/publishing' },
   { label: 'Buat Naskah', description: 'Generator naskah AI Studio', icon: PenLine, href: '/dashboard/ai-studio?mode=script' },
   { label: 'Buat Thumbnail', description: 'Generator thumbnail', icon: ImageIcon, href: '/dashboard/thumbnail-studio' },
