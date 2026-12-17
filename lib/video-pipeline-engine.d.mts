@@ -4,6 +4,7 @@ export interface PipelineStageDef {
   title: string;
   tier: 'murah' | 'kualitas' | 'premium' | null;
   gate: boolean;
+  output: 'teks' | 'paket-teks' | 'file-video' | 'publikasi';
   desc: string;
 }
 
@@ -17,7 +18,12 @@ export function buildStagePrompt(
     notes?: string;
     format?: string;
     platforms?: string[];
-    previous?: Array<{ no: number; title: string; result?: string | null }>;
+    previous?: Array<{
+      no: number;
+      title: string;
+      result?: string | null;
+      handoff?: Record<string, unknown> | null;
+    }>;
     revisionNote?: string;
     analyticsContext?: string;
   },

@@ -1038,3 +1038,26 @@ belum terhubung secara jujur; TikTok belum terhubung. Bukti uji contoh
 1-3 selesai (sonnet-55) berhenti di gerbang script, persetujuan uji
 melanjutkan tahap 4-7 (deepseek-v3/sonnet-55) sampai berhenti di
 gerbang approval final tahap 7; tidak ada yang diterbitkan.
+
+### Orkestrasi antaragen — 2026-12-17
+
+Setiap tahap pipeline kini punya agen berperan resmi
+(`lib/agent-orchestration.mjs`: Agen Riset, Strategist, Script &
+Storyboard, Aset, Produksi, Editor/QC, Optimasi, Publishing, Analitik)
+dengan kontrak masukan/keluaran. Keluaran wajib diakhiri blok
+```handoff JSON (keputusan, alasan, untuk_berikutnya, risiko);
+`scripts/pipeline-worker.py` memvalidasinya sebelum meneruskan —
+hasil tidak lengkap dikembalikan ke agen sebelumnya dengan catatan
+(maksimal 2x, `return_count`), bukan dilanjutkan asal. Semua kiriman
+tercatat di `agent_messages` (migrasi 20261217150000, terpasang live,
+RLS own-user) dan terlihat sebagai Log komunikasi antaragen di UI
+Pipeline Video; handoff tampil per tahap. Menu Agen AI menampilkan
+peran agen dan peta kemampuan fitur yang bisa dioperasikan AI
+(dioperasikan AI / AI siapkan Rio approval / belum bisa, jujur).
+Bukti uji pipeline "UJI ORKESTRASI: Alarm pagi pejuang rupiah"
+2026-12-17: keluaran tahap 1 yang sengaja tidak lengkap dikembalikan
+Agen Strategist dengan alasan, job revisi selesai sonnet-55 3.194
+token dengan handoff valid, tahap 2 selesai sonnet-55 6.207 token,
+log dispatch→return→handoff→dispatch→handoff→dispatch berurutan;
+pipeline uji dihentikan sebelum tahap 3 agar tidak membakar saldo,
+tidak ada yang diterbitkan.

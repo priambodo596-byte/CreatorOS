@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Check, ChevronDown, ChevronUp, Clapperboard, Loader2, PencilLine,
-  Play, RefreshCw, X,
+  Play, RefreshCw, X, Download, Film,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -20,11 +20,12 @@ import { PageHeader, EmptyState, ErrorState, LoadingState } from '@/components/d
 import { cn } from '@/lib/utils';
 import { PIPELINE_STAGES, PIPELINE_PLATFORMS } from '@/lib/video-pipeline-engine.mjs';
 import {
-  listPipelines, listStages, createPipeline, approveStage, approveFinal,
-  reviseStage, rejectPipeline, runAnalyticsStage, nextCycle,
-  PIPELINE_STATUS_LABEL, STAGE_STATUS_LABEL,
-  type VideoPipeline, type PipelineStage,
+  listPipelines, listStages, listAgentMessages, createPipeline, approveStage,
+  approveFinal, reviseStage, rejectPipeline, runAnalyticsStage, nextCycle,
+  PIPELINE_STATUS_LABEL, STAGE_STATUS_LABEL, AGENT_MESSAGE_KIND_LABEL,
+  type VideoPipeline, type PipelineStage, type AgentMessage,
 } from '@/lib/video-pipeline';
+import { agentRoleByStage } from '@/lib/agent-orchestration.mjs';
 
 const FORMATS = [
   'Shorts/Reels vertikal 30-60 detik',
@@ -32,6 +33,24 @@ const FORMATS = [
   'Video horizontal 3-8 menit',
   'Cerita chat vertikal 45-60 detik',
 ];
+
+const OUTPUT_LABEL: Record<string, string> = {
+  teks: 'Hasil: teks',
+  'paket-teks': 'Hasil: paket teks (belum file)',
+  'file-video': 'Hasil: FILE VIDEO MP4',
+  publikasi: 'Hasil: publikasi (approval Rio)',
+};
+
+interface PipelineVideoFile {
+  public_url: string;
+  duration_seconds?: number;
+  width?: number;
+  height?: number;
+  size_bytes?: number;
+  voice_source?: string;
+  visual_source?: string;
+  music_source?: string;
+}
 
 function stageBadgeClass(status: PipelineStage['status']): string {
   switch (status) {
@@ -56,6 +75,7 @@ export default function PipelineVideoPage() {
   const [pipelines, setPipelines] = useState<VideoPipeline[]>([]);
   const [selected, setSelected] = useState<VideoPipeline | null>(null);
   const [stages, setStages] = useState<PipelineStage[]>([]);
+  const [messages, setMessages] = useState<AgentMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -74,6 +94,7 @@ export default function PipelineVideoPage() {
       const current = list.find((p) => p.id === (keepId ?? selected?.id)) ?? list[0] ?? null;
       setSelected(current);
       setStages(current ? await listStages(current.id) : []);
+      setMessages(current ? await listAgentMessages(current.id).catch(() => []) : []);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal memuat pipeline.');
@@ -267,6 +288,54 @@ export default function PipelineVideoPage() {
                 </div>
               </div>
 
+              {(() => {
+                const videoStage = stages.find(
+                  (st) => (st.provider as { video?: PipelineVideoFile })?.video?.public_url,
+                );
+                const video = (videoStage?.provider as { video?: PipelineVideoFile })?.video;
+                const stage5 = stages.find((st) => st.stage_no === 5);
+                if (!video) {
+                  return stage5 && stage5.status === 'done' ? (
+                    <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-4 text-sm">
+                      <p className="font-medium">File video belum jadi</p>
+                      <p className="text-muted-foreground">
+                        Tahap 5 baru selesai sebagai paket produksi teks. Worker render
+                        Muse akan membuat MP4-nya dari storyboard tahap 3 dan pemutarnya
+                        muncul di sini. Belum ada yang bisa diputar atau diterbitkan.
+                      </p>
+                    </div>
+                  ) : null;
+                }
+                return (
+                  <div className="rounded-lg border border-teal-700/30 bg-teal-700/5 p-4">
+                    <h3 className="flex items-center gap-2 font-semibold">
+                      <Film className="h-5 w-5 text-teal-700" /> Hasil video pipeline
+                    </h3>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {video.duration_seconds ? `${Math.round(video.duration_seconds)} detik` : ''}
+                      {video.width && video.height ? ` · ${video.width}x${video.height}` : ''}
+                      {' · '}visual grafis animasi dibuat sendiri, narasi{' '}
+                      {video.voice_source === 'tanpa-narasi' ? 'belum ada (teks di layar)' : 'TTS Bahasa Indonesia'},
+                      subtitle terbakar, musik orisinal. Berhenti di approval kamu, belum diterbitkan.
+                    </p>
+                    <video
+                      controls
+                      playsInline
+                      preload="metadata"
+                      src={video.public_url}
+                      className="mx-auto mt-3 aspect-[9/16] w-full max-w-[320px] rounded-lg bg-black"
+                    />
+                    <div className="mt-3 flex justify-center">
+                      <Button asChild variant="outline">
+                        <a href={video.public_url} download target="_blank" rel="noreferrer">
+                          <Download className="mr-2 h-4 w-4" /> Unduh MP4
+                        </a>
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })()}
+
               <ol className="space-y-3">
                 {PIPELINE_STAGES.map((def) => {
                   const stage = stages.find((s) => s.stage_no === def.no);
@@ -286,11 +355,17 @@ export default function PipelineVideoPage() {
                           {def.no}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium">{def.title}</span>
+                          <span className="block truncate font-medium">
+                            {agentRoleByStage(def.no)?.agent ?? def.title}
+                            <span className="font-normal text-muted-foreground"> · {def.title}</span>
+                          </span>
                           <span className="block truncate text-xs text-muted-foreground">
-                            {def.desc}
+                            {agentRoleByStage(def.no)?.role ?? def.desc}
                           </span>
                         </span>
+                        <Badge variant="outline" className="hidden shrink-0 sm:inline-flex">
+                          {OUTPUT_LABEL[def.output] ?? def.output}
+                        </Badge>
                         <Badge className={cn('shrink-0', stageBadgeClass(stage.status))}>
                           {STAGE_STATUS_LABEL[stage.status]}
                         </Badge>
@@ -299,6 +374,12 @@ export default function PipelineVideoPage() {
 
                       {open && (
                         <div className="mt-3 space-y-3">
+                          <p className="text-xs text-muted-foreground">
+                            {def.no === 1
+                              ? 'Konteks diterima: ide, catatan, format, dan platform dari Rio.'
+                              : `Konteks diterima resmi dari agen tahap sebelumnya (hasil + handoff tahap 1-${def.no - 1} diteruskan ke prompt tahap ini, bukan berdiri sendiri).`}
+                            {' '}Hasil tahap ini diteruskan ke agen berikutnya.
+                          </p>
                           {provider.model && (
                             <p className="text-xs text-muted-foreground">
                               VPS Murah · {provider.model}
@@ -309,6 +390,29 @@ export default function PipelineVideoPage() {
                           )}
                           {stage.error_message && (
                             <p className="text-sm text-red-600">{stage.error_message}</p>
+                          )}
+                          {stage.handoff && Object.keys(stage.handoff).length > 0 && (
+                            <div className="rounded-md border border-teal-700/30 bg-teal-700/5 p-3 text-sm">
+                              <p className="font-medium">Handoff ke agen berikutnya</p>
+                              {typeof stage.handoff.keputusan === 'string' && (
+                                <p className="mt-1"><span className="text-muted-foreground">Keputusan:</span> {stage.handoff.keputusan}</p>
+                              )}
+                              {typeof stage.handoff.alasan === 'string' && (
+                                <p className="mt-1"><span className="text-muted-foreground">Alasan:</span> {stage.handoff.alasan}</p>
+                              )}
+                              {Array.isArray(stage.handoff.untuk_berikutnya) && (
+                                <ul className="mt-1 list-disc pl-5">
+                                  {(stage.handoff.untuk_berikutnya as string[]).map((item, i) => (
+                                    <li key={i}>{item}</li>
+                                  ))}
+                                </ul>
+                              )}
+                            </div>
+                          )}
+                          {stage.return_count > 0 && (
+                            <p className="text-xs text-amber-600">
+                              Dikembalikan agen berikutnya {stage.return_count}x untuk dilengkapi.
+                            </p>
                           )}
                           {def.no === 8 && (
                             <p className="text-sm text-muted-foreground">
@@ -408,6 +512,51 @@ export default function PipelineVideoPage() {
                   );
                 })}
               </ol>
+
+              <section aria-label="Log komunikasi antaragen" className="space-y-3">
+                <h3 className="font-semibold">Log komunikasi antaragen</h3>
+                <p className="text-sm text-muted-foreground">
+                  Setiap agen mengirim konteks terstruktur ke agen berikutnya. Bila hasil
+                  tidak lengkap, agen berikutnya mengembalikannya dengan catatan, bukan
+                  melanjutkan asal. Keputusan approval-mu juga tercatat di sini.
+                </p>
+                {messages.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    Belum ada log untuk pipeline ini. Pipeline baru akan mencatat kiriman
+                    antaragen sejak tahap riset.
+                  </p>
+                ) : (
+                  <ol className="space-y-2">
+                    {messages.map((m) => (
+                      <li key={m.id} className="rounded-lg border p-3 text-sm">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium">{m.from_agent}</span>
+                          <span aria-hidden>→</span>
+                          <span className="font-medium">{m.to_agent}</span>
+                          <Badge
+                            className={cn(
+                              'shrink-0',
+                              m.kind === 'return'
+                                ? 'bg-amber-500 text-white'
+                                : m.kind === 'approval'
+                                  ? 'bg-teal-700 text-white'
+                                  : 'bg-muted text-muted-foreground',
+                            )}
+                          >
+                            {AGENT_MESSAGE_KIND_LABEL[m.kind]}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">
+                            {new Date(m.created_at).toLocaleString('id-ID', {
+                              day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+                            })}
+                          </span>
+                        </div>
+                        <p className="mt-1 break-words text-muted-foreground">{m.summary}</p>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </section>
             </Card>
           )}
         </>

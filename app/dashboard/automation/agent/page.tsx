@@ -73,6 +73,7 @@ import {
   type AgentRunRow,
 } from '@/lib/automation';
 import { TEXT_TIER_MODELS, TEXT_TIER_LABEL, type TextTier } from '@/lib/text-provider';
+import { AI_CAPABILITY_MAP, AGENT_ROLES } from '@/lib/agent-orchestration.mjs';
 import {
   runAgent,
   reconcileAutomation,
@@ -766,6 +767,59 @@ export default function AutomationAgentPage() {
           ))}
         </div>
       </Card>
+
+      <section aria-label="Peran agen pipeline" className="space-y-3">
+        <h2 className="font-display text-lg font-semibold">Peran agen & komunikasi antaragen</h2>
+        <p className="text-sm text-muted-foreground">
+          Di Pipeline Video setiap agen punya peran sendiri dan berkomunikasi lewat
+          handoff terstruktur (keputusan, alasan, arahan untuk agen berikutnya, risiko).
+          Hasil yang tidak lengkap dikembalikan ke agen sebelumnya dengan catatan, dan
+          semua kiriman terlihat di log Pipeline Video. Approval tetap di tanganmu di
+          tahap script, hasil akhir, dan publish.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {AGENT_ROLES.map((r) => (
+            <Card key={r.key} className="space-y-1 p-3 text-sm">
+              <p className="font-medium">{r.stage}. {r.agent}</p>
+              <p className="text-muted-foreground">{r.role}</p>
+              <p className="text-xs text-muted-foreground">
+                Terima: {r.inputs.join('; ')} · Kirim: {r.outputs.join('; ')}
+              </p>
+            </Card>
+          ))}
+        </div>
+      </section>
+
+      <section aria-label="Peta kemampuan AI" className="space-y-3">
+        <h2 className="font-display text-lg font-semibold">Fitur yang bisa dioperasikan AI</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {AI_CAPABILITY_MAP.map((c) => (
+            <Card key={c.feature} className="space-y-1 p-3 text-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="font-medium">{c.feature}</p>
+                <Badge
+                  className={
+                    c.status === 'ai'
+                      ? 'bg-teal-700 text-white'
+                      : c.status === 'approval'
+                        ? 'bg-amber-500 text-white'
+                        : 'bg-muted text-muted-foreground'
+                  }
+                >
+                  {c.status === 'ai'
+                    ? 'Dioperasikan AI'
+                    : c.status === 'approval'
+                      ? 'AI siapkan, kamu approval'
+                      : 'Belum bisa'}
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground">Menu: {c.menu}</p>
+              <p className="text-muted-foreground">{c.how}</p>
+              <p className="text-xs text-muted-foreground">Batas: {c.limit}</p>
+            </Card>
+          ))}
+        </div>
+      </section>
 
       <Card className="bg-card border shadow-xs border-warning/40 p-4 text-sm text-muted-foreground">
         <span className="font-medium text-warning">Batas executor:</span> {AUTOMATION_LIMITS_NOTE}{' '}

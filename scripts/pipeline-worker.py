@@ -7,7 +7,11 @@ berhenti di waiting_approval menunggu Rio; tahap lain otomatis
 mengantrekan tahap berikutnya (prompt dibangun lib/video-pipeline-
 engine.mjs lewat node, sama persis dengan UI). Tahap 8 publishing tidak
 pernah dijalankan worker ini — publish hanya setelah approval final Rio
-lewat Upload Center/jalur platform yang ada.
+lewat Upload Center/jalur platform yang ada. Setelah tahap 5 selesai,
+worker ini merender FILE VIDEO MP4 nyata dari storyboard tahap 3 lewat
+scripts/pipeline-render.py (grafis animasi sendiri + narasi TTS +
+subtitle terbakar + musik orisinal) dan menautkannya ke tahap 5/7,
+supaya Rio bisa memutarnya di halaman Pipeline Video sebelum approval.
 
 Usage: python3 scripts/pipeline-worker.py
 Exit 0 selalu bila sinkronisasi jalan; JSON ringkasan ke stdout.
@@ -25,6 +29,14 @@ import ai_studio_jobs as queue  # noqa: E402
 ROOT = os.path.expanduser("~/workspace/creatoros")
 PIPELINES = f"https://{queue.HOST}/rest/v1/video_pipelines"
 STAGES = f"https://{queue.HOST}/rest/v1/video_pipeline_stages"
+MESSAGES = f"https://{queue.HOST}/rest/v1/agent_messages"
+AGENT_NAMES = {
+    0: "Rio", 1: "Agen Riset", 2: "Agen Strategist",
+    3: "Agen Script & Storyboard", 4: "Agen Aset", 5: "Agen Produksi",
+    6: "Agen Editor / Quality Control", 7: "Agen Optimasi Sosial Media",
+    8: "Agen Publishing", 9: "Agen Analitik",
+}
+MAX_RETURNS = 2
 GATE_STAGES = {3, 7}
 TIER_MODELS = {
     "murah": ["deepseek-v3", "qwen3-flash", "gpt-4o-mini", "sonnet-55"],
@@ -35,13 +47,47 @@ STAGE_TIER = {1: "kualitas", 2: "kualitas", 3: "kualitas", 4: "murah",
               5: "murah", 6: "kualitas", 7: "murah", 9: "kualitas"}
 
 
-def build_prompt(stage_no, pipeline, previous):
+def log_message(pipeline, from_stage, to_stage, kind, summary,
+                payload=None, status="accepted"):
+    try:
+        queue.api("POST", MESSAGES, {
+            "pipeline_id": pipeline["id"], "user_id": pipeline["user_id"],
+            "from_stage": from_stage, "to_stage": to_stage,
+            "from_agent": AGENT_NAMES.get(from_stage, f"Tahap {from_stage}"),
+            "to_agent": AGENT_NAMES.get(to_stage, f"Tahap {to_stage}"),
+            "kind": kind, "summary": summary,
+            "payload": payload or {}, "status": status,
+        }, prefer="return=representation")
+    except Exception:
+        pass  # log komunikasi tidak boleh menggagalkan pipeline
+
+
+def validate_output(stage_no, text):
+    code = (
+        "import { validateStageOutput } from './lib/agent-orchestration.mjs';"
+        "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{"
+        "const {stage,text}=JSON.parse(d);"
+        "process.stdout.write(JSON.stringify(validateStageOutput(stage,text)));});"
+    )
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", code],
+        input=json.dumps({"stage": stage_no, "text": text or ""}),
+        capture_output=True, text=True, cwd=ROOT, timeout=30,
+    )
+    if proc.returncode != 0:
+        return {"ok": False, "handoff": None,
+                "problems": [f"Validasi handoff gagal: {proc.stderr[:200]}"]}
+    return json.loads(proc.stdout)
+
+
+def build_prompt(stage_no, pipeline, previous, revision_note=None):
     ctx = {
         "idea": pipeline["idea"],
         "notes": pipeline.get("notes") or "",
         "format": pipeline.get("format") or "",
         "platforms": pipeline.get("platforms") or [],
         "previous": previous,
+        "revisionNote": revision_note or "",
     }
     code = (
         "import { buildStagePrompt } from './lib/video-pipeline-engine.mjs';"
@@ -59,14 +105,15 @@ def build_prompt(stage_no, pipeline, previous):
     return proc.stdout
 
 
-def enqueue_next(pipeline, stage_no):
+def enqueue_next(pipeline, stage_no, revision_note=None):
     _, stages = queue.api(
         "GET", f"{STAGES}?select=*&pipeline_id=eq.{pipeline['id']}&order=stage_no.asc")
     previous = [
-        {"no": s["stage_no"], "title": s["title"], "result": s["result_text"]}
+        {"no": s["stage_no"], "title": s["title"], "result": s["result_text"],
+         "handoff": s.get("handoff") or {}}
         for s in stages if s["stage_no"] < stage_no and s.get("result_text")
     ]
-    prompt = build_prompt(stage_no, pipeline, previous)
+    prompt = build_prompt(stage_no, pipeline, previous, revision_note)
     tier = STAGE_TIER[stage_no]
     params = {
         "feature": "pipeline-video",
@@ -90,7 +137,60 @@ def enqueue_next(pipeline, stage_no):
     queue.api("PATCH", f"{PIPELINES}?id=eq.{pipeline['id']}",
               {"status": "running", "current_stage": stage_no},
               prefer="return=representation")
+    if not revision_note:
+        log_message(
+            pipeline, stage_no - 1 if stage_no > 1 else 0, stage_no,
+            "dispatch",
+            f"Konteks terstruktur + handoff tahap sebelumnya dikirim ke "
+            f"{AGENT_NAMES[stage_no]}.",
+            {"job_id": job["id"]})
     return job["id"]
+
+
+def render_video(pipeline):
+    """Render MP4 nyata untuk pipeline ini; gagal tidak menggagalkan teks."""
+    python = os.path.join(ROOT, ".tts-venv", "bin", "python")
+    if not os.path.exists(python):
+        python = sys.executable
+    try:
+        proc = subprocess.run(
+            [python, os.path.join(ROOT, "scripts", "pipeline-render.py"),
+             pipeline["id"]],
+            capture_output=True, text=True, cwd=ROOT, timeout=900)
+        if proc.returncode != 0:
+            log_message(pipeline, 5, 6, "return",
+                        "Render video tahap 5 gagal, paket teks tetap diteruskan: "
+                        + (proc.stderr or proc.stdout)[-300:],
+                        {}, status="returned")
+            return {"ok": False, "error": (proc.stderr or "")[-300:]}
+        log_message(pipeline, 5, 6, "handoff",
+                    "File video MP4 hasil render tahap 5 diteruskan ke Agen "
+                    "Editor/QC dan menunggu approval Rio di gerbang final.",
+                    {})
+        return {"ok": True}
+    except Exception as e:  # render tidak boleh menggagalkan pipeline teks
+        return {"ok": False, "error": str(e)[:300]}
+
+
+def sweep_missing_videos(actions):
+    """Pipeline lama tahap 5 done tapi belum punya file video: render."""
+    try:
+        _, stages = queue.api(
+            "GET", f"{STAGES}?select=pipeline_id,provider"
+                   "&stage_no=eq.5&status=eq.done")
+    except Exception:
+        return
+    for st in stages or []:
+        if ((st.get("provider") or {}).get("video")):
+            continue
+        _, pipes = queue.api(
+            "GET", f"{PIPELINES}?select=*&id=eq.{st['pipeline_id']}")
+        if pipes and pipes[0]["status"] != "rejected":
+            result = render_video(pipes[0])
+            actions.append({"pipeline": st["pipeline_id"], "stage": 5,
+                            "action": "video_rendered" if result["ok"]
+                            else "video_render_failed",
+                            "error": result.get("error")})
 
 
 def main():
@@ -129,14 +229,52 @@ def main():
             actions.append({"pipeline": pipeline["id"], "stage": stage["stage_no"],
                             "action": "failed"})
             continue
-        # job done
+        # job done: validasi kontrak handoff antaragen sebelum diteruskan
         provider = (job.get("result") or {}).get("provider") or {}
         gate = stage["stage_no"] in GATE_STAGES
+        check = validate_output(stage["stage_no"], job.get("result_text"))
+        if not check["ok"] and (stage.get("return_count") or 0) < MAX_RETURNS:
+            problems = "; ".join(check["problems"])
+            next_stage = min(stage["stage_no"] + 1, 9)
+            queue.api("PATCH", f"{STAGES}?id=eq.{stage['id']}",
+                      {"return_count": (stage.get("return_count") or 0) + 1,
+                       "error_message": f"Dikembalikan agen berikutnya: {problems}"},
+                      prefer="return=representation")
+            log_message(
+                pipeline, next_stage, stage["stage_no"], "return",
+                f"{AGENT_NAMES[next_stage]} mengembalikan pekerjaan ke "
+                f"{AGENT_NAMES[stage['stage_no']]}: {problems}",
+                {"problems": check["problems"],
+                 "return_count": (stage.get("return_count") or 0) + 1},
+                status="returned")
+            job_id = enqueue_next(
+                pipeline, stage["stage_no"],
+                revision_note=(
+                    "Pekerjaanmu dikembalikan agen berikutnya karena belum "
+                    f"lengkap: {problems} Lengkapi hasil tahap ini dan akhiri "
+                    "dengan blok handoff JSON yang valid."))
+            actions.append({"pipeline": pipeline["id"], "stage": stage["stage_no"],
+                            "action": "returned", "job_id": job_id,
+                            "problems": check["problems"]})
+            continue
+        handoff = check.get("handoff") or {}
+        existing_video = ((stage.get("provider") or {}).get("video"))
+        if existing_video and not provider.get("video"):
+            provider = {**provider, "video": existing_video}
         queue.api("PATCH", f"{STAGES}?id=eq.{stage['id']}",
                   {"status": "waiting_approval" if gate else "done",
                    "result_text": job.get("result_text"),
+                   "handoff": handoff,
                    "provider": provider, "error_message": None},
                   prefer="return=representation")
+        to_stage = 0 if gate else min(stage["stage_no"] + 1, 9)
+        log_message(
+            pipeline, stage["stage_no"], to_stage, "handoff",
+            (handoff.get("keputusan")
+             or f"Hasil tahap {stage['stage_no']} diterima"
+                f"{' menunggu approval Rio' if gate else ''}."),
+            {"handoff": handoff, "valid": check["ok"],
+             "problems": check["problems"]})
         if gate:
             queue.api("PATCH", f"{PIPELINES}?id=eq.{pipeline['id']}",
                       {"status": "waiting_approval",
@@ -150,10 +288,17 @@ def main():
                       prefer="return=representation")
             actions.append({"pipeline": pipeline["id"], "stage": 9, "action": "done"})
         elif stage["stage_no"] < 7:
+            if stage["stage_no"] == 5:
+                rendered = render_video(pipeline)
+                actions.append({"pipeline": pipeline["id"], "stage": 5,
+                                "action": "video_rendered" if rendered["ok"]
+                                else "video_render_failed",
+                                "error": rendered.get("error")})
             job_id = enqueue_next(pipeline, stage["stage_no"] + 1)
             actions.append({"pipeline": pipeline["id"], "stage": stage["stage_no"],
                             "action": "advanced", "next_stage": stage["stage_no"] + 1,
                             "job_id": job_id})
+    sweep_missing_videos(actions)
     print(json.dumps({"ok": True, "actions": actions}, ensure_ascii=False, indent=2))
     return 0
 

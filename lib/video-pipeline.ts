@@ -1,6 +1,7 @@
 import { supabase } from './supabase-client';
 import { withTextProviderParams } from './text-provider';
 import { PIPELINE_STAGES, buildStagePrompt, stageByNo } from './video-pipeline-engine.mjs';
+import { agentRoleByStage } from './agent-orchestration.mjs';
 import { sendContentToPublishing, type ContentItem } from './content';
 
 /**
@@ -47,12 +48,36 @@ export interface PipelineStage {
   status: StageStatus;
   job_id: string | null;
   result_text: string | null;
+  handoff: Record<string, unknown>;
+  return_count: number;
   provider: Record<string, unknown>;
   revision_note: string | null;
   error_message: string | null;
   created_at: string;
   updated_at: string;
 }
+
+export interface AgentMessage {
+  id: string;
+  pipeline_id: string;
+  user_id: string;
+  from_stage: number | null;
+  to_stage: number | null;
+  from_agent: string;
+  to_agent: string;
+  kind: 'dispatch' | 'handoff' | 'return' | 'approval';
+  summary: string;
+  payload: Record<string, unknown>;
+  status: 'accepted' | 'returned' | 'pending';
+  created_at: string;
+}
+
+export const AGENT_MESSAGE_KIND_LABEL: Record<AgentMessage['kind'], string> = {
+  dispatch: 'Kirim konteks',
+  handoff: 'Handoff diterima',
+  return: 'Dikembalikan untuk dilengkapi',
+  approval: 'Keputusan Rio',
+};
 
 export const PIPELINE_STATUS_LABEL: Record<PipelineStatus, string> = {
   running: 'Berjalan',
@@ -102,6 +127,43 @@ export async function listStages(pipelineId: string): Promise<PipelineStage[]> {
   return (data ?? []) as PipelineStage[];
 }
 
+export async function listAgentMessages(pipelineId: string): Promise<AgentMessage[]> {
+  const { data, error } = await supabase
+    .from('agent_messages')
+    .select('*')
+    .eq('pipeline_id', pipelineId)
+    .order('created_at', { ascending: true });
+  if (error) throw new Error(`Gagal membaca log antaragen: ${error.message}`);
+  return (data ?? []) as AgentMessage[];
+}
+
+/** Catat komunikasi antaragen; kegagalan log tidak menggagalkan alur. */
+export async function logAgentMessage(input: {
+  pipelineId: string;
+  userId: string;
+  fromStage: number | null;
+  toStage: number | null;
+  kind: AgentMessage['kind'];
+  summary: string;
+  payload?: Record<string, unknown>;
+  status?: AgentMessage['status'];
+}): Promise<void> {
+  const name = (stage: number | null) =>
+    stage === null || stage === 0 ? 'Rio' : agentRoleByStage(stage)?.agent ?? `Tahap ${stage}`;
+  await supabase.from('agent_messages').insert({
+    pipeline_id: input.pipelineId,
+    user_id: input.userId,
+    from_stage: input.fromStage,
+    to_stage: input.toStage,
+    from_agent: name(input.fromStage),
+    to_agent: name(input.toStage),
+    kind: input.kind,
+    summary: input.summary,
+    payload: input.payload ?? {},
+    status: input.status ?? 'accepted',
+  });
+}
+
 /** Antrekan job teks untuk satu tahap dan tandai tahap queued. */
 export async function enqueueStageJob(
   pipeline: VideoPipeline,
@@ -113,7 +175,7 @@ export async function enqueueStageJob(
   const stages = await listStages(pipeline.id);
   const previous = stages
     .filter((s) => s.stage_no < stageNo && s.result_text)
-    .map((s) => ({ no: s.stage_no, title: s.title, result: s.result_text }));
+    .map((s) => ({ no: s.stage_no, title: s.title, result: s.result_text, handoff: s.handoff }));
   const prompt = buildStagePrompt(stageNo, {
     idea: pipeline.idea,
     notes: pipeline.notes ?? undefined,
@@ -155,6 +217,18 @@ export async function enqueueStageJob(
     .from('video_pipelines')
     .update({ status: 'running', current_stage: stageNo })
     .eq('id', pipeline.id);
+  await logAgentMessage({
+    pipelineId: pipeline.id,
+    userId: pipeline.user_id,
+    fromStage: revisionNote ? 0 : stageNo > 1 ? stageNo - 1 : 0,
+    toStage: stageNo,
+    kind: revisionNote ? 'return' : 'dispatch',
+    summary: revisionNote
+      ? `Revisi diminta: ${revisionNote}`
+      : `Konteks terstruktur dikirim ke ${agentRoleByStage(stageNo)?.agent ?? def.title} (ide, format, platform, handoff tahap sebelumnya).`,
+    payload: { job_id: job.id, revision_note: revisionNote ?? null },
+    status: revisionNote ? 'returned' : 'accepted',
+  });
 }
 
 export async function createPipeline(input: {
@@ -204,6 +278,14 @@ export async function approveStage(pipeline: VideoPipeline, stageNo: number): Pr
     .eq('stage_no', stageNo)
     .eq('status', 'waiting_approval');
   if (error) throw new Error(`Gagal menyetujui tahap: ${error.message}`);
+  await logAgentMessage({
+    pipelineId: pipeline.id,
+    userId: pipeline.user_id,
+    fromStage: 0,
+    toStage: stageNo + 1,
+    kind: 'approval',
+    summary: `Rio menyetujui tahap ${stageNo}, lanjut ke ${agentRoleByStage(stageNo + 1)?.agent ?? 'tahap berikutnya'}.`,
+  });
   if (stageNo < 7) {
     await enqueueStageJob(pipeline, stageNo + 1);
   }
@@ -266,6 +348,15 @@ export async function approveFinal(
       publishing_draft_id: draftId,
     })
     .eq('id', pipeline.id);
+  await logAgentMessage({
+    pipelineId: pipeline.id,
+    userId: pipeline.user_id,
+    fromStage: 0,
+    toStage: 8,
+    kind: 'approval',
+    summary: 'Rio menyetujui final tahap 7; draft Content + Publishing dibuat, publish tetap menunggu keputusan Rio.',
+    payload: { content_item_id: item.id, publishing_draft_id: draftId, publish_at: publishAt },
+  });
   return { contentItemId: item.id, publishingDraftId: draftId };
 }
 
