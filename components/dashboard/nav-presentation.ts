@@ -39,6 +39,7 @@ const GROUP_SPECS: { title: string; subGroups: { title: string; items: ItemSpec[
         title: '',
         items: [
           ['/dashboard', 'Dashboard'],
+          ['/dashboard/approval', 'Approval'],
           ['/dashboard/projects', 'Proyek'],
           ['/dashboard/calendar', 'Kalender Konten'],
           ['/dashboard/tasks', 'Tugas'],

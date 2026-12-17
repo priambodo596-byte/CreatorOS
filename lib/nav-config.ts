@@ -54,6 +54,7 @@ import {
   FileEdit,
   Send,
   CheckCircle2,
+  ClipboardCheck,
   Archive,
   Tag,
   ListMusic,
@@ -85,6 +86,7 @@ export const NAV_SECTIONS: NavSection[] = [
     title: '',
     items: [
       { label: 'Dashboard', icon: LayoutDashboard, href: '/dashboard' },
+      { label: 'Approval', icon: ClipboardCheck, href: '/dashboard/approval' },
     ],
   },
   {

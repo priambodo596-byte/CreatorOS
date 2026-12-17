@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Youtube, ChevronLeft, ChevronRight, Menu, X } from 'lucide-react';
 import { NAV_GROUPS, findActiveNav } from './nav-presentation';
+import { countPendingApprovals } from '@/lib/approval-inbox';
 import { cn } from '@/lib/utils';
 
 function Brand({ collapsed = false }: { collapsed?: boolean }) {
@@ -43,6 +44,25 @@ function NavList({
   const searchParams = useSearchParams();
   const activeHref = findActiveNav(pathname, searchParams?.toString() ?? '')?.item.href;
   const navRef = useRef<HTMLElement>(null);
+  const [approvalCount, setApprovalCount] = useState(0);
+
+  // Badge jumlah menunggu di menu Approval, diperbarui berkala.
+  useEffect(() => {
+    let cancelled = false;
+    const refresh = () => {
+      countPendingApprovals()
+        .then((n) => {
+          if (!cancelled) setApprovalCount(n);
+        })
+        .catch(() => undefined);
+    };
+    refresh();
+    const timer = setInterval(refresh, 30000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [pathname]);
 
   // Menu aktif selalu digeser ke posisi terlihat di dalam sidebar
   // (desktop maupun drawer mobile), tanpa menggeser halaman utama.
@@ -111,6 +131,17 @@ function NavList({
                           aria-hidden
                         />
                         {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+                        {item.href === '/dashboard/approval' && approvalCount > 0 && (
+                          <span
+                            aria-label={`${approvalCount} menunggu approval`}
+                            className={cn(
+                              'shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[11px] font-semibold leading-none text-primary-foreground',
+                              collapsed && 'absolute right-1 top-1 px-1',
+                            )}
+                          >
+                            {approvalCount > 99 ? '99+' : approvalCount}
+                          </span>
+                        )}
                       </Link>
                     </li>
                   );

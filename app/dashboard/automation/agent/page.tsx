@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
   Bot,
@@ -608,6 +609,12 @@ export default function AutomationAgentPage() {
           <Inbox className="h-5 w-5 text-primary" />
           <h2 className="font-display text-lg font-semibold">Menunggu approval</h2>
           <Badge variant={approvals.length > 0 ? 'default' : 'outline'}>{approvals.length} draft</Badge>
+          <Link
+            href="/dashboard/approval"
+            className="text-xs font-medium text-primary hover:underline"
+          >
+            Buka semua approval (draft agen + pipeline) di menu Approval
+          </Link>
         </div>
         {approvals.length === 0 ? (
           <Card className="bg-card border border-border shadow-xs p-4 text-sm text-muted-foreground">
