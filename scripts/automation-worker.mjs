@@ -14,7 +14,17 @@
  *   3. runs due agents (schedule != manual, next_run_at <= now),
  *   4. finalizes running scheduled jobs whose child already finished,
  *   5. dispatches subscribed webhooks (workflow/agent/job .completed/.failed)
- *      with HMAC signing, updating their counters.
+ *      with HMAC signing, updating their counters,
+ *   6. turns finished approval-agent runs (config.approval = true, the
+ *      ready-made presets) into pending agent_approvals drafts for Rio to
+ *      approve/revise/reject in the Agen AI menu — nothing is published
+ *      automatically — and reports approvals_created + pending_approvals
+ *      in its JSON output so the cron can tell Rio on WhatsApp.
+ *
+ * Agent schedules support daily@HH:MM and weekly@D HH:MM in WIB
+ * (lib/automation-engine.mjs nextRunAt); manual/paused/stopped agents are
+ * never run by the due-agent sweep. AI jobs enqueued here carry the same
+ * VPS Murah text-provider routing as browser-enqueued jobs.
  *
  * youtube_research steps read real metadata from trending_videos_cache
  * (newest rows, filtered by country/category_id, keyword matched against
@@ -38,6 +48,9 @@
  * Usage:
  *   node scripts/automation-worker.mjs list
  *   node scripts/automation-worker.mjs run [--limit 20] [--dry-run]
+ *   node scripts/automation-worker.mjs approvals
+ *   node scripts/automation-worker.mjs run-agent <agent-id>
+ *   node scripts/automation-worker.mjs advance-run <agent-run-id>
  *
  * `list` and `--dry-run` only read. `run` prints a JSON summary; individual
  * executions failing is recorded in the database and is not a worker error
@@ -52,6 +65,7 @@ import {
   AUTOMATION_FEATURE,
   buildAgentAi,
   buildAiStep,
+  buildApprovalRow,
   buildNotifyMessage,
   buildResearchStep,
   buildWebhookStep,
@@ -67,6 +81,7 @@ import {
   parseDelayMs,
   summarizeNodeResults,
   validateWebhookUrl,
+  withTextProviderParams,
 } from '../lib/automation-engine.mjs';
 
 async function envFileValue(name) {
@@ -219,13 +234,119 @@ async function activityLog({ user_id, action, entity_type, entity_id, details = 
 }
 
 async function enqueueAiJob({ userId, kind, prompt, params }) {
+  const jobKind = AI_JOB_KINDS.includes(kind) ? kind : 'chat';
   return insertRow('ai_studio_jobs', {
     user_id: userId,
-    kind: AI_JOB_KINDS.includes(kind) ? kind : 'chat',
+    kind: jobKind,
     prompt,
-    params: { ...params, feature: AUTOMATION_FEATURE },
+    // Routing provider teks yang sama dengan browser: job teks agen/workflow
+    // terjadwal juga dikerjakan VPS Murah (tier preset dihormati), bukan
+    // hanya job yang diantrekan dari halaman yang sedang terbuka.
+    params: withTextProviderParams(jobKind, { ...params, feature: AUTOMATION_FEATURE }),
     status: 'pending',
   });
+}
+
+/**
+ * Kotak approval: run agen approval yang selesai menjadi draft pending di
+ * agent_approvals (dedupe agent_run_id unik). Tidak ada publish otomatis.
+ * Mengembalikan id approval (baru atau yang sudah ada), atau null.
+ */
+async function createApprovalDraft({ agent, run, resultText, provider }) {
+  const row = buildApprovalRow({
+    agent,
+    runId: run.id,
+    userId: run.user_id,
+    resultText,
+    provider: provider && typeof provider === 'object' ? provider : null,
+  });
+  if (!row) return null;
+  const inserted = await request('agent_approvals', '?on_conflict=agent_run_id', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
+    body: JSON.stringify(row),
+  });
+  if (Array.isArray(inserted) && inserted[0]?.id) return inserted[0].id;
+  const existing = await selectOne(
+    'agent_approvals',
+    `agent_run_id=eq.${encodeURIComponent(run.id)}&select=id`,
+  ).catch(() => null);
+  return existing?.id ?? null;
+}
+
+/**
+ * Jaring pengaman: run agen approval yang sudah completed tetapi belum
+ * punya draft approval (mis. worker versi lama / insert gagal) dibuatkan
+ * draftnya dari result_text tersimpan. Dedupe agent_run_id unik membuat
+ * ini aman dijalankan tiap putaran.
+ */
+async function backfillApprovals(limit = 50) {
+  const created = [];
+  const runs = await select(
+    'agent_runs',
+    `status=eq.completed&order=created_at.desc&limit=${limit}&select=id,user_id,agent_id,result`,
+  ).catch(() => []);
+  const candidates = runs.filter(
+    (r) => r.result?.result_text && !r.result?.approval_id,
+  );
+  if (!candidates.length) return created;
+  const agentIds = [...new Set(candidates.map((r) => r.agent_id).filter(Boolean))];
+  const agents = await select(
+    'ai_agents',
+    `id=in.(${agentIds.map(encodeURIComponent).join(',')})&select=*`,
+  ).catch(() => []);
+  const agentById = new Map(agents.map((a) => [a.id, a]));
+  for (const run of candidates) {
+    const agent = agentById.get(run.agent_id);
+    if (!agent || agent.config?.approval !== true) continue;
+    try {
+      const approvalId = await createApprovalDraft({
+        agent,
+        run,
+        resultText: run.result.result_text,
+        provider: run.result.provider ?? null,
+      });
+      if (approvalId) {
+        created.push(approvalId);
+        await patchById('agent_runs', run.id, {
+          result: { ...run.result, approval_id: approvalId },
+        }).catch(() => undefined);
+      }
+    } catch (e) {
+      console.error(`backfill approval run ${run.id} gagal: ${e.message}`);
+    }
+  }
+  return created;
+}
+
+/** Draft approval pending saat ini (untuk laporan cron ke Rio). */
+async function pendingApprovalsSummary() {
+  try {
+    const rows = await select(
+      'agent_approvals',
+      'status=eq.pending&order=created_at.desc&limit=50&select=id,agent_id,title,created_at',
+    );
+    const agentIds = [...new Set(rows.map((r) => r.agent_id).filter(Boolean))];
+    const names = new Map();
+    if (agentIds.length) {
+      const agents = await select(
+        'ai_agents',
+        `id=in.(${agentIds.map(encodeURIComponent).join(',')})&select=id,name`,
+      ).catch(() => []);
+      for (const a of agents) names.set(a.id, a.name);
+    }
+    return {
+      count: rows.length,
+      items: rows.map((r) => ({
+        id: r.id,
+        agent_name: names.get(r.agent_id) ?? null,
+        title: r.title,
+        created_at: r.created_at,
+      })),
+    };
+  } catch (e) {
+    return { count: null, error: e.message, items: [] };
+  }
 }
 
 // ─── Webhook delivery (direct, signed, SSRF-guarded) ────────────────────────
@@ -872,6 +993,22 @@ async function advanceAgentRun(runId) {
   const finalize = async (status, errorMessage, resultText) => {
     const completedAt = nowIso();
     log(status === 'completed' ? 'success' : 'error', errorMessage ?? 'Agent selesai; hasil ada di run ini.');
+    if (status === 'completed' && resultText) {
+      try {
+        const approvalId = await createApprovalDraft({
+          agent,
+          run,
+          resultText,
+          provider: result.provider ?? null,
+        });
+        if (approvalId) {
+          result.approval_id = approvalId;
+          log('success', 'Draft masuk kotak approval (Menunggu approval di menu Agen AI); belum diterbitkan apa pun.');
+        }
+      } catch (e) {
+        log('warning', `Draft approval gagal dibuat: ${e.message}. Hasil run tetap tersimpan di riwayat.`);
+      }
+    }
     const updated = await releaseRow('agent_runs', runId, token, claim.lockSupported, {
       status,
       started_at: startedAt,
@@ -938,10 +1075,19 @@ async function advanceAgentRun(runId) {
       if (job.status === 'failed') {
         return await finalize('failed', job.error_message ?? 'Langkah AI agent gagal dikerjakan Muse.', null);
       }
+      const providerMeta = job.result?.provider;
+      if (providerMeta && typeof providerMeta === 'object') {
+        result.provider = providerMeta;
+        const usage = providerMeta.usage?.total_tokens;
+        log('success', `Langkah AI selesai via VPS Murah model ${providerMeta.model ?? '-'}${typeof usage === 'number' ? `, ${usage} token` : ''}.`);
+      }
       return await finalize('completed', null, job.result_text);
     }
 
-    const built = buildAgentAi(agent);
+    const built = buildAgentAi(agent, {
+      revisionNote: result.revision_note ?? undefined,
+      previousDraft: result.previous_draft ?? undefined,
+    });
     if (!built.ok) {
       log('error', built.error);
       return await finalize('failed', built.error, null);
@@ -985,7 +1131,7 @@ async function advanceAgentRun(runId) {
   }
 }
 
-async function runAgent(agentId, { source = 'worker', scheduledJobId = null } = {}) {
+async function runAgent(agentId, { source = 'worker', scheduledJobId = null, revisionNote = null, previousDraft = null, revisionOfApprovalId = null } = {}) {
   const agent = await byId('ai_agents', agentId);
   if (!agent) throw new Error(`Agent ${agentId} tidak ditemukan.`);
   const run = await insertRow('agent_runs', {
@@ -994,7 +1140,13 @@ async function runAgent(agentId, { source = 'worker', scheduledJobId = null } = 
     status: 'pending',
     task: null,
     logs: [],
-    result: { source, ...(scheduledJobId ? { scheduled_job_id: scheduledJobId } : {}) },
+    result: {
+      source,
+      ...(scheduledJobId ? { scheduled_job_id: scheduledJobId } : {}),
+      ...(revisionNote ? { revision_note: revisionNote } : {}),
+      ...(previousDraft ? { previous_draft: String(previousDraft).slice(0, 16000) } : {}),
+      ...(revisionOfApprovalId ? { revision_of_approval_id: revisionOfApprovalId } : {}),
+    },
     progress: 0,
   });
   await activityLog({
@@ -1104,7 +1256,9 @@ async function discover(limit) {
     executions,
     runs,
     dueJobs,
-    dueAgents: dueAgents.filter((a) => a.schedule && a.schedule !== 'manual'),
+    dueAgents: dueAgents.filter(
+      (a) => a.schedule && a.schedule !== 'manual' && a.status !== 'paused' && a.status !== 'stopped',
+    ),
     runningJobs,
   };
 }
@@ -1140,6 +1294,24 @@ if (command === 'list' || (command === 'run' && flags.dryRun)) {
         due_scheduled_jobs: found.dueJobs,
         due_agents: found.dueAgents,
         running_scheduled_jobs: found.runningJobs.map((j) => ({ id: j.id, name: j.name })),
+        pending_approvals: await pendingApprovalsSummary(),
+      },
+      null,
+      2,
+    ),
+  );
+} else if (command === 'approvals') {
+  console.log(JSON.stringify({ pending_approvals: await pendingApprovalsSummary() }, null, 2));
+} else if (command === 'run-agent' && rest[0]) {
+  const run = await runAgent(rest[0], { source: 'worker-cli' });
+  console.log(JSON.stringify({ agent_run: { id: run.id, status: run.status, result: run.result } }, null, 2));
+} else if (command === 'advance-run' && rest[0]) {
+  const run = await advanceAgentRun(rest[0]);
+  console.log(
+    JSON.stringify(
+      {
+        agent_run: { id: run.id, status: run.status, result: run.result },
+        pending_approvals: await pendingApprovalsSummary(),
       },
       null,
       2,
@@ -1152,7 +1324,12 @@ if (command === 'list' || (command === 'run' && flags.dryRun)) {
   const attempt = async (kind, id, fn) => {
     try {
       const row = await fn();
-      processed.push({ kind, id, status: row?.status ?? null });
+      processed.push({
+        kind,
+        id,
+        status: row?.status ?? null,
+        ...(row?.result?.approval_id ? { approval_id: row.result.approval_id } : {}),
+      });
     } catch (e) {
       errors.push({ kind, id, error: e.message ?? String(e) });
     }
@@ -1205,13 +1382,34 @@ if (command === 'list' || (command === 'run' && flags.dryRun)) {
     await attempt('agent', agent.id, () => runAgent(agent.id, { source: 'schedule' }));
   }
 
-  console.log(JSON.stringify({ processed, errors }, null, 2));
+  const backfilled = await backfillApprovals();
+  const approvalsCreated = [
+    ...new Set([
+      ...processed.filter((p) => p.approval_id).map((p) => p.approval_id),
+      ...backfilled,
+    ]),
+  ];
+  console.log(
+    JSON.stringify(
+      {
+        processed,
+        errors,
+        approvals_created: approvalsCreated,
+        pending_approvals: await pendingApprovalsSummary(),
+      },
+      null,
+      2,
+    ),
+  );
   if (errors.length) process.exit(1);
 } else {
   console.error(
     'Usage:\n' +
       '  node scripts/automation-worker.mjs list\n' +
-      '  node scripts/automation-worker.mjs run [--limit 20] [--dry-run]',
+      '  node scripts/automation-worker.mjs run [--limit 20] [--dry-run]\n' +
+      '  node scripts/automation-worker.mjs approvals\n' +
+      '  node scripts/automation-worker.mjs run-agent <agent-id>\n' +
+      '  node scripts/automation-worker.mjs advance-run <agent-run-id>',
   );
   process.exit(command ? 1 : 0);
 }

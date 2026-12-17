@@ -57,12 +57,15 @@ export type AgentAiBuild =
     }
   | { ok: false; error: string };
 
-export function buildAgentAi(agent: {
-  name?: string;
-  type?: string;
-  description?: string | null;
-  config?: Record<string, unknown> | null;
-}): AgentAiBuild;
+export function buildAgentAi(
+  agent: {
+    name?: string;
+    type?: string;
+    description?: string | null;
+    config?: Record<string, unknown> | null;
+  },
+  options?: { revisionNote?: string; previousDraft?: string },
+): AgentAiBuild;
 
 export function parseDelayMs(
   node: AutomationNodeLike,
@@ -157,3 +160,42 @@ export function contentIdeaRows(
   ideas: Array<{ title: string; description: string; tags?: string[] }>,
   marker: string,
 ): Array<Record<string, unknown>>;
+
+export const APPROVAL_FORMAT_INSTRUCTION: string;
+export const TEXT_PROVIDER_ID: string;
+export const TEXT_TIER_MODELS: Record<string, string[]>;
+export const NON_TEXT_FEATURES: Set<string>;
+
+export function nextWibTimeIso(
+  hour: number | string,
+  minute: number | string,
+  from?: Date,
+): string | null;
+export function rollSuggestedPublishAt(iso: string | null | undefined, from?: Date): string | null;
+export function parseApprovalDraft(
+  resultText: string | null | undefined,
+  fallbackTitle?: string,
+  from?: Date,
+): {
+  title: string;
+  body: string;
+  suggested_time: string | null;
+  suggested_publish_at: string | null;
+};
+export function buildApprovalRow(input: {
+  agent: { id?: string; name?: string; config?: Record<string, unknown> | null };
+  runId: string;
+  userId: string;
+  resultText: string | null | undefined;
+  provider?: Record<string, unknown> | null;
+  from?: Date;
+}): Record<string, unknown> | null;
+export function scheduleLabel(schedule: string | null | undefined): string;
+export function textRoutingForJob(
+  kind: string,
+  params?: Record<string, unknown>,
+): { provider: string; tier: string; model_chain: string[]; max_tokens: number } | null;
+export function withTextProviderParams(
+  kind: string,
+  params?: Record<string, unknown>,
+): Record<string, unknown>;

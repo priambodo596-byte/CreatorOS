@@ -164,3 +164,35 @@ Research/Trending bila cache kosong atau keyword belum pernah diriset.
 Catatan: daftar node di halaman Automation (`app/dashboard/automation/page.tsx`)
 perlu entri untuk empat tipe baru ini agar bisa dipilih dari UI; executor
 sudah mengenalnya (workflow yang dibuat lewat API/DB langsung jalan).
+
+## Agen siap pakai + kotak approval (2026-12-17)
+
+- 5 preset agen (`lib/agent-presets-data.mjs`, dipasang dari tombol
+  "Pasang agen siap pakai" di menu Agen AI atau
+  `node scripts/install-agent-presets.mjs --email <email>` dengan env
+  service-role): Riset Tren (kualitas, `daily@06:00`), Script & Hook
+  (kualitas, manual), Konten Harian Pejuang Rupiah (murah,
+  `daily@05:30`), Cerita Chat (kualitas, `daily@17:30`), Analitik
+  Channel (kualitas, `weekly@1 07:00` Senin). Semua
+  `config.approval = true`.
+- Jadwal agen mendukung `daily@HH:MM` dan `weekly@D HH:MM` zona WIB
+  (D 0=Minggu..6=Sabtu) selain format interval lama
+  (`lib/automation-engine.mjs` `nextRunAt`/`scheduleLabel`). Agen
+  manual/paused/stopped tidak dijalankan sweep jatuh tempo, di browser
+  maupun worker ini.
+- Job teks yang diantrekan worker membawa routing provider VPS Murah
+  yang sama dengan browser (termasuk tier eksplisit preset), jadi agen
+  terjadwal benar-benar dikerjakan provider, bukan hanya run dari
+  halaman yang terbuka.
+- Run agen approval yang selesai menjadi draft pending di
+  `agent_approvals` (migrasi `20261217130000`, dedupe `agent_run_id`
+  unik; parse `JUDUL:`/`USULAN_JAM:` + meta provider model/token).
+  Tidak ada publish/schedule publish otomatis: Rio menyetujui (masuk
+  Content + Publishing sebagai draft, opsional usulan jam mengisi
+  `scheduled_at` draft), minta revisi (catatan wajib, run baru membawa
+  catatan + draft lama), atau menolak dari menu Agen AI.
+- Output `run` memuat `approvals_created` + `pending_approvals`
+  (count + agent_name/title) untuk laporan WhatsApp cron; perintah
+  tambahan: `approvals`, `run-agent <agent-id>`,
+  `advance-run <agent-run-id>`. Worker juga backfill draft approval
+  untuk run approval completed yang belum punya draft.

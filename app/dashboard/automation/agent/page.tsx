@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   Bot,
   Plus,
@@ -9,13 +9,11 @@ import {
   Square,
   Trash2,
   History,
-  RefreshCw,
   AlertCircle,
   CheckCircle2,
   Clock,
   Loader2,
   Search,
-  Brain,
   TrendingUp,
   Image as ImageIcon,
   FileText,
@@ -23,6 +21,13 @@ import {
   Video,
   BarChart3,
   Lightbulb,
+  Inbox,
+  Check,
+  X,
+  PencilLine,
+  Sparkles,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -39,7 +44,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import {
   Select,
@@ -60,6 +64,7 @@ import { cn } from '@/lib/utils';
 import {
   fetchAgents,
   insertAgent,
+  updateAgent,
   deleteAgent,
   fetchAgentRuns,
   deleteAgentRun,
@@ -72,8 +77,22 @@ import {
   runAgent,
   reconcileAutomation,
   nextRunAt,
+  scheduleLabel,
   AUTOMATION_LIMITS_NOTE,
 } from '@/lib/automation-executor';
+import {
+  AGENT_PRESETS,
+  installAgentPresets,
+  installedPresetKeys,
+} from '@/lib/agent-presets';
+import {
+  fetchPendingApprovals,
+  approveApproval,
+  rejectApproval,
+  requestRevision,
+  type AgentApprovalRow,
+  type ApproveMode,
+} from '@/lib/agent-approvals';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -105,7 +124,7 @@ const AGENT_TYPES: { value: AgentType; label: string; icon: typeof Bot; color: s
 ];
 
 const STATUS_CONFIG: Record<AgentStatus, { label: string; color: string; bg: string; dot: string }> = {
-  idle: { label: 'Menganggur', color: 'text-muted-foreground', bg: 'bg-muted/20', dot: 'bg-muted-foreground' },
+  idle: { label: 'Siaga', color: 'text-muted-foreground', bg: 'bg-muted/20', dot: 'bg-muted-foreground' },
   running: { label: 'Berjalan', color: 'text-info', bg: 'bg-info/10', dot: 'bg-info' },
   paused: { label: 'Dijeda', color: 'text-warning', bg: 'bg-warning/10', dot: 'bg-warning' },
   stopped: { label: 'Berhenti', color: 'text-muted-foreground', bg: 'bg-muted/20', dot: 'bg-muted-foreground' },
@@ -120,8 +139,15 @@ const RUN_STATUS_CONFIG: Record<string, { label: string; color: string; icon: ty
   stopped: { label: 'Berhenti', color: 'text-muted-foreground', icon: Square },
 };
 
+/** Pilihan jadwal: jam dinding WIB + format interval lama. */
 const SCHEDULE_OPTIONS = [
-  { value: 'manual', label: 'Manual' },
+  { value: 'manual', label: 'Manual (jalankan sendiri)' },
+  { value: 'daily@05:30', label: 'Setiap hari 05.30 WIB' },
+  { value: 'daily@06:00', label: 'Setiap hari 06.00 WIB' },
+  { value: 'daily@07:00', label: 'Setiap hari 07.00 WIB' },
+  { value: 'daily@17:30', label: 'Setiap hari 17.30 WIB' },
+  { value: 'daily@19:00', label: 'Setiap hari 19.00 WIB' },
+  { value: 'weekly@1 07:00', label: 'Setiap Senin 07.00 WIB' },
   { value: 'every 1h', label: 'Setiap 1 jam' },
   { value: 'every 6h', label: 'Setiap 6 jam' },
   { value: 'every 24h', label: 'Setiap 24 jam' },
@@ -132,29 +158,34 @@ function getAgentTypeMeta(type: string) {
   return AGENT_TYPES.find((t) => t.value === type) ?? AGENT_TYPES[0];
 }
 
-function formatRelativeTime(dateStr: string | null): string {
-  if (!dateStr) return 'Never';
-  const date = new Date(dateStr);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffMin = Math.floor(diffMs / 60000);
-  const diffHr = Math.floor(diffMin / 60);
-  const diffDay = Math.floor(diffHr / 24);
-  if (diffMin < 1) return 'Just now';
-  if (diffMin < 60) return `${diffMin}m ago`;
-  if (diffHr < 24) return `${diffHr}h ago`;
-  if (diffDay < 30) return `${diffDay}d ago`;
-  return date.toLocaleDateString();
+function formatWib(dateStr: string | null): string {
+  if (!dateStr) return '—';
+  return (
+    new Date(dateStr).toLocaleString('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    }) + ' WIB'
+  );
 }
 
-function formatDateTime(dateStr: string | null): string {
-  if (!dateStr) return '—';
-  return new Date(dateStr).toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+function formatRelativeTime(dateStr: string | null): string {
+  if (!dateStr) return 'Belum pernah';
+  const diffMs = Date.now() - new Date(dateStr).getTime();
+  const future = diffMs < 0;
+  const absMin = Math.floor(Math.abs(diffMs) / 60000);
+  const absHr = Math.floor(absMin / 60);
+  const absDay = Math.floor(absHr / 24);
+  let amount: string;
+  if (absMin < 1) return future ? 'Sebentar lagi' : 'Baru saja';
+  if (absMin < 60) amount = `${absMin} menit`;
+  else if (absHr < 24) amount = `${absHr} jam`;
+  else if (absDay < 30) amount = `${absDay} hari`;
+  else return formatWib(dateStr);
+  return future ? `${amount} lagi` : `${amount} lalu`;
 }
 
 function formatDuration(ms: number | null): string {
@@ -167,6 +198,26 @@ function formatDuration(ms: number | null): string {
   return `${m}m ${rem}s`;
 }
 
+function agentConfig(agent: AIAgentRow): Record<string, unknown> {
+  return (agent.config as Record<string, unknown> | null) ?? {};
+}
+
+function providerBadge(provider: Record<string, unknown> | null | undefined): string | null {
+  if (!provider || typeof provider !== 'object') return null;
+  const parts: string[] = [];
+  if (provider.provider === 'muse') parts.push('Dikerjakan Muse');
+  else if (provider.model) parts.push(`VPS Murah · ${String(provider.model)}`);
+  const tier = provider.tier;
+  if (typeof tier === 'string' && TEXT_TIER_LABEL[tier as TextTier]) {
+    parts.push(TEXT_TIER_LABEL[tier as TextTier]);
+  }
+  const usage = provider.usage as Record<string, unknown> | undefined;
+  if (typeof usage?.total_tokens === 'number') {
+    parts.push(`${usage.total_tokens.toLocaleString('id-ID')} token`);
+  }
+  return parts.length ? parts.join(' · ') : null;
+}
+
 // ---------------------------------------------------------------------------
 // Main Page
 // ---------------------------------------------------------------------------
@@ -175,8 +226,17 @@ export default function AutomationAgentPage() {
   const { toast } = useToast();
 
   const [agents, setAgents] = useState<AIAgentRow[]>([]);
+  const [approvals, setApprovals] = useState<AgentApprovalRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [installing, setInstalling] = useState(false);
+
+  // Approval state
+  const [expandedApprovals, setExpandedApprovals] = useState<Set<string>>(new Set());
+  const [approveModes, setApproveModes] = useState<Record<string, ApproveMode>>({});
+  const [approvalBusyId, setApprovalBusyId] = useState<string | null>(null);
+  const [revisionTarget, setRevisionTarget] = useState<AgentApprovalRow | null>(null);
+  const [revisionNote, setRevisionNote] = useState('');
 
   // Create dialog state
   const [createOpen, setCreateOpen] = useState(false);
@@ -188,6 +248,7 @@ export default function AutomationAgentPage() {
   });
   const [creating, setCreating] = useState(false);
   const [runningAgentId, setRunningAgentId] = useState<string | null>(null);
+  const [scheduleBusyId, setScheduleBusyId] = useState<string | null>(null);
 
   // History dialog state
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -195,33 +256,41 @@ export default function AutomationAgentPage() {
   const [historyRuns, setHistoryRuns] = useState<AgentRunRow[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
 
-  // ── Load agents ──────────────────────────────────────────────────────────
-  const loadAgents = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await fetchAgents();
-      setAgents(data);
-    } catch (e: any) {
-      setError(e?.message ?? 'Failed to load agents');
-    } finally {
-      setLoading(false);
-    }
+  const loadAll = useCallback(async () => {
+    const [agentData, approvalData] = await Promise.all([
+      fetchAgents(),
+      fetchPendingApprovals().catch(() => [] as AgentApprovalRow[]),
+    ]);
+    setAgents(agentData);
+    setApprovals(approvalData);
   }, []);
 
   useEffect(() => {
-    loadAgents();
-  }, [loadAgents]);
+    let cancelled = false;
+    (async () => {
+      try {
+        await loadAll();
+      } catch (e: any) {
+        if (!cancelled) setError(e?.message ?? 'Gagal memuat agen');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadAll]);
 
-  // Lanjutkan run yang menunggu hasil AI + jalankan agent yang jatuh tempo
-  // saat halaman dibuka (worker cron Muse melakukan hal yang sama).
+  // Lanjutkan run yang menunggu hasil AI + jalankan agen yang jatuh tempo
+  // saat halaman dibuka (worker cron Muse melakukan hal yang sama),
+  // lalu segarkan daftar agen dan kotak approval.
   useEffect(() => {
     let cancelled = false;
     const tick = async () => {
       await reconcileAutomation({ runDue: true }).catch(() => undefined);
       if (cancelled) return;
       try {
-        setAgents(await fetchAgents());
+        await loadAll();
       } catch {
         // Pertahankan daftar terakhir bila refresh gagal.
       }
@@ -232,12 +301,108 @@ export default function AutomationAgentPage() {
       cancelled = true;
       clearInterval(timer);
     };
-  }, []);
+  }, [loadAll]);
+
+  const missingPresets = AGENT_PRESETS.filter(
+    (preset) => !installedPresetKeys(agents).has(preset.preset_key),
+  );
+
+  const handleInstallPresets = async () => {
+    setInstalling(true);
+    try {
+      const installed = await installAgentPresets(agents);
+      await loadAll();
+      toast({
+        title: installed.length ? 'Agen siap pakai terpasang' : 'Semua agen siap pakai sudah terpasang',
+        description: installed.length
+          ? `${installed.length} agen dipasang: ${installed.map((a) => a.name).join(', ')}. Hasilnya masuk kotak approval, tidak diterbitkan otomatis.`
+          : 'Tidak ada preset yang belum terpasang.',
+      });
+    } catch (e: any) {
+      toast({ title: 'Gagal memasang agen siap pakai', description: e?.message, variant: 'destructive' });
+    } finally {
+      setInstalling(false);
+    }
+  };
+
+  // ── Approval actions ─────────────────────────────────────────────────────
+  const handleApprove = async (approval: AgentApprovalRow) => {
+    const mode = approveModes[approval.id] ?? 'draft';
+    setApprovalBusyId(approval.id);
+    try {
+      const result = await approveApproval(approval, mode);
+      setApprovals((prev) => prev.filter((a) => a.id !== approval.id));
+      toast({
+        title: 'Draft disetujui',
+        description:
+          mode === 'suggested' && result.scheduledAt
+            ? `"${approval.title}" masuk Content + Publishing sebagai draft dengan usulan jam ${formatWib(result.scheduledAt)}. File video belum ada, jadi belum terbit sendiri — upload file di Publishing untuk menerbitkan.`
+            : `"${approval.title}" masuk Content + Publishing sebagai draft. Upload file video di Publishing untuk menerbitkan.`,
+      });
+    } catch (e: any) {
+      toast({ title: 'Gagal menyetujui draft', description: e?.message, variant: 'destructive' });
+    } finally {
+      setApprovalBusyId(null);
+    }
+  };
+
+  const handleReject = async (approval: AgentApprovalRow) => {
+    setApprovalBusyId(approval.id);
+    try {
+      await rejectApproval(approval);
+      setApprovals((prev) => prev.filter((a) => a.id !== approval.id));
+      toast({
+        title: 'Draft ditolak',
+        description: `"${approval.title}" ditolak dan tidak masuk Content.`,
+      });
+    } catch (e: any) {
+      toast({ title: 'Gagal menolak draft', description: e?.message, variant: 'destructive' });
+    } finally {
+      setApprovalBusyId(null);
+    }
+  };
+
+  const handleRequestRevision = async () => {
+    if (!revisionTarget) return;
+    if (!revisionNote.trim()) {
+      toast({
+        title: 'Catatan revisi wajib diisi',
+        description: 'Tulis apa yang harus diubah agar agen bisa merevisi draft ini.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    setApprovalBusyId(revisionTarget.id);
+    try {
+      await requestRevision(revisionTarget, revisionNote);
+      setApprovals((prev) => prev.filter((a) => a.id !== revisionTarget.id));
+      toast({
+        title: 'Revisi diminta — agen berjalan lagi',
+        description: `Agen merevisi "${revisionTarget.title}" sesuai catatanmu. Draft hasil revisi masuk kotak approval ini saat selesai (±2 menit pengecekan antrean).`,
+      });
+      setRevisionTarget(null);
+      setRevisionNote('');
+      await loadAll().catch(() => undefined);
+    } catch (e: any) {
+      toast({ title: 'Gagal meminta revisi', description: e?.message, variant: 'destructive' });
+    } finally {
+      setApprovalBusyId(null);
+    }
+  };
+
+  const toggleExpanded = (id: string) => {
+    setExpandedApprovals((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   // ── Create agent ─────────────────────────────────────────────────────────
   const handleCreate = async () => {
     if (!createForm.name.trim()) {
-      toast({ title: 'Name required', description: 'Please enter an agent name.', variant: 'destructive' });
+      toast({ title: 'Nama wajib diisi', description: 'Isi nama agen dulu.', variant: 'destructive' });
       return;
     }
     setCreating(true);
@@ -259,18 +424,41 @@ export default function AutomationAgentPage() {
         level: 'info',
       });
       toast({
-        title: 'Agent tersimpan',
+        title: 'Agen tersimpan',
         description:
           createForm.schedule === 'manual'
-            ? `"${agent.name}" tersimpan. Tekan Run untuk menjalankannya sekarang lewat antrean Muse.`
-            : `"${agent.name}" tersimpan dan dijadwalkan (${createForm.schedule}); worker Muse menjalankannya saat jatuh tempo.`,
+            ? `"${agent.name}" tersimpan. Tekan Jalankan sekarang untuk menjalankannya lewat antrean.`
+            : `"${agent.name}" tersimpan dan dijadwalkan (${scheduleLabel(createForm.schedule)}); worker Muse menjalankannya saat jatuh tempo.`,
       });
       setCreateOpen(false);
       setCreateForm({ name: '', type: 'research', description: '', schedule: 'manual' });
     } catch (e: any) {
-      toast({ title: 'Failed to create agent', description: e?.message, variant: 'destructive' });
+      toast({ title: 'Gagal membuat agen', description: e?.message, variant: 'destructive' });
     } finally {
       setCreating(false);
+    }
+  };
+
+  // ── Edit schedule ────────────────────────────────────────────────────────
+  const handleScheduleChange = async (agent: AIAgentRow, schedule: string) => {
+    setScheduleBusyId(agent.id);
+    try {
+      const updated = await updateAgent(agent.id, {
+        schedule,
+        next_run_at: nextRunAt(schedule),
+      });
+      setAgents((prev) => prev.map((a) => (a.id === agent.id ? updated : a)));
+      toast({
+        title: 'Jadwal diperbarui',
+        description:
+          schedule === 'manual'
+            ? `"${agent.name}" sekarang manual; tidak berjalan otomatis.`
+            : `"${agent.name}": ${scheduleLabel(schedule)}, jalan berikutnya ${formatWib(updated.next_run_at)}.`,
+      });
+    } catch (e: any) {
+      toast({ title: 'Gagal mengubah jadwal', description: e?.message, variant: 'destructive' });
+    } finally {
+      setScheduleBusyId(null);
     }
   };
 
@@ -287,32 +475,32 @@ export default function AutomationAgentPage() {
         details: { name: agent.name },
         level: 'warning',
       });
-      toast({ title: 'Agent deleted', description: `"${agent.name}" was removed.` });
+      toast({ title: 'Agen dihapus', description: `"${agent.name}" sudah dihapus.` });
     } catch (e: any) {
-      toast({ title: 'Delete failed', description: e?.message, variant: 'destructive' });
+      toast({ title: 'Gagal menghapus agen', description: e?.message, variant: 'destructive' });
     }
   };
 
-  // Executor nyata: Run membuat agent_run dan memasukkan tugas agent ke
-  // antrean ai_studio_jobs untuk dikerjakan Muse; run tetap running sampai
-  // hasilnya masuk (worker cron / polling halaman ini yang memfinalkan).
+  // Executor nyata: Jalankan sekarang membuat agent_run dan memasukkan tugas
+  // agen ke antrean ai_studio_jobs (teks via VPS Murah); run tetap running
+  // sampai hasilnya masuk, lalu draft approval dibuat bila agen approval.
   const handleRunAgent = async (agent: AIAgentRow) => {
     setRunningAgentId(agent.id);
     try {
       const run = await runAgent(agent.id, { source: 'manual' });
-      setAgents(await fetchAgents());
+      await loadAll().catch(() => undefined);
       if (run.status === 'completed') {
-        toast({ title: 'Agent selesai', description: `"${agent.name}" selesai. Hasilnya ada di History.` });
+        toast({ title: 'Agen selesai', description: `"${agent.name}" selesai. Hasilnya ada di Riwayat.` });
       } else if (run.status === 'failed') {
         toast({
-          title: 'Agent gagal',
-          description: run.error_message ?? 'Agent run gagal; lihat History.',
+          title: 'Agen gagal',
+          description: run.error_message ?? 'Run agen gagal; lihat Riwayat.',
           variant: 'destructive',
         });
       } else {
         toast({
-          title: 'Agent berjalan — masuk antrean',
-          description: `Tugas "${agent.name}" masuk antrean; pekerjaan teks dijalankan provider VPS Murah pada pengecekan Muse (±2 menit). Status diperbarui otomatis di halaman ini.`,
+          title: 'Agen berjalan — masuk antrean',
+          description: `Tugas "${agent.name}" masuk antrean; pekerjaan teks dijalankan provider VPS Murah pada pengecekan Muse (±2 menit). Draft hasilnya masuk kotak approval di halaman ini.`,
         });
       }
     } catch (e: any) {
@@ -331,7 +519,7 @@ export default function AutomationAgentPage() {
       const runs = await fetchAgentRuns(agent.id, 50);
       setHistoryRuns(runs);
     } catch (e: any) {
-      toast({ title: 'Failed to load history', description: e?.message, variant: 'destructive' });
+      toast({ title: 'Gagal memuat riwayat', description: e?.message, variant: 'destructive' });
     } finally {
       setHistoryLoading(false);
     }
@@ -341,9 +529,9 @@ export default function AutomationAgentPage() {
     try {
       await deleteAgentRun(run.id);
       setHistoryRuns((prev) => prev.filter((r) => r.id !== run.id));
-      toast({ title: 'Run deleted' });
+      toast({ title: 'Run dihapus' });
     } catch (e: any) {
-      toast({ title: 'Delete failed', description: e?.message, variant: 'destructive' });
+      toast({ title: 'Gagal menghapus run', description: e?.message, variant: 'destructive' });
     }
   };
 
@@ -351,31 +539,193 @@ export default function AutomationAgentPage() {
   const stats = {
     total: agents.length,
     running: agents.filter((a) => a.status === 'running').length,
-    idle: agents.filter((a) => a.status === 'idle').length,
+    pendingApprovals: approvals.length,
     error: agents.filter((a) => a.status === 'error').length,
   };
+
+  const agentNameById = new Map(agents.map((a) => [a.id, a.name]));
 
   // ── Render ───────────────────────────────────────────────────────────────
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Agen AI"
-        description="Agen AI teks dijalankan provider VPS Murah lewat antrean yang dipantau Muse: jalankan sekarang, atau terjadwal saat jatuh tempo."
+        description="Agen siap pakai bekerja otomatis sesuai jadwal; hasilnya masuk kotak approval dan kamu tinggal menyetujui, minta revisi, atau menolak. Tidak ada yang diterbitkan otomatis."
         actions={
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" />
-            Buat Agen
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={handleInstallPresets} disabled={installing}>
+              {installing ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="mr-2 h-4 w-4" />
+              )}
+              Pasang agen siap pakai
+              {missingPresets.length > 0 && !loading ? ` (${missingPresets.length} belum)` : ''}
+            </Button>
+            <Button onClick={() => setCreateOpen(true)}>
+              <Plus className="mr-2 h-4 w-4" />
+              Buat Agen
+            </Button>
+          </div>
         }
       />
+
+      {/* ── Kotak approval ─────────────────────────────────────────────── */}
+      <section aria-label="Menunggu approval" className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Inbox className="h-5 w-5 text-primary" />
+          <h2 className="font-display text-lg font-semibold">Menunggu approval</h2>
+          <Badge variant={approvals.length > 0 ? 'default' : 'outline'}>{approvals.length} draft</Badge>
+        </div>
+        {approvals.length === 0 ? (
+          <Card className="bg-card border border-border shadow-xs p-4 text-sm text-muted-foreground">
+            Belum ada draft menunggu approval. Agen terjadwal berjalan otomatis (Konten Harian
+            05.30, Riset Tren 06.00, Cerita Chat 17.30, Analitik Senin 07.00 WIB) dan draft
+            hasilnya muncul di sini untuk kamu setujui. Kamu juga bisa menekan
+            &ldquo;Jalankan sekarang&rdquo; pada agen mana pun.
+          </Card>
+        ) : (
+          <div className="space-y-3">
+            {approvals.map((approval) => {
+              const expanded = expandedApprovals.has(approval.id);
+              const badge = providerBadge(approval.provider);
+              const busy = approvalBusyId === approval.id;
+              const mode = approveModes[approval.id] ?? 'draft';
+              return (
+                <Card
+                  key={approval.id}
+                  className="bg-card border border-border shadow-xs space-y-3 p-4 md:p-5"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="font-display text-base font-semibold leading-snug [overflow-wrap:anywhere]">
+                        {approval.title}
+                      </h3>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {approval.agent_id
+                          ? agentNameById.get(approval.agent_id) ?? 'Agen AI'
+                          : 'Agen AI'}{' '}
+                        · dibuat {formatWib(approval.created_at)}
+                        {approval.suggested_publish_at
+                          ? ` · usulan jam tayang ${formatWib(approval.suggested_publish_at)}`
+                          : ''}
+                      </p>
+                    </div>
+                    {badge && (
+                      <Badge variant="outline" className="shrink-0 text-[11px]">
+                        {badge}
+                      </Badge>
+                    )}
+                  </div>
+
+                  <div
+                    className={cn(
+                      'whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-lg bg-muted/30 p-3 text-sm text-foreground',
+                      !expanded && 'line-clamp-6',
+                    )}
+                  >
+                    {approval.body}
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-10 px-2 text-xs lg:h-8"
+                    onClick={() => toggleExpanded(approval.id)}
+                  >
+                    {expanded ? (
+                      <>
+                        <ChevronUp className="mr-1 h-3.5 w-3.5" /> Tutup pratinjau
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown className="mr-1 h-3.5 w-3.5" /> Lihat draft penuh
+                      </>
+                    )}
+                  </Button>
+
+                  <div className="flex flex-col gap-3 border-t border-border/30 pt-3 sm:flex-row sm:flex-wrap sm:items-end">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Saat disetujui</Label>
+                      <Select
+                        value={mode}
+                        onValueChange={(v) =>
+                          setApproveModes((prev) => ({ ...prev, [approval.id]: v as ApproveMode }))
+                        }
+                      >
+                        <SelectTrigger className="h-11 w-full sm:w-56 lg:h-10">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="draft">Draft saja</SelectItem>
+                          <SelectItem value="suggested" disabled={!approval.suggested_publish_at}>
+                            Pakai usulan jam
+                            {approval.suggested_publish_at
+                              ? ` (${formatWib(approval.suggested_publish_at)})`
+                              : ' (tidak ada usulan)'}
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <p className="max-w-sm text-[11px] leading-snug text-muted-foreground">
+                        Setujui hanya membuat draft di Content + Publishing. File video belum
+                        ada, jadi draft tidak terbit sendiri; usulan jam hanya mengisi jadwal
+                        draft.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2 sm:ml-auto">
+                      <Button
+                        size="sm"
+                        className="h-11 lg:h-9"
+                        disabled={busy}
+                        onClick={() => handleApprove(approval)}
+                      >
+                        {busy ? (
+                          <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                        ) : (
+                          <Check className="mr-1 h-4 w-4" />
+                        )}
+                        Setujui
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-11 lg:h-9"
+                        disabled={busy}
+                        onClick={() => {
+                          setRevisionTarget(approval);
+                          setRevisionNote('');
+                        }}
+                      >
+                        <PencilLine className="mr-1 h-4 w-4" />
+                        Minta revisi
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-11 text-destructive hover:text-destructive lg:h-9"
+                        disabled={busy}
+                        onClick={() => handleReject(approval)}
+                      >
+                        <X className="mr-1 h-4 w-4" />
+                        Tolak
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       <Card className="bg-card border border-border shadow-xs space-y-2 p-4 text-sm">
         <p className="font-medium">Provider teks: VPS Murah (dipantau Muse)</p>
         <p className="text-muted-foreground">
           Pekerjaan teks agen (riset, naskah, analisis, SEO) masuk antrean, lalu pada
           pengecekan ±2 menit Muse menjalankannya lewat model VPS Murah sesuai tingkat,
-          menulis hasil + model + pemakaian token ke riwayat run. Bila provider gagal
-          (mis. saldo habis), pekerjaan diteruskan ke Muse sendiri, bukan hilang.
+          menulis hasil + model + pemakaian token ke riwayat run dan draft approval. Bila
+          provider gagal (mis. saldo habis), pekerjaan diteruskan ke Muse sendiri, bukan
+          hilang. Agen terjadwal dijalankan worker yang sama saat jatuh tempo, tanpa perlu
+          halaman ini terbuka.
         </p>
         <div className="flex flex-wrap gap-2">
           {(Object.keys(TEXT_TIER_MODELS) as TextTier[]).map((tier) => (
@@ -387,43 +737,60 @@ export default function AutomationAgentPage() {
       </Card>
 
       <Card className="bg-card border shadow-xs border-warning/40 p-4 text-sm text-muted-foreground">
-        <span className="font-medium text-warning">Batas executor:</span> {AUTOMATION_LIMITS_NOTE}{" "}
-        Tipe agent thumbnail/shorts/publishing belum didukung dan Run-nya akan gagal dengan alasan jelas.
-        Progress hanya 0% saat menunggu Muse dan 100% saat selesai — tidak ada progress simulasi.
-        Riwayat run lama (sebelum executor ini) mungkin hasil simulasi versi sebelumnya.
+        <span className="font-medium text-warning">Batas executor:</span> {AUTOMATION_LIMITS_NOTE}{' '}
+        Tipe agen thumbnail/shorts/publikasi belum didukung dan run-nya akan gagal dengan
+        alasan jelas. Progres hanya 0% saat menunggu dan 100% saat selesai — tidak ada
+        progres simulasi.
       </Card>
 
       {/* Stats */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Total Agen" value={stats.total} icon={Bot} color="text-primary" bg="bg-primary/10" delay={0} />
-        <StatCard label="Berjalan" value={stats.running} icon={Play} color="text-info" bg="bg-info/10" delay={0.05} />
-        <StatCard label="Menganggur" value={stats.idle} icon={Clock} color="text-muted-foreground" bg="bg-muted/20" delay={0.1} />
+        <StatCard label="Menunggu approval" value={stats.pendingApprovals} icon={Inbox} color="text-warning" bg="bg-warning/10" delay={0.05} />
+        <StatCard label="Berjalan" value={stats.running} icon={Play} color="text-info" bg="bg-info/10" delay={0.1} />
         <StatCard label="Error" value={stats.error} icon={AlertCircle} color="text-destructive" bg="bg-destructive/10" delay={0.15} />
       </div>
 
       {/* Loading / Error / Empty / Grid */}
       {loading ? (
-        <LoadingState message="Loading agents..." />
+        <LoadingState message="Memuat agen..." />
       ) : error ? (
-        <ErrorState message={error} onRetry={loadAgents} />
+        <ErrorState message={error} onRetry={() => window.location.reload()} />
       ) : agents.length === 0 ? (
         <EmptyState
           icon={Bot}
           title="Belum ada agen"
-          description="Buat agent pertama, lalu Run untuk menjalankannya lewat antrean (teks via VPS Murah, dipantau Muse)."
+          description="Pasang 5 agen siap pakai (Riset Tren, Script & Hook, Konten Harian Pejuang Rupiah, Cerita Chat, Analitik Channel) atau buat agen sendiri."
           action={
-            <Button onClick={() => setCreateOpen(true)}>
-              <Plus className="mr-2 h-4 w-4" />
-              Buat Agen
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button onClick={handleInstallPresets} disabled={installing}>
+                {installing ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="mr-2 h-4 w-4" />
+                )}
+                Pasang agen siap pakai
+              </Button>
+              <Button variant="outline" onClick={() => setCreateOpen(true)}>
+                <Plus className="mr-2 h-4 w-4" />
+                Buat Agen
+              </Button>
+            </div>
           }
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {agents.map((agent, idx) => {
             const typeMeta = getAgentTypeMeta(agent.type);
-            const statusCfg = STATUS_CONFIG[agent.status];
+            const statusCfg = STATUS_CONFIG[agent.status] ?? STATUS_CONFIG.idle;
             const TypeIcon = typeMeta.icon;
+            const config = agentConfig(agent);
+            const tier = typeof config.tier === 'string' ? (config.tier as TextTier) : null;
+            const isPreset = typeof config.preset_key === 'string' && config.preset_key;
+            const scheduleValue = agent.schedule ?? 'manual';
+            const scheduleOptions = SCHEDULE_OPTIONS.some((o) => o.value === scheduleValue)
+              ? SCHEDULE_OPTIONS
+              : [...SCHEDULE_OPTIONS, { value: scheduleValue, label: scheduleLabel(scheduleValue) }];
             return (
               <motion.div
                 key={agent.id}
@@ -431,33 +798,50 @@ export default function AutomationAgentPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: idx * 0.05 }}
               >
-                <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 flex flex-col p-5">
+                <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 flex h-full flex-col p-5">
                   {/* Header */}
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className={cn('flex h-10 w-10 items-center justify-center rounded-xl', typeMeta.bg)}>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', typeMeta.bg)}>
                         <TypeIcon className={cn('h-5 w-5', typeMeta.color)} />
                       </div>
-                      <div>
-                        <h3 className="font-display text-sm font-semibold leading-tight">{agent.name}</h3>
+                      <div className="min-w-0">
+                        <h3 className="font-display text-sm font-semibold leading-tight [overflow-wrap:anywhere]">{agent.name}</h3>
                         <p className="text-xs text-muted-foreground">{typeMeta.label}</p>
                       </div>
                     </div>
-                    <Badge variant="outline" className={cn('gap-1.5 text-xs', statusCfg.color, statusCfg.bg)}>
+                    <Badge variant="outline" className={cn('shrink-0 gap-1.5 text-xs', statusCfg.color, statusCfg.bg)}>
                       <span className={cn('h-1.5 w-1.5 rounded-full', statusCfg.dot, agent.status === 'running' && 'animate-pulse')} />
                       {statusCfg.label}
                     </Badge>
                   </div>
 
+                  {/* Badges preset/tier/approval */}
+                  {(isPreset || tier || config.approval === true) && (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {isPreset && (
+                        <Badge variant="outline" className="text-[11px]">Siap pakai</Badge>
+                      )}
+                      {config.approval === true && (
+                        <Badge variant="outline" className="text-[11px]">Hasil ke kotak approval</Badge>
+                      )}
+                      {tier && TEXT_TIER_LABEL[tier] && (
+                        <Badge variant="outline" className="text-[11px]">
+                          Model {TEXT_TIER_LABEL[tier]}
+                        </Badge>
+                      )}
+                    </div>
+                  )}
+
                   {/* Description */}
                   {agent.description && (
-                    <p className="mt-3 line-clamp-2 text-xs text-muted-foreground">{agent.description}</p>
+                    <p className="mt-3 line-clamp-3 text-xs text-muted-foreground">{agent.description}</p>
                   )}
 
                   {/* Current task */}
                   {agent.current_task && (
                     <div className="mt-3 rounded-lg border border-border/30 bg-muted/20 p-2.5">
-                      <p className="text-xs font-medium text-foreground">{agent.current_task}</p>
+                      <p className="line-clamp-2 text-xs font-medium text-foreground">{agent.current_task}</p>
                     </div>
                   )}
 
@@ -472,18 +856,47 @@ export default function AutomationAgentPage() {
 
                   {/* Schedule + times */}
                   <div className="mt-3 space-y-1.5 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">Jadwalkan</span>
-                      <span className="font-medium">{agent.schedule ?? 'manual'}</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-muted-foreground">Jadwal</span>
+                      <span className="text-right font-medium">{scheduleLabel(agent.schedule)}</span>
                     </div>
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-muted-foreground">Terakhir jalan</span>
-                      <span className="font-medium">{formatRelativeTime(agent.last_run_at)}</span>
+                      <span className="text-right font-medium">
+                        {agent.last_run_at
+                          ? `${formatWib(agent.last_run_at)} (${formatRelativeTime(agent.last_run_at)})`
+                          : 'Belum pernah'}
+                      </span>
                     </div>
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-muted-foreground">Jalan berikutnya</span>
-                      <span className="font-medium">{formatRelativeTime(agent.next_run_at)}</span>
+                      <span className="text-right font-medium">
+                        {agent.next_run_at
+                          ? `${formatWib(agent.next_run_at)} (${formatRelativeTime(agent.next_run_at)})`
+                          : '—'}
+                      </span>
                     </div>
+                  </div>
+
+                  {/* Edit schedule */}
+                  <div className="mt-3 space-y-1.5">
+                    <Label className="text-xs">Ubah jadwal</Label>
+                    <Select
+                      value={scheduleValue}
+                      disabled={scheduleBusyId === agent.id}
+                      onValueChange={(v) => handleScheduleChange(agent, v)}
+                    >
+                      <SelectTrigger className="h-11 w-full lg:h-10">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {scheduleOptions.map((s) => (
+                          <SelectItem key={s.value} value={s.value}>
+                            {s.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
 
                   {/* Actions */}
@@ -491,22 +904,29 @@ export default function AutomationAgentPage() {
                     <Button
                       size="sm"
                       variant="default"
+                      className="h-11 lg:h-9"
                       disabled={runningAgentId === agent.id || agent.status === 'running'}
                       onClick={() => handleRunAgent(agent)}
-                      title="Jalankan agent sekarang lewat antrean (teks via VPS Murah)"
+                      title="Jalankan agen sekarang lewat antrean (teks via VPS Murah)"
                     >
                       {runningAgentId === agent.id ? (
                         <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
                       ) : (
                         <Play className="mr-1 h-3.5 w-3.5" />
                       )}
-                      {agent.status === 'running' ? 'Berjalan…' : 'Run'}
+                      {agent.status === 'running' ? 'Berjalan…' : 'Jalankan sekarang'}
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => handleViewHistory(agent)}>
+                    <Button size="sm" variant="ghost" className="h-11 lg:h-9" onClick={() => handleViewHistory(agent)}>
                       <History className="mr-1 h-3.5 w-3.5" />
                       Riwayat
                     </Button>
-                    <Button size="sm" variant="ghost" className="ml-auto text-destructive hover:text-destructive" onClick={() => handleDelete(agent)}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="ml-auto h-11 text-destructive hover:text-destructive lg:h-9"
+                      onClick={() => handleDelete(agent)}
+                      aria-label={`Hapus ${agent.name}`}
+                    >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   </div>
@@ -517,13 +937,56 @@ export default function AutomationAgentPage() {
         </div>
       )}
 
+      {/* Revision Dialog */}
+      <Dialog
+        open={revisionTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setRevisionTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-[480px]">
+          <DialogHeader>
+            <DialogTitle>Minta revisi draft</DialogTitle>
+            <DialogDescription>
+              Tulis catatan revisi untuk &ldquo;{revisionTarget?.title}&rdquo;. Agen berjalan
+              ulang membawa catatan ini + draft sebelumnya, dan hasil revisinya masuk kotak
+              approval sebagai draft baru.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <Label htmlFor="revision-note">Catatan revisi (wajib)</Label>
+            <Textarea
+              id="revision-note"
+              placeholder="Contoh: hook kurang nendang, buat lebih spesifik soal ongkos; caption tambahkan pertanyaan untuk penonton."
+              rows={4}
+              value={revisionNote}
+              onChange={(e) => setRevisionNote(e.target.value)}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRevisionTarget(null)} disabled={approvalBusyId !== null}>
+              Batal
+            </Button>
+            <Button onClick={handleRequestRevision} disabled={approvalBusyId !== null || !revisionNote.trim()}>
+              {approvalBusyId !== null ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <PencilLine className="mr-2 h-4 w-4" />
+              )}
+              Kirim revisi
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Create Agent Dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="sm:max-w-[480px]">
           <DialogHeader>
             <DialogTitle>Buat Agen Baru</DialogTitle>
             <DialogDescription>
-              Configure a new AI agent to automate a specific task in your content pipeline.
+              Atur agen AI untuk tugas tertentu di pipeline kontenmu. Untuk agen siap pakai
+              dengan kotak approval, gunakan tombol &ldquo;Pasang agen siap pakai&rdquo;.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
@@ -531,7 +994,7 @@ export default function AutomationAgentPage() {
               <Label htmlFor="agent-name">Nama</Label>
               <Input
                 id="agent-name"
-                placeholder="e.g. Daily Research Agent"
+                placeholder="Contoh: Agen Riset Harian"
                 value={createForm.name}
                 onChange={(e) => setCreateForm((p) => ({ ...p, name: e.target.value }))}
               />
@@ -561,7 +1024,7 @@ export default function AutomationAgentPage() {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="agent-desc">Deskripsi</Label>
+              <Label htmlFor="agent-desc">Deskripsi tugas</Label>
               <Textarea
                 id="agent-desc"
                 placeholder="Apa tugas agen ini?"
@@ -571,7 +1034,7 @@ export default function AutomationAgentPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label>Jadwalkan</Label>
+              <Label>Jadwal</Label>
               <Select
                 value={createForm.schedule}
                 onValueChange={(v) => setCreateForm((p) => ({ ...p, schedule: v }))}
@@ -595,7 +1058,7 @@ export default function AutomationAgentPage() {
             </Button>
             <Button onClick={handleCreate} disabled={creating}>
               {creating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
-              {creating ? 'Creating...' : 'Create Agent'}
+              {creating ? 'Menyimpan...' : 'Buat Agen'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -607,10 +1070,10 @@ export default function AutomationAgentPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <History className="h-4 w-4" />
-              Run History — {historyAgent?.name}
+              Riwayat Run — {historyAgent?.name}
             </DialogTitle>
             <DialogDescription>
-              Timeline of recent execution runs for this agent.
+              Daftar run terakhir agen ini beserta hasilnya.
             </DialogDescription>
           </DialogHeader>
           <ScrollArea className="max-h-[450px]">
@@ -619,45 +1082,48 @@ export default function AutomationAgentPage() {
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
               </div>
             ) : historyRuns.length === 0 ? (
-              <div className="py-8 text-center text-sm text-muted-foreground">No runs yet for this agent.</div>
+              <div className="py-8 text-center text-sm text-muted-foreground">
+                Belum ada run untuk agen ini.
+              </div>
             ) : (
               <div className="space-y-3 p-1">
                 {historyRuns.map((run) => {
                   const cfg = RUN_STATUS_CONFIG[run.status] ?? RUN_STATUS_CONFIG.pending;
                   const RunIcon = cfg.icon;
+                  const result = (run.result as Record<string, unknown> | null) ?? {};
+                  const badge = providerBadge(
+                    typeof result.provider === 'object' && result.provider !== null
+                      ? (result.provider as Record<string, unknown>)
+                      : null,
+                  );
                   return (
                     <div key={run.id} className="rounded-lg border border-border/30 p-3">
                       <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <RunIcon className={cn('h-4 w-4', cfg.color, run.status === 'running' && 'animate-spin')} />
-                          <div>
-                            <p className="text-sm font-medium">{run.task ?? 'Untitled task'}</p>
-                            <p className="text-xs text-muted-foreground">
-                              {formatDateTime(run.started_at)}
-                            </p>
+                        <div className="flex min-w-0 items-center gap-2">
+                          <RunIcon className={cn('h-4 w-4 shrink-0', cfg.color, run.status === 'running' && 'animate-spin')} />
+                          <div className="min-w-0">
+                            <p className="line-clamp-2 text-sm font-medium">{run.task ?? 'Tugas agen'}</p>
+                            <p className="text-xs text-muted-foreground">{formatWib(run.started_at)}</p>
                           </div>
                         </div>
-                        <Badge variant="outline" className={cn('text-xs', cfg.color)}>
+                        <Badge variant="outline" className={cn('shrink-0 text-xs', cfg.color)}>
                           {cfg.label}
                         </Badge>
                       </div>
 
-                      {/* Duration */}
                       {run.duration_ms != null && (
                         <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
                           <Clock className="h-3 w-3" />
-                          Duration: {formatDuration(run.duration_ms)}
+                          Durasi: {formatDuration(run.duration_ms)}
                         </div>
                       )}
 
-                      {/* Progress */}
                       {run.status === 'running' && (
                         <div className="mt-2">
                           <Progress value={run.progress} className="h-1.5" />
                         </div>
                       )}
 
-                      {/* Error message */}
                       {run.error_message && (
                         <div className="mt-2 flex items-start gap-1.5 rounded-md bg-destructive/10 p-2 text-xs text-destructive">
                           <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />
@@ -665,37 +1131,38 @@ export default function AutomationAgentPage() {
                         </div>
                       )}
 
-                      {typeof (run.result as Record<string, unknown> | null)?.provider === 'object' &&
-                        (run.result as Record<string, unknown>).provider !== null && (
-                          <p className="mt-2 text-xs text-muted-foreground">
-                            Provider: VPS Murah · model{' '}
-                            {String(((run.result as Record<string, unknown>).provider as Record<string, unknown>).model ?? '-')}
-                            {typeof (((run.result as Record<string, unknown>).provider as Record<string, unknown>).usage as Record<string, unknown> | undefined)?.total_tokens === 'number'
-                              ? ` · ${Number((((run.result as Record<string, unknown>).provider as Record<string, unknown>).usage as Record<string, unknown>).total_tokens).toLocaleString('id-ID')} token`
-                              : ''}
-                          </p>
-                        )}
+                      {badge && <p className="mt-2 text-xs text-muted-foreground">Provider: {badge}</p>}
 
-                      {/* Result text from the AI queue job */}
-                      {typeof (run.result as Record<string, unknown> | null)?.result_text === 'string' && (
+                      {typeof result.approval_id === 'string' && (
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          Draft approval dibuat dari run ini (lihat kotak Menunggu approval).
+                        </p>
+                      )}
+
+                      {typeof result.result_text === 'string' && (
                         <details className="mt-2">
                           <summary className="cursor-pointer text-xs font-medium text-primary">
-                            Lihat hasil agent
+                            Lihat hasil agen
                           </summary>
                           <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-md bg-muted/30 p-2 text-xs text-muted-foreground">
-                            {String((run.result as Record<string, unknown>).result_text)}
+                            {String(result.result_text)}
                           </pre>
                         </details>
                       )}
 
-                      {/* Logs */}
                       {run.logs && run.logs.length > 0 && (
                         <div className="mt-2 space-y-1 rounded-md bg-muted/30 p-2">
                           {run.logs.map((log, i) => (
                             <div key={i} className="flex items-start gap-2 text-xs">
-                              <span className="text-muted-foreground">{new Date(log.time).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</span>
+                              <span className="shrink-0 text-muted-foreground">
+                                {new Date(log.time).toLocaleTimeString('id-ID', {
+                                  timeZone: 'Asia/Jakarta',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </span>
                               <span className={cn(
-                                'font-medium',
+                                'font-medium [overflow-wrap:anywhere]',
                                 log.level === 'error' && 'text-destructive',
                                 log.level === 'success' && 'text-success',
                                 log.level === 'warning' && 'text-warning',
@@ -708,7 +1175,6 @@ export default function AutomationAgentPage() {
                         </div>
                       )}
 
-                      {/* Delete run */}
                       <div className="mt-2 flex justify-end">
                         <Button size="sm" variant="ghost" className="h-10 text-xs text-destructive hover:text-destructive lg:h-7" onClick={() => handleDeleteRun(run)}>
                           <Trash2 className="mr-1 h-3 w-3" />

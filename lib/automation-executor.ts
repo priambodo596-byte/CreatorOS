@@ -4,6 +4,7 @@ import {
   AUTOMATION_LIMITS_NOTE,
   buildAgentAi,
   buildAiStep,
+  buildApprovalRow,
   buildNotifyMessage,
   buildResearchStep,
   buildWebhookStep,
@@ -16,6 +17,7 @@ import {
   researchEmptyError,
   nextRunAt,
   parseDelayMs,
+  scheduleLabel,
   summarizeNodeResults,
   validateWebhookUrl,
   type AutomationNodeLike,
@@ -63,7 +65,7 @@ import type {
  * but before persisting the step result, a later resume may POST again.
  */
 
-export { AUTOMATION_LIMITS_NOTE, classifyNode, nextRunAt, summarizeNodeResults };
+export { AUTOMATION_LIMITS_NOTE, classifyNode, nextRunAt, scheduleLabel, summarizeNodeResults };
 
 const LOCK_STALE_MS = 2 * 60 * 1000;
 const RESULT_TEXT_CAP = 20_000;
@@ -1138,7 +1140,13 @@ export async function advanceExecution(executionId: string): Promise<WorkflowExe
 
 export async function runAgent(
   agentId: string,
-  options: { source?: string; scheduledJobId?: string } = {},
+  options: {
+    source?: string;
+    scheduledJobId?: string;
+    revisionNote?: string;
+    previousDraft?: string;
+    revisionOfApprovalId?: string;
+  } = {},
 ): Promise<AgentRunRow> {
   const agent = await fetchRow<AIAgentRow>('ai_agents', agentId);
   if (!agent) throw new Error('Agent tidak ditemukan.');
@@ -1153,6 +1161,11 @@ export async function runAgent(
       result: {
         source: options.source ?? 'manual',
         ...(options.scheduledJobId ? { scheduled_job_id: options.scheduledJobId } : {}),
+        ...(options.revisionNote ? { revision_note: options.revisionNote } : {}),
+        ...(options.previousDraft ? { previous_draft: options.previousDraft.slice(0, 16000) } : {}),
+        ...(options.revisionOfApprovalId
+          ? { revision_of_approval_id: options.revisionOfApprovalId }
+          : {}),
       },
       progress: 0,
     })
@@ -1196,6 +1209,45 @@ export async function advanceAgentRun(runId: string): Promise<AgentRunRow> {
   ): Promise<AgentRunRow> => {
     const completedAt = nowIso();
     log(status === 'completed' ? 'success' : 'error', errorMessage ?? 'Agent selesai; hasil ada di run ini.');
+    // Kotak approval: run agen approval yang selesai menjadi draft pending
+    // di agent_approvals (dedupe agent_run_id unik). Tidak ada publish
+    // otomatis; Rio memutuskan dari menu Agen AI.
+    if (status === 'completed' && resultText) {
+      const approvalRow = buildApprovalRow({
+        agent,
+        runId,
+        userId: run.user_id,
+        resultText,
+        provider:
+          result.provider && typeof result.provider === 'object'
+            ? (result.provider as Row)
+            : null,
+      });
+      if (approvalRow) {
+        const { data: approvalData, error: approvalError } = await supabase
+          .from('agent_approvals')
+          .upsert(approvalRow, { onConflict: 'agent_run_id', ignoreDuplicates: true })
+          .select('id')
+          .maybeSingle();
+        if (approvalError) {
+          log('warning', `Draft approval gagal dibuat: ${approvalError.message}. Hasil run tetap tersimpan di riwayat.`);
+        } else {
+          let approvalId = (approvalData as { id: string } | null)?.id ?? null;
+          if (!approvalId) {
+            const { data: existingApproval } = await supabase
+              .from('agent_approvals')
+              .select('id')
+              .eq('agent_run_id', runId)
+              .maybeSingle();
+            approvalId = (existingApproval as { id: string } | null)?.id ?? null;
+          }
+          if (approvalId) {
+            result.approval_id = approvalId;
+            log('success', 'Draft masuk kotak approval (Menunggu approval di menu Agen AI); belum diterbitkan apa pun.');
+          }
+        }
+      }
+    }
     const updated = await releaseRow<AgentRunRow>('agent_runs', runId, token, claim.lockSupported, {
       status,
       started_at: startedAt,
@@ -1275,7 +1327,10 @@ export async function advanceAgentRun(runId: string): Promise<AgentRunRow> {
       return await finalize('completed', null, job.result_text);
     }
 
-    const built = buildAgentAi(agent);
+    const built = buildAgentAi(agent, {
+      revisionNote: typeof result.revision_note === 'string' ? result.revision_note : undefined,
+      previousDraft: typeof result.previous_draft === 'string' ? result.previous_draft : undefined,
+    });
     if (!built.ok) {
       log('error', built.error);
       return await finalize('failed', built.error, null);
@@ -1497,8 +1552,13 @@ export async function reconcileAutomation(options: { runDue?: boolean } = {}): P
         .lte('next_run_at', nowIso())
         .neq('status', 'running')
         .limit(5);
-      for (const agent of (dueAgents ?? []) as Array<{ id: string; schedule: string | null }>) {
+      for (const agent of (dueAgents ?? []) as Array<{
+        id: string;
+        schedule: string | null;
+        status: string;
+      }>) {
         if (!agent.schedule || agent.schedule === 'manual') continue;
+        if (agent.status === 'paused' || agent.status === 'stopped') continue;
         await runAgent(agent.id, { source: 'schedule' }).catch((e: unknown) =>
           console.warn(`runAgent ${agent.id} failed: ${e instanceof Error ? e.message : e}`),
         );

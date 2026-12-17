@@ -925,3 +925,70 @@ bersama standar responsive di atas.
   menghasilkan utilitas `h-dvh`, shell dashboard memakai
   `h-[100dvh]`; sebelum ini sidebar tidak pernah terbatasi
   tingginya.
+
+## Agen AI siap pakai + kotak approval — 2026-12-17
+
+Rio ingin pekerjaan berjalan otomatis dan ia tinggal approval. Sekarang
+menu **Agen AI** punya 5 preset siap pakai (tombol "Pasang agen siap
+pakai", dedupe `config.preset_key`; terpasang juga untuk akun Rio
+rio@creatoros.local): Agen Riset Tren (kualitas, setiap hari 06.00
+WIB), Agen Script & Hook (kualitas, manual), Agen Konten Harian
+Pejuang Rupiah (murah, setiap hari 05.30 WIB), Agen Cerita Chat
+(kualitas, setiap hari 17.30 WIB; fiksi orisinal, disclosure fiksi
+hanya di caption, cliffhanger tanpa janji tanggal lanjutan), Agen
+Analitik Channel (kualitas, setiap Senin 07.00 WIB; jujur bila angka
+tidak tersedia). Prompt tiap preset mewajibkan keluaran `JUDUL:` +
+`USULAN_JAM: HH:MM WIB` + isi draft lengkap.
+
+- **Jadwal WIB nyata:** `nextRunAt` mendukung `daily@HH:MM` dan
+  `weekly@D HH:MM` (UTC+7) selain format interval lama; UI edit jadwal
+  per agen (Manual, harian 05.30/06.00/07.00/17.30/19.00, Senin 07.00,
+  interval lama) menyimpan `schedule` + `next_run_at`. Agen
+  manual/paused/stopped tidak dijalankan sweep jatuh tempo (browser
+  reconcile maupun worker cron). Perbaikan penting: job teks yang
+  diantrekan worker cron sekarang membawa routing VPS Murah yang sama
+  dengan browser (termasuk tier preset), sebelumnya hanya job dari
+  halaman terbuka yang bertanda provider.
+- **Kotak approval:** tabel `agent_approvals` (migrasi
+  `20261217130000_agent_approvals.sql`, replayable, terpasang live;
+  RLS own-user CRUD, anon ditolak 401, `agent_run_id` unik = dedupe).
+  Run agen approval selesai → draft pending (judul/usulan jam terparse,
+  badge model+token) dibuat executor browser DAN worker cron, plus
+  backfill worker untuk run completed yang belum punya draft. UI
+  "Menunggu approval" di atas daftar agen: jumlah, pratinjau penuh,
+  usulan jam, Setujui (pilihan Draft saja / Pakai usulan jam; masuk
+  Content + Publishing tetap status draft, file video belum ada jadi
+  tidak terbit sendiri — dijelaskan di UI), Minta revisi (catatan
+  wajib, run baru membawa catatan + draft lama), Tolak (tidak masuk
+  Content). Tidak ada publish/schedule publish otomatis di jalur mana
+  pun.
+- **Cron:** `cek-antrean-ai-studio-creatoros` (tetap tiap 2 menit)
+  diperbarui: agen terjadwal jatuh tempo dijalankan automation-worker,
+  draft approval baru dilaporkan ke WhatsApp Rio (jumlah menunggu +
+  nama agen + judul), keputusan approval tetap milik Rio.
+- **Bukti uji end-to-end live 2026-12-17 ±13.34–13.48 WIB** (akun test
+  sementara, dihapus sesudahnya): preset terpasang; agen Konten Harian
+  dibuat jatuh tempo → worker `list` menemukannya sebagai due agent →
+  worker `run` membuat run terjadwal + job `1252a4c9` (provider
+  vpsmurah, tier murah) → text-provider-worker selesai deepseek-v3
+  3.128 token → draft pending "Receh di Saku Jaket Sebelum Berangkat
+  Kerja" (usulan 06.45 WIB) → Setujui "Pakai usulan jam" lewat UI:
+  content `cf4d2186` draft + publishing draft `adb43e07` draft
+  terjadwal usulan, tidak terbit. Draft kedua (job `b2dc6b8b`,
+  deepseek-v3 2.324 token) → Minta revisi lewat UI dengan catatan →
+  run revisi job `8b5cd696` (deepseek-v3 3.422 token) → draft revisi
+  pending → Tolak lewat UI; Content/Publishing tetap hanya berisi
+  draft yang disetujui. Uji UI menangkap bug nyata
+  (`installedPresetKeys is not a function`: webpack me-resolve
+  `agent-presets.mjs` sebelum `.ts`; file data di-rename
+  `agent-presets-data.mjs`) dan bug insert approval worker (argumen
+  REST tertukar) — keduanya diperbaiki dan dibuktikan ulang.
+  Screenshot 1280+360 (0 overflow) di
+  `~/workspace/creatoros-ui-screenshots/agent-approval-*.png` (build
+  lokal identik deploy + data Supabase live via intersepsi CDP, karena
+  headless shell tidak bisa egress langsung). Typecheck/lint/build
+  bersih; deploy live creatoros-rio-baru terverifikasi HTTP 200 +
+  bundle memuat teks approval. Sisa yang perlu Rio atur: tidak ada
+  untuk mulai — draft pertama Cerita Chat dijadwalkan hari ini 17.30
+  WIB; saldo VPS Murah tetap perlu dijaga agar job teks tidak jatuh
+  ke fallback Muse.
