@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -42,9 +42,29 @@ function NavList({
   const pathname = usePathname() ?? '';
   const searchParams = useSearchParams();
   const activeHref = findActiveNav(pathname, searchParams?.toString() ?? '')?.item.href;
+  const navRef = useRef<HTMLElement>(null);
+
+  // Menu aktif selalu digeser ke posisi terlihat di dalam sidebar
+  // (desktop maupun drawer mobile), tanpa menggeser halaman utama.
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav || !activeHref) return;
+    const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!active) return;
+    const navRect = nav.getBoundingClientRect();
+    const activeRect = active.getBoundingClientRect();
+    if (activeRect.top < navRect.top || activeRect.bottom > navRect.bottom) {
+      nav.scrollTop +=
+        activeRect.top - navRect.top - nav.clientHeight / 2 + activeRect.height / 2;
+    }
+  }, [activeHref]);
 
   return (
-    <nav aria-label="Navigasi utama" className="flex-1 overflow-y-auto scrollbar-thin px-3 pb-4 pt-1">
+    <nav
+      ref={navRef}
+      aria-label="Navigasi utama"
+      className="sidebar-scroll min-h-0 flex-1 px-3 pb-4 pt-1"
+    >
       {NAV_GROUPS.map((group, groupIdx) => (
         <div key={group.title} className={groupIdx > 0 ? 'mt-5' : undefined}>
           {!collapsed ? (
@@ -76,14 +96,14 @@ function NavList({
                           'relative flex min-h-10 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-9',
                           collapsed && 'justify-center px-0',
                           isActive
-                            ? 'bg-muted font-medium text-foreground'
+                            ? 'bg-primary/10 font-semibold text-primary shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.25)]'
                             : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
                         )}
                       >
                         {isActive && (
                           <span
                             aria-hidden
-                            className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-primary"
+                            className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full bg-primary"
                           />
                         )}
                         <item.icon
@@ -139,7 +159,7 @@ export default function DashboardSidebar() {
     <>
       <aside
         className={cn(
-          'sticky top-0 z-30 hidden h-dvh shrink-0 flex-col border-r border-border bg-card transition-[width] duration-200 lg:flex',
+          'sticky top-0 z-30 hidden h-[100dvh] shrink-0 flex-col border-r border-border bg-card transition-[width] duration-200 lg:flex',
           collapsed ? 'w-16' : 'w-64',
         )}
       >
@@ -233,7 +253,7 @@ function MobileSidebar() {
               exit={{ x: -300 }}
               transition={{ duration: 0.2, ease: 'easeOut' }}
               aria-label="Menu navigasi"
-              className="fixed left-0 top-0 z-50 flex h-dvh w-[min(18rem,85vw)] flex-col border-r border-border bg-card shadow-xl lg:hidden"
+              className="fixed left-0 top-0 z-50 flex h-[100dvh] w-[min(18rem,85vw)] flex-col border-r border-border bg-card shadow-xl lg:hidden"
             >
               <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4">
                 <Brand />

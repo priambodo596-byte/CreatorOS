@@ -906,3 +906,22 @@ bersama standar responsive di atas.
   uji lokal tidak bisa menjangkau Supabase (proxy), jadi sebagian
   screenshot dashboard menampilkan empty/error state akun uji, bukan
   data Rio; logika data tidak diubah dalam rombak ini.
+- **Editor halaman utama (2026-12-17):** konten landing (judul,
+  subjudul, tombol, daftar fitur, CTA) tersimpan di tabel
+  `landing_content` (migrasi 20261217090000, seed identik konten
+  sebelumnya) dan diedit dari dashboard Sistem > Pengaturan >
+  Halaman Utama dengan pratinjau, validasi, reset ke bawaan.
+  Publik hanya membaca; menulis hanya email di `landing_editors`
+  (seed rio@creatoros.local) karena sign-up terbuka. Halaman utama
+  membaca Supabase client-side dengan fallback konten bawaan
+  (`lib/landing-content.ts`), redirect login dan guard callback
+  OAuth YouTube tidak berubah. Bukti uji akun test sementara
+  (dihapus sesudahnya): ubah judul lewat editor -> tampil di
+  halaman utama logout 1280+360px -> dikembalikan, 0 overflow.
+- **Sidebar (2026-12-17):** scrollbar selalu terlihat
+  (`.sidebar-scroll`, gutter stabil), menu aktif highlight teal
+  tegas termasuk sub-halaman dan auto-scroll ke posisi terlihat,
+  desktop + drawer mobile. Catatan: Tailwind 3.3.3 tidak
+  menghasilkan utilitas `h-dvh`, shell dashboard memakai
+  `h-[100dvh]`; sebelum ini sidebar tidak pernah terbatasi
+  tingginya.

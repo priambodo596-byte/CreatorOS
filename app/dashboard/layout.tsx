@@ -19,7 +19,7 @@ function SidebarFallback() {
     <>
       <div
         aria-hidden
-        className="sticky top-0 hidden h-dvh w-64 shrink-0 border-r border-border bg-card lg:block"
+        className="sticky top-0 hidden h-[100dvh] w-64 shrink-0 border-r border-border bg-card lg:block"
       />
       <div
         aria-hidden
@@ -49,7 +49,7 @@ export default function DashboardLayout({
 
   if (loading) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-background">
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-3 bg-background">
         <Loader2 className="h-6 w-6 animate-spin text-primary" aria-hidden />
         <p className="text-sm text-muted-foreground">Memuat CreatorOS…</p>
       </div>
@@ -61,7 +61,7 @@ export default function DashboardLayout({
   }
 
   return (
-    <div className="flex min-h-dvh bg-background text-foreground">
+    <div className="flex h-[100dvh] overflow-hidden bg-background text-foreground">
       <Suspense fallback={<SidebarFallback />}>
         <DashboardSidebar />
       </Suspense>

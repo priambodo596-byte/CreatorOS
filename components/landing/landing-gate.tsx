@@ -15,6 +15,11 @@ import {
 import LandingFooter from '@/components/landing/landing-footer';
 import { BrandMark } from '@/components/landing/brand-mark';
 import { OAuthCallbackHandler } from '@/components/youtube/oauth-callback-handler';
+import {
+  DEFAULT_LANDING_CONTENT,
+  fetchLandingContent,
+  type LandingContent,
+} from '@/lib/landing-content';
 
 function LoadingScreen({ message }: { message: string }) {
   return (
@@ -54,6 +59,25 @@ export default function LandingGate() {
   // bermasalah), tampilkan landing daripada layar memuat selamanya.
   // Bila sesi ternyata ada, efek redirect di bawah tetap berjalan.
   const [sessionCheckTimedOut, setSessionCheckTimedOut] = useState(false);
+
+  // Konten halaman utama dari Supabase (diedit lewat dashboard).
+  // Landing ditahan di layar memuat sampai konten tiba supaya judul
+  // hasil suntingan tidak berkedip dari versi bawaan; bila database
+  // lambat/gagal, fallback ke konten bawaan setelah 4 detik.
+  const [content, setContent] = useState<LandingContent | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (!cancelled) setContent((prev) => prev ?? DEFAULT_LANDING_CONTENT);
+    }, 4000);
+    fetchLandingContent().then((fetched) => {
+      if (!cancelled) setContent(fetched);
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, []);
   useEffect(() => {
     if (!loading) return;
     const timer = setTimeout(() => setSessionCheckTimedOut(true), 5000);
@@ -76,7 +100,7 @@ export default function LandingGate() {
     );
   }
 
-  if (loading && !sessionCheckTimedOut) {
+  if ((loading && !sessionCheckTimedOut) || (!user && !content)) {
     return <LoadingScreen message="Memuat CreatorOS…" />;
   }
 
@@ -88,11 +112,11 @@ export default function LandingGate() {
     <div className="min-h-dvh overflow-x-clip bg-background text-foreground">
       <LandingNav />
       <main>
-        <LandingHero />
-        <LandingFeatures />
+        <LandingHero content={content ?? DEFAULT_LANDING_CONTENT} />
+        <LandingFeatures content={content ?? DEFAULT_LANDING_CONTENT} />
         <LandingHowItWorks />
         <LandingFAQ />
-        <LandingCTA />
+        <LandingCTA content={content ?? DEFAULT_LANDING_CONTENT} />
       </main>
       <LandingFooter />
     </div>

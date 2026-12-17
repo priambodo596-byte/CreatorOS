@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { FAQS } from '@/lib/landing-data';
+import type { LandingContent } from '@/lib/landing-content';
 import { Button } from '@/components/ui/button';
 import {
   Accordion,
@@ -47,22 +48,21 @@ export function LandingFAQ() {
   );
 }
 
-export function LandingCTA() {
+export function LandingCTA({ content }: { content: LandingContent }) {
   return (
     <section aria-label="Masuk ke CreatorOS">
       <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
         <div className="rounded-xl border border-border bg-card px-5 py-10 text-center sm:px-10 sm:py-12">
           <h2 className="mx-auto max-w-xl text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-            Lanjutkan pekerjaan channel-mu di dashboard.
+            {content.ctaTitle}
           </h2>
           <p className="mx-auto mt-3 max-w-xl leading-relaxed text-muted-foreground">
-            Masuk dengan akunmu untuk membuka riset, antrean AI Studio, editor
-            video, dan analytics dalam satu tempat.
+            {content.ctaDescription}
           </p>
           <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Button asChild size="lg" className="min-h-11 w-full sm:w-auto">
-              <Link href="/auth/sign-in">
-                Masuk
+              <Link href={content.ctaPrimaryButton.href}>
+                {content.ctaPrimaryButton.label}
                 <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
               </Link>
             </Button>
@@ -72,7 +72,9 @@ export function LandingCTA() {
               size="lg"
               className="min-h-11 w-full sm:w-auto"
             >
-              <Link href="/auth/sign-up">Buat akun</Link>
+              <Link href={content.ctaSecondaryButton.href}>
+                {content.ctaSecondaryButton.label}
+              </Link>
             </Button>
           </div>
         </div>

@@ -184,6 +184,7 @@ const GROUP_SPECS: { title: string; subGroups: { title: string; items: ItemSpec[
         title: 'Pengaturan',
         items: [
           ['/dashboard/settings', 'Pengaturan'],
+          ['/dashboard/settings/landing', 'Halaman Utama'],
           ['/dashboard/settings/team', 'Manajemen Tim'],
           ['/dashboard/settings/api-keys', 'API Key'],
           ['/dashboard/settings/audit-logs', 'Log Audit'],

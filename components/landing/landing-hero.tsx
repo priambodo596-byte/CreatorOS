@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import type { LandingContent } from '@/lib/landing-content';
 
 const PREVIEW_MENU: { icon: LucideIcon; label: string; active?: boolean }[] = [
   { icon: LayoutDashboard, label: 'Dashboard' },
@@ -30,28 +31,23 @@ const PREVIEW_JOBS = [
   { title: 'Potong klip dari video sendiri', status: 'Menunggu antrean' },
 ];
 
-export default function LandingHero() {
+export default function LandingHero({ content }: { content: LandingContent }) {
   return (
     <section className="border-b border-border">
       <div className="mx-auto grid w-full max-w-6xl gap-12 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center lg:gap-16 lg:px-8 lg:py-24">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-primary">
-            Workspace pribadi kreator YouTube
-          </p>
+          <p className="text-sm font-medium text-primary">{content.eyebrow}</p>
           <h1 className="mt-3 text-4xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
-            Satu workspace untuk mengelola channel YouTube-mu.
+            {content.title}
           </h1>
           <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-            CreatorOS menyatukan riset tren, antrean AI Studio yang dikerjakan
-            Muse, editor video dan clipper, transkripsi subtitle, Upload
-            Center, analytics channel, dan automation — tanpa berpindah-pindah
-            alat untuk satu video.
+            {content.subtitle}
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Button asChild size="lg" className="min-h-11 w-full sm:w-auto">
-              <Link href="/auth/sign-in">
-                Masuk ke workspace
+              <Link href={content.primaryButton.href}>
+                {content.primaryButton.label}
                 <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
               </Link>
             </Button>
@@ -61,13 +57,14 @@ export default function LandingHero() {
               size="lg"
               className="min-h-11 w-full sm:w-auto"
             >
-              <Link href="/auth/sign-up">Buat akun</Link>
+              <Link href={content.secondaryButton.href}>
+                {content.secondaryButton.label}
+              </Link>
             </Button>
           </div>
 
           <p className="mt-5 text-sm text-muted-foreground">
-            Workspace pribadi, bukan layanan publik — tidak ada paket berbayar
-            atau langganan di sini.
+            {content.note}
           </p>
         </div>
 
