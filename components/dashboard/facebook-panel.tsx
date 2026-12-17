@@ -51,6 +51,16 @@ export function FacebookPanel() {
     const params = new URLSearchParams(window.location.search);
     const code = params.get("code");
     const state = params.get("state");
+    const oauthError = params.get("error_description") || params.get("error_reason") || params.get("error");
+    if (oauthError && state?.startsWith("fb_")) {
+      // Meta menolak/membatalkan izin: tampilkan alasannya, jangan diam.
+      setError(`Hubungkan Facebook belum selesai: ${oauthError}. Ketuk Hubungkan Facebook Page lagi dan setujui semua izin Page-nya.`);
+      const url = new URL(window.location.href);
+      ["code", "state", "error", "error_reason", "error_description"].forEach((k) => url.searchParams.delete(k));
+      window.history.replaceState({}, "", url.toString());
+      sessionStorage.removeItem("facebook_oauth_state");
+      return;
+    }
     if (!code || !state?.startsWith("fb_")) return;
     const stored = sessionStorage.getItem("facebook_oauth_state");
     const clean = () => {
@@ -77,6 +87,7 @@ export function FacebookPanel() {
         clean();
         await refresh();
       } catch (e: any) {
+        setError(`Hubungkan Facebook gagal: ${e?.message ?? "Kesalahan tidak dikenal."} Ketuk Hubungkan Facebook Page lagi; bila pesan ini muncul lagi, kirim tangkapan layarnya ke Muse.`);
         toast({ title: "Hubungkan Facebook gagal", description: e?.message ?? "Kesalahan tidak dikenal.", variant: "destructive" });
         clean();
       } finally {
