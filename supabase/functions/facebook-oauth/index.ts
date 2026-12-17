@@ -24,12 +24,16 @@ function json(req: Request, body: unknown, status = 200): Response {
 async function appCreds() {
   const id = Deno.env.get("FACEBOOK_APP_ID");
   if (!id) return null;
-  const envSecret = Deno.env.get("FACEBOOK_APP_SECRET");
-  if (envSecret) return { id, secret: envSecret, source: "env" as const };
   const { data } = await svc().from("facebook_app_secret")
-    .select("app_secret").eq("id", 1).maybeSingle();
+    .select("app_secret,login_config_id").eq("id", 1).maybeSingle();
+  // Aplikasi tipe Business memakai Facebook Login for Business:
+  // auth-url wajib membawa config_id, scope bebas ditolak Meta.
+  const configId = Deno.env.get("FACEBOOK_LOGIN_CONFIG_ID") ||
+    (data?.login_config_id as string | null) || null;
+  const envSecret = Deno.env.get("FACEBOOK_APP_SECRET");
+  if (envSecret) return { id, secret: envSecret, source: "env" as const, configId };
   return data?.app_secret
-    ? { id, secret: data.app_secret as string, source: "stored" as const }
+    ? { id, secret: data.app_secret as string, source: "stored" as const, configId }
     : null;
 }
 
@@ -91,6 +95,32 @@ Deno.serve(async (req: Request) => {
     const action = String(payload.action || new URL(req.url).searchParams.get("action") || "status");
     const creds = await appCreds();
 
+    if (action === "save-config-id") {
+      if (!(await isSecretAdmin(user.email))) {
+        return json(req, {
+          error: "Hanya akun Rio yang boleh mengelola konfigurasi Facebook.",
+        }, 403);
+      }
+      const configId = String(payload.configId || "").trim();
+      if (!/^\d{5,32}$/.test(configId)) {
+        return json(req, {
+          error: "Configuration ID tidak valid. Salin angka Configuration ID dari Meta > Facebook Login for Business > Configurations.",
+        }, 400);
+      }
+      const { data: existing } = await svc().from("facebook_app_secret")
+        .select("id").eq("id", 1).maybeSingle();
+      if (!existing) {
+        return json(req, {
+          error: "App Secret belum tersimpan. Tempel App Secret dulu, lalu Configuration ID.",
+        }, 400);
+      }
+      const { error } = await svc().from("facebook_app_secret")
+        .update({ login_config_id: configId, updated_at: new Date().toISOString(), updated_by: user.email })
+        .eq("id", 1);
+      if (error) throw new Error(error.message);
+      return json(req, { saved: true, configIdConfigured: true });
+    }
+
     if (action === "save-secret" || action === "delete-secret") {
       if (!(await isSecretAdmin(user.email))) {
         return json(req, {
@@ -124,6 +154,7 @@ Deno.serve(async (req: Request) => {
       return json(req, {
         configured: Boolean(creds),
         appIdConfigured: Boolean(Deno.env.get("FACEBOOK_APP_ID")),
+        configIdConfigured: Boolean(creds?.configId),
         secretSource: creds?.source ?? null,
         canManageSecret: await isSecretAdmin(user.email),
         redirectUri: redirectUri(),
@@ -141,12 +172,20 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "auth-url") {
+      if (!creds.configId) {
+        return json(req, {
+          error: "Configuration ID Facebook Login for Business belum tersimpan. Buat configuration di Meta lalu tempel ID-nya di kartu Facebook.",
+          configured: true,
+          configIdConfigured: false,
+        }, 400);
+      }
       const state = `fb_${crypto.randomUUID()}`;
+      // Facebook Login for Business: config_id menggantikan scope.
       const params = new URLSearchParams({
         client_id: creds.id,
+        config_id: creds.configId,
         redirect_uri: redirectUri(),
         response_type: "code",
-        scope: SCOPES,
         state,
       });
       return json(req, {
@@ -169,6 +208,12 @@ Deno.serve(async (req: Request) => {
       });
       const userToken = long.access_token as string;
       const me = await graph("/me", { fields: "id,name", access_token: userToken });
+      // Rio menegaskan akun utama saja: Antonius Prio, bukan akun satunya.
+      if (String(me.name ?? "").trim().toLowerCase() !== "antonius prio") {
+        return json(req, {
+          error: `Akun Facebook yang login adalah ${me.name ?? "akun lain"}, bukan akun utama Antonius Prio. Keluar dari akun itu, login sebagai Antonius Prio, lalu hubungkan lagi. Koneksi tidak disimpan.`,
+        }, 400);
+      }
       const accounts = await graph("/me/accounts", {
         fields: "id,name,access_token,tasks", access_token: userToken, limit: "100",
       });
@@ -176,6 +221,33 @@ Deno.serve(async (req: Request) => {
       const pages = rows.map((p) => ({ id: p.id, name: p.name }));
       const pageTokens: Record<string, string> = {};
       for (const p of rows) if (p.access_token) pageTokens[p.id] = p.access_token;
+      // Token Facebook Login for Business berbasis aset: Page yang
+      // dipilih user kadang tidak muncul di /me/accounts. Ambil dari
+      // granular_scopes debug_token lalu minta token Page-nya.
+      if (pages.length === 0) {
+        try {
+          const dbg = await graph("/debug_token", {
+            input_token: userToken,
+            access_token: `${creds.id}|${creds.secret}`,
+          });
+          const granular = (dbg?.data?.granular_scopes ?? []) as any[];
+          const targetIds = new Set<string>();
+          for (const g of granular) {
+            for (const t of (g.target_ids ?? [])) targetIds.add(String(t));
+          }
+          for (const pageId of targetIds) {
+            try {
+              const page = await graph(`/${pageId}`, {
+                fields: "id,name,access_token", access_token: userToken,
+              });
+              if (page?.id && page?.access_token) {
+                pages.push({ id: page.id, name: page.name ?? page.id });
+                pageTokens[page.id] = page.access_token;
+              }
+            } catch { /* bukan Page / tidak bisa diakses */ }
+          }
+        } catch { /* debug_token gagal; pages tetap kosong, dilaporkan jujur */ }
+      }
       const expires = long.expires_in
         ? new Date(Date.now() + Number(long.expires_in) * 1000).toISOString()
         : null;

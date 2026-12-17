@@ -8,6 +8,7 @@ export interface FacebookPage { id: string; name: string }
 export interface FacebookStatus {
   configured: boolean;
   appIdConfigured: boolean;
+  configIdConfigured: boolean;
   secretSource: "env" | "stored" | null;
   canManageSecret: boolean;
   redirectUri: string;
@@ -65,6 +66,10 @@ export const saveFacebookAppSecret = (appSecret: string) =>
 
 export const deleteFacebookAppSecret = () =>
   call("facebook-oauth", { action: "delete-secret" });
+
+// Configuration ID Facebook Login for Business (bukan secret).
+export const saveFacebookConfigId = (configId: string) =>
+  call("facebook-oauth", { action: "save-config-id", configId });
 
 export interface FacebookPublishResult {
   published: boolean;

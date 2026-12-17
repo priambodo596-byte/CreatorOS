@@ -13,6 +13,7 @@ import {
   exchangeFacebookCode,
   facebookStatus,
   saveFacebookAppSecret,
+  saveFacebookConfigId,
   selectFacebookPage,
   startFacebookOAuth,
   type FacebookStatus,
@@ -30,6 +31,8 @@ export function FacebookPanel() {
   const [secretInput, setSecretInput] = useState("");
   const [showSecret, setShowSecret] = useState(false);
   const [savingSecret, setSavingSecret] = useState(false);
+  const [configInput, setConfigInput] = useState("");
+  const [savingConfig, setSavingConfig] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -147,8 +150,10 @@ export function FacebookPanel() {
             <Badge variant="secondary">Memeriksa…</Badge>
           ) : conn ? (
             <Badge variant="secondary" className="bg-success/10 text-success">Page terhubung</Badge>
-          ) : configured ? (
+          ) : configured && status?.configIdConfigured ? (
             <Badge variant="secondary">Siap dihubungkan</Badge>
+          ) : configured ? (
+            <Badge variant="secondary" className="bg-warning/15 text-warning">Menunggu Configuration ID</Badge>
           ) : (
             <Badge variant="secondary" className="bg-warning/15 text-warning">Menunggu App Secret</Badge>
           )}
@@ -296,7 +301,67 @@ export function FacebookPanel() {
             </div>
           )}
 
-          {!loading && configured && !conn && (
+          {!loading && configured && !status?.configIdConfigured && !conn && (
+            <div className="rounded-lg border border-border/50 bg-background/30 p-4">
+              <p className="flex items-center gap-2 font-medium">
+                <KeyRound className="h-4 w-4 shrink-0 text-warning" />
+                Satu langkah lagi: Configuration ID
+              </p>
+              <p className="mt-2 text-muted-foreground">
+                Aplikasi CreatorOS Rio bertipe Business, jadi Meta memakai Facebook Login for Business
+                dan menolak izin bebas. Izin Page harus dibungkus dalam satu configuration di Meta,
+                lalu ID-nya ditempel di sini. Tanpa itu Meta menampilkan halaman kesalahan generik.
+              </p>
+              <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
+                <li>
+                  Buka{" "}
+                  <a className="text-primary underline" href="https://developers.facebook.com/apps/4881065285500320/business-login/configurations" target="_blank" rel="noreferrer">
+                    Facebook Login for Business &gt; Configurations
+                  </a>{" "}
+                  lalu ketuk Create configuration.
+                </li>
+                <li>Nama bebas, misalnya CreatorOS Page. Login variation General, access token User access token.</li>
+                <li>Asset type pilih Pages. Permissions centang pages_show_list, pages_read_engagement, pages_manage_posts.</li>
+                <li>Simpan, salin angka Configuration ID-nya, tempel di kolom bawah.</li>
+              </ol>
+              {status?.canManageSecret ? (
+                <div className="mt-4 space-y-3">
+                  <label htmlFor="facebook-config-id" className="block font-medium">
+                    Configuration ID
+                  </label>
+                  <input
+                    id="facebook-config-id"
+                    inputMode="numeric"
+                    value={configInput}
+                    onChange={(e) => setConfigInput(e.target.value.replace(/[^\d]/g, ""))}
+                    placeholder="Tempel Configuration ID di sini"
+                    autoComplete="off"
+                    className="h-14 w-full rounded-lg border border-border bg-background px-4 text-base text-foreground outline-none focus:border-primary"
+                  />
+                  <Button type="button" className="min-h-12 w-full text-base" disabled={savingConfig || !configInput.trim()} onClick={async () => {
+                    setSavingConfig(true);
+                    try {
+                      await saveFacebookConfigId(configInput.trim());
+                      setConfigInput("");
+                      toast({ title: "Configuration ID tersimpan", description: "Tombol Hubungkan Facebook Page sekarang aktif." });
+                      await refresh();
+                    } catch (e: any) {
+                      toast({ title: "Gagal menyimpan Configuration ID", description: e?.message, variant: "destructive" });
+                    } finally { setSavingConfig(false); }
+                  }}>
+                    {savingConfig ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <KeyRound className="mr-2 h-5 w-5" />}
+                    Simpan Configuration ID
+                  </Button>
+                </div>
+              ) : (
+                <p className="mt-3 rounded-lg bg-muted px-3 py-2 text-muted-foreground">
+                  Hanya akun Rio yang boleh menyimpan Configuration ID.
+                </p>
+              )}
+            </div>
+          )}
+
+          {!loading && configured && status?.configIdConfigured && !conn && (
             <Button className="min-h-11" disabled={busy} onClick={async () => {
               setBusy(true);
               try { await startFacebookOAuth(); }
