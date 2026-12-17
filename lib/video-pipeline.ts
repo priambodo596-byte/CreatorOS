@@ -332,6 +332,38 @@ export async function approveFinal(
     item = data as ContentItem;
   }
   const { draftId } = await sendContentToPublishing(item);
+  // Lampirkan file video hasil render tahap 5 ke draft, lengkap dengan
+  // bucket-nya (render pipeline ada di bucket "clips", bukan "videos").
+  // Tanpa bucket ini Upload Center menebak "videos" dan frame-extract
+  // gagal 404 padahal file-nya ada.
+  const stage5 = stages.find((s) => s.stage_no === 5);
+  const video = ((stage5?.provider as Record<string, any> | undefined)?.video
+    ?? (opt?.provider as Record<string, any> | undefined)?.video) as
+    | { storage_bucket?: string; storage_path?: string; public_url?: string; size_bytes?: number }
+    | undefined;
+  if (video?.storage_path) {
+    const { data: draftRow } = await supabase
+      .from('publishing_drafts')
+      .select('metadata')
+      .eq('id', draftId)
+      .maybeSingle();
+    await supabase
+      .from('publishing_drafts')
+      .update({
+        video_storage_path: video.storage_path,
+        video_url: video.public_url ?? null,
+        storage_size: video.size_bytes ?? null,
+        storage_mime: 'video/mp4',
+        metadata: {
+          ...((draftRow?.metadata as Record<string, unknown>) || {}),
+          storage_bucket: video.storage_bucket || 'clips',
+          source: 'video-pipeline',
+          pipeline_id: pipeline.id,
+        },
+      })
+      .eq('id', draftId)
+      .neq('status', 'published');
+  }
   await supabase
     .from('video_pipeline_stages')
     .update({ status: 'approved' })

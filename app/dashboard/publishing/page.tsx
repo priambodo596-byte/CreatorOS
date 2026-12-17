@@ -106,7 +106,7 @@ export default function PublishingPage() {
   const [loadingDrafts, setLoadingDrafts] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [playlists, setPlaylists] = useState<{ id: string; title: string; item_count: number }[]>([]);
-  const [libraryVideos, setLibraryVideos] = useState<{ id: string; name: string; storage_path: string; size_bytes: number | null; duration_seconds: number | null }[]>([]);
+  const [libraryVideos, setLibraryVideos] = useState<{ id: string; name: string; storage_path: string; size_bytes: number | null; duration_seconds: number | null; url: string | null; metadata: Record<string, any> | null }[]>([]);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -207,7 +207,7 @@ export default function PublishingPage() {
     // langsung dijadikan draft publish tanpa upload ulang.
     supabase
       .from('video_imports')
-      .select('id, name, storage_path, size_bytes, duration_seconds')
+      .select('id, name, storage_path, size_bytes, duration_seconds, url, metadata')
       .not('storage_path', 'is', null)
       .order('created_at', { ascending: false })
       .limit(20)
@@ -267,6 +267,7 @@ export default function PublishingPage() {
           video_url: video.publicUrl,
           storage_size: video.filesize,
           storage_mime: video.mimeType,
+          metadata: { ...(active.metadata || {}), storage_bucket: video.storageBucket || 'videos' },
         })
         .eq('id', active.id);
       if (updErr) {
@@ -282,6 +283,7 @@ export default function PublishingPage() {
         video_size: video.filesize,
         storage_size: video.filesize,
         storage_mime: video.mimeType,
+        metadata: { ...(active.metadata || {}), storage_bucket: video.storageBucket || 'videos' },
       };
       setDrafts((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
       setCurrentDraft(updated);
@@ -300,6 +302,7 @@ export default function PublishingPage() {
         storage_size: video.filesize,
         storage_mime: video.mimeType,
         status: 'draft',
+        metadata: { storage_bucket: video.storageBucket || 'videos' },
       })
       .select('*')
       .single();
@@ -338,7 +341,7 @@ export default function PublishingPage() {
       status: 'draft',
       youtube_video_id: null,
       publish_error: null,
-      metadata: {},
+      metadata: { storage_bucket: video.storageBucket || 'videos' },
       created_at: draftData.created_at,
       updated_at: draftData.created_at,
     };
@@ -620,7 +623,7 @@ export default function PublishingPage() {
     try {
       await enqueueAIStudioJob({
         kind: 'chat', prompt,
-        params: { feature, storage_bucket: 'videos', storage_path: currentDraft.video_storage_path,
+        params: { feature, storage_bucket: currentDraft.metadata?.storage_bucket || 'videos', storage_path: currentDraft.video_storage_path,
           file_name: currentDraft.video_name || currentDraft.title, title: currentDraft.title,
           draft_id: currentDraft.id, ...extra },
       });
@@ -837,7 +840,8 @@ export default function PublishingPage() {
                               onClick={() => handleVideoUploaded({
                                 id: v.id,
                                 storagePath: v.storage_path,
-                                publicUrl: '',
+                                storageBucket: v.metadata?.storage_bucket || 'videos',
+                                publicUrl: v.url || '',
                                 filename: v.name,
                                 filesize: v.size_bytes || 0,
                                 mimeType: 'video/mp4',

@@ -291,6 +291,14 @@ def upload_public(local_path, storage_path):
         raw = f.read()
     vc.request("POST", f"{BASE}/storage/v1/object/clips/{storage_path}",
                raw=raw, content_type="video/mp4", upsert=True)
+    # Verifikasi objek benar-benar ada di bucket clips dengan ukuran sama,
+    # supaya path yang tercatat di draft/library tidak pernah menunjuk
+    # file yang tidak ada (penyebab frame-extract 404).
+    _, body = vc.request("GET", f"{BASE}/storage/v1/object/clips/{storage_path}")
+    if len(body) != len(raw):
+        raise SystemExit(
+            f"Verifikasi upload gagal: objek clips/{storage_path} "
+            f"{len(body)} byte != file lokal {len(raw)} byte")
     return f"{BASE}/storage/v1/object/public/clips/{storage_path}", len(raw)
 
 
@@ -366,6 +374,20 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
         provider["video"] = video
         queue.api("PATCH", f"{STAGES}?id=eq.{stage['id']}",
                   {"provider": provider}, prefer="return=minimal")
+    # Bila draft publishing pipeline ini sudah ada, tautkan file+bucket
+    # yang terverifikasi ke draft itu juga.
+    draft_id = pipeline.get("publishing_draft_id")
+    if draft_id:
+        _, rows = queue.api(
+            "GET", f"{BASE}/rest/v1/publishing_drafts?id=eq.{draft_id}&select=metadata,status")
+        if rows and rows[0].get("status") != "published":
+            meta = dict(rows[0].get("metadata") or {})
+            meta.update({"storage_bucket": "clips", "source": "video-pipeline",
+                         "pipeline_id": pipeline_id})
+            queue.api("PATCH", f"{BASE}/rest/v1/publishing_drafts?id=eq.{draft_id}", {
+                "video_storage_path": storage_path, "video_url": public_url,
+                "storage_size": size, "storage_mime": "video/mp4",
+                "metadata": meta}, prefer="return=minimal")
     print(json.dumps({"pipeline": pipeline_id, "mp4": out_mp4, "video": video},
                      ensure_ascii=False, indent=2))
     return video

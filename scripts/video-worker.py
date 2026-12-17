@@ -113,7 +113,45 @@ def download_source(job, tmp, params=None, dest_name="source.mp4"):
         if expected_total is not None and total != expected_total:
             raise SystemExit(f"hasil gabungan {total} byte != ukuran asli {expected_total} byte")
     else:
-        _, body = vc.request("GET", f"{BASE}/storage/v1/object/{bucket}/{storage_path}")
+        # Bucket tercatat bisa salah (mis. render pipeline ada di "clips"
+        # tetapi draft lama tidak mencatat bucket sehingga ditebak
+        # "videos"). Pulihkan sendiri: coba bucket lain, lalu perbaiki
+        # catatan job + draft supaya tidak terulang. Rio tidak perlu
+        # upload ulang selama file-nya memang ada di storage.
+        body = None
+        last_err = None
+        for candidate in dict.fromkeys([bucket, "clips", "videos"]):
+            try:
+                _, body = vc.request(
+                    "GET", f"{BASE}/storage/v1/object/{candidate}/{storage_path}")
+                if candidate != bucket:
+                    params["storage_bucket"] = candidate
+                    try:
+                        vc.api_json(
+                            "PATCH", f"/rest/v1/ai_studio_jobs?id=eq.{job['id']}",
+                            {"params": params}, prefer="return=minimal")
+                        draft_id = params.get("draft_id")
+                        if draft_id:
+                            _, rows = vc.api_json(
+                                "GET", f"/rest/v1/publishing_drafts?id=eq.{draft_id}"
+                                       "&select=metadata")
+                            meta = dict((rows or [{}])[0].get("metadata") or {})
+                            meta["storage_bucket"] = candidate
+                            vc.api_json(
+                                "PATCH", f"/rest/v1/publishing_drafts?id=eq.{draft_id}",
+                                {"metadata": meta}, prefer="return=minimal")
+                    except Exception:
+                        pass  # perbaikan catatan tidak boleh menggagalkan job
+                break
+            except SystemExit as e:
+                last_err = e
+        if body is None:
+            raise SystemExit(
+                "file video tidak ditemukan di storage pada path yang "
+                f"tercatat ({storage_path}) di bucket videos maupun clips. "
+                "Sistem sudah memeriksa kedua bucket; file perlu dirender/"
+                "diupload ulang oleh sistem dari sumbernya, bukan oleh Rio. "
+                f"Detail: {last_err}")
         with open(src, "wb") as f:
             f.write(body)
     return src
@@ -565,10 +603,12 @@ def frame_extract(job_id):
                     {"status": "done", "result_text": "\n".join(lines), "result": result,
                      "completed_at": now(), "error_message": None}, prefer="return=minimal")
         print(json.dumps({"job": job_id, "status": "done", "frames": len(frames)}))
-    except SystemExit:
-        raise
-    except Exception as e:
-        fail(job_id, f"Worker frame-extract gagal: {e}")
+    except (SystemExit, Exception) as e:
+        message = str(e) or e.__class__.__name__
+        try:
+            fail(job_id, f"Ekstraksi frame thumbnail gagal: {message}")
+        except Exception:
+            pass
         raise
 
 

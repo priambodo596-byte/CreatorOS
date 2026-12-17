@@ -9,6 +9,7 @@ export type UploadStatus = 'idle' | 'uploading' | 'ready' | 'failed';
 export interface UploadedVideo {
   id: string;
   storagePath: string;
+  storageBucket?: string;
   publicUrl: string;
   filename: string;
   filesize: number;
@@ -77,6 +78,7 @@ export function useVideoUpload(options?: UseVideoUploadOptions) {
       const video: UploadedVideo = {
         id: row.id,
         storagePath: row.storage_path,
+        storageBucket: 'videos',
         publicUrl: '',
         filename: file.name,
         filesize: file.size,
