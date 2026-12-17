@@ -11,6 +11,7 @@ import {
   type AIStudioJobKind,
 } from '@/lib/ai-studio-jobs';
 import { copyToClipboard } from '@/lib/ai-studio';
+import { providerMetaOf, providerBadgeText } from '@/lib/text-provider';
 import { createContent, sendContentToPublishing } from '@/lib/content';
 import { openJobProcess } from '@/components/ai-studio/job-process';
 import { Card } from '@/components/ui/card';
@@ -19,9 +20,11 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
 /**
- * Honest queue view for AI Studio: requests are pending jobs worked by Muse
- * personally, not instant AI-provider generations. Polls while any job is
- * still pending/in_progress so results appear without a manual refresh.
+ * Honest queue view for AI Studio: text jobs run through the VPS Murah
+ * text provider on Muse's queue check (±2 minutes, model + token usage
+ * shown per job, fallback to Muse personally when the provider fails);
+ * heavy/video jobs keep their dedicated Muse workers. Polls while any
+ * job is still pending/in_progress so results appear without a refresh.
  */
 export function JobQueue({
   kind,
@@ -72,7 +75,7 @@ export function JobQueue({
         <div>
           <h3 className="text-sm font-semibold">{title}</h3>
           <p className="text-xs text-muted-foreground">
-            Permintaan dikerjakan Muse secara pribadi, bukan AI provider instan.
+            Job teks dijalankan provider VPS Murah lewat pengecekan antrean Muse (±2 menit); job video/berat dikerjakan worker Muse.
           </p>
         </div>
         <Button variant="ghost" size="sm" onClick={() => void load()} title="Muat ulang antrean">
@@ -92,7 +95,7 @@ export function JobQueue({
       )}
       {!loading && !error && jobs.length === 0 && (
         <p className="text-sm text-muted-foreground">
-          Belum ada permintaan. Kirim permintaan di atas, lalu Muse akan mengerjakannya dari antrean ini.
+          Belum ada permintaan. Kirim permintaan di atas, lalu antrean ini mengerjakannya (teks via VPS Murah, video/berat via worker Muse).
         </p>
       )}
 
@@ -381,6 +384,16 @@ function JobCard({
         <span className="text-xs text-muted-foreground">
           {new Date(job.created_at).toLocaleString('id-ID')}
         </span>
+        {providerMetaOf(job) && (
+          <Badge variant="outline" className="text-[11px]">
+            {providerBadgeText(providerMetaOf(job)!, job.status === 'done')}
+          </Badge>
+        )}
+        {job.params?.provider_fallback === 'muse' && job.status !== 'done' && (
+          <Badge variant="outline" className="text-[11px] text-warning">
+            Provider gagal, diteruskan ke Muse
+          </Badge>
+        )}
         {typeof job.params?.feature === 'string' && RESEARCH_FEATURE_LABEL[job.params.feature] && (
           <Badge variant="outline" className="text-[11px]">
             {RESEARCH_FEATURE_LABEL[job.params.feature]}
@@ -410,7 +423,7 @@ function JobCard({
         <div className="mt-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Hasil dari Muse
+              Hasil pekerjaan
             </span>
             <div className="flex flex-wrap gap-1">
               {job.result_text && (
@@ -625,7 +638,7 @@ function JobCard({
               </div>
             </div>
           )}
-          {job.result && !Array.isArray(job.result?.clips) && !Array.isArray(job.result?.scenes) && !Array.isArray(job.result?.frames) && !Array.isArray(job.result?.ideas) && !Array.isArray(job.result?.hooks) && job.result?.thumbnail == null && job.result?.transcript == null && job.result?.download == null ? (
+          {job.result && !Array.isArray(job.result?.clips) && !Array.isArray(job.result?.scenes) && !Array.isArray(job.result?.frames) && !Array.isArray(job.result?.ideas) && !Array.isArray(job.result?.hooks) && job.result?.thumbnail == null && job.result?.transcript == null && job.result?.download == null && !(Object.keys(job.result).length === 1 && job.result.provider) ? (
             <pre className="overflow-x-auto rounded-md border border-border/50 bg-background/50 p-3 text-xs">
               {JSON.stringify(job.result, null, 2)}
             </pre>

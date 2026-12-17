@@ -20,6 +20,7 @@ import {
   validateWebhookUrl,
   type AutomationNodeLike,
 } from './automation-engine.mjs';
+import { withTextProviderParams } from './text-provider';
 import type {
   AgentRunRow,
   AIAgentRow,
@@ -85,6 +86,7 @@ interface StepEntry extends Row {
   research?: Row;
   saved_content_ids?: string[];
   result_text?: string;
+  provider?: Row;
   webhook?: Row;
 }
 
@@ -217,7 +219,7 @@ async function enqueueAutomationAiJob(input: {
       user_id: input.userId,
       kind,
       prompt: input.prompt,
-      params: { ...input.params, feature: AUTOMATION_FEATURE },
+      params: withTextProviderParams(kind, { ...input.params, feature: AUTOMATION_FEATURE }),
       status: 'pending',
     })
     .select('id, kind, status')
@@ -1262,6 +1264,13 @@ export async function advanceAgentRun(runId: string): Promise<AgentRunRow> {
       }
       if (job.status === 'failed') {
         return await finalize('failed', job.error_message ?? 'Langkah AI agent gagal dikerjakan Muse.', null);
+      }
+      const providerMeta = (job.result as Row | null)?.provider;
+      if (providerMeta && typeof providerMeta === 'object') {
+        result.provider = providerMeta as Row;
+        const pm = providerMeta as Row;
+        const usage = (pm.usage as Row | undefined)?.total_tokens;
+        log('success', `Langkah AI selesai via VPS Murah model ${String(pm.model ?? '-')}${typeof usage === 'number' ? `, ${usage} token` : ''}.`);
       }
       return await finalize('completed', null, job.result_text);
     }

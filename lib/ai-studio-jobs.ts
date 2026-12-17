@@ -1,12 +1,16 @@
 import { supabase } from './supabase-client';
+import { withTextProviderParams } from './text-provider';
 
 /**
  * AI Studio personal job queue.
  *
- * CreatorOS is personal-first: submitting an AI Studio request does not call
- * an AI provider. It inserts a `pending` row into `ai_studio_jobs`, and Muse
- * (Rio's personal agent) works the queue via scripts/ai-studio-jobs.mjs,
- * writing the result back to the same row. The UI polls the row for status.
+ * CreatorOS is personal-first: submitting an AI Studio request inserts a
+ * `pending` row into `ai_studio_jobs`. Text jobs are tagged for the VPS
+ * Murah text provider (lib/text-provider.ts); Muse's queue checker
+ * (±2 minutes) runs them through that provider and writes result + model
+ * + token usage back to the same row, falling back to Muse working the
+ * job personally when the provider fails. Heavy/video jobs keep their
+ * dedicated Muse workers. The UI polls the row for status.
  *
  * When CreatorOS launches for sale, the worker side can be swapped for a
  * Composio Platform / provider integration; this enqueue/read shape stays.
@@ -40,8 +44,8 @@ export interface AIStudioJob {
 }
 
 export const AI_STUDIO_JOB_STATUS_LABEL: Record<AIStudioJobStatus, string> = {
-  pending: 'Menunggu dikerjakan Muse',
-  in_progress: 'Sedang dikerjakan Muse',
+  pending: 'Menunggu antrean',
+  in_progress: 'Sedang dikerjakan',
   done: 'Selesai',
   failed: 'Gagal',
 };
@@ -70,7 +74,7 @@ export async function enqueueAIStudioJob(input: {
       user_id: userData.user.id,
       kind: input.kind,
       prompt: input.prompt,
-      params: input.params ?? {},
+      params: withTextProviderParams(input.kind, input.params ?? {}),
       status: 'pending',
     })
     .select(JOB_COLUMNS)

@@ -67,6 +67,7 @@ import {
   type AIAgentRow,
   type AgentRunRow,
 } from '@/lib/automation';
+import { TEXT_TIER_MODELS, TEXT_TIER_LABEL, type TextTier } from '@/lib/text-provider';
 import {
   runAgent,
   reconcileAutomation,
@@ -310,8 +311,8 @@ export default function AutomationAgentPage() {
         });
       } else {
         toast({
-          title: 'Agent berjalan — menunggu Muse',
-          description: `Tugas "${agent.name}" masuk antrean dan dikerjakan Muse (cron ±2 menit). Status diperbarui otomatis di halaman ini.`,
+          title: 'Agent berjalan — masuk antrean',
+          description: `Tugas "${agent.name}" masuk antrean; pekerjaan teks dijalankan provider VPS Murah pada pengecekan Muse (±2 menit). Status diperbarui otomatis di halaman ini.`,
         });
       }
     } catch (e: any) {
@@ -359,7 +360,7 @@ export default function AutomationAgentPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="Agen AI"
-        description="Agen AI yang dijalankan Muse lewat antrean: jalankan sekarang, atau terjadwal saat jatuh tempo."
+        description="Agen AI teks dijalankan provider VPS Murah lewat antrean yang dipantau Muse: jalankan sekarang, atau terjadwal saat jatuh tempo."
         actions={
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="mr-2 h-4 w-4" />
@@ -367,6 +368,23 @@ export default function AutomationAgentPage() {
           </Button>
         }
       />
+
+      <Card className="bg-card border border-border shadow-xs space-y-2 p-4 text-sm">
+        <p className="font-medium">Provider teks: VPS Murah (dipantau Muse)</p>
+        <p className="text-muted-foreground">
+          Pekerjaan teks agen (riset, naskah, analisis, SEO) masuk antrean, lalu pada
+          pengecekan ±2 menit Muse menjalankannya lewat model VPS Murah sesuai tingkat,
+          menulis hasil + model + pemakaian token ke riwayat run. Bila provider gagal
+          (mis. saldo habis), pekerjaan diteruskan ke Muse sendiri, bukan hilang.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {(Object.keys(TEXT_TIER_MODELS) as TextTier[]).map((tier) => (
+            <Badge key={tier} variant="outline" className="text-[11px]">
+              {TEXT_TIER_LABEL[tier]}: {TEXT_TIER_MODELS[tier].join(' → ')}
+            </Badge>
+          ))}
+        </div>
+      </Card>
 
       <Card className="bg-card border shadow-xs border-warning/40 p-4 text-sm text-muted-foreground">
         <span className="font-medium text-warning">Batas executor:</span> {AUTOMATION_LIMITS_NOTE}{" "}
@@ -392,7 +410,7 @@ export default function AutomationAgentPage() {
         <EmptyState
           icon={Bot}
           title="Belum ada agen"
-          description="Buat agent pertama, lalu Run untuk menjalankannya lewat antrean Muse."
+          description="Buat agent pertama, lalu Run untuk menjalankannya lewat antrean (teks via VPS Murah, dipantau Muse)."
           action={
             <Button onClick={() => setCreateOpen(true)}>
               <Plus className="mr-2 h-4 w-4" />
@@ -475,7 +493,7 @@ export default function AutomationAgentPage() {
                       variant="default"
                       disabled={runningAgentId === agent.id || agent.status === 'running'}
                       onClick={() => handleRunAgent(agent)}
-                      title="Jalankan agent sekarang lewat antrean Muse"
+                      title="Jalankan agent sekarang lewat antrean (teks via VPS Murah)"
                     >
                       {runningAgentId === agent.id ? (
                         <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
@@ -646,6 +664,17 @@ export default function AutomationAgentPage() {
                           <span>{run.error_message}</span>
                         </div>
                       )}
+
+                      {typeof (run.result as Record<string, unknown> | null)?.provider === 'object' &&
+                        (run.result as Record<string, unknown>).provider !== null && (
+                          <p className="mt-2 text-xs text-muted-foreground">
+                            Provider: VPS Murah · model{' '}
+                            {String(((run.result as Record<string, unknown>).provider as Record<string, unknown>).model ?? '-')}
+                            {typeof (((run.result as Record<string, unknown>).provider as Record<string, unknown>).usage as Record<string, unknown> | undefined)?.total_tokens === 'number'
+                              ? ` · ${Number((((run.result as Record<string, unknown>).provider as Record<string, unknown>).usage as Record<string, unknown>).total_tokens).toLocaleString('id-ID')} token`
+                              : ''}
+                          </p>
+                        )}
 
                       {/* Result text from the AI queue job */}
                       {typeof (run.result as Record<string, unknown> | null)?.result_text === 'string' && (

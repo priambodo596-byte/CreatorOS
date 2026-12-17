@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""Worker provider teks VPS Murah untuk antrean Agen AI / AI Studio CreatorOS.
+
+Alur sesuai permintaan Rio (Muse memantau pekerjaan Agen AI):
+job teks masuk `ai_studio_jobs` dengan params.provider="vpsmurah";
+pengecek antrean Muse (±2 menit) menjalankan worker ini per job.
+Worker mengklaim job, memanggil API OpenAI-compatible VPS Murah
+(base https://my.vpsmurah.co.id/api/v1) lewat helper konektor
+custom.vpsmurah-ai (key tersimpan aman di Muse, tidak pernah dicetak),
+mencoba model sesuai rantai routing utama→cadangan, lalu menulis
+hasil + model + usage token kembali ke job yang sama.
+
+Bila semua model gagal (mis. saldo habis), job TIDAK digagalkan:
+job dikembalikan ke antrean dengan params.provider_fallback="muse"
+agar dikerjakan Muse sendiri pada run yang sama, dan worker keluar
+dengan exit code 3. Job riset ide: ide dari model disimpan worker ke
+content_items dan result JSON diisi persis bentuk yang UI harapkan.
+
+Routing model harus sama dengan lib/text-provider.ts.
+
+Usage: python3 scripts/text-provider-worker.py <job-id>
+Exit: 0 selesai provider, 3 fallback ke Muse, 2 sudah diklaim, 1 error.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(
+    0, os.path.expanduser("~/workspace/custom-connectors/custom.supabase-creatoros/bin")
+)
+import ai_studio_jobs as queue  # noqa: E402  (api(), BASE, HOST)
+
+VPS_HELPER = os.path.expanduser(
+    "~/workspace/custom-connectors/custom.vpsmurah-ai/bin/vpsmurah_ai.py"
+)
+VPS_BASE = "https://my.vpsmurah.co.id/api/v1"
+CONTENT_BASE = f"https://{queue.HOST}/rest/v1/content_items"
+
+TIER_MODELS = {
+    "murah": ["deepseek-v3", "qwen3-flash", "gpt-4o-mini"],
+    "kualitas": ["sonnet-55", "gpt-6-sol", "gemini-38"],
+    "premium": ["opus-5", "sonnet-55"],
+}
+NON_TEXT_FEATURES = {
+    "video-clipper", "youtube-download-own", "scene-detect", "scene-export",
+    "video-editor-export", "thumbnail-generate", "thumbnail", "subtitles",
+    "transcription", "hook-analyzer", "video-analyzer",
+}
+MAX_PROMPT_CHARS = 24000
+
+SYSTEM_BASE = (
+    "Kamu asisten konten untuk kreator Indonesia (channel Pridev: pejuang "
+    "rupiah, cerita chat fiksi, keseharian pekerja). Jawab dalam Bahasa "
+    "Indonesia kecuali diminta bahasa lain. Hasil harus nyata dan bisa "
+    "langsung dipakai, bukan templat kosong. Jangan mengarang metrik, "
+    "skor CTR/retention, atau data yang tidak diberikan. Konten harus "
+    "orisinal; jangan meniru persis karya kreator lain."
+)
+
+
+def routing_for(job):
+    params = job.get("params") or {}
+    chain = params.get("model_chain")
+    tier = params.get("tier") or "murah"
+    if not (isinstance(chain, list) and chain):
+        chain = list(TIER_MODELS.get(tier, TIER_MODELS["murah"]))
+        chain.append(TIER_MODELS["murah" if tier == "kualitas" else "kualitas"][0])
+    max_tokens = params.get("max_tokens") or 1500
+    return tier, [str(m) for m in chain], int(max_tokens)
+
+
+def call_model(model, prompt, system, max_tokens):
+    with tempfile.TemporaryDirectory() as td:
+        pf = os.path.join(td, "prompt.txt")
+        sf = os.path.join(td, "system.txt")
+        with open(pf, "w") as f:
+            f.write(prompt)
+        with open(sf, "w") as f:
+            f.write(system)
+        proc = subprocess.run(
+            [sys.executable, VPS_HELPER, "chat", "--base", VPS_BASE,
+             "--model", model, "--prompt-file", pf, "--system-file", sf,
+             "--max-tokens", str(max_tokens)],
+            capture_output=True, text=True, timeout=180,
+        )
+    try:
+        out = json.loads(proc.stdout)
+    except Exception:
+        return None, {"model": model, "status": None,
+                      "error": "Respons provider tidak bisa dibaca."}
+    status, body = out.get("status"), out.get("body") or {}
+    if status == 200:
+        try:
+            text = body["choices"][0]["message"]["content"].strip()
+        except Exception:
+            text = ""
+        if text:
+            return (text, body.get("usage") or {}), None
+        return None, {"model": model, "status": status,
+                      "error": "Model membalas kosong."}
+    err = ""
+    if isinstance(body, dict):
+        e = body.get("error")
+        err = e.get("message", "") if isinstance(e, dict) else str(e or "")
+    if status == 402:
+        friendly = "Saldo/kredit VPS Murah habis; top-up dulu di dashboard VPS Murah."
+    elif status == 404:
+        friendly = f"Model {model} tidak tersedia di katalog VPS Murah."
+    elif status in (401, 403):
+        friendly = "API key VPS Murah ditolak; periksa key di dashboard VPS Murah."
+    elif status == 429:
+        friendly = "Provider membatasi laju permintaan (rate limit)."
+    else:
+        friendly = f"Provider membalas HTTP {status}."
+    return None, {"model": model, "status": status,
+                  "error": friendly + (f" ({err[:160]})" if err else "")}
+
+
+def extract_json(text):
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        return None
+    try:
+        return json.loads(m.group(0))
+    except Exception:
+        return None
+
+
+def save_research_ideas(job, ideas):
+    """Simpan ide riset ke content_items; kembalikan id yang benar-benar tersimpan."""
+    saved = []
+    for idea in ideas[:5]:
+        if not isinstance(idea, dict) or not str(idea.get("title", "")).strip():
+            continue
+        tags = [t for t in idea.get("tags", []) if isinstance(t, str)]
+        row = {
+            "user_id": job["user_id"],
+            "title": str(idea["title"]).strip()[:200],
+            "description": str(idea.get("description", "")) or None,
+            "content_type": "video",
+            "status": "draft",
+            "visibility": "private",
+            "tags": sorted(set(tags + ["ide-riset"])),
+        }
+        try:
+            _, rows = queue.api("POST", CONTENT_BASE, row, prefer="return=representation")
+            if rows:
+                saved.append(rows[0]["id"])
+        except SystemExit:
+            break
+    return saved
+
+
+def main():
+    if len(sys.argv) != 2:
+        print("Usage: text-provider-worker.py <job-id>", file=sys.stderr)
+        return 1
+    job_id = sys.argv[1]
+    _, rows = queue.api(
+        "GET", f"{queue.BASE}?select=id,kind,prompt,params,status,user_id&id=eq.{job_id}")
+    if not rows:
+        print(json.dumps({"ok": False, "error": "job tidak ditemukan"}))
+        return 1
+    job = rows[0]
+    params = job.get("params") or {}
+    feature = params.get("feature") or ""
+    if feature in NON_TEXT_FEATURES or params.get("storage_path"):
+        print(json.dumps({"ok": False, "skip": "bukan job teks provider",
+                          "feature": feature}))
+        return 1
+
+    # Klaim atomik pending -> in_progress.
+    _, claimed = queue.api(
+        "PATCH", f"{queue.BASE}?id=eq.{job_id}&status=eq.pending",
+        {"status": "in_progress", "started_at": queue.now(), "error_message": None},
+        prefer="return=representation")
+    if not claimed:
+        print(json.dumps({"ok": False, "skip": "sudah diklaim pekerja lain"}))
+        return 2
+    job = claimed[0]
+    params = job.get("params") or {}
+
+    tier, chain, max_tokens = routing_for(job)
+    prompt = job["prompt"] or ""
+    truncated = len(prompt) > MAX_PROMPT_CHARS
+    if truncated:
+        prompt = prompt[:MAX_PROMPT_CHARS] + "\n\n[Prompt dipotong worker agar hemat token.]"
+    system = SYSTEM_BASE
+    if feature == "research-ideas":
+        system += (
+            " Akhiri jawaban dengan SATU blok JSON persis bentuk "
+            '{"ideas":[{"title":"...","description":"...","tags":["..."]}]} '
+            "berisi ide-ide yang sama dengan ringkasanmu."
+        )
+    elif feature == "research-hook":
+        system += (
+            " Akhiri jawaban dengan SATU blok JSON persis bentuk "
+            '{"hooks":[{"title":"...","description":"...","tags":["..."]}]} '
+            "berisi hook-hook yang sama dengan daftarmu."
+        )
+
+    attempts = []
+    result_text = usage = used_model = None
+    for model in chain:
+        got, attempt = call_model(model, prompt, system, max_tokens)
+        if got:
+            result_text, usage = got
+            used_model = model
+            attempts.append({"model": model, "status": 200})
+            break
+        attempts.append(attempt)
+
+    if not result_text:
+        # Fallback jujur ke antrean Muse: job kembali pending, ditandai
+        # agar pengecek antrean mengerjakannya sendiri, bukan memutar
+        # provider lagi tanpa henti.
+        last = attempts[-1]["error"] if attempts else "Provider tidak menjawab."
+        new_params = {
+            **params,
+            "provider_fallback": "muse",
+            "provider_error": last,
+            "provider_attempts": attempts,
+        }
+        queue.api("PATCH", f"{queue.BASE}?id=eq.{job_id}&status=eq.in_progress",
+                  {"status": "pending", "params": new_params, "started_at": None},
+                  prefer="return=representation")
+        print(json.dumps({"ok": False, "fallback": "muse", "job_id": job_id,
+                          "attempts": attempts,
+                          "message": f"Provider VPS Murah gagal ({last}) "
+                                     "Job dikembalikan ke antrean Muse."},
+                         ensure_ascii=False, indent=2))
+        return 3
+
+    result = {
+        "provider": {
+            "provider": "vpsmurah",
+            "label": "VPS Murah",
+            "model": used_model,
+            "tier": tier,
+            "usage": usage,
+            "attempts": attempts,
+            "max_tokens": max_tokens,
+            "prompt_truncated": truncated,
+        }
+    }
+    if feature in ("research-ideas", "research-hook"):
+        parsed = extract_json(result_text) or {}
+        key = "ideas" if feature == "research-ideas" else "hooks"
+        entries = parsed.get(key) if isinstance(parsed.get(key), list) else []
+        result[key] = entries
+        if feature == "research-ideas":
+            result["saved_content_ids"] = save_research_ideas(job, entries)
+
+    queue.api("PATCH", f"{queue.BASE}?id=eq.{job_id}&status=eq.in_progress",
+              {"status": "done", "result_text": result_text, "result": result,
+               "error_message": None, "completed_at": queue.now()},
+              prefer="return=representation")
+    print(json.dumps({"ok": True, "job_id": job_id, "provider": "vpsmurah",
+                      "model": used_model, "tier": tier, "usage": usage,
+                      "attempts": attempts,
+                      "result_preview": result_text[:300]},
+                     ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
