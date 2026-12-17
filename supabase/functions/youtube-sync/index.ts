@@ -419,7 +419,7 @@ export interface AnalyticsSyncStatus {
 }
 
 const BASE_ANALYTICS_METRICS =
-  "views,estimatedMinutesWatched,averageViewDuration,impressions,impressionsClickThroughRate,subscribersGained,subscribersLost,likes,comments,shares";
+  "views,estimatedMinutesWatched,averageViewDuration,subscribersGained,subscribersLost,likes,comments,shares";
 
 async function fetchAnalyticsReport(
   token: string,
@@ -432,8 +432,8 @@ async function fetchAnalyticsReport(
     : BASE_ANALYTICS_METRICS;
   const qs = new URLSearchParams();
   qs.set("ids", "channel==MINE");
-  qs.set("start-date", startDate);
-  qs.set("end-date", endDate);
+  qs.set("startDate", startDate);
+  qs.set("endDate", endDate);
   qs.set("metrics", metrics);
   qs.set("dimensions", "day");
   qs.set("sort", "day");

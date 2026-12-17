@@ -1,4 +1,5 @@
 'use client';
+import { useState } from 'react';
 import { RemoteImage } from '@/components/ui/remote-image';
 
 import Link from 'next/link';
@@ -148,8 +149,26 @@ function MetricCard({
   );
 }
 
+const RANGE_OPTIONS = [7, 28, 90] as const;
+
+const TRAFFIC_LABELS: Record<string, string> = {
+  SHORTS: 'Feed Shorts',
+  YT_SEARCH: 'Penelusuran YouTube',
+  RELATED_VIDEO: 'Video terkait',
+  BROWSE: 'Jelajah / beranda',
+  SUBSCRIBER: 'Subscriber',
+  YT_CHANNEL: 'Halaman channel',
+  PLAYLIST: 'Playlist',
+  EXT_URL: 'Situs eksternal',
+  NO_LINK_OTHER: 'Lainnya',
+  NOTIFICATION: 'Notifikasi',
+  END_SCREEN: 'Layar akhir',
+  YT_OTHER_PAGE: 'Halaman YouTube lain',
+};
+
 export default function DashboardPage() {
-  const yt = useYouTubeData();
+  const [rangeDays, setRangeDays] = useState<number>(28);
+  const yt = useYouTubeData(rangeDays);
   const dash = useDashboardSummary();
 
   const todayLabel = new Date().toLocaleDateString('id-ID', {
@@ -183,7 +202,7 @@ export default function DashboardPage() {
         {
           label: 'Waktu tonton',
           value: watchMinutes > 0 ? `${formatNumber(watchMinutes)} menit` : '—',
-          context: '30 hari terakhir',
+          context: `${rangeDays} hari terakhir (Analytics)`,
           icon: Clock,
         },
       ]
@@ -269,13 +288,35 @@ export default function DashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span
-            className="inline-flex h-9 items-center rounded-md border border-border bg-card px-3 text-sm text-muted-foreground"
-            title="Rentang analitik tetap 30 hari terakhir; pemilih rentang belum tersedia"
+          <div className="inline-flex h-9 items-center gap-1 rounded-md border border-border bg-card p-1" role="group" aria-label="Rentang analitik">
+            <Calendar className="ml-1.5 h-4 w-4 text-muted-foreground" aria-hidden />
+            {RANGE_OPTIONS.map((days) => (
+              <button
+                key={days}
+                type="button"
+                onClick={() => setRangeDays(days)}
+                aria-pressed={rangeDays === days}
+                className={`h-7 min-w-11 rounded px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  rangeDays === days
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                }`}
+              >
+                {days} hari
+              </button>
+            ))}
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9"
+            onClick={() => yt.refresh()}
+            disabled={yt.loading}
+            title="Ambil angka channel terkini dan data analitik terbaru"
           >
-            <Calendar className="mr-2 h-4 w-4" aria-hidden />
-            Analitik 30 hari terakhir
-          </span>
+            <RefreshCw className={`mr-2 h-4 w-4 ${yt.loading ? 'animate-spin' : ''}`} aria-hidden />
+            Refresh
+          </Button>
           <Button asChild size="sm" className="h-9">
             <Link href="/dashboard/ai-studio?mode=chat" title="Buka AI Studio — permintaan masuk antrean Muse">
               <Sparkles className="mr-2 h-4 w-4" aria-hidden />
@@ -446,7 +487,9 @@ export default function DashboardPage() {
             <div>
               <h2 className="text-base font-semibold text-foreground">Penayangan &amp; subscriber</h2>
               <p className="mt-0.5 text-sm text-muted-foreground">
-                30 hari terakhir dari YouTube Analytics
+                {rangeDays} hari terakhir dari YouTube Analytics · data Analytics
+                tertunda ±2–3 hari dari YouTube, angka channel di atas terkini
+                saat halaman dibuka
               </p>
             </div>
             <Link
@@ -531,7 +574,8 @@ export default function DashboardPage() {
         </Card>
 
         <Card className="p-4 sm:p-5">
-          <h2 className="mb-4 text-base font-semibold text-foreground">Sumber trafik</h2>
+          <h2 className="text-base font-semibold text-foreground">Sumber trafik</h2>
+          <p className="mb-4 mt-0.5 text-sm text-muted-foreground">{rangeDays} hari terakhir</p>
           {yt.trafficSources.length > 0 ? (
             <ul className="space-y-3.5">
               {yt.trafficSources.slice(0, 6).map((source) => {
@@ -539,7 +583,7 @@ export default function DashboardPage() {
                 return (
                   <li key={source.source}>
                     <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
-                      <span className="min-w-0 truncate text-muted-foreground">{source.source}</span>
+                      <span className="min-w-0 truncate text-muted-foreground">{TRAFFIC_LABELS[source.source] ?? source.source}</span>
                       <span className="shrink-0 font-medium tabular-nums text-foreground">
                         {formatNumber(source.views)}
                       </span>

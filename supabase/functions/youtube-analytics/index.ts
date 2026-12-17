@@ -237,8 +237,8 @@ function buildAnalyticsUrl(params: {
 }): string {
   const qs = new URLSearchParams();
   qs.set("ids", "channel==MINE");
-  qs.set("start-date", params.startDate);
-  qs.set("end-date", params.endDate);
+  qs.set("startDate", params.startDate);
+  qs.set("endDate", params.endDate);
   qs.set("metrics", params.metrics);
   qs.set("dimensions", params.dimensions);
   if (params.sort) qs.set("sort", params.sort);
@@ -340,7 +340,7 @@ Deno.serve(async (req: Request) => {
         }
       }
       const metricsStr = requestedMetrics ||
-        ("views,estimatedMinutesWatched,averageViewDuration,impressions,impressionsClickThroughRate,subscribersGained,subscribersLost,likes,comments,shares" +
+        ("views,estimatedMinutesWatched,averageViewDuration,subscribersGained,subscribersLost,likes,comments,shares" +
           (hasMonetaryScope ? ",estimatedRevenue" : ""));
 
 
@@ -396,7 +396,10 @@ Deno.serve(async (req: Request) => {
 
     // ─── traffic-sources ──────────────────────────────────────────────────
     if (action === "traffic-sources") {
-      const { startDate, endDate } = getDateRange({});
+      const { startDate, endDate } = getDateRange({
+        startDate: params.startDate as string | undefined,
+        endDate: params.endDate as string | undefined,
+      });
       const url = buildAnalyticsUrl({
         startDate,
         endDate,
@@ -415,7 +418,10 @@ Deno.serve(async (req: Request) => {
 
     // ─── top-countries ─────────────────────────────────────────────────────
     if (action === "top-countries") {
-      const { startDate, endDate } = getDateRange({});
+      const { startDate, endDate } = getDateRange({
+        startDate: params.startDate as string | undefined,
+        endDate: params.endDate as string | undefined,
+      });
       const url = buildAnalyticsUrl({
         startDate,
         endDate,

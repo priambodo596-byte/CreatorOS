@@ -39,7 +39,7 @@ interface YouTubeDataState {
   refresh: () => void;
 }
 
-export function useYouTubeData(): YouTubeDataState {
+export function useYouTubeData(rangeDays = 28): YouTubeDataState {
   const { user, loading: authLoading } = useAuth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -86,12 +86,16 @@ export function useYouTubeData(): YouTubeDataState {
       setConnectionState('connected_loading');
 
       try {
+        const end = new Date();
+        const start = new Date(end.getTime() - (rangeDays - 1) * 24 * 60 * 60 * 1000);
+        const startDate = start.toISOString().split('T')[0];
+        const endDate = end.toISOString().split('T')[0];
         const [stats, analyticsData, videosData, traffic, countries] = await Promise.allSettled([
           fetchChannelStats(),
-          fetchAnalytics(),
+          fetchAnalytics(startDate, endDate),
           fetchVideos(10),
-          fetchTrafficSources(),
-          fetchTopCountries(),
+          fetchTrafficSources(startDate, endDate),
+          fetchTopCountries(startDate, endDate),
         ]);
 
         if (cancelled) return;
@@ -101,9 +105,9 @@ export function useYouTubeData(): YouTubeDataState {
         const trafficOk = traffic.status === 'fulfilled' && traffic.value.length > 0;
 
         if (statsOk) setChannelStats(stats.value);
-        if (analyticsOk) setAnalytics(analyticsData.value);
+        if (analyticsData.status === 'fulfilled') setAnalytics(analyticsData.value);
         if (videosData.status === 'fulfilled') setVideos(videosData.value);
-        if (trafficOk) setTrafficSources(traffic.value);
+        if (traffic.status === 'fulfilled') setTrafficSources(traffic.value);
         if (countries.status === 'fulfilled') setTopCountries(countries.value);
 
         // Determine connection state based on results
@@ -195,7 +199,7 @@ export function useYouTubeData(): YouTubeDataState {
 
     load();
     return () => { cancelled = true; inflightRef.current = false; };
-  }, [refreshKey, authLoading, user]);
+  }, [refreshKey, authLoading, user, rangeDays]);
 
   return {
     connected: connectionState !== 'not_connected',

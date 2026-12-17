@@ -388,15 +388,21 @@ export async function fetchVideos(maxResults = 10): Promise<VideoInfo[]> {
   }));
 }
 
-export async function fetchTrafficSources(): Promise<{ source: string; views: number }[]> {
-  const data = await callAnalyticsEdgeFunction('traffic-sources');
+export async function fetchTrafficSources(
+  startDate?: string,
+  endDate?: string,
+): Promise<{ source: string; views: number }[]> {
+  const data = await callAnalyticsEdgeFunction('traffic-sources', { startDate, endDate });
 
   if (!data.rows) return [];
   return data.rows.map((r: string[]) => ({ source: r[0], views: Number(r[1]) }));
 }
 
-export async function fetchTopCountries(): Promise<{ country: string; views: number }[]> {
-  const data = await callAnalyticsEdgeFunction('top-countries');
+export async function fetchTopCountries(
+  startDate?: string,
+  endDate?: string,
+): Promise<{ country: string; views: number }[]> {
+  const data = await callAnalyticsEdgeFunction('top-countries', { startDate, endDate });
 
   if (!data.rows) return [];
   return data.rows.map((r: string[]) => ({ country: r[0], views: Number(r[1]) }));
