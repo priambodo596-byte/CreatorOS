@@ -1146,6 +1146,8 @@ export async function runAgent(
     revisionNote?: string;
     previousDraft?: string;
     revisionOfApprovalId?: string;
+    inputDraft?: string;
+    inputNote?: string;
   } = {},
 ): Promise<AgentRunRow> {
   const agent = await fetchRow<AIAgentRow>('ai_agents', agentId);
@@ -1166,6 +1168,8 @@ export async function runAgent(
         ...(options.revisionOfApprovalId
           ? { revision_of_approval_id: options.revisionOfApprovalId }
           : {}),
+        ...(options.inputDraft ? { input_draft: options.inputDraft.slice(0, 16000) } : {}),
+        ...(options.inputNote ? { input_note: options.inputNote.slice(0, 2000) } : {}),
       },
       progress: 0,
     })
@@ -1330,6 +1334,8 @@ export async function advanceAgentRun(runId: string): Promise<AgentRunRow> {
     const built = buildAgentAi(agent, {
       revisionNote: typeof result.revision_note === 'string' ? result.revision_note : undefined,
       previousDraft: typeof result.previous_draft === 'string' ? result.previous_draft : undefined,
+      inputDraft: typeof result.input_draft === 'string' ? result.input_draft : undefined,
+      inputNote: typeof result.input_note === 'string' ? result.input_note : undefined,
     });
     if (!built.ok) {
       log('error', built.error);

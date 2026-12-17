@@ -1087,6 +1087,8 @@ async function advanceAgentRun(runId) {
     const built = buildAgentAi(agent, {
       revisionNote: result.revision_note ?? undefined,
       previousDraft: result.previous_draft ?? undefined,
+      inputDraft: result.input_draft ?? undefined,
+      inputNote: result.input_note ?? undefined,
     });
     if (!built.ok) {
       log('error', built.error);
@@ -1131,7 +1133,7 @@ async function advanceAgentRun(runId) {
   }
 }
 
-async function runAgent(agentId, { source = 'worker', scheduledJobId = null, revisionNote = null, previousDraft = null, revisionOfApprovalId = null } = {}) {
+async function runAgent(agentId, { source = 'worker', scheduledJobId = null, revisionNote = null, previousDraft = null, revisionOfApprovalId = null, inputDraft = null, inputNote = null } = {}) {
   const agent = await byId('ai_agents', agentId);
   if (!agent) throw new Error(`Agent ${agentId} tidak ditemukan.`);
   const run = await insertRow('agent_runs', {
@@ -1146,6 +1148,8 @@ async function runAgent(agentId, { source = 'worker', scheduledJobId = null, rev
       ...(revisionNote ? { revision_note: revisionNote } : {}),
       ...(previousDraft ? { previous_draft: String(previousDraft).slice(0, 16000) } : {}),
       ...(revisionOfApprovalId ? { revision_of_approval_id: revisionOfApprovalId } : {}),
+      ...(inputDraft ? { input_draft: String(inputDraft).slice(0, 16000) } : {}),
+      ...(inputNote ? { input_note: String(inputNote).slice(0, 2000) } : {}),
     },
     progress: 0,
   });
@@ -1280,7 +1284,7 @@ function parseArgs(argv) {
 }
 
 const [command, ...rest] = process.argv.slice(2);
-const { flags } = parseArgs(rest);
+const { positional, flags } = parseArgs(rest);
 const limit = Math.min(Math.max(Number(flags.limit || 20) || 20, 1), 100);
 
 if (command === 'list' || (command === 'run' && flags.dryRun)) {
@@ -1302,11 +1306,22 @@ if (command === 'list' || (command === 'run' && flags.dryRun)) {
   );
 } else if (command === 'approvals') {
   console.log(JSON.stringify({ pending_approvals: await pendingApprovalsSummary() }, null, 2));
-} else if (command === 'run-agent' && rest[0]) {
-  const run = await runAgent(rest[0], { source: 'worker-cli' });
+} else if (command === 'run-agent' && positional[0]) {
+  // Agen Editor: --input-draft-file <path> [--input-note "..."] menempelkan
+  // draft yang disunting ke run (sama seperti dialog di UI Agen AI).
+  let inputDraft = null;
+  if (flags['input-draft-file']) {
+    const { readFile } = await import('node:fs/promises');
+    inputDraft = await readFile(flags['input-draft-file'], 'utf8');
+  }
+  const run = await runAgent(positional[0], {
+    source: 'worker-cli',
+    inputDraft,
+    inputNote: flags['input-note'] ?? null,
+  });
   console.log(JSON.stringify({ agent_run: { id: run.id, status: run.status, result: run.result } }, null, 2));
-} else if (command === 'advance-run' && rest[0]) {
-  const run = await advanceAgentRun(rest[0]);
+} else if (command === 'advance-run' && positional[0]) {
+  const run = await advanceAgentRun(positional[0]);
   console.log(
     JSON.stringify(
       {

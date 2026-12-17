@@ -992,3 +992,30 @@ tidak tersedia). Prompt tiap preset mewajibkan keluaran `JUDUL:` +
   untuk mulai — draft pertama Cerita Chat dijadwalkan hari ini 17.30
   WIB; saldo VPS Murah tetap perlu dijaga agar job teks tidak jatuh
   ke fallback Muse.
+
+### Agen Editor (Quality Control) — 2026-12-17
+
+Rio menanyakan bagian editor; preset keenam **Agen Editor**
+(`preset_key=editor`, tipe baru `content_editing` → job `chat`, tier
+kualitas, jadwal bawaan manual) ditambahkan dan terpasang untuk akun
+Rio (dedupe preset_key tetap aman). Posisinya di pipeline konten Rio:
+tahap **Quality Control (langkah 6)**, setelah produksi dan sebelum
+optimasi media sosial. Menjalankannya dari UI membuka dialog tempel
+draft (+ catatan opsional); draft masuk run sebagai `input_draft`
+(browser executor dan worker cron sama-sama meneruskannya ke
+`buildAgentAi`, CLI worker: `run-agent <id> --input-draft-file <path>
+[--input-note "..."]`). Prompt mewajibkan: hasil edit siap tayang
+tanpa mengubah makna/mengarang fakta, hook 2 detik ditajamkan, caption
+panjang (disclosure fiksi hanya di caption untuk cerita chat), 3
+pilihan judul + teks thumbnail, bagian berisiko ditandai dengan kutipan
++ perbaikan yang sudah diterapkan, dan catatan perubahan singkat;
+format keluaran JUDUL + USULAN_JAM sama, hasil masuk kotak approval,
+tidak ada yang terbit otomatis. Bukti uji nyata 2026-12-17 ±13.56 WIB
+akun Rio: draft kasar pejuang rupiah (mengandung klaim "dijamin rezeki
+besar" dan janji "besok jam 19.00") → job `37117064` selesai via VPS
+Murah sonnet-55, 5.633 token → draft approval pending `731f0732`
+"Pulang Kerja Capek Banget, Tetap Pejuang Rupiah" (usulan 19.30 WIB,
+body 2.816 karakter) dengan kedua risiko ditandai dan diperbaiki di
+hasil edit + catatan perubahan; provider metadata terbaca dari
+database. Draft uji ini sengaja ditinggal pending agar Rio bisa
+melihat/menolaknya sendiri.

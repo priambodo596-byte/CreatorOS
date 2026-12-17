@@ -64,7 +64,12 @@ export function buildAgentAi(
     description?: string | null;
     config?: Record<string, unknown> | null;
   },
-  options?: { revisionNote?: string; previousDraft?: string },
+  options?: {
+    revisionNote?: string;
+    previousDraft?: string;
+    inputDraft?: string;
+    inputNote?: string;
+  },
 ): AgentAiBuild;
 
 export function parseDelayMs(

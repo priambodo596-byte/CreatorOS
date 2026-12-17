@@ -107,7 +107,8 @@ type AgentType =
   | 'shorts_generation'
   | 'video_publishing'
   | 'analytics_analysis'
-  | 'improvement_recommendation';
+  | 'improvement_recommendation'
+  | 'content_editing';
 
 type AgentStatus = 'idle' | 'running' | 'paused' | 'stopped' | 'error';
 
@@ -121,6 +122,7 @@ const AGENT_TYPES: { value: AgentType; label: string; icon: typeof Bot; color: s
   { value: 'video_publishing', label: 'Publikasi Video', icon: Bot, color: 'text-primary', bg: 'bg-primary/10' },
   { value: 'analytics_analysis', label: 'Analisis Analitik', icon: BarChart3, color: 'text-info', bg: 'bg-info/10' },
   { value: 'improvement_recommendation', label: 'Rekomendasi Perbaikan', icon: Lightbulb, color: 'text-warning', bg: 'bg-warning/10' },
+  { value: 'content_editing', label: 'Penyuntingan Konten', icon: PencilLine, color: 'text-primary', bg: 'bg-primary/10' },
 ];
 
 const STATUS_CONFIG: Record<AgentStatus, { label: string; color: string; bg: string; dot: string }> = {
@@ -237,6 +239,11 @@ export default function AutomationAgentPage() {
   const [approvalBusyId, setApprovalBusyId] = useState<string | null>(null);
   const [revisionTarget, setRevisionTarget] = useState<AgentApprovalRow | null>(null);
   const [revisionNote, setRevisionNote] = useState('');
+
+  // Editor run dialog state (Agen Editor butuh draft yang ditempel Rio)
+  const [editorTarget, setEditorTarget] = useState<AIAgentRow | null>(null);
+  const [editorDraft, setEditorDraft] = useState('');
+  const [editorNote, setEditorNote] = useState('');
 
   // Create dialog state
   const [createOpen, setCreateOpen] = useState(false);
@@ -485,9 +492,33 @@ export default function AutomationAgentPage() {
   // agen ke antrean ai_studio_jobs (teks via VPS Murah); run tetap running
   // sampai hasilnya masuk, lalu draft approval dibuat bila agen approval.
   const handleRunAgent = async (agent: AIAgentRow) => {
+    // Agen Editor menyunting draft yang ada: minta draft-nya dulu lewat dialog.
+    const presetKey = (agent.config as Record<string, unknown> | null)?.preset_key;
+    if (presetKey === 'editor' || agent.type === 'content_editing') {
+      setEditorTarget(agent);
+      return;
+    }
+    await startAgentRun(agent);
+  };
+
+  const handleRunEditor = async () => {
+    if (!editorTarget || !editorDraft.trim()) return;
+    const agent = editorTarget;
+    const inputDraft = editorDraft.trim();
+    const inputNote = editorNote.trim();
+    setEditorTarget(null);
+    setEditorDraft('');
+    setEditorNote('');
+    await startAgentRun(agent, { inputDraft, inputNote: inputNote || undefined });
+  };
+
+  const startAgentRun = async (
+    agent: AIAgentRow,
+    extra: { inputDraft?: string; inputNote?: string } = {},
+  ) => {
     setRunningAgentId(agent.id);
     try {
-      const run = await runAgent(agent.id, { source: 'manual' });
+      const run = await runAgent(agent.id, { source: 'manual', ...extra });
       await loadAll().catch(() => undefined);
       if (run.status === 'completed') {
         toast({ title: 'Agen selesai', description: `"${agent.name}" selesai. Hasilnya ada di Riwayat.` });
@@ -936,6 +967,57 @@ export default function AutomationAgentPage() {
           })}
         </div>
       )}
+
+      {/* Editor Run Dialog */}
+      <Dialog
+        open={editorTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditorTarget(null);
+        }}
+      >
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[560px]">
+          <DialogHeader>
+            <DialogTitle>Sunting draft dengan {editorTarget?.name ?? 'Agen Editor'}</DialogTitle>
+            <DialogDescription>
+              Tempel draft yang mau disunting (script, caption, cerita chat, atau hook). Agen
+              memperbaiki bahasa dan alur, menajamkan hook, memberi 3 pilihan judul dan teks
+              thumbnail, menandai bagian berisiko, dan hasilnya masuk kotak approval — tidak
+              ada yang terbit otomatis.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="editor-draft">Draft yang disunting (wajib)</Label>
+              <Textarea
+                id="editor-draft"
+                placeholder="Tempel draft script/caption/cerita chat/hook di sini…"
+                rows={10}
+                value={editorDraft}
+                onChange={(e) => setEditorDraft(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="editor-note">Catatan untuk editor (opsional)</Label>
+              <Textarea
+                id="editor-note"
+                placeholder="Contoh: pertahankan gaya santai, caption jangan terlalu panjang, target tayang 19.00."
+                rows={3}
+                value={editorNote}
+                onChange={(e) => setEditorNote(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditorTarget(null)}>
+              Batal
+            </Button>
+            <Button onClick={handleRunEditor} disabled={!editorDraft.trim()}>
+              <PencilLine className="mr-2 h-4 w-4" />
+              Sunting draft
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Revision Dialog */}
       <Dialog
