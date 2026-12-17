@@ -7,6 +7,9 @@ import { supabase, supabaseAnonKey, supabaseUrl } from "@/lib/supabase-client";
 export interface FacebookPage { id: string; name: string }
 export interface FacebookStatus {
   configured: boolean;
+  appIdConfigured: boolean;
+  secretSource: "env" | "stored" | null;
+  canManageSecret: boolean;
   redirectUri: string;
   scopes: string[];
   connection: {
@@ -54,6 +57,14 @@ export const selectFacebookPage = (pageId: string) =>
 
 export const disconnectFacebook = () =>
   call("facebook-oauth", { action: "disconnect" });
+
+// App Secret ditempel admin dari HP; nilai hanya dikirim ke server
+// dan tidak pernah dikembalikan ke browser.
+export const saveFacebookAppSecret = (appSecret: string) =>
+  call("facebook-oauth", { action: "save-secret", appSecret });
+
+export const deleteFacebookAppSecret = () =>
+  call("facebook-oauth", { action: "delete-secret" });
 
 export interface FacebookPublishResult {
   published: boolean;

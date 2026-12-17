@@ -4,8 +4,10 @@ import { getCorsHeaders } from "../_shared/cors.ts";
 
 // Facebook Page OAuth (Meta Graph API). Profil pribadi TIDAK bisa
 // dipublish lewat Graph API; koneksi ini khusus Page yang dikelola user.
-// App ID/Secret hanya dari Edge Function secrets, token Page hanya
-// tersimpan server-side (facebook_connections, service_role).
+// App ID dari Edge Function secret; App Secret dari secret env bila
+// ada, kalau tidak dari tabel facebook_app_secret (ditempel admin
+// dari HP lewat CreatorOS, service_role only, tidak pernah kembali
+// ke browser). Token Page hanya tersimpan server-side.
 
 const GRAPH = "https://graph.facebook.com/v21.0";
 const SCOPES = "pages_show_list,pages_read_engagement,pages_manage_posts";
@@ -19,16 +21,29 @@ function json(req: Request, body: unknown, status = 200): Response {
   });
 }
 
-function appCreds() {
+async function appCreds() {
   const id = Deno.env.get("FACEBOOK_APP_ID");
-  const secret = Deno.env.get("FACEBOOK_APP_SECRET");
-  return id && secret ? { id, secret } : null;
+  if (!id) return null;
+  const envSecret = Deno.env.get("FACEBOOK_APP_SECRET");
+  if (envSecret) return { id, secret: envSecret, source: "env" as const };
+  const { data } = await svc().from("facebook_app_secret")
+    .select("app_secret").eq("id", 1).maybeSingle();
+  return data?.app_secret
+    ? { id, secret: data.app_secret as string, source: "stored" as const }
+    : null;
+}
+
+async function isSecretAdmin(email: string | null): Promise<boolean> {
+  if (!email) return false;
+  const { data } = await svc().from("facebook_secret_admins")
+    .select("email").eq("email", email.toLowerCase()).maybeSingle();
+  return Boolean(data);
 }
 function redirectUri() {
   return Deno.env.get("FACEBOOK_REDIRECT_URI") || REDIRECT_URI;
 }
 
-async function requireUserId(req: Request): Promise<string | null> {
+async function requireUser(req: Request): Promise<{ id: string; email: string | null } | null> {
   const h = req.headers.get("Authorization") ?? "";
   if (!h.startsWith("Bearer ")) return null;
   const token = h.slice(7).trim();
@@ -39,7 +54,9 @@ async function requireUserId(req: Request): Promise<string | null> {
     { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } },
   );
   const { data, error } = await c.auth.getUser(token);
-  return error || !data.user ? null : data.user.id;
+  return error || !data.user
+    ? null
+    : { id: data.user.id, email: data.user.email?.toLowerCase() ?? null };
 }
 
 function svc() {
@@ -64,14 +81,41 @@ Deno.serve(async (req: Request) => {
     return new Response(null, { status: 200, headers: getCorsHeaders(req) });
   }
   try {
-    const userId = await requireUserId(req);
-    if (!userId) return json(req, { error: "Unauthorized" }, 401);
+    const user = await requireUser(req);
+    if (!user) return json(req, { error: "Unauthorized" }, 401);
+    const userId = user.id;
     let payload: Record<string, unknown> = {};
     if (req.method === "POST") {
       try { payload = await req.json(); } catch { /* kosong */ }
     }
     const action = String(payload.action || new URL(req.url).searchParams.get("action") || "status");
-    const creds = appCreds();
+    const creds = await appCreds();
+
+    if (action === "save-secret" || action === "delete-secret") {
+      if (!(await isSecretAdmin(user.email))) {
+        return json(req, {
+          error: "Hanya akun Rio yang boleh mengelola App Secret Facebook.",
+        }, 403);
+      }
+      if (action === "delete-secret") {
+        const { error } = await svc().from("facebook_app_secret").delete().eq("id", 1);
+        if (error) throw new Error(error.message);
+        return json(req, { deleted: true, configured: Boolean(await appCreds()) });
+      }
+      const secret = String(payload.appSecret || "").trim();
+      if (!/^[A-Za-z0-9_-]{16,128}$/.test(secret)) {
+        return json(req, {
+          error: "App Secret tidak valid. Salin persis dari Meta App settings > Basic > Show, tanpa spasi.",
+        }, 400);
+      }
+      const { error } = await svc().from("facebook_app_secret").upsert({
+        id: 1, app_secret: secret,
+        updated_at: new Date().toISOString(), updated_by: user.email,
+      }, { onConflict: "id" });
+      if (error) throw new Error(error.message);
+      // Nilai tidak pernah dikembalikan; hanya status.
+      return json(req, { saved: true, configured: Boolean(await appCreds()) });
+    }
 
     if (action === "status") {
       const { data } = await svc().from("facebook_connections")
@@ -79,6 +123,9 @@ Deno.serve(async (req: Request) => {
         .eq("user_id", userId).maybeSingle();
       return json(req, {
         configured: Boolean(creds),
+        appIdConfigured: Boolean(Deno.env.get("FACEBOOK_APP_ID")),
+        secretSource: creds?.source ?? null,
+        canManageSecret: await isSecretAdmin(user.email),
         redirectUri: redirectUri(),
         scopes: SCOPES.split(","),
         connection: data ?? null,
@@ -87,7 +134,7 @@ Deno.serve(async (req: Request) => {
 
     if (!creds) {
       return json(req, {
-        error: "Aplikasi Meta belum dikonfigurasi di server (FACEBOOK_APP_ID/SECRET belum ada). Ikuti langkah di kartu Facebook.",
+        error: "App Secret Facebook belum tersimpan. Tempel dari kartu Facebook di Pusat Integrasi.",
         configured: false,
         redirectUri: redirectUri(),
       }, 400);

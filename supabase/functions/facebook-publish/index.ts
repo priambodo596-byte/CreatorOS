@@ -56,6 +56,20 @@ Deno.serve(async (req: Request) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
       { auth: { persistSession: false } },
     );
+    // App Secret: secret env bila ada, kalau tidak tabel
+    // facebook_app_secret (ditempel admin dari CreatorOS).
+    // Nilai tidak pernah keluar dari server.
+    let appSecret = Deno.env.get("FACEBOOK_APP_SECRET") || "";
+    if (!appSecret) {
+      const { data } = await svc.from("facebook_app_secret")
+        .select("app_secret").eq("id", 1).maybeSingle();
+      appSecret = data?.app_secret ?? "";
+    }
+    if (!Deno.env.get("FACEBOOK_APP_ID") || !appSecret) {
+      return json(req, {
+        error: "App Secret Facebook belum tersimpan. Tempel dulu di Pusat Integrasi > Facebook.",
+      }, 400);
+    }
     const { data: conn } = await svc.from("facebook_connections")
       .select("pages,page_access_tokens").eq("user_id", userId).maybeSingle();
     const pageToken = conn?.page_access_tokens?.[pageId];

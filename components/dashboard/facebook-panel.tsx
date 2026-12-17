@@ -1,16 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Facebook, Loader2, Plug, TriangleAlert } from "lucide-react";
+import { CheckCircle2, ClipboardPaste, Eye, EyeOff, Facebook, KeyRound, Loader2, Plug, Trash2, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import {
+  deleteFacebookAppSecret,
   disconnectFacebook,
   exchangeFacebookCode,
   facebookStatus,
+  saveFacebookAppSecret,
   selectFacebookPage,
   startFacebookOAuth,
   type FacebookStatus,
@@ -25,6 +27,9 @@ export function FacebookPanel() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [secretInput, setSecretInput] = useState("");
+  const [showSecret, setShowSecret] = useState(false);
+  const [savingSecret, setSavingSecret] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -81,6 +86,43 @@ export function FacebookPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const saveSecret = async () => {
+    const value = secretInput.trim();
+    if (!value) {
+      toast({ title: "App Secret kosong", description: "Tempel dulu App Secret dari Meta.", variant: "destructive" });
+      return;
+    }
+    setSavingSecret(true);
+    try {
+      await saveFacebookAppSecret(value);
+      setSecretInput("");
+      setShowSecret(false);
+      toast({
+        title: "App Secret tersimpan",
+        description: "Tombol Hubungkan Facebook Page sekarang aktif. Nilai secret tidak ditampilkan lagi.",
+      });
+      await refresh();
+    } catch (e: any) {
+      toast({ title: "Gagal menyimpan App Secret", description: e?.message, variant: "destructive" });
+    } finally {
+      setSavingSecret(false);
+    }
+  };
+
+  const pasteSecret = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text.trim()) setSecretInput(text.trim());
+      else toast({ title: "Clipboard kosong", description: "Salin dulu App Secret dari Meta, lalu tempel di sini." });
+    } catch {
+      toast({
+        title: "Tempel otomatis tidak diizinkan browser",
+        description: "Tekan lama kolom di bawah lalu pilih Tempel.",
+      });
+      document.getElementById("facebook-app-secret")?.focus();
+    }
+  };
+
   const conn = status?.connection ?? null;
   const configured = status?.configured ?? false;
 
@@ -97,7 +139,7 @@ export function FacebookPanel() {
           ) : configured ? (
             <Badge variant="secondary">Siap dihubungkan</Badge>
           ) : (
-            <Badge variant="secondary" className="bg-warning/15 text-warning">Menunggu aplikasi Meta</Badge>
+            <Badge variant="secondary" className="bg-warning/15 text-warning">Menunggu App Secret</Badge>
           )}
         </div>
 
@@ -126,41 +168,120 @@ export function FacebookPanel() {
 
           {!loading && !configured && (
             <div className="rounded-lg border border-border/50 bg-background/30 p-4">
-              <p className="font-medium">Langkahmu berikutnya (sekali saja, ±10 menit)</p>
-              <ol className="mt-2 list-decimal space-y-2 pl-5 text-muted-foreground">
+              <p className="flex items-center gap-2 font-medium">
+                <KeyRound className="h-4 w-4 shrink-0 text-primary" />
+                Tempel App Secret di sini (enak dari HP)
+              </p>
+              <p className="mt-2 text-muted-foreground">
+                Aplikasi Meta <span className="font-medium text-foreground">CreatorOS Rio</span> sudah jadi dan
+                App ID sudah terpasang di server. Tinggal App Secret-nya, tidak perlu membuka dashboard Supabase.
+              </p>
+              <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
                 <li>
                   Buka{" "}
-                  <a className="text-primary underline" href="https://developers.facebook.com/apps" target="_blank" rel="noreferrer">
-                    developers.facebook.com/apps
+                  <a className="text-primary underline" href="https://developers.facebook.com/apps/4881065285500320/settings/basic" target="_blank" rel="noreferrer">
+                    Meta App settings &gt; Basic
                   </a>{" "}
-                  dan login dengan akun Facebook Antonius Prio.
+                  (login Antonius Prio).
                 </li>
-                <li>Klik <span className="font-medium text-foreground">Create App</span>, pilih tipe <span className="font-medium text-foreground">Other</span> lalu <span className="font-medium text-foreground">Business</span>, beri nama misalnya <span className="font-medium text-foreground">CreatorOS Rio</span>.</li>
-                <li>Di dashboard aplikasi, tambah produk <span className="font-medium text-foreground">Facebook Login</span>, lalu buka Facebook Login &gt; Settings.</li>
-                <li>
-                  Isi <span className="font-medium text-foreground">Valid OAuth Redirect URIs</span> persis dengan:
-                  <span className="mt-1 block break-all rounded bg-muted px-2 py-1 font-mono text-xs text-foreground">{status?.redirectUri || REDIRECT_URI}</span>
-                </li>
-                <li>
-                  Izin yang akan diminta CreatorOS:{" "}
-                  <span className="font-mono text-xs">pages_show_list</span>,{" "}
-                  <span className="font-mono text-xs">pages_read_engagement</span>,{" "}
-                  <span className="font-mono text-xs">pages_manage_posts</span>.
-                  Untuk Page milikmu sendiri sebagai admin aplikasi, mode Development sudah cukup;
-                  App Review hanya perlu bila aplikasi dipakai orang lain.
-                </li>
-                <li>
-                  Di <span className="font-medium text-foreground">App settings &gt; Basic</span>, salin <span className="font-medium text-foreground">App ID</span> dan <span className="font-medium text-foreground">App Secret</span>,
-                  lalu berikan ke Muse lewat <span className="font-medium text-foreground">kartu entri aman</span> yang Muse kirim —
-                  jangan kirim lewat chat. Muse memasangnya sebagai secret server, tidak pernah tampil di browser.
-                </li>
-                <li>Setelah itu tombol <span className="font-medium text-foreground">Hubungkan Facebook Page</span> di sini aktif: kamu login, setujui izin, lalu pilih Page tujuan.</li>
+                <li>Di baris <span className="font-medium text-foreground">App Secret</span>, ketuk <span className="font-medium text-foreground">Show</span>, masukkan kata sandi Facebook bila diminta, lalu salin nilainya.</li>
+                <li>Kembali ke sini, tempel di kolom bawah, ketuk <span className="font-medium text-foreground">Simpan App Secret</span>.</li>
               </ol>
-              <p className="mt-3 text-xs text-muted-foreground">
-                Catatan: Page ancelcius dan Music DJ sudah kamu hapus 15 Des 2026. Pemeriksaan 17 Des 2026
-                menunjukkan satu Page yang masih kamu kelola, Gaming SQUAT (penghapusannya waktu itu belum tuntas).
-                CreatorOS tidak membuat Page baru dan tidak mengubah pengaturan akunmu.
+              {status?.canManageSecret ? (
+                <div className="mt-4 space-y-3">
+                  <label htmlFor="facebook-app-secret" className="block font-medium">
+                    App Secret
+                  </label>
+                  <input
+                    id="facebook-app-secret"
+                    type={showSecret ? "text" : "password"}
+                    value={secretInput}
+                    onChange={(e) => setSecretInput(e.target.value)}
+                    placeholder="Tempel App Secret di sini"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    className="h-14 w-full rounded-lg border border-border bg-background px-4 text-base text-foreground outline-none focus:border-primary"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button type="button" variant="outline" className="min-h-12 text-base" onClick={pasteSecret}>
+                      <ClipboardPaste className="mr-2 h-5 w-5" /> Tempel
+                    </Button>
+                    <Button type="button" variant="outline" className="min-h-12 text-base" onClick={() => setShowSecret((v) => !v)}>
+                      {showSecret ? <EyeOff className="mr-2 h-5 w-5" /> : <Eye className="mr-2 h-5 w-5" />}
+                      {showSecret ? "Sembunyikan" : "Tampilkan"}
+                    </Button>
+                  </div>
+                  <Button type="button" className="min-h-12 w-full text-base" disabled={savingSecret || !secretInput.trim()} onClick={saveSecret}>
+                    {savingSecret ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <KeyRound className="mr-2 h-5 w-5" />}
+                    Simpan App Secret
+                  </Button>
+                  <p className="text-xs text-muted-foreground">
+                    Nilai hanya dikirim ke server CreatorOS dan disimpan di sana. Setelah tersimpan,
+                    nilai tidak pernah ditampilkan lagi di browser mana pun, dan tombol
+                    Hubungkan Facebook Page langsung aktif.
+                  </p>
+                </div>
+              ) : (
+                <p className="mt-3 rounded-lg bg-muted px-3 py-2 text-muted-foreground">
+                  Hanya akun Rio yang boleh menempel App Secret. Masuk dengan akun Rio untuk melanjutkan.
+                </p>
+              )}
+            </div>
+          )}
+
+          {!loading && configured && status?.secretSource === "stored" && status?.canManageSecret && (
+            <div className="rounded-lg border border-border/50 bg-background/30 p-4">
+              <p className="flex items-center gap-2 font-medium">
+                <KeyRound className="h-4 w-4 shrink-0 text-success" />
+                App Secret tersimpan di server
               </p>
+              <p className="mt-1 text-muted-foreground">
+                Nilainya tidak ditampilkan. Untuk mengganti, tempel nilai baru lalu simpan;
+                untuk menghapus, ketuk Hapus App Secret.
+              </p>
+              <div className="mt-3 space-y-3">
+                <input
+                  id="facebook-app-secret"
+                  type={showSecret ? "text" : "password"}
+                  value={secretInput}
+                  onChange={(e) => setSecretInput(e.target.value)}
+                  placeholder="Tempel App Secret baru untuk mengganti"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  className="h-14 w-full rounded-lg border border-border bg-background px-4 text-base text-foreground outline-none focus:border-primary"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <Button type="button" variant="outline" className="min-h-12 text-base" onClick={pasteSecret}>
+                    <ClipboardPaste className="mr-2 h-5 w-5" /> Tempel
+                  </Button>
+                  <Button type="button" variant="outline" className="min-h-12 text-base" onClick={() => setShowSecret((v) => !v)}>
+                    {showSecret ? <EyeOff className="mr-2 h-5 w-5" /> : <Eye className="mr-2 h-5 w-5" />}
+                    {showSecret ? "Sembunyikan" : "Tampilkan"}
+                  </Button>
+                </div>
+                <Button type="button" className="min-h-12 w-full text-base" disabled={savingSecret || !secretInput.trim()} onClick={saveSecret}>
+                  {savingSecret ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <KeyRound className="mr-2 h-5 w-5" />}
+                  Ganti App Secret
+                </Button>
+                <Button type="button" variant="ghost" className="min-h-11 w-full text-destructive" disabled={savingSecret} onClick={async () => {
+                  if (!window.confirm("Hapus App Secret dari server? Koneksi Facebook Page tidak bisa dibuat sampai secret ditempel lagi.")) return;
+                  setSavingSecret(true);
+                  try {
+                    await deleteFacebookAppSecret();
+                    setSecretInput("");
+                    toast({ title: "App Secret dihapus dari server" });
+                    await refresh();
+                  } catch (e: any) {
+                    toast({ title: "Gagal menghapus App Secret", description: e?.message, variant: "destructive" });
+                  } finally { setSavingSecret(false); }
+                }}>
+                  <Trash2 className="mr-2 h-4 w-4" /> Hapus App Secret
+                </Button>
+              </div>
             </div>
           )}
 
