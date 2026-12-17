@@ -52,6 +52,23 @@ import { JobQueue } from '@/components/ai-studio/job-queue';
 import type { UploadedVideo } from '@/hooks/use-video-upload';
 import { cn } from '@/lib/utils';
 
+type AgentStatus = 'ai' | 'decision' | 'unavailable';
+const AGENT_STATUS: { status: AgentStatus; label: string; note: string }[] = [
+  { status: 'decision', label: 'Keputusanmu', note: 'Kamu pilih file, atau agen pipeline menyiapkan file-nya dan draft masuk ke sini.' },
+  { status: 'ai', label: 'Dioperasikan AI', note: 'Agen mengekstrak frame, membuat subtitle AssemblyAI, dan merender thumbnail lewat antrean.' },
+  { status: 'decision', label: 'Keputusanmu', note: 'Agen menyiapkan kandidat frame dan thumbnail render; pilihan akhir tetap kamu.' },
+  { status: 'ai', label: 'Dioperasikan AI', note: 'Draft pipeline datang dengan judul dan deskripsi dari Agen Optimasi; tombol usulan agen bisa mengisi ulang, kamu tetap bisa mengubahnya.' },
+  { status: 'ai', label: 'Dioperasikan AI', note: 'Agen mengusulkan tag dan hashtag; skor SEO di halaman ini cek lokal, bukan prediksi AI.' },
+  { status: 'decision', label: 'Keputusanmu', note: 'Kamu pilih playlist dan subtitle; sistem memasangnya setelah video terbit. Layar akhir/kartu belum tersedia lewat API YouTube.' },
+  { status: 'decision', label: 'Keputusanmu', note: 'Visibilitas dan jadwal tayang keputusanmu; agen hanya mengusulkan jam di approval.' },
+  { status: 'decision', label: 'Keputusanmu', note: 'Tombol publish tetap kamu yang menekan. Facebook/Instagram/TikTok belum tersedia dari Upload Center ini.' },
+];
+const AGENT_BADGE: Record<AgentStatus, string> = {
+  ai: 'bg-primary/15 text-primary',
+  decision: 'bg-warning/15 text-warning',
+  unavailable: 'bg-muted text-muted-foreground',
+};
+
 const STEPS = [
   { label: 'Upload', icon: Upload },
   { label: 'Proses', icon: Video },
@@ -634,6 +651,21 @@ export default function PublishingPage() {
     }
   };
 
+  const enqueueOptimizeJob = async () => {
+    if (!currentDraft) return;
+    try {
+      await enqueueAIStudioJob({
+        kind: 'chat',
+        prompt: `Usulkan optimasi publishing YouTube untuk video berjudul "${currentDraft.title}". Deskripsi saat ini: ${currentDraft.description || '(kosong)'}. Beri judul 20-70 karakter yang jujur tanpa clickbait, deskripsi Bahasa Indonesia minimal 100 karakter, 5-10 tag, dan 3-5 hashtag. Ini usulan untuk diubah Rio, bukan untuk menimpa diam-diam.`,
+        params: { feature: 'publishing-optimize', draft_id: currentDraft.id, title: currentDraft.title },
+      });
+      setQueueRefresh((n) => n + 1);
+      toast({ title: 'Agen Optimasi bekerja', description: 'Usulannya tampil di panel antrean; klik Pakai hasil untuk menerapkannya sebagai usulan yang bisa kamu ubah.' });
+    } catch (err) {
+      toast({ title: 'Gagal mengirim ke agen', description: err instanceof Error ? err.message : 'Kesalahan tidak dikenal', variant: 'destructive' });
+    }
+  };
+
   const handleSubtitleUpload = async (file: File) => {
     if (!currentDraft) return;
     const { data: userData } = await supabase.auth.getUser();
@@ -705,7 +737,7 @@ export default function PublishingPage() {
   }
 
   return (
-    <div className="space-y-6 p-4 md:p-6 lg:p-8">
+    <div className="space-y-6 p-4 pb-28 md:p-6 md:pb-28 lg:p-8 lg:pb-28">
       <PageHeader
         title="Pusat Upload"
         description="Upload video, lengkapi detailnya, lalu publikasikan ke YouTube."
@@ -799,6 +831,22 @@ export default function PublishingPage() {
                 </div>
                 <span className="hidden text-center text-xs font-medium sm:block">{s.label}</span>
               </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="p-5">
+        <h2 className="mb-1 font-display text-base font-semibold">Siapa mengerjakan apa di Publishing</h2>
+        <p className="mb-3 text-xs text-muted-foreground">Status jujur per langkah: yang dioperasikan agen AI, yang tetap keputusanmu, dan yang belum tersedia.</p>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {STEPS.map((s, i) => (
+            <div key={s.label} className={cn('rounded-lg border p-3', i === step ? 'border-primary/50 bg-primary/5' : 'border-border bg-muted/30')}>
+              <div className="mb-1 flex flex-wrap items-center gap-2">
+                <span className="text-sm font-medium">{i + 1}. {s.label}</span>
+                <Badge variant="secondary" className={cn('text-[10px]', AGENT_BADGE[AGENT_STATUS[i].status])}>{AGENT_STATUS[i].label}</Badge>
+              </div>
+              <p className="text-xs leading-relaxed text-muted-foreground">{AGENT_STATUS[i].note}</p>
             </div>
           ))}
         </div>
@@ -975,7 +1023,13 @@ export default function PublishingPage() {
 
               {step === 3 && currentDraft && (
                 <Card className="p-6">
-                  <h2 className="mb-4 font-display text-lg font-semibold">Detail Video</h2>
+                  <div className="mb-4 flex flex-wrap items-center gap-3">
+                    <h2 className="font-display text-lg font-semibold">Detail Video</h2>
+                    <Badge variant="secondary" className="bg-primary/15 text-primary">Dioperasikan AI</Badge>
+                    <Button variant="outline" size="sm" className="min-h-11" onClick={enqueueOptimizeJob}>
+                      <Sparkles className="mr-2 h-4 w-4 text-primary" /> Minta usulan agen
+                    </Button>
+                  </div>
                   <div className="space-y-4">
                     <div>
                       <label className="mb-1.5 block text-sm text-muted-foreground">Judul</label>
@@ -1066,7 +1120,13 @@ export default function PublishingPage() {
 
               {step === 4 && currentDraft && (
                 <Card className="p-6">
-                  <h2 className="mb-4 font-display text-lg font-semibold">Optimasi SEO</h2>
+                  <div className="mb-4 flex flex-wrap items-center gap-3">
+                    <h2 className="font-display text-lg font-semibold">Optimasi SEO</h2>
+                    <Badge variant="secondary" className="bg-primary/15 text-primary">Dioperasikan AI</Badge>
+                    <Button variant="outline" size="sm" className="min-h-11" onClick={enqueueOptimizeJob}>
+                      <Sparkles className="mr-2 h-4 w-4 text-primary" /> Minta usulan tag &amp; hashtag
+                    </Button>
+                  </div>
                   <div className="space-y-4">
                     <div>
                       <label className="mb-1.5 block text-sm text-muted-foreground">Tags</label>
@@ -1385,7 +1445,7 @@ export default function PublishingPage() {
             </motion.div>
           </AnimatePresence>
 
-          <JobQueue feature={['frame-extract', 'subtitles', 'thumbnail-generate']} refreshSignal={queueRefresh}
+          <JobQueue feature={['frame-extract', 'subtitles', 'thumbnail-generate', 'publishing-optimize']} refreshSignal={queueRefresh}
             title="Hasil Processing Upload Center dari Muse"
             onUseResult={(job) => {
               const frames = (job.result as any)?.frames;
@@ -1394,28 +1454,46 @@ export default function PublishingPage() {
                 setStep(2);
                 toast({ title: 'Kandidat frame siap', description: 'Pilih satu sebagai thumbnail.' });
               }
+              const opt = (job.result as any)?.optimization;
+              if (opt && (opt.title || opt.description || opt.tags?.length || opt.hashtags?.length)) {
+                updateDraft({
+                  ...(opt.title ? { title: opt.title } : {}),
+                  ...(opt.description ? { description: opt.description } : {}),
+                  ...(opt.tags?.length ? { tags: opt.tags } : {}),
+                  ...(opt.hashtags?.length ? { hashtags: opt.hashtags } : {}),
+                });
+                toast({ title: 'Usulan agen diterapkan', description: 'Judul, deskripsi, tag, dan hashtag terisi sebagai usulan; ubah sesukamu sebelum publish.' });
+              }
               const thumbUrl = (job.result as any)?.thumbnail?.public_url;
               if (thumbUrl) { updateDraft({ thumbnail_url: thumbUrl }); setStep(2); }
             }} />
-          {/* Navigation */}
-          <div className="flex items-center justify-between">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setStep(Math.max(0, step - 1))}
-              disabled={step === 0}
-            >
-              <ChevronLeft className="mr-1 h-4 w-4" /> Kembali
-            </Button>
-            <span className="text-sm text-muted-foreground">Langkah {step + 1} dari {STEPS.length}</span>
-            <Button
-              size="sm"
-              className="bg-primary text-primary-foreground hover:bg-primary/90"
-              onClick={() => setStep(Math.min(STEPS.length - 1, step + 1))}
-              disabled={step === STEPS.length - 1}
-            >
-              Lanjut <ChevronRight className="ml-1 h-4 w-4" />
-            </Button>
+          {/* Navigasi langkah sticky: selalu terlihat tanpa scroll ke bawah */}
+          <div className="sticky bottom-24 z-40 sm:bottom-3 rounded-2xl border border-border bg-background/95 p-2 shadow-lg backdrop-blur">
+            <div className="flex items-center justify-between gap-2">
+              <Button
+                variant="outline"
+                className="h-11 min-h-11 shrink-0"
+                onClick={() => setStep(Math.max(0, step - 1))}
+                disabled={step === 0}
+              >
+                <ChevronLeft className="mr-1 h-4 w-4" /> Kembali
+              </Button>
+              <div className="min-w-0 text-center">
+                <p className="truncate text-sm font-medium">{STEPS[step].label}</p>
+                <p className="text-xs text-muted-foreground">
+                  Langkah {step + 1} dari {STEPS.length}
+                  {step === 0 && !currentDraft?.video_storage_path ? ' · pilih/upload video dulu untuk lanjut' : ''}
+                  {step === STEPS.length - 1 ? ' · langkah terakhir, publish keputusanmu' : ''}
+                </p>
+              </div>
+              <Button
+                className="h-11 min-h-11 shrink-0 bg-primary text-primary-foreground hover:bg-primary/90"
+                onClick={() => setStep(Math.min(STEPS.length - 1, step + 1))}
+                disabled={step === STEPS.length - 1 || (step === 0 && !currentDraft?.video_storage_path)}
+              >
+                Lanjut <ChevronRight className="ml-1 h-4 w-4" />
+              </Button>
+            </div>
           </div>
         </div>
 

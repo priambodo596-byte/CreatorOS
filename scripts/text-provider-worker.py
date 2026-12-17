@@ -195,6 +195,12 @@ def main():
             '{"ideas":[{"title":"...","description":"...","tags":["..."]}]} '
             "berisi ide-ide yang sama dengan ringkasanmu."
         )
+    elif feature == "publishing-optimize":
+        system += (
+            " Akhiri jawaban dengan SATU blok JSON persis bentuk "
+            '{"title":"...","description":"...","tags":["..."],"hashtags":["#..."]} '
+            "berisi usulan judul, deskripsi, tag, dan hashtag yang sama dengan ringkasanmu."
+        )
     elif feature == "research-hook":
         system += (
             " Akhiri jawaban dengan SATU blok JSON persis bentuk "
@@ -246,6 +252,14 @@ def main():
             "prompt_truncated": truncated,
         }
     }
+    if feature == "publishing-optimize":
+        parsed = extract_json(result_text) or {}
+        result["optimization"] = {
+            "title": str(parsed.get("title") or "")[:100],
+            "description": str(parsed.get("description") or ""),
+            "tags": [str(t) for t in parsed.get("tags", []) if str(t).strip()][:15] if isinstance(parsed.get("tags"), list) else [],
+            "hashtags": [str(t) for t in parsed.get("hashtags", []) if str(t).strip()][:10] if isinstance(parsed.get("hashtags"), list) else [],
+        }
     if feature in ("research-ideas", "research-hook"):
         parsed = extract_json(result_text) or {}
         key = "ideas" if feature == "research-ideas" else "hooks"
