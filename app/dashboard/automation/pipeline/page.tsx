@@ -1,0 +1,417 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Check, ChevronDown, ChevronUp, Clapperboard, Loader2, PencilLine,
+  Play, RefreshCw, X,
+} from 'lucide-react';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/components/ui/select';
+import { useToast } from '@/hooks/use-toast';
+import { PageHeader, EmptyState, ErrorState, LoadingState } from '@/components/dashboard/shared';
+import { cn } from '@/lib/utils';
+import { PIPELINE_STAGES, PIPELINE_PLATFORMS } from '@/lib/video-pipeline-engine.mjs';
+import {
+  listPipelines, listStages, createPipeline, approveStage, approveFinal,
+  reviseStage, rejectPipeline, runAnalyticsStage, nextCycle,
+  PIPELINE_STATUS_LABEL, STAGE_STATUS_LABEL,
+  type VideoPipeline, type PipelineStage,
+} from '@/lib/video-pipeline';
+
+const FORMATS = [
+  'Shorts/Reels vertikal 30-60 detik',
+  'Video vertikal 1-3 menit',
+  'Video horizontal 3-8 menit',
+  'Cerita chat vertikal 45-60 detik',
+];
+
+function stageBadgeClass(status: PipelineStage['status']): string {
+  switch (status) {
+    case 'done':
+    case 'approved':
+      return 'bg-teal-700 text-white';
+    case 'waiting_approval':
+      return 'bg-amber-500 text-white';
+    case 'failed':
+    case 'rejected':
+      return 'bg-red-600 text-white';
+    case 'queued':
+    case 'running':
+      return 'bg-sky-600 text-white';
+    default:
+      return 'bg-muted text-muted-foreground';
+  }
+}
+
+export default function PipelineVideoPage() {
+  const { toast } = useToast();
+  const [pipelines, setPipelines] = useState<VideoPipeline[]>([]);
+  const [selected, setSelected] = useState<VideoPipeline | null>(null);
+  const [stages, setStages] = useState<PipelineStage[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [openStage, setOpenStage] = useState<number | null>(null);
+  const [revisionNotes, setRevisionNotes] = useState<Record<number, string>>({});
+  const [idea, setIdea] = useState('');
+  const [notes, setNotes] = useState('');
+  const [format, setFormat] = useState(FORMATS[0]);
+  const [platforms, setPlatforms] = useState<string[]>(['youtube', 'facebook', 'instagram']);
+  const [publishAt, setPublishAt] = useState('');
+
+  const refresh = useCallback(async (keepId?: string) => {
+    try {
+      const list = await listPipelines();
+      setPipelines(list);
+      const current = list.find((p) => p.id === (keepId ?? selected?.id)) ?? list[0] ?? null;
+      setSelected(current);
+      setStages(current ? await listStages(current.id) : []);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal memuat pipeline.');
+    } finally {
+      setLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected?.id]);
+
+  useEffect(() => {
+    void refresh();
+    const timer = setInterval(() => void refresh(), 15000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function act(fn: () => Promise<void>, ok: string) {
+    setBusy(true);
+    try {
+      await fn();
+      toast({ title: ok });
+      await refresh(selected?.id);
+    } catch (e) {
+      toast({
+        title: 'Gagal',
+        description: e instanceof Error ? e.message : 'Terjadi kesalahan.',
+        variant: 'destructive',
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading) return <LoadingState message="Memuat Pipeline Video…" />;
+  if (error) return <ErrorState message={error} onRetry={() => void refresh()} />;
+
+  return (
+    <div className="mx-auto w-full max-w-6xl space-y-6 p-4 sm:p-6">
+      <PageHeader
+        title="Pipeline Video"
+        description="Ide video berjalan 9 tahap: riset, strategi, script, aset, produksi, QC, optimasi, publishing, analitik. Kamu hanya approval di gerbang tahap 3, tahap 7, dan publish. Tidak ada yang terbit tanpa persetujuanmu."
+        actions={
+          <Button variant="outline" onClick={() => void refresh()} disabled={busy}>
+            <RefreshCw className="mr-2 h-4 w-4" /> Muat ulang
+          </Button>
+        }
+      />
+
+      <Card className="space-y-4 p-4 sm:p-5">
+        <h2 className="flex items-center gap-2 font-semibold">
+          <Clapperboard className="h-5 w-5 text-teal-700" /> Ide video baru
+        </h2>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="idea">Ide video</Label>
+            <Input
+              id="idea"
+              value={idea}
+              onChange={(e) => setIdea(e.target.value)}
+              placeholder="Contoh: Teknologi AI yang akan mengubah dunia pendidikan"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>Format</Label>
+            <Select value={format} onValueChange={setFormat}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {FORMATS.map((f) => (
+                  <SelectItem key={f} value={f}>{f}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="notes">Catatan (opsional)</Label>
+          <Textarea
+            id="notes"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Sudut pandang, target penonton, hal yang harus dihindari…"
+            rows={2}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-4">
+          {PIPELINE_PLATFORMS.map((p) => (
+            <label key={p.key} className="flex min-h-11 items-center gap-2 text-sm">
+              <Checkbox
+                checked={platforms.includes(p.key)}
+                disabled={!p.connected}
+                onCheckedChange={(checked) =>
+                  setPlatforms((prev) =>
+                    checked ? [...prev, p.key] : prev.filter((k) => k !== p.key),
+                  )
+                }
+              />
+              {p.label}
+              {!p.connected && <Badge variant="outline">belum terhubung</Badge>}
+            </label>
+          ))}
+        </div>
+        <Button
+          disabled={busy || !idea.trim()}
+          onClick={() =>
+            void act(async () => {
+              const created = await createPipeline({ idea, notes, format, platforms });
+              setIdea('');
+              setNotes('');
+              await refresh(created.id);
+            }, 'Pipeline dimulai, tahap 1 riset masuk antrean')
+          }
+        >
+          {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Play className="mr-2 h-4 w-4" />}
+          Mulai pipeline
+        </Button>
+      </Card>
+
+      {pipelines.length === 0 ? (
+        <EmptyState
+          title="Belum ada pipeline"
+          description="Tulis ide video di atas, lalu pipeline berjalan tahap demi tahap. Kamu approval di tahap script, hasil akhir, dan publish."
+        />
+      ) : (
+        <>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {pipelines.map((p) => (
+              <Button
+                key={p.id}
+                variant={selected?.id === p.id ? 'default' : 'outline'}
+                className="min-h-11 shrink-0"
+                onClick={() => void refresh(p.id)}
+              >
+                {p.idea.slice(0, 42)}
+                <Badge variant="secondary" className="ml-2">
+                  {PIPELINE_STATUS_LABEL[p.status]}
+                </Badge>
+              </Button>
+            ))}
+          </div>
+
+          {selected && (
+            <Card className="space-y-4 p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="break-words font-semibold">{selected.idea}</h2>
+                  <p className="text-sm text-muted-foreground">
+                    {selected.format} · {selected.platforms.join(', ')} ·{' '}
+                    {PIPELINE_STATUS_LABEL[selected.status]} · tahap {selected.current_stage}/9
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {selected.status === 'ready_to_publish' && (
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() =>
+                        void act(
+                          () => runAnalyticsStage(selected),
+                          'Tahap 9 analitik masuk antrean',
+                        )
+                      }
+                    >
+                      Jalankan analitik
+                    </Button>
+                  )}
+                  {stages.some((s) => s.stage_no === 9 && s.status === 'done') && (
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() =>
+                        void act(async () => {
+                          const created = await nextCycle(selected);
+                          await refresh(created.id);
+                        }, 'Siklus berikutnya dimulai, tetap butuh approvalmu')
+                      }
+                    >
+                      Siklus berikutnya
+                    </Button>
+                  )}
+                  {selected.status !== 'rejected' && selected.status !== 'done' && (
+                    <Button
+                      variant="destructive"
+                      disabled={busy}
+                      onClick={() =>
+                        void act(() => rejectPipeline(selected), 'Pipeline dihentikan')
+                      }
+                    >
+                      <X className="mr-1 h-4 w-4" /> Hentikan
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              <ol className="space-y-3">
+                {PIPELINE_STAGES.map((def) => {
+                  const stage = stages.find((s) => s.stage_no === def.no);
+                  if (!stage) return null;
+                  const open = openStage === def.no;
+                  const provider = stage.provider as {
+                    model?: string; usage?: { total_tokens?: number };
+                  };
+                  return (
+                    <li key={def.no} className="rounded-lg border p-3 sm:p-4">
+                      <button
+                        type="button"
+                        className="flex min-h-11 w-full items-center gap-3 text-left"
+                        onClick={() => setOpenStage(open ? null : def.no)}
+                      >
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-700/10 font-semibold text-teal-700">
+                          {def.no}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">{def.title}</span>
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {def.desc}
+                          </span>
+                        </span>
+                        <Badge className={cn('shrink-0', stageBadgeClass(stage.status))}>
+                          {STAGE_STATUS_LABEL[stage.status]}
+                        </Badge>
+                        {open ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
+                      </button>
+
+                      {open && (
+                        <div className="mt-3 space-y-3">
+                          {provider.model && (
+                            <p className="text-xs text-muted-foreground">
+                              VPS Murah · {provider.model}
+                              {provider.usage?.total_tokens
+                                ? ` · ${provider.usage.total_tokens.toLocaleString('id-ID')} token`
+                                : ''}
+                            </p>
+                          )}
+                          {stage.error_message && (
+                            <p className="text-sm text-red-600">{stage.error_message}</p>
+                          )}
+                          {def.no === 8 && (
+                            <p className="text-sm text-muted-foreground">
+                              Publish hanya setelah approval final tahap 7. YouTube lewat
+                              Upload Center, Facebook/Instagram lewat jalur yang ada dengan
+                              label AI untuk video AI. TikTok belum terhubung.
+                              {selected.publishing_draft_id
+                                ? ' Draft publishing sudah dibuat dan menunggu keputusanmu di Upload Center.'
+                                : ''}
+                            </p>
+                          )}
+                          {stage.result_text ? (
+                            <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/50 p-3 text-sm">
+                              {stage.result_text}
+                            </pre>
+                          ) : (
+                            <p className="text-sm text-muted-foreground">
+                              {stage.status === 'queued' || stage.status === 'running'
+                                ? 'Sedang dikerjakan, hasil muncul di sini otomatis.'
+                                : 'Belum ada hasil tahap ini.'}
+                            </p>
+                          )}
+
+                          {stage.status === 'waiting_approval' && def.no === 3 && (
+                            <div className="flex flex-wrap gap-2">
+                              <Button
+                                disabled={busy}
+                                onClick={() =>
+                                  void act(
+                                    () => approveStage(selected, 3),
+                                    'Script disetujui, lanjut tahap aset',
+                                  )
+                                }
+                              >
+                                <Check className="mr-1 h-4 w-4" /> Setujui, lanjut
+                              </Button>
+                            </div>
+                          )}
+                          {stage.status === 'waiting_approval' && def.no === 7 && (
+                            <div className="flex flex-wrap items-end gap-2">
+                              <div className="space-y-1">
+                                <Label htmlFor="publish-at">Usulan jadwal publish (opsional)</Label>
+                                <Input
+                                  id="publish-at"
+                                  type="datetime-local"
+                                  value={publishAt}
+                                  onChange={(e) => setPublishAt(e.target.value)}
+                                />
+                              </div>
+                              <Button
+                                disabled={busy}
+                                onClick={() =>
+                                  void act(
+                                    async () => {
+                                      await approveFinal(
+                                        selected,
+                                        publishAt ? new Date(publishAt).toISOString() : null,
+                                      );
+                                    },
+                                    'Disetujui final, draft siap publish menunggu keputusanmu',
+                                  )
+                                }
+                              >
+                                <Check className="mr-1 h-4 w-4" /> Setujui final
+                              </Button>
+                            </div>
+                          )}
+                          {stage.status === 'waiting_approval' && (
+                            <div className="space-y-2">
+                              <Label htmlFor={`rev-${def.no}`}>Catatan revisi</Label>
+                              <Textarea
+                                id={`rev-${def.no}`}
+                                rows={2}
+                                value={revisionNotes[def.no] ?? ''}
+                                onChange={(e) =>
+                                  setRevisionNotes((prev) => ({ ...prev, [def.no]: e.target.value }))
+                                }
+                                placeholder="Apa yang harus diubah di tahap ini?"
+                              />
+                              <Button
+                                variant="outline"
+                                disabled={busy || !(revisionNotes[def.no] ?? '').trim()}
+                                onClick={() =>
+                                  void act(
+                                    () => reviseStage(selected, def.no, revisionNotes[def.no]),
+                                    'Revisi masuk antrean',
+                                  )
+                                }
+                              >
+                                <PencilLine className="mr-1 h-4 w-4" /> Minta revisi
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </Card>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

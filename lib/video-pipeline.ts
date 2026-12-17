@@ -1,0 +1,306 @@
+import { supabase } from './supabase-client';
+import { withTextProviderParams } from './text-provider';
+import { PIPELINE_STAGES, buildStagePrompt, stageByNo } from './video-pipeline-engine.mjs';
+import { sendContentToPublishing, type ContentItem } from './content';
+
+/**
+ * Pipeline Video 9 tahap (alur Rio 17 Des 2026).
+ * Tahap teks jalan lewat antrean ai_studio_jobs provider VPS Murah yang
+ * dipantau Muse; scripts/pipeline-worker.py menyinkronkan hasil job ke
+ * tahap dan memajukan tahap berikutnya. Gerbang approval Rio di tahap 3
+ * (konsep+script), tahap 7 (hasil akhir), dan publish (tahap 8).
+ * Tidak ada yang terbit tanpa approval final Rio.
+ */
+
+export type PipelineStatus =
+  | 'running' | 'waiting_approval' | 'ready_to_publish'
+  | 'published' | 'rejected' | 'failed' | 'done';
+
+export type StageStatus =
+  | 'waiting' | 'queued' | 'running' | 'done' | 'failed'
+  | 'waiting_approval' | 'approved' | 'rejected' | 'manual';
+
+export interface VideoPipeline {
+  id: string;
+  user_id: string;
+  idea: string;
+  notes: string | null;
+  format: string;
+  platforms: string[];
+  status: PipelineStatus;
+  current_stage: number;
+  publish_at: string | null;
+  content_item_id: string | null;
+  publishing_draft_id: string | null;
+  parent_pipeline_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PipelineStage {
+  id: string;
+  pipeline_id: string;
+  user_id: string;
+  stage_no: number;
+  stage_key: string;
+  title: string;
+  status: StageStatus;
+  job_id: string | null;
+  result_text: string | null;
+  provider: Record<string, unknown>;
+  revision_note: string | null;
+  error_message: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export const PIPELINE_STATUS_LABEL: Record<PipelineStatus, string> = {
+  running: 'Berjalan',
+  waiting_approval: 'Menunggu approval kamu',
+  ready_to_publish: 'Siap publish (menunggu keputusanmu)',
+  published: 'Sudah terbit',
+  rejected: 'Ditolak/dihentikan',
+  failed: 'Gagal',
+  done: 'Selesai',
+};
+
+export const STAGE_STATUS_LABEL: Record<StageStatus, string> = {
+  waiting: 'Menunggu',
+  queued: 'Di antrean',
+  running: 'Berjalan',
+  done: 'Selesai',
+  failed: 'Gagal',
+  waiting_approval: 'Menunggu approval kamu',
+  approved: 'Disetujui',
+  rejected: 'Ditolak',
+  manual: 'Manual / Muse',
+};
+
+async function currentUserId(): Promise<string> {
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) throw new Error('Kamu harus login dulu.');
+  return data.user.id;
+}
+
+export async function listPipelines(limit = 30): Promise<VideoPipeline[]> {
+  const { data, error } = await supabase
+    .from('video_pipelines')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(`Gagal membaca pipeline: ${error.message}`);
+  return (data ?? []) as VideoPipeline[];
+}
+
+export async function listStages(pipelineId: string): Promise<PipelineStage[]> {
+  const { data, error } = await supabase
+    .from('video_pipeline_stages')
+    .select('*')
+    .eq('pipeline_id', pipelineId)
+    .order('stage_no', { ascending: true });
+  if (error) throw new Error(`Gagal membaca tahap pipeline: ${error.message}`);
+  return (data ?? []) as PipelineStage[];
+}
+
+/** Antrekan job teks untuk satu tahap dan tandai tahap queued. */
+export async function enqueueStageJob(
+  pipeline: VideoPipeline,
+  stageNo: number,
+  revisionNote?: string,
+): Promise<void> {
+  const def = stageByNo(stageNo);
+  if (!def || !def.tier) throw new Error(`Tahap ${stageNo} bukan tahap teks otomatis.`);
+  const stages = await listStages(pipeline.id);
+  const previous = stages
+    .filter((s) => s.stage_no < stageNo && s.result_text)
+    .map((s) => ({ no: s.stage_no, title: s.title, result: s.result_text }));
+  const prompt = buildStagePrompt(stageNo, {
+    idea: pipeline.idea,
+    notes: pipeline.notes ?? undefined,
+    format: pipeline.format,
+    platforms: pipeline.platforms,
+    previous,
+    revisionNote,
+  });
+  const params = withTextProviderParams('script', {
+    feature: 'pipeline-video',
+    pipeline_id: pipeline.id,
+    pipeline_stage: stageNo,
+    tier: def.tier,
+  });
+  const { data: job, error } = await supabase
+    .from('ai_studio_jobs')
+    .insert({
+      user_id: pipeline.user_id,
+      kind: 'script',
+      prompt,
+      params,
+      status: 'pending',
+    })
+    .select('id')
+    .single();
+  if (error || !job) throw new Error(`Gagal mengantrekan tahap ${stageNo}: ${error?.message ?? ''}`);
+  const { error: stageError } = await supabase
+    .from('video_pipeline_stages')
+    .update({
+      status: 'queued',
+      job_id: job.id,
+      error_message: null,
+      revision_note: revisionNote ?? null,
+    })
+    .eq('pipeline_id', pipeline.id)
+    .eq('stage_no', stageNo);
+  if (stageError) throw new Error(`Job terantre tetapi tahap gagal ditandai: ${stageError.message}`);
+  await supabase
+    .from('video_pipelines')
+    .update({ status: 'running', current_stage: stageNo })
+    .eq('id', pipeline.id);
+}
+
+export async function createPipeline(input: {
+  idea: string;
+  notes?: string;
+  format: string;
+  platforms: string[];
+  parentPipelineId?: string;
+}): Promise<VideoPipeline> {
+  const userId = await currentUserId();
+  if (!input.idea.trim()) throw new Error('Ide video wajib diisi.');
+  const { data, error } = await supabase
+    .from('video_pipelines')
+    .insert({
+      user_id: userId,
+      idea: input.idea.trim(),
+      notes: input.notes?.trim() || null,
+      format: input.format,
+      platforms: input.platforms,
+      parent_pipeline_id: input.parentPipelineId ?? null,
+    })
+    .select('*')
+    .single();
+  if (error || !data) throw new Error(`Gagal membuat pipeline: ${error?.message ?? ''}`);
+  const pipeline = data as VideoPipeline;
+  const { error: stagesError } = await supabase.from('video_pipeline_stages').insert(
+    PIPELINE_STAGES.map((s) => ({
+      pipeline_id: pipeline.id,
+      user_id: userId,
+      stage_no: s.no,
+      stage_key: s.key,
+      title: s.title,
+      status: s.no === 8 ? 'manual' : 'waiting',
+    })),
+  );
+  if (stagesError) throw new Error(`Pipeline dibuat tetapi tahap gagal: ${stagesError.message}`);
+  await enqueueStageJob(pipeline, 1);
+  return pipeline;
+}
+
+/** Setujui gerbang tahap 3: lanjut tahap 4. */
+export async function approveStage(pipeline: VideoPipeline, stageNo: number): Promise<void> {
+  const { error } = await supabase
+    .from('video_pipeline_stages')
+    .update({ status: 'approved' })
+    .eq('pipeline_id', pipeline.id)
+    .eq('stage_no', stageNo)
+    .eq('status', 'waiting_approval');
+  if (error) throw new Error(`Gagal menyetujui tahap: ${error.message}`);
+  if (stageNo < 7) {
+    await enqueueStageJob(pipeline, stageNo + 1);
+  }
+}
+
+/**
+ * Approval final tahap 7: buat draft Content + Publishing (tetap draft),
+ * pipeline siap publish menunggu keputusan/jadwal Rio. Tidak menerbitkan.
+ */
+export async function approveFinal(
+  pipeline: VideoPipeline,
+  publishAt: string | null,
+): Promise<{ contentItemId: string; publishingDraftId: string }> {
+  const stages = await listStages(pipeline.id);
+  const opt = stages.find((s) => s.stage_no === 7);
+  const script = stages.find((s) => s.stage_no === 3);
+  const marker = `video-pipeline:${pipeline.id}`;
+  const { data: existing } = await supabase
+    .from('content_items')
+    .select('*')
+    .eq('user_id', pipeline.user_id)
+    .contains('tags', [marker])
+    .limit(1)
+    .maybeSingle();
+  let item = existing as ContentItem | null;
+  if (!item) {
+    const { data, error } = await supabase
+      .from('content_items')
+      .insert({
+        user_id: pipeline.user_id,
+        title: pipeline.idea.slice(0, 200),
+        description: [opt?.result_text ?? '', script?.result_text ? `\n\n--- Naskah ---\n${script.result_text}` : '']
+          .join('')
+          .slice(0, 20000),
+        content_type: 'video',
+        status: 'draft',
+        visibility: 'private',
+        tags: ['pipeline-video', marker],
+        scheduled_at: publishAt,
+      })
+      .select('*')
+      .single();
+    if (error || !data) throw new Error(`Gagal menyimpan draft: ${error?.message ?? ''}`);
+    item = data as ContentItem;
+  }
+  const { draftId } = await sendContentToPublishing(item);
+  await supabase
+    .from('video_pipeline_stages')
+    .update({ status: 'approved' })
+    .eq('pipeline_id', pipeline.id)
+    .eq('stage_no', 7)
+    .eq('status', 'waiting_approval');
+  await supabase
+    .from('video_pipelines')
+    .update({
+      status: 'ready_to_publish',
+      current_stage: 8,
+      publish_at: publishAt,
+      content_item_id: item.id,
+      publishing_draft_id: draftId,
+    })
+    .eq('id', pipeline.id);
+  return { contentItemId: item.id, publishingDraftId: draftId };
+}
+
+export async function reviseStage(
+  pipeline: VideoPipeline,
+  stageNo: number,
+  note: string,
+): Promise<void> {
+  if (!note.trim()) throw new Error('Catatan revisi wajib diisi.');
+  await enqueueStageJob(pipeline, stageNo, note.trim());
+}
+
+export async function rejectPipeline(pipeline: VideoPipeline): Promise<void> {
+  await supabase
+    .from('video_pipelines')
+    .update({ status: 'rejected' })
+    .eq('id', pipeline.id);
+}
+
+/** Jalankan tahap 9 analitik (setelah publish atau manual dari UI). */
+export async function runAnalyticsStage(pipeline: VideoPipeline): Promise<void> {
+  await enqueueStageJob(pipeline, 9);
+}
+
+/** Siklus berikutnya: pipeline baru dari rekomendasi tahap 9, tetap approval Rio. */
+export async function nextCycle(pipeline: VideoPipeline): Promise<VideoPipeline> {
+  const stages = await listStages(pipeline.id);
+  const analytics = stages.find((s) => s.stage_no === 9);
+  return createPipeline({
+    idea: `Siklus berikutnya dari: ${pipeline.idea}`,
+    notes: analytics?.result_text
+      ? `Rekomendasi analitik siklus sebelumnya:\n${analytics.result_text.slice(0, 3000)}`
+      : 'Lanjutan dari pipeline sebelumnya.',
+    format: pipeline.format,
+    platforms: pipeline.platforms,
+    parentPipelineId: pipeline.id,
+  });
+}

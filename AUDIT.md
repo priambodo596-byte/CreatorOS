@@ -1019,3 +1019,22 @@ body 2.816 karakter) dengan kedua risiko ditandai dan diperbaiki di
 hasil edit + catatan perubahan; provider metadata terbaca dari
 database. Draft uji ini sengaja ditinggal pending agar Rio bisa
 melihat/menolaknya sendiri.
+
+### Pipeline Video 9 tahap — 2026-12-17
+
+Alur Rio dibangun sebagai menu **Sistem > Otomasi > Pipeline Video**
+(`/dashboard/automation/pipeline`): input ide + catatan + format +
+platform, lalu 9 tahap (riset, strategi, script/storyboard, aset,
+produksi, QC, optimasi, publishing, analitik) dengan status dan hasil
+per tahap. Tabel `video_pipelines` + `video_pipeline_stages` (migrasi
+20261217140000, terpasang live, RLS own-user). Tahap teks lewat antrean
+VPS Murah; `scripts/pipeline-worker.py` (dipanggil pengecek antrean
+2 menit) menyinkronkan hasil dan memajukan tahap. Gerbang approval Rio
+di tahap 3, tahap 7, dan publish; approval final membuat draft Content
++ Publishing (tetap draft). Tahap 4/5 menghasilkan paket aset/produksi
+dan menandai footage stok/visual AI/video AI/voice-over provider yang
+belum terhubung secara jujur; TikTok belum terhubung. Bukti uji contoh
+"Teknologi AI yang akan mengubah dunia pendidikan" 2026-12-17: tahap
+1-3 selesai (sonnet-55) berhenti di gerbang script, persetujuan uji
+melanjutkan tahap 4-7 (deepseek-v3/sonnet-55) sampai berhenti di
+gerbang approval final tahap 7; tidak ada yang diterbitkan.

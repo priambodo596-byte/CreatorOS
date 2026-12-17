@@ -174,6 +174,7 @@ const GROUP_SPECS: { title: string; subGroups: { title: string; items: ItemSpec[
         items: [
           ['/dashboard/automation', 'Pembuat Workflow'],
           ['/dashboard/automation/agent', 'Agen AI'],
+          ['/dashboard/automation/pipeline', 'Pipeline Video'],
           ['/dashboard/automation/jobs', 'Job Terjadwal'],
           ['/dashboard/automation/integrations', 'Integrasi'],
           ['/dashboard/automation/webhooks', 'Webhook'],
