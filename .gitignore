@@ -37,3 +37,4 @@ next-env.d.ts
 
 # output alat lokal
 lint_output.txt
+.tts-venv/
