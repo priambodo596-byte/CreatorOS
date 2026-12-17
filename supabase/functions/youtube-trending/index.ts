@@ -253,7 +253,7 @@ Deno.serve(async (req: Request) => {
     if (!token && !YOUTUBE_API_KEY) {
       return json(req, 
         {
-          error: "No YouTube authentication available. Connect your YouTube account in Settings or configure YOUTUBE_API_KEY.",
+          error: "Akun YouTube belum terhubung, jadi data trending belum bisa diambil. Hubungkan akun YouTube di menu Integrasi, lalu coba lagi.",
           needsConnection: true,
         },
         401,

@@ -301,8 +301,13 @@ async function callOAuthEdgeFunction(name: string, body: unknown) {
     body: JSON.stringify(body),
   });
   if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Edge function ${name} failed (${res.status}): ${text}`);
+    const data = (await res.json().catch(() => null)) as { error?: unknown } | null;
+    const msg = typeof data?.error === 'string' ? data.error : '';
+    throw new Error(
+      msg && !/YOUTUBE_API_KEY|Edge Function|secret/i.test(msg)
+        ? msg
+        : 'Koneksi YouTube sedang bermasalah. Coba hubungkan ulang di menu Integrasi.',
+    );
   }
   return res.json();
 }

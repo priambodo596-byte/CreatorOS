@@ -562,10 +562,11 @@ async function callResearchFunction(name: string, body: Row): Promise<Row> {
   }
   const data = (await res.json().catch(() => null)) as Row | null;
   if (!res.ok || !data || typeof data.error === 'string') {
+    const raw = typeof data?.error === 'string' ? data.error : '';
     throw new Error(
-      `Edge Function ${name} gagal (${res.status}): ${
-        typeof data?.error === 'string' ? data.error : 'respons tidak dikenal'
-      }`,
+      raw && !/YOUTUBE_API_KEY|Edge Function|secret/i.test(raw)
+        ? raw
+        : 'Data riset YouTube sedang tidak bisa diambil. Pastikan akun YouTube terhubung di menu Integrasi, lalu coba lagi.',
     );
   }
   return data;
@@ -654,8 +655,8 @@ async function runYoutubeResearch(node: AutomationNodeLike): Promise<ResearchOut
   }
 
   const source = [
-    wantTrending && trendingResult.status === 'fulfilled' ? 'Edge Function youtube-trending (live)' : '',
-    wantKeywords && keywordsResult.status === 'fulfilled' ? 'Edge Function youtube-keywords (live)' : '',
+    wantTrending && trendingResult.status === 'fulfilled' ? 'data trending YouTube (live)' : '',
+    wantKeywords && keywordsResult.status === 'fulfilled' ? 'data keyword YouTube (live)' : '',
   ].filter(Boolean).join(' + ');
   const coverageNote = [
     built.keyword && wantTrending

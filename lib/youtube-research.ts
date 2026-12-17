@@ -132,7 +132,7 @@ async function callResearchFunction(name: string, body: Record<string, unknown>)
   };
 
   if (!token) {
-    throw new Error('Authentication required: sign in before calling this feature.');
+    throw new Error('Masuk dulu sebelum memakai fitur riset ini.');
   }
   headers.Authorization = `Bearer ${token}`;
 
@@ -143,8 +143,15 @@ async function callResearchFunction(name: string, body: Record<string, unknown>)
   });
 
   if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Edge function ${name} failed (${res.status}): ${text}`);
+    // Jangan teruskan pesan teknis mentah (nama secret, body API) ke UI /
+    // konteks analisis; tampilkan penjelasan yang bisa ditindaklanjuti.
+    const data = (await res.json().catch(() => null)) as { error?: unknown } | null;
+    const msg = typeof data?.error === 'string' ? data.error : '';
+    throw new Error(
+      msg && !/YOUTUBE_API_KEY|Edge Function|secret/i.test(msg)
+        ? msg
+        : 'Data riset YouTube sedang tidak bisa diambil. Pastikan akun YouTube terhubung di menu Integrasi, lalu coba lagi.',
+    );
   }
 
   const data = await res.json();

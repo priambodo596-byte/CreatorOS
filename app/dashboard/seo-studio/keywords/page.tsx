@@ -223,8 +223,13 @@ export default function KeywordResearchPage() {
       });
 
       if (!res.ok) {
-        const text = await res.text();
-        throw new Error(`Failed (${res.status}): ${text}`);
+        const data = (await res.json().catch(() => null)) as { error?: unknown } | null;
+        const msg = typeof data?.error === 'string' ? data.error : '';
+        throw new Error(
+          msg && !/YOUTUBE_API_KEY|Edge Function|secret/i.test(msg)
+            ? msg
+            : 'Data keyword YouTube sedang tidak bisa diambil. Pastikan akun YouTube terhubung di menu Integrasi, lalu coba lagi.',
+        );
       }
 
       const data = await res.json();

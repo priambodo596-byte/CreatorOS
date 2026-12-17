@@ -12,6 +12,68 @@ function json(req: Request, body: unknown, status = 200): Response {
 
 const YOUTUBE_API_KEY = Deno.env.get("YOUTUBE_API_KEY") || "";
 
+// Token YouTube diambil server-side dari koneksi OAuth milik user yang
+// terverifikasi (pola yang sama dengan youtube-trending), sehingga fungsi
+// ini tidak bergantung pada secret YOUTUBE_API_KEY terpisah. API key tetap
+// dipakai sebagai cadangan bila suatu saat dikonfigurasi.
+async function getYouTubeAccessToken(userId: string): Promise<string | null> {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (!supabaseUrl || !serviceKey) return null;
+  const res = await fetch(
+    `${supabaseUrl}/rest/v1/youtube_connections?user_id=eq.${userId}&select=access_token,refresh_token,token_expires_at`,
+    { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } },
+  );
+  if (!res.ok) return null;
+  const data = await res.json().catch(() => null);
+  const conn = Array.isArray(data) ? data[0] : null;
+  if (!conn?.access_token) return null;
+  const expiresAt = conn.token_expires_at ? new Date(conn.token_expires_at).getTime() : 0;
+  if (expiresAt > Date.now() + 60_000) return conn.access_token;
+  const clientId = Deno.env.get("YOUTUBE_CLIENT_ID") || Deno.env.get("GOOGLE_CLIENT_ID");
+  const clientSecret = Deno.env.get("YOUTUBE_CLIENT_SECRET") || Deno.env.get("GOOGLE_CLIENT_SECRET");
+  if (!conn.refresh_token || !clientId || !clientSecret) return conn.access_token;
+  const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: conn.refresh_token,
+      grant_type: "refresh_token",
+    }),
+  });
+  if (!tokenRes.ok) return null;
+  const tokens = await tokenRes.json().catch(() => null);
+  if (!tokens?.access_token) return null;
+  await fetch(`${supabaseUrl}/rest/v1/youtube_connections?user_id=eq.${userId}`, {
+    method: "PATCH",
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      "Content-Type": "application/json",
+      Prefer: "return=minimal",
+    },
+    body: JSON.stringify({
+      access_token: tokens.access_token,
+      token_expires_at: new Date(Date.now() + (tokens.expires_in || 3600) * 1000).toISOString(),
+      updated_at: new Date().toISOString(),
+    }),
+  }).catch(() => null);
+  return tokens.access_token;
+}
+
+function friendlyYouTubeError(status: number, body: string): string {
+  if (status === 403 && /quota/i.test(body)) {
+    return "Kuota YouTube API hari ini sudah habis. Coba lagi besok, atau kurangi frekuensi riset.";
+  }
+  if (status === 401 || status === 403) {
+    return "Akses YouTube ditolak. Hubungkan ulang akun YouTube di menu Integrasi, lalu coba lagi.";
+  }
+  return "Data YouTube sedang tidak bisa diambil. Coba lagi beberapa saat lagi.";
+}
+
+
 // Verifikasi JWT user dari Authorization header. userId HANYA diambil dari
 // token yang terverifikasi auth server (auth.getUser), tidak pernah dari body
 // request. Anon key bukan JWT user, jadi ditolak -> pemanggil balas 401.
@@ -117,7 +179,7 @@ function generateKeywordVariations(seed: string): string[] {
     variations.add(`${q} ${base}`);
   }
 
-  return Array.from(variations).slice(0, 15);
+  return Array.from(variations).slice(0, 8);
 }
 
 /**
@@ -154,13 +216,17 @@ Deno.serve(async (req: Request) => {
     const region: string = /^[A-Z]{2}$/.test(regionRaw) ? regionRaw : "US";
     const languageRaw: string = String(payload.language || "en").toLowerCase();
     const language: string = /^[a-z]{2}(-[a-z]{2})?$/.test(languageRaw) ? languageRaw : "en";
-    // accessToken dari body tidak diterima; hanya YOUTUBE_API_KEY server.
-    const accessToken: string | undefined = undefined;
+    // accessToken dari body tidak diterima; token diambil server-side dari
+    // koneksi YouTube milik user terverifikasi.
+    const accessToken = (await getYouTubeAccessToken(userId)) ?? undefined;
 
     if (!accessToken && !YOUTUBE_API_KEY) {
-      return json(req, 
-        { error: "YOUTUBE_API_KEY belum dikonfigurasi sebagai Edge Function secret." },
-        500,
+      return json(req,
+        {
+          error: "Akun YouTube belum terhubung, jadi data riset belum bisa diambil. Hubungkan akun YouTube di menu Integrasi, lalu coba lagi.",
+          needsConnection: true,
+        },
+        401,
       );
     }
 
@@ -190,10 +256,8 @@ Deno.serve(async (req: Request) => {
 
     if (!searchRes.ok) {
       const errBody = await searchRes.text();
-      return json(req, 
-        { error: `YouTube search API error (${searchRes.status}): ${errBody}` },
-        searchRes.status,
-      );
+      console.error("[youtube-keywords] YouTube search gagal:", searchRes.status, errBody);
+      return json(req, { error: friendlyYouTubeError(searchRes.status, errBody) }, searchRes.status);
     }
 
     const searchData = await searchRes.json();
@@ -298,7 +362,7 @@ Deno.serve(async (req: Request) => {
 
       // Get view counts for this variant's videos
       const vDetailsParams = buildParams({
-        part: "statistics",
+        part: "statistics,snippet",
         id: variantVideoIds.join(","),
       }, accessToken);
 
@@ -387,6 +451,7 @@ Deno.serve(async (req: Request) => {
       fetchedAt: new Date().toISOString(),
     });
   } catch (err) {
-    return json(req, { error: err.message }, 500);
+    console.error("[youtube-keywords] error:", err);
+    return json(req, { error: "Riset keyword gagal diproses. Coba lagi beberapa saat lagi." }, 500);
   }
 });
