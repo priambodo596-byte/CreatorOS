@@ -49,6 +49,7 @@ import { PageHeader, EmptyState, ErrorState, LoadingState, formatNumber, parseDu
 import { VideoUpload } from '@/components/youtube/video-upload';
 import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
 import { JobQueue } from '@/components/ai-studio/job-queue';
+import { FacebookPublishPanel } from '@/components/dashboard/facebook-publish-panel';
 import type { UploadedVideo } from '@/hooks/use-video-upload';
 import { cn } from '@/lib/utils';
 
@@ -61,7 +62,7 @@ const AGENT_STATUS: { status: AgentStatus; label: string; note: string }[] = [
   { status: 'ai', label: 'Dioperasikan AI', note: 'Agen mengusulkan tag dan hashtag; skor SEO di halaman ini cek lokal, bukan prediksi AI.' },
   { status: 'decision', label: 'Keputusanmu', note: 'Kamu pilih playlist dan subtitle; sistem memasangnya setelah video terbit. Layar akhir/kartu belum tersedia lewat API YouTube.' },
   { status: 'decision', label: 'Keputusanmu', note: 'Visibilitas dan jadwal tayang keputusanmu; agen hanya mengusulkan jam di approval.' },
-  { status: 'decision', label: 'Keputusanmu', note: 'Tombol publish tetap kamu yang menekan. Facebook/Instagram/TikTok belum tersedia dari Upload Center ini.' },
+  { status: 'decision', label: 'Keputusanmu', note: 'Tombol publish tetap kamu yang menekan. Facebook Page bisa jadi tujuan tambahan setelah terhubung di Pusat Integrasi; profil pribadi lewat Muse. Instagram/TikTok belum tersedia dari Upload Center ini.' },
 ];
 const AGENT_BADGE: Record<AgentStatus, string> = {
   ai: 'bg-primary/15 text-primary',
@@ -1437,8 +1438,9 @@ export default function PublishingPage() {
                       })()}
                     </div>
                   )}
+                  <FacebookPublishPanel draft={currentDraft} />
                   <p className="mt-4 rounded-lg border border-border bg-muted/20 p-2 text-left text-xs text-muted-foreground">
-                    Facebook/Instagram: belum ada jalur publish dari Upload Center ini (Upload Center khusus YouTube). Video yang sama bisa dipublish ke Facebook/Instagram lewat alur konten terjadwal dengan persetujuanmu.
+                    Instagram: belum ada jalur publish dari Upload Center ini. Video yang sama bisa dipublish ke Instagram lewat alur konten terjadwal dengan persetujuanmu.
                   </p>
                 </Card>
               )}

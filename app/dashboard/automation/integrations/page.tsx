@@ -38,6 +38,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabase-client";
 import { ConnectionsPanel } from "@/components/dashboard/connections-panel";
+import { FacebookPanel } from "@/components/dashboard/facebook-panel";
 import {
   fetchGoogleConnections,
   fetchAIProviderKeys,
@@ -60,6 +61,7 @@ import {
 
 type IntegrationTab =
   | "youtube"
+  | "facebook"
   | "google"
   | "ai"
   | "storage"
@@ -227,7 +229,7 @@ export default function IntegrationsCenterPage() {
       return;
     }
 
-    if (!code) return;
+    if (!code || state?.startsWith("fb_")) return; // callback Facebook ditangani FacebookPanel
 
     const storedState = sessionStorage.getItem("youtube_oauth_state");
     if (storedState && state && storedState !== state) {
@@ -384,6 +386,7 @@ export default function IntegrationsCenterPage() {
       <Tabs value={tab} onValueChange={(v) => setTab(v as IntegrationTab)}>
         <TabsList className="bg-muted border border-border flex flex-wrap gap-2 h-auto">
           <TabsTrigger value="youtube">YouTube</TabsTrigger>
+          <TabsTrigger value="facebook">Facebook</TabsTrigger>
           <TabsTrigger value="google">Akun Google</TabsTrigger>
           <TabsTrigger value="ai">Provider AI</TabsTrigger>
           <TabsTrigger value="storage">Penyimpanan</TabsTrigger>
@@ -849,6 +852,8 @@ export default function IntegrationsCenterPage() {
             </div>
           </div>
         )}
+
+        {tab === "facebook" && <FacebookPanel />}
 
         {/* Google */}
         {tab === "google" && (

@@ -1061,3 +1061,21 @@ token dengan handoff valid, tahap 2 selesai sonnet-55 6.207 token,
 log dispatch→return→handoff→dispatch→handoff→dispatch berurutan;
 pipeline uji dihentikan sebelum tahap 3 agar tidak membakar saldo,
 tidak ada yang diterbitkan.
+
+### Facebook Page integration — 2026-12-17
+
+Tab Facebook di Pusat Integrasi: status jujur (profil Antonius Prio
+terhubung lewat Muse, diperiksa 2026-12-17; Graph API resmi hanya
+Page, bukan profil pribadi), langkah aplikasi Meta persis (redirect
+URI creatoros-rio-baru, izin pages_show_list/pages_read_engagement/
+pages_manage_posts, App ID/Secret lewat entri aman ke secret server).
+Backend siap: tabel facebook_connections (migrasi 20261217160000,
+token service_role saja), Edge Function facebook-oauth
+(status/auth-url/callback/select-page/disconnect) dan
+facebook-publish (video Page, jadwal 10 menit-29 hari, disclosure AI
+di caption; label AI native tidak bisa lewat API). Publishing langkah
+Publikasikan punya panel tujuan Facebook Page (pilih Page, caption,
+jadwal, disclosure, konfirmasi Rio). Belum terhubung: secret
+FACEBOOK_APP_ID/SECRET belum ada, jadi status configured=false dan
+auth-url/publish menolak jujur (terbukti akun uji sementara, dihapus).
+Page yang masih dikelola Rio per pemeriksaan 2026-12-17: Gaming SQUAT.

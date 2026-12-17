@@ -1,0 +1,177 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
+import { getCorsHeaders } from "../_shared/cors.ts";
+
+// Facebook Page OAuth (Meta Graph API). Profil pribadi TIDAK bisa
+// dipublish lewat Graph API; koneksi ini khusus Page yang dikelola user.
+// App ID/Secret hanya dari Edge Function secrets, token Page hanya
+// tersimpan server-side (facebook_connections, service_role).
+
+const GRAPH = "https://graph.facebook.com/v21.0";
+const SCOPES = "pages_show_list,pages_read_engagement,pages_manage_posts";
+export const REDIRECT_URI =
+  "https://creatoros-rio-baru.netlify.app/dashboard/automation/integrations";
+
+function json(req: Request, body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
+  });
+}
+
+function appCreds() {
+  const id = Deno.env.get("FACEBOOK_APP_ID");
+  const secret = Deno.env.get("FACEBOOK_APP_SECRET");
+  return id && secret ? { id, secret } : null;
+}
+function redirectUri() {
+  return Deno.env.get("FACEBOOK_REDIRECT_URI") || REDIRECT_URI;
+}
+
+async function requireUserId(req: Request): Promise<string | null> {
+  const h = req.headers.get("Authorization") ?? "";
+  if (!h.startsWith("Bearer ")) return null;
+  const token = h.slice(7).trim();
+  if (!token) return null;
+  const c = createClient(
+    Deno.env.get("SUPABASE_URL") ?? "",
+    Deno.env.get("SUPABASE_ANON_KEY") ?? "",
+    { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } },
+  );
+  const { data, error } = await c.auth.getUser(token);
+  return error || !data.user ? null : data.user.id;
+}
+
+function svc() {
+  return createClient(
+    Deno.env.get("SUPABASE_URL") ?? "",
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+    { auth: { persistSession: false } },
+  );
+}
+
+async function graph(path: string, params: Record<string, string>) {
+  const res = await fetch(`${GRAPH}${path}?${new URLSearchParams(params)}`);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(body?.error?.message || `Graph API gagal (${res.status})`);
+  }
+  return body;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { status: 200, headers: getCorsHeaders(req) });
+  }
+  try {
+    const userId = await requireUserId(req);
+    if (!userId) return json(req, { error: "Unauthorized" }, 401);
+    let payload: Record<string, unknown> = {};
+    if (req.method === "POST") {
+      try { payload = await req.json(); } catch { /* kosong */ }
+    }
+    const action = String(payload.action || new URL(req.url).searchParams.get("action") || "status");
+    const creds = appCreds();
+
+    if (action === "status") {
+      const { data } = await svc().from("facebook_connections")
+        .select("fb_user_name,pages,selected_page_id,selected_page_name,scopes,status,connected_at")
+        .eq("user_id", userId).maybeSingle();
+      return json(req, {
+        configured: Boolean(creds),
+        redirectUri: redirectUri(),
+        scopes: SCOPES.split(","),
+        connection: data ?? null,
+      });
+    }
+
+    if (!creds) {
+      return json(req, {
+        error: "Aplikasi Meta belum dikonfigurasi di server (FACEBOOK_APP_ID/SECRET belum ada). Ikuti langkah di kartu Facebook.",
+        configured: false,
+        redirectUri: redirectUri(),
+      }, 400);
+    }
+
+    if (action === "auth-url") {
+      const state = `fb_${crypto.randomUUID()}`;
+      const params = new URLSearchParams({
+        client_id: creds.id,
+        redirect_uri: redirectUri(),
+        response_type: "code",
+        scope: SCOPES,
+        state,
+      });
+      return json(req, {
+        authUrl: `https://www.facebook.com/v21.0/dialog/oauth?${params}`,
+        state,
+      });
+    }
+
+    if (action === "callback") {
+      const code = String(payload.code || "");
+      if (!code) return json(req, { error: "Kode OAuth kosong." }, 400);
+      const short = await graph("/oauth/access_token", {
+        client_id: creds.id, client_secret: creds.secret,
+        redirect_uri: redirectUri(), code,
+      });
+      // Token user jangka panjang (~60 hari); token Page darinya tidak kedaluwarsa selama izin utuh.
+      const long = await graph("/oauth/access_token", {
+        grant_type: "fb_exchange_token", client_id: creds.id,
+        client_secret: creds.secret, fb_exchange_token: short.access_token,
+      });
+      const userToken = long.access_token as string;
+      const me = await graph("/me", { fields: "id,name", access_token: userToken });
+      const accounts = await graph("/me/accounts", {
+        fields: "id,name,access_token,tasks", access_token: userToken, limit: "100",
+      });
+      const rows = (accounts.data ?? []) as any[];
+      const pages = rows.map((p) => ({ id: p.id, name: p.name }));
+      const pageTokens: Record<string, string> = {};
+      for (const p of rows) if (p.access_token) pageTokens[p.id] = p.access_token;
+      const expires = long.expires_in
+        ? new Date(Date.now() + Number(long.expires_in) * 1000).toISOString()
+        : null;
+      const { error } = await svc().from("facebook_connections").upsert({
+        user_id: userId,
+        fb_user_id: me.id,
+        fb_user_name: me.name,
+        pages,
+        selected_page_id: pages[0]?.id ?? null,
+        selected_page_name: pages[0]?.name ?? null,
+        scopes: SCOPES,
+        status: "connected",
+        user_access_token: userToken,
+        page_access_tokens: pageTokens,
+        token_expires_at: expires,
+        connected_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "user_id" });
+      if (error) throw new Error(error.message);
+      return json(req, { connected: true, fbUserName: me.name, pages });
+    }
+
+    if (action === "select-page") {
+      const pageId = String(payload.pageId || "");
+      const { data } = await svc().from("facebook_connections")
+        .select("pages").eq("user_id", userId).maybeSingle();
+      const page = (data?.pages ?? []).find((p: any) => p.id === pageId);
+      if (!page) return json(req, { error: "Page tidak ada di daftar koneksi." }, 400);
+      const { error } = await svc().from("facebook_connections")
+        .update({ selected_page_id: page.id, selected_page_name: page.name, updated_at: new Date().toISOString() })
+        .eq("user_id", userId);
+      if (error) throw new Error(error.message);
+      return json(req, { selected: page });
+    }
+
+    if (action === "disconnect") {
+      const { error } = await svc().from("facebook_connections").delete().eq("user_id", userId);
+      if (error) throw new Error(error.message);
+      return json(req, { disconnected: true });
+    }
+
+    return json(req, { error: `Action tidak dikenal: ${action}` }, 400);
+  } catch (e) {
+    return json(req, { error: e instanceof Error ? e.message : "Kesalahan server." }, 500);
+  }
+});
