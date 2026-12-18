@@ -20,7 +20,7 @@ import { getCorsHeaders } from "../_shared/cors.ts";
 //   lib/text-provider.ts).
 // - Bila key VPS Murah belum tersimpan: cadangan AIport
 //   (https://aiport.id/v1/chat/completions) memakai key aiport
-//   terdekripsi dari video_model_keys, model murah "deepseek-flash"
+//   terdekripsi dari video_model_keys, rantai model murah AIport
 //   untuk semua tier, dilabeli provider aiport di result (memakai
 //   saldo AIport Rio).
 //
@@ -51,7 +51,7 @@ const PROVIDER_TIMEOUT_MS = 60000;
 
 const VPS_CHAT_URL = "https://my.vpsmurah.co.id/api/v1/chat/completions";
 const AIPORT_CHAT_URL = "https://aiport.id/v1/chat/completions";
-const AIPORT_TEXT_MODEL = "deepseek-flash";
+const AIPORT_TEXT_MODELS = ["gemini-3.1-flash-lite", "glm-5.3-flash", "deepseek-v4-flash"];
 // Cloudflare di depan VPS Murah memblokir User-Agent python (error
 // 1010); UA agen sendiri dipakai dulu, bila tetap 1010/403 diulang
 // sekali dengan UA Chrome umum.
@@ -275,6 +275,9 @@ async function callProviderOnce(
           { role: "user", content: prompt },
         ],
         max_tokens: maxTokens,
+        // Model reasoning bisa menghabiskan token di penalaran dan
+        // membalas content kosong; matikan reasoning untuk job teks agen.
+        ...(url.includes("aiport.id") ? { reasoning_effort: "none" } : {}),
       }),
       signal: ctrl.signal,
     });
@@ -331,7 +334,22 @@ async function callModel(
     try {
       const choices = body.choices as Array<Record<string, unknown>>;
       const message = choices[0].message as Record<string, unknown>;
-      text = String(message.content ?? "").trim();
+      const content = message.content;
+      if (Array.isArray(content)) {
+        text = content
+          .map((part) =>
+            part && typeof part === "object"
+              ? String((part as Record<string, unknown>).text ?? "")
+              : String(part ?? "")
+          )
+          .join("")
+          .trim();
+      } else {
+        text = String(content ?? "").trim();
+      }
+      if (!text) {
+        text = String(message.reasoning_content ?? "").trim();
+      }
     } catch { /* bentuk respons tidak dikenal */ }
     if (text) {
       return {
@@ -500,7 +518,9 @@ async function processOneJob(
         url: AIPORT_CHAT_URL,
         apiKey: aiportApiKey,
       };
-      models = [AIPORT_TEXT_MODEL];
+      // Rantai model murah AIport (id terbukti dari GET /v1/models):
+      // satu model membalas kosong tidak langsung menggagalkan job.
+      models = [...AIPORT_TEXT_MODELS];
     }
   }
 
@@ -701,11 +721,28 @@ Deno.serve(async (req: Request) => {
   const action = String(payload.action ?? "status");
 
   try {
-    if (action === "processTextJobs") {
+    if (action === "processTextJobs" || action === "probeAiportTextModels") {
       if (!(await isServiceRole(req))) {
         return json(req, {
           error: "Aksi worker hanya untuk service role CreatorOS.",
         }, 403);
+      }
+      if (action === "probeAiportTextModels") {
+        const key = await storedKey("video_model_keys", "aiport");
+        if (!key) return json(req, { ok: false, error: "Key AIport belum tersimpan." });
+        const res = await fetch("https://aiport.id/v1/models?modality=text", {
+          headers: { Authorization: `Bearer ${key}` },
+        });
+        const body = await res.json().catch(() => ({}));
+        const data = Array.isArray(body?.data) ? body.data : [];
+        return json(req, {
+          ok: res.ok,
+          status: res.status,
+          models: data.map((m: Record<string, unknown>) => ({
+            id: m.id,
+            pricing: m.pricing ?? null,
+          })),
+        });
       }
       return json(req, await processTextJobs(payload.limit));
     }
