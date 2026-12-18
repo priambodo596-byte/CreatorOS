@@ -16,7 +16,14 @@ export interface VideoProviderStatus {
   updatedBy: string | null;
 }
 
+export interface VideoAiBudget {
+  monthlyLimitIdr: number;
+  usedIdr: number;
+  remainingIdr: number;
+}
+
 export interface VideoModelStatus {
+  budget: VideoAiBudget;
   providers: VideoProviderStatus[];
   anyConnected: boolean;
   activeModel: string;
@@ -49,6 +56,11 @@ export const saveVideoModelKey = async (input: {
   apiKey?: string;
 }): Promise<VideoModelStatus> =>
   (await call({ action: 'save', ...input })).status;
+
+export const saveVideoAiBudget = async (
+  monthlyLimitIdr: number,
+): Promise<VideoModelStatus> =>
+  (await call({ action: 'save-budget', monthlyLimitIdr })).status;
 
 export const deleteVideoModelKey = async (
   provider: string,

@@ -10,6 +10,7 @@ export interface VideoModel {
   name: string;
   use: string;
   priceNote: string;
+  pricePerSecondIdr?: number;
   maxClip: string;
 }
 export const VIDEO_MODEL_PROVIDERS: VideoModelProvider[];
@@ -39,3 +40,6 @@ export interface VegetableWorldPilot {
 }
 export const VEGETABLE_WORLD_PILOT: VegetableWorldPilot;
 export function vegetableWorldPilotText(): string;
+export const VIDEO_AI_MONTHLY_LIMIT_IDR: number;
+export const VIDEO_AI_BUDGET_RULE: string;
+export function formatIdr(n: number): string;

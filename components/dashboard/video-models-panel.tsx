@@ -14,11 +14,13 @@ import {
   VEGETABLE_WORLD_PILOT,
   VIDEO_MODELS,
   VIDEO_MODEL_PROVIDERS,
+  formatIdr,
   videoModelById,
 } from "@/lib/video-models.mjs";
 import {
   deleteVideoModelKey,
   fetchVideoModelStatus,
+  saveVideoAiBudget,
   saveVideoModelKey,
   type VideoModelStatus,
 } from "@/lib/video-model-settings";
@@ -36,6 +38,7 @@ export function VideoModelsPanel() {
   const [keys, setKeys] = useState<Record<string, string>>({});
   const [models, setModels] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [budgetInput, setBudgetInput] = useState<string>("");
 
   const load = useCallback(async () => {
     try {
@@ -77,6 +80,31 @@ export function VideoModelsPanel() {
     } catch (e) {
       toast({
         title: "Gagal menyimpan",
+        description: e instanceof Error ? e.message : "Terjadi kesalahan.",
+        variant: "destructive",
+      });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function saveBudget() {
+    const limit = Math.round(Number(budgetInput.replace(/[^\d]/g, "")));
+    if (!Number.isFinite(limit) || limit < 0) {
+      toast({ title: "Batas tidak valid", variant: "destructive" });
+      return;
+    }
+    setBusy("budget");
+    try {
+      setStatus(await saveVideoAiBudget(limit));
+      setBudgetInput("");
+      toast({
+        title: "Batas bulanan tersimpan",
+        description: `Video AI berbayar maksimal ${formatIdr(limit)} per bulan. Agen berhenti sendiri bila sisa batas tidak cukup.`,
+      });
+    } catch (e) {
+      toast({
+        title: "Gagal menyimpan batas",
         description: e instanceof Error ? e.message : "Terjadi kesalahan.",
         variant: "destructive",
       });
@@ -136,6 +164,43 @@ export function VideoModelsPanel() {
           </p>
         )}
       </div>
+
+      {status?.budget && (
+        <div className="space-y-3 rounded-xl border border-border bg-muted/40 p-4">
+          <p className="font-medium">
+            Batas keras video AI berbayar: {formatIdr(status.budget.monthlyLimitIdr)}/bulan
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Terpakai bulan ini {formatIdr(status.budget.usedIdr)} · sisa batas{" "}
+            <strong>{formatIdr(status.budget.remainingIdr)}</strong>. Agen Produksi dan
+            semua jalur generate berbayar memeriksa sisa ini sebelum generate; bila
+            perkiraan biaya melewati sisa, generate dihentikan dan ditawarkan animasi
+            2D bergerak gratis. Pilot Vegetable World 30 detik (±Rp28.500) tetap butuh
+            persetujuanmu dan hanya jalan bila biayanya masuk sisa batas bulan itu.
+          </p>
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="space-y-2">
+              <Label htmlFor="video-ai-budget">Ubah batas bulanan (Rp)</Label>
+              <Input
+                id="video-ai-budget"
+                inputMode="numeric"
+                value={budgetInput}
+                onChange={(e) => setBudgetInput(e.target.value)}
+                placeholder={String(status.budget.monthlyLimitIdr)}
+                className="h-12 w-44 text-base"
+              />
+            </div>
+            <Button
+              className="h-11"
+              onClick={() => void saveBudget()}
+              disabled={busy === "budget" || !budgetInput.trim()}
+            >
+              {busy === "budget" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Simpan batas
+            </Button>
+          </div>
+        </div>
+      )}
 
       <div className="space-y-2 rounded-xl border border-teal-700/30 bg-teal-700/5 p-4">
         <p className="font-medium">{VEGETABLE_WORLD_PILOT.label} — siap jalan</p>

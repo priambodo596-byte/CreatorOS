@@ -163,6 +163,49 @@ async function aiportCall(
   return { status: res.status, data };
 }
 
+// --- Batas keras bulanan video AI berbayar (Rp30.000, keputusan Rio) --
+
+const DEFAULT_MONTHLY_LIMIT_IDR = 30000;
+// Perkiraan harga rupiah/detik model AIport (registry lib/video-models.mjs).
+const PRICE_PER_SECOND_IDR: Record<string, number> = {
+  "aiport-minimax-h3-enhanced": 950,
+  "aiport-seedance-2-0-fast": 3230,
+};
+
+function monthStartIso(now = new Date()): string {
+  // Bulan berjalan menurut WIB (UTC+7).
+  const wib = new Date(now.getTime() + 7 * 3600 * 1000);
+  const startWib = Date.UTC(wib.getUTCFullYear(), wib.getUTCMonth(), 1);
+  return new Date(startWib - 7 * 3600 * 1000).toISOString();
+}
+
+async function budgetStatus() {
+  const { data: settings } = await svc().from("video_ai_budget_settings")
+    .select("monthly_limit_idr").eq("id", 1).maybeSingle();
+  const monthlyLimitIdr = settings?.monthly_limit_idr ??
+    DEFAULT_MONTHLY_LIMIT_IDR;
+  const { data: usage, error } = await svc().from("video_ai_usage")
+    .select("cost_idr").gte("created_at", monthStartIso());
+  if (error) throw new Error(`Gagal membaca pemakaian video AI: ${error.message}`);
+  const usedIdr = (usage ?? []).reduce(
+    (sum: number, r: { cost_idr: number }) => sum + (r.cost_idr ?? 0),
+    0,
+  );
+  return {
+    monthlyLimitIdr,
+    usedIdr,
+    remainingIdr: Math.max(0, monthlyLimitIdr - usedIdr),
+  };
+}
+
+function budgetExceededMessage(estimatedIdr: number, remainingIdr: number, limitIdr: number) {
+  const rp = (n: number) => "Rp" + n.toLocaleString("id-ID");
+  return `Batas video AI berbayar bulan ini ${rp(limitIdr)}, sisa ${rp(remainingIdr)}, ` +
+    `sedangkan perkiraan biaya generate ini ${rp(estimatedIdr)}. Generate dihentikan ` +
+    `agar tidak melewati batas; pakai animasi 2D bergerak gratis, atau naikkan ` +
+    `batasnya di Pengaturan > Model AI.`;
+}
+
 // --- Status publik (tanpa API key) ------------------------------------
 
 interface KeyRow {
@@ -193,6 +236,7 @@ async function publicStatus() {
   });
   const connected = providers.find((p) => p.connected);
   return {
+    budget: await budgetStatus(),
     providers,
     anyConnected: Boolean(connected),
     // Model yang dipakai Agen Produksi: pilihan provider terhubung,
@@ -227,6 +271,38 @@ Deno.serve(async (req: Request) => {
       return json(req, { status: await publicStatus() });
     }
 
+    if (action === "save-budget") {
+      const limit = Math.round(Number(payload.monthlyLimitIdr));
+      if (!Number.isFinite(limit) || limit < 0 || limit > 100000000) {
+        return json(req, { error: "Batas bulanan tidak valid." }, 400);
+      }
+      const { error } = await svc().from("video_ai_budget_settings").upsert(
+        {
+          id: 1,
+          monthly_limit_idr: limit,
+          updated_at: new Date().toISOString(),
+          updated_by: admin.email,
+        },
+        { onConflict: "id" },
+      );
+      if (error) throw new Error(`Gagal menyimpan batas: ${error.message}`);
+      return json(req, { status: await publicStatus() });
+    }
+
+    if (action === "check-budget") {
+      const estimatedIdr = Math.max(0, Math.round(Number(payload.estimatedCostIdr) || 0));
+      const budget = await budgetStatus();
+      const allowed = estimatedIdr <= budget.remainingIdr;
+      return json(req, {
+        allowed,
+        estimatedIdr,
+        budget,
+        message: allowed
+          ? null
+          : budgetExceededMessage(estimatedIdr, budget.remainingIdr, budget.monthlyLimitIdr),
+      });
+    }
+
     if (action === "test-connection" || action === "generate-test" || action === "job-status") {
       const apiKey = await aiportKey();
       if (!apiKey) {
@@ -254,6 +330,22 @@ Deno.serve(async (req: Request) => {
         });
       }
       if (action === "generate-test") {
+        // Gerbang batas keras: perkiraan biaya tidak boleh melewati sisa.
+        const estimatedIdr = 5 * PRICE_PER_SECOND_IDR["aiport-minimax-h3-enhanced"];
+        const budget = await budgetStatus();
+        if (estimatedIdr > budget.remainingIdr) {
+          return json(req, {
+            ok: false,
+            budgetExceeded: true,
+            estimatedIdr,
+            budget,
+            error: budgetExceededMessage(
+              estimatedIdr,
+              budget.remainingIdr,
+              budget.monthlyLimitIdr,
+            ),
+          }, 402);
+        }
         const prompt = String(payload.prompt ?? "").slice(0, 2000) ||
           "Cute 3D animated vegetable garden in the morning, a cheerful broccoli character jumps out from behind plants and a lively carrot character runs toward it, both moving naturally with expressive faces, waving arms, colorful fantasy garden, cinematic camera, no dialogue, no speech, cheerful instrumental music and gentle nature sounds only.";
         const gen = await aiportCall(apiKey, "POST", "/v1/video/generate", {
@@ -263,10 +355,22 @@ Deno.serve(async (req: Request) => {
           duration: 5,
           ratio: "16:9",
         });
+        const ok = gen.status === 200 || gen.status === 202;
+        if (ok) {
+          await svc().from("video_ai_usage").insert({
+            provider: "aiport",
+            model: "aiport-minimax-h3-enhanced",
+            seconds: 5,
+            cost_idr: estimatedIdr,
+            note: "Klip tes Vegetable World 5 detik via AIport",
+          });
+        }
         return json(req, {
-          ok: gen.status === 200 || gen.status === 202,
+          ok,
           httpStatus: gen.status,
           job: gen.data,
+          estimatedIdr,
+          budget: await budgetStatus(),
         });
       }
       const jobId = String(payload.jobId ?? "").trim();

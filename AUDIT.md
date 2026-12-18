@@ -1132,3 +1132,16 @@ sebelum generate berbayar; belum ada yang di-generate, di-top-up, atau
 disambungkan. Gaya bawaan `karakter-2d` tetap default produksi;
 Vegetable World tidak memaksa provider berbayar sebelum Rio
 menyambungkannya dan menyetujui pilot.
+
+### Batas keras video AI berbayar Rp30.000/bulan — 2026-12-18
+
+Rio menyetujui batas keras video AI berbayar maksimal Rp30.000/bulan
+selama pemasukan monet belum masuk. Tabel `video_ai_budget_settings`
++ `video_ai_usage` (service_role only), pemakaian klip tes AIport
+Rp4.750 tercatat. Pengaturan > Model AI menampilkan batas, terpakai,
+sisa, dan formulir ubah batas. Edge Function `video-model-settings`
+menolak generate berbayar (402) bila perkiraan biaya melewati sisa
+batas dan mencatat pemakaian sesudah generate berhasil; aturan yang
+sama masuk prompt Agen Produksi (`VIDEO_AI_BUDGET_RULE`). Bila batas
+tercapai agen berhenti jujur dan menawarkan animasi 2D gratis; pilot
+Vegetable World tetap butuh persetujuan Rio dan muat di sisa batas.
