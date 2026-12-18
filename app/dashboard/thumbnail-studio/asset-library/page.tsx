@@ -302,6 +302,8 @@ export default function AssetLibraryPage() {
       .update({ used_count: (asset.used_count ?? 0) + 1 })
       .eq('id', asset.id);
     if (error) console.warn('used_count update failed:', error.message);
+    // Muat ulang penuh disengaja: halaman tujuan membaca sessionStorage/state OAuth.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.href = '/dashboard/thumbnail-studio/editor';
   };
 

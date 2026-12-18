@@ -32,6 +32,8 @@ export function OAuthCallbackHandler() {
         .then(() => {
           sessionStorage.setItem('youtube-oauth-success', 'true');
           window.history.replaceState({}, document.title, window.location.pathname);
+          // Muat ulang penuh disengaja: halaman tujuan membaca sessionStorage/state OAuth.
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
           window.location.href = '/dashboard/analytics';
         })
         .catch((err) => {
@@ -52,6 +54,8 @@ export function OAuthCallbackHandler() {
           <button
             onClick={() => {
               window.history.replaceState({}, document.title, window.location.pathname);
+              // Muat ulang penuh disengaja: halaman tujuan membaca sessionStorage/state OAuth.
+              // eslint-disable-next-line @next/next/no-location-assign-relative-destination
               window.location.href = '/dashboard/analytics';
             }}
             className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"

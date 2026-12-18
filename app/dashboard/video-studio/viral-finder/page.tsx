@@ -513,7 +513,7 @@ export default function ViralFinderPage() {
                 {/* Thumbnail */}
                 <div className="relative aspect-video w-full overflow-hidden bg-muted">
                   {video.thumbnail_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
+                     
                     <RemoteImage src={video.thumbnail_url} alt={video.title} className="h-full w-full object-cover" />
                   ) : (
                     <div className="flex h-full items-center justify-center">

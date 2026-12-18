@@ -217,7 +217,7 @@ export default function ABTestingPage() {
                 />
                 {variant.url ? (
                   <div className="relative overflow-hidden rounded-lg border border-border">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    { }
                     <RemoteImage src={variant.url} alt={`Thumbnail ${String.fromCharCode(65 + index)}`} className="aspect-video w-full object-cover" />
                     <Button
                       size="icon" aria-label="Tutup"
@@ -336,7 +336,7 @@ export default function ABTestingPage() {
                 <div className="flex gap-1.5">
                   {Array.isArray(test.variants) && test.variants.slice(0, 4).map((v, i) => (
                     <div key={i} className="relative h-12 flex-1 overflow-hidden rounded">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      { }
                       <RemoteImage src={v.image_url} alt="" className="h-full w-full object-cover" />
                     </div>
                   ))}

@@ -439,7 +439,7 @@ export default function BrandAssetsPage() {
                       <div className="flex-1" style={{ backgroundColor: kit.accent_color }} />
                     </div>
                     {kit.logo_url && (
-                      // eslint-disable-next-line @next/next/no-img-element
+                       
                       <RemoteImage
                         src={kit.logo_url}
                         alt="logo"
@@ -568,7 +568,7 @@ export default function BrandAssetsPage() {
                 <div className="flex items-center gap-3">
                   <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/20">
                     {formData.logo_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
+                       
                       <RemoteImage src={formData.logo_url} alt="logo" className="h-full w-full object-contain" />
                     ) : (
                       <ImageIcon className="h-6 w-6 text-muted-foreground/40" />
@@ -613,7 +613,7 @@ export default function BrandAssetsPage() {
                 <div className="flex items-center gap-3">
                   <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/20">
                     {formData.watermark_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
+                       
                       <RemoteImage
                         src={formData.watermark_url}
                         alt="watermark"
@@ -840,7 +840,7 @@ export default function BrandAssetsPage() {
                   </p>
                 </div>
                 {previewKit.logo_url && (
-                  // eslint-disable-next-line @next/next/no-img-element
+                   
                   <RemoteImage
                     src={previewKit.logo_url}
                     alt="logo"
@@ -852,7 +852,7 @@ export default function BrandAssetsPage() {
                   />
                 )}
                 {previewKit.watermark_url && (
-                  // eslint-disable-next-line @next/next/no-img-element
+                   
                   <RemoteImage
                     src={previewKit.watermark_url}
                     alt="watermark"

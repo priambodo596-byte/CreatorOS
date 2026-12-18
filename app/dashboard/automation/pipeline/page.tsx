@@ -101,7 +101,7 @@ export default function PipelineVideoPage() {
     } finally {
       setLoading(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [selected?.id]);
 
   useEffect(() => {

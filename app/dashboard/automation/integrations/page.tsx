@@ -223,7 +223,7 @@ export default function IntegrationsCenterPage() {
   useEffect(() => {
     // Load YouTube integration status on mount (no dummy data)
     refreshYouTube();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, []);
 
   // OAuth callback handling via query params (?code=&state= from Google,
@@ -475,7 +475,7 @@ export default function IntegrationsCenterPage() {
                   <div className="space-y-4">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                       {ytChannel?.thumbnail_url || ytConnection?.channel_thumbnail ? (
-                        // eslint-disable-next-line @next/next/no-img-element
+                         
                         <RemoteImage
                           src={
                             ytChannel?.thumbnail_url ||

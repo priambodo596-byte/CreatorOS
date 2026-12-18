@@ -402,7 +402,7 @@ export default function ClipperPage() {
             {selectedVideo && (
               <div className="flex flex-col gap-4 rounded-lg bg-muted/30 p-3 sm:flex-row">
                 {selectedVideo.thumbnail_url && (
-                  // eslint-disable-next-line @next/next/no-img-element
+                   
                   <RemoteImage src={selectedVideo.thumbnail_url} alt={selectedVideo.name} className="aspect-video h-auto w-full shrink-0 rounded-md object-cover sm:aspect-auto sm:h-20 sm:w-36" />
                 )}
                 <div className="min-w-0 flex-1 text-sm">
@@ -449,7 +449,7 @@ export default function ClipperPage() {
                   <Card key={clip.id} className="bg-card border border-border shadow-xs overflow-hidden p-0">
                     <div className="relative aspect-video w-full overflow-hidden bg-muted">
                       {clip.thumbnail_url ? (
-                        // eslint-disable-next-line @next/next/no-img-element
+                         
                         <RemoteImage src={clip.thumbnail_url} alt={clip.title} className="h-full w-full object-cover" />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center"><Scissors className="h-6 w-6 text-muted-foreground" /></div>

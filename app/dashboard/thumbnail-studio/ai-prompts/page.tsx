@@ -235,7 +235,7 @@ export default function AIPromptStudioPage() {
                 <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 overflow-hidden">
                   {row.result_url && (
                     <div className="relative aspect-video">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      { }
                       <RemoteImage src={row.result_url} alt={row.prompt} className="h-full w-full object-cover" />
                       <span className="absolute bottom-2 left-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white">Gambar tersimpan lama — bisa jadi foto stok contoh, bukan hasil generate AI</span>
                       {row.is_favorite && (

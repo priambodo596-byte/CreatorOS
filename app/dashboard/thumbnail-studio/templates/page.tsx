@@ -292,7 +292,7 @@ export default function TemplateMarketplacePage() {
               <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 overflow-hidden">
                 <div className="relative aspect-video">
                   {template.preview_url && (
-                    /* eslint-disable-next-line @next/next/no-img-element */
+                     
                     <RemoteImage src={template.preview_url} alt={template.name} className="h-full w-full object-cover" />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
@@ -354,7 +354,7 @@ export default function TemplateMarketplacePage() {
           </DialogHeader>
           {previewTemplate?.preview_url && (
             <div className="aspect-video overflow-hidden rounded-lg">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
+              { }
               <RemoteImage src={previewTemplate.preview_url} alt={previewTemplate.name} className="h-full w-full object-cover" />
             </div>
           )}

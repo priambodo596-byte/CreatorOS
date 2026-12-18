@@ -1170,7 +1170,7 @@ function VideoCardGrid({
         {/* Thumbnail */}
         <div className="relative aspect-video w-full overflow-hidden">
           {video.thumbnail_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
+             
             <RemoteImage
               src={video.thumbnail_url}
               alt={video.title}
@@ -1370,7 +1370,7 @@ function VideoCardList({
           {/* Thumbnail */}
           <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-lg sm:w-48">
             {video.thumbnail_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
+               
               <RemoteImage
                 src={video.thumbnail_url}
                 alt={video.title}

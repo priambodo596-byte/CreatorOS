@@ -209,7 +209,7 @@ function JobProcessModal({
                       className="overflow-hidden rounded-md border border-border/50 bg-background/50"
                     >
                       {typeof clip.public_url === 'string' && (
-                        // eslint-disable-next-line jsx-a11y/media-has-caption
+                         
                         <video
                           src={clip.public_url}
                           controls

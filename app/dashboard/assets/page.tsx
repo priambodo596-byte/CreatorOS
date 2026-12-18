@@ -590,7 +590,7 @@ export default function AssetsPage() {
                     {/* Thumbnail / Icon */}
                     <div className="relative flex h-36 items-center justify-center overflow-hidden bg-muted/20">
                       {asset.type === 'image' ? (
-                        // eslint-disable-next-line @next/next/no-img-element
+                         
                         <RemoteImage
                           src={asset.url}
                           alt={asset.name}

@@ -287,7 +287,7 @@ export default function SchedulePage() {
                           {/* Thumbnail */}
                           <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-lg bg-muted sm:aspect-auto sm:h-16 sm:w-28">
                             {video.thumbnail_url ? (
-                              // eslint-disable-next-line @next/next/no-img-element
+                               
                               <RemoteImage
                                 src={video.thumbnail_url}
                                 alt={video.title}

@@ -189,7 +189,7 @@ export default function HookAnalyzerPage() {
                     className={`flex w-full items-center gap-3 rounded-lg border p-2 text-left transition-colors ${selected?.id === v.id ? 'border-primary bg-primary/10' : 'border-border/50 hover:bg-muted/30'}`}
                   >
                     {v.thumbnail_url && (
-                      // eslint-disable-next-line @next/next/no-img-element
+                       
                       <RemoteImage src={v.thumbnail_url} alt={v.name} className="h-12 w-20 shrink-0 rounded object-cover" />
                     )}
                     <span className="min-w-0 flex-1">

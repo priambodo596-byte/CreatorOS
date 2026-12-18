@@ -501,7 +501,7 @@ export default function SubtitlesPage() {
                   <Card className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 overflow-hidden p-0">
                     <div className="relative aspect-video w-full overflow-hidden bg-muted">
                       {video.thumbnail_url ? (
-                        // eslint-disable-next-line @next/next/no-img-element
+                         
                         <RemoteImage
                           src={video.thumbnail_url}
                           alt={video.title}

@@ -1183,3 +1183,20 @@ dimatikan dan SMTP/template Supabase Auth belum disinkronkan ke mail
 CreatorOS, jadi template siap tetapi aturan tidak pura-pura jalan.
 Tes sambutan ke Gmail Rio terkirim 2026-12-18 15.39 WIB dan aturan
 kembali nonaktif sesudah tes.
+
+### Keamanan header + upgrade Next.js — 2026-12-18
+
+Pemindaian Rio: header D 53/100 (HSTS + COOP hilang, CSP longgar,
+versi nginx bocor) dan Next.js 13.5.1 dengan 31 kerentanan dikenal.
+Perbaikan live di creatoros.biz.id: Next.js 16.5.3 + React 19.3.1
+(eslint flat config, aturan React Compiler baru dimatikan sementara
+di eslint.config.mjs karena menandai ~100 pola fetch lama), dependensi
+lain dinaikkan dalam major kompatibel. Header di nginx VPS
+(~/workspace/creatoros-server/nginx.conf, sinkron next.config.js +
+netlify.toml): HSTS 1 tahun includeSubDomains, COOP/CORP same-origin,
+server_tokens off (Server: nginx tanpa versi), CSP tanpa
+'unsafe-eval' dan connect-src hanya Supabase + Google APIs.
+script/style 'unsafe-inline' masih perlu untuk skrip inline hidrasi
+ekspor statis + style inline komponen — itu sisa temuan pemindai yang
+disengaja. Typecheck/lint/build bersih, halaman kunci HTTP 200 live,
+backup versi sebelumnya di /opt/creatoros/site.old.

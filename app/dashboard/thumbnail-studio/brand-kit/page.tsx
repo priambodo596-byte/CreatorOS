@@ -368,6 +368,8 @@ export default function BrandKitPage() {
   const handleApplyToEditor = (kit: BrandKit) => {
     // Store the selected brand kit in sessionStorage for the editor to pick up
     sessionStorage.setItem('selectedBrandKit', JSON.stringify(kit));
+    // Muat ulang penuh disengaja: halaman tujuan membaca sessionStorage/state OAuth.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.href = '/dashboard/thumbnail-studio/editor';
   };
 

@@ -344,7 +344,7 @@ export default function ThumbnailStudioPage() {
               <Card key={thumb.id} className="bg-card border border-border shadow-xs transition-colors hover:border-muted-foreground/40 overflow-hidden">
                 <div className="relative aspect-video bg-muted/30">
                   {thumb.url && (
-                    /* eslint-disable-next-line @next/next/no-img-element */
+                     
                     <RemoteImage src={thumb.url} alt={thumb.name} className="h-full w-full object-cover" />
                   )}
                 </div>
