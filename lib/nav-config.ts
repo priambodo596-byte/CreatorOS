@@ -62,6 +62,7 @@ import {
   Webhook as WebhookIcon,
   ScrollText,
   LayoutTemplate,
+  Mail,
   FileOutput,
   UsersRound,
   ShieldCheck,
@@ -213,6 +214,7 @@ export const NAV_SECTIONS: NavSection[] = [
     title: 'System',
     items: [
       { label: 'Settings', icon: Settings, href: '/dashboard/settings' },
+      { label: 'Email', icon: Mail, href: '/dashboard/settings/email' },
       { label: 'Landing Page', icon: LayoutTemplate, href: '/dashboard/settings/landing' },
       { label: 'Team Management', icon: UsersRound, href: '/dashboard/settings/team', badge: 'New' },
       { label: 'API Keys', icon: KeyRound, href: '/dashboard/settings/api-keys', badge: 'New' },

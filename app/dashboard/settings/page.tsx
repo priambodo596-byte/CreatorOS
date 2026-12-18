@@ -20,6 +20,8 @@ import {
   Sparkles,
   Loader2,
   Youtube,
+  Mail,
+  ArrowRight,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -279,6 +281,25 @@ export default function SettingsPage() {
         <h1 className="font-display text-2xl font-bold tracking-tight md:text-3xl">Pengaturan</h1>
         <p className="mt-1 text-sm text-muted-foreground">Profil, workspace, tim, dan integrasi akunmu.</p>
       </motion.div>
+
+      <Card className="p-4 sm:p-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+            <Mail className="h-5 w-5 text-primary" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium">Email</p>
+            <p className="break-words text-xs text-muted-foreground">
+              halo@creatoros.biz.id &amp; admin@creatoros.biz.id — konfigurasi SMTP, catatan DNS, dan tes kirim email.
+            </p>
+          </div>
+          <Button className="w-full sm:w-auto" asChild>
+            <a href="/dashboard/settings/email">
+              Buka Email<ArrowRight className="ml-1.5 h-4 w-4" />
+            </a>
+          </Button>
+        </div>
+      </Card>
 
       <Tabs defaultValue="profile">
         <TabsList className="flex-wrap">
