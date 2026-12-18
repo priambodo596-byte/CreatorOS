@@ -18,6 +18,7 @@ const EMAIL_RE = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 const HOST_RE =
   /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/i;
 const ALLOWED_PORTS = new Set([25, 465, 587, 2525]);
+const DEFAULT_TEST_RECIPIENT = "antoniusprio66@gmail.com";
 
 function json(req: Request, body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -170,8 +171,9 @@ function publicSettings(row: EmailRow) {
     security: row.security,
     username: row.username,
     fromName: row.from_name,
-    fromAddress: row.from_address,
-    testRecipient: row.test_recipient ?? "",
+    // Pengirim dikunci sama dengan akun login SMTP (anti-spoofing mail server).
+    fromAddress: row.username,
+    testRecipient: row.test_recipient || DEFAULT_TEST_RECIPIENT,
     passwordSaved,
     configured: passwordSaved && Boolean(row.host && row.username),
     updatedAt: row.updated_at,
@@ -191,10 +193,11 @@ function validateSettings(input: Record<string, unknown>) {
   const host = String(input.host ?? "").trim().toLowerCase();
   const port = Number(input.port);
   const security = String(input.security ?? "").trim();
-  const username = String(input.username ?? "").trim();
+  const username = String(input.username ?? "").trim().toLowerCase();
   const fromName = String(input.fromName ?? "").trim().slice(0, 80);
-  const fromAddress = String(input.fromAddress ?? "").trim();
-  const testRecipient = String(input.testRecipient ?? "").trim();
+  const fromAddress = String(input.fromAddress ?? "").trim().toLowerCase();
+  const testRecipient = String(input.testRecipient ?? "").trim().toLowerCase() ||
+    DEFAULT_TEST_RECIPIENT;
 
   if (!HOST_RE.test(host) || host.endsWith(".local")) {
     return { error: "Host SMTP tidak valid. Contoh: mail.creatoros.biz.id" };
@@ -217,6 +220,12 @@ function validateSettings(input: Record<string, unknown>) {
   }
   if (!EMAIL_RE.test(fromAddress)) {
     return { error: "Alamat pengirim tidak valid." };
+  }
+  if (fromAddress !== username) {
+    return {
+      error:
+        `Alamat pengirim ${fromAddress} ditolak: harus sama persis dengan pengguna SMTP ${username}.`,
+    };
   }
   if (testRecipient && !EMAIL_RE.test(testRecipient)) {
     return { error: "Email tujuan tes tidak valid." };
@@ -397,7 +406,7 @@ async function sendTestEmail(
   }
 }
 
-function friendlySmtpError(e: unknown, row: EmailRow): string {
+function friendlySmtpError(e: unknown, row: EmailRow, recipient: string): string {
   if (e instanceof SmtpError) {
     if (e.stage === "connect") {
       return `Tidak bisa terhubung ke ${row.host}:${row.port}. Periksa DNS (record A mail.creatoros.biz.id), host, port, dan apakah mail server di VPS sudah jalan.`;
@@ -409,7 +418,8 @@ function friendlySmtpError(e: unknown, row: EmailRow): string {
       return "Login SMTP ditolak. Periksa pengguna dan kata sandi akun email (halo@creatoros.biz.id), lalu simpan ulang.";
     }
     if (e.code === 550 || e.code === 553) {
-      return "Server menolak alamat pengirim/tujuan. Periksa alamat pengirim dan email tujuan tes.";
+      const detail = e.message.split("\n").pop()?.replace(/^\d{3}[ -]/, "").trim();
+      return `Server menolak alamat pada tahap ${e.stage}: pengirim ${row.from_address}, tujuan ${recipient} (kode ${e.code}${detail ? `, ${detail}` : ""}).`;
     }
     if (e.code === 421 || e.code === 450 || e.code === 451) {
       return "Server email sedang sibuk/menunda pengiriman. Coba lagi beberapa menit lagi.";
@@ -477,8 +487,15 @@ Deno.serve(async (req: Request) => {
     if (action === "test") {
       const row = await loadRow();
       const recipient = String(
-        payload.recipient ?? row.test_recipient ?? "",
-      ).trim();
+        payload.recipient ?? row.test_recipient ?? DEFAULT_TEST_RECIPIENT,
+      ).trim().toLowerCase() || DEFAULT_TEST_RECIPIENT;
+      // Konfigurasi lama bisa menyimpan pengirim berbeda dari akun login;
+      // mail server menolaknya (553 not owned by user), jadi samakan dulu.
+      if (row.from_address.toLowerCase() !== row.username.toLowerCase()) {
+        row.from_address = row.username;
+        await svc().from("email_settings")
+          .update({ from_address: row.username }).eq("id", 1);
+      }
       if (!EMAIL_RE.test(recipient)) {
         return json(req, {
           error: "Isi email tujuan tes yang valid dulu.",
@@ -511,7 +528,7 @@ Deno.serve(async (req: Request) => {
         message =
           `Email tes terkirim ke ${recipient} dari ${row.from_address}. Periksa kotak masuk (dan folder spam).`;
       } catch (e) {
-        message = friendlySmtpError(e, row);
+        message = friendlySmtpError(e, row, recipient);
       }
       const { data, error } = await svc().from("email_settings")
         .update({

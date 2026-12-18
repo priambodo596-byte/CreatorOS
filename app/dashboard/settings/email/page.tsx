@@ -113,7 +113,7 @@ export default function EmailSettingsPage() {
   const [password, setPassword] = useState('');
   const [fromName, setFromName] = useState('CreatorOS');
   const [fromAddress, setFromAddress] = useState('halo@creatoros.biz.id');
-  const [testRecipient, setTestRecipient] = useState('');
+  const [testRecipient, setTestRecipient] = useState('antoniusprio66@gmail.com');
 
   const applySettings = useCallback((s: EmailSettings) => {
     setSettings(s);
@@ -123,7 +123,7 @@ export default function EmailSettingsPage() {
     setUsername(s.username);
     setFromName(s.fromName);
     setFromAddress(s.fromAddress);
-    setTestRecipient(s.testRecipient);
+    setTestRecipient(s.testRecipient || 'antoniusprio66@gmail.com');
     setPassword('');
   }, []);
 
@@ -159,7 +159,8 @@ export default function EmailSettingsPage() {
     username: username.trim(),
     password,
     fromName: fromName.trim(),
-    fromAddress: fromAddress.trim(),
+    // Pengirim dikunci sama dengan pengguna SMTP.
+    fromAddress: username.trim().toLowerCase(),
     testRecipient: testRecipient.trim(),
   });
 
@@ -332,7 +333,7 @@ export default function EmailSettingsPage() {
               </div>
               <div>
                 <label className="mb-1.5 block text-sm text-muted-foreground">Pengguna SMTP</label>
-                <Input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="halo@creatoros.biz.id" type="email" autoCapitalize="none" />
+                <Input value={username} onChange={(e) => { setUsername(e.target.value); setFromAddress(e.target.value); }} placeholder="halo@creatoros.biz.id" type="email" autoCapitalize="none" />
               </div>
               <div>
                 <label className="mb-1.5 block text-sm text-muted-foreground">
@@ -368,7 +369,8 @@ export default function EmailSettingsPage() {
               </div>
               <div>
                 <label className="mb-1.5 block text-sm text-muted-foreground">Alamat pengirim</label>
-                <Input value={fromAddress} onChange={(e) => setFromAddress(e.target.value)} placeholder="halo@creatoros.biz.id" type="email" autoCapitalize="none" />
+                <Input value={username} disabled placeholder="halo@creatoros.biz.id" type="email" autoCapitalize="none" />
+                <p className="mt-1 text-xs text-muted-foreground">Dikunci sama dengan pengguna SMTP agar tidak ditolak mail server.</p>
               </div>
               <div className="sm:col-span-2">
                 <label className="mb-1.5 block text-sm text-muted-foreground">Email tujuan tes</label>
