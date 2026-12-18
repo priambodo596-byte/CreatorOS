@@ -39,7 +39,6 @@ interface DnsRecord {
   value: string;
   note: string;
   copyText: string;
-  waiting?: boolean;
 }
 
 const DNS_RECORDS: DnsRecord[] = [
@@ -71,18 +70,17 @@ const DNS_RECORDS: DnsRecord[] = [
     title: 'DKIM — tanda tangan email (selector mail)',
     type: 'TXT',
     host: 'mail._domainkey',
-    value: 'v=DKIM1; k=rsa; p=ISI_KUNCI_PUBLIK_DARI_SERVER',
-    note: 'Menunggu nilai kunci publik dari mail server. Jangan pasang placeholder ini apa adanya — ganti bagian p= dengan kunci yang dihasilkan server.',
-    copyText: 'mail._domainkey TXT v=DKIM1; k=rsa; p=ISI_KUNCI_PUBLIK_DARI_SERVER',
-    waiting: true,
+    value: 'v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAp+ev5zpQCz9Q6fg9kkqyEws8oAFFZOjWT4JCpZAbyYYoCyLp1zbEe8+qBf4xLMQO3XRrMdymiqruaGMuDL5klbSa6vlUJ5HSyVuloAJodqGhgZCBR/wO2ZJLhXZrVe/lw1yFHO6K5FVQfHEeX93VEb0j2kfU22YS2whJ78hW+fyLH+46C+0MJGbIeL/83Vw1+mRJYlqkin3F/dJO06xopXqxJy5o1Yol+Cj5wmMWfn+0/f4/Etau+pOgjdTpZoicl2/qnjV4B9KoMjpHZPeeEbh1grl5p1FeR8gFLV9B+zcsSq3Y2bTJnX3Vi1ZbfbX3lG0Fe3ecHRJhtGe576ox7wIDAQAB',
+    note: 'Kunci publik DKIM asli dari mail server (selector mail). Pasang persis seperti ini sebagai TXT mail._domainkey.',
+    copyText: 'mail._domainkey TXT v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAp+ev5zpQCz9Q6fg9kkqyEws8oAFFZOjWT4JCpZAbyYYoCyLp1zbEe8+qBf4xLMQO3XRrMdymiqruaGMuDL5klbSa6vlUJ5HSyVuloAJodqGhgZCBR/wO2ZJLhXZrVe/lw1yFHO6K5FVQfHEeX93VEb0j2kfU22YS2whJ78hW+fyLH+46C+0MJGbIeL/83Vw1+mRJYlqkin3F/dJO06xopXqxJy5o1Yol+Cj5wmMWfn+0/f4/Etau+pOgjdTpZoicl2/qnjV4B9KoMjpHZPeeEbh1grl5p1FeR8gFLV9B+zcsSq3Y2bTJnX3Vi1ZbfbX3lG0Fe3ecHRJhtGe576ox7wIDAQAB',
   },
   {
     title: 'DMARC — kebijakan anti-pemalsuan',
     type: 'TXT',
     host: '_dmarc',
-    value: 'v=DMARC1; p=none; rua=mailto:admin@creatoros.biz.id',
+    value: 'v=DMARC1; p=none; rua=mailto:admin@creatoros.biz.id; adkim=s; aspf=s',
     note: 'Mulai p=none untuk memantau laporan ke admin@. Setelah SPF+DKIM terbukti lolos, naikkan ke quarantine lalu reject.',
-    copyText: '_dmarc TXT v=DMARC1; p=none; rua=mailto:admin@creatoros.biz.id',
+    copyText: '_dmarc TXT v=DMARC1; p=none; rua=mailto:admin@creatoros.biz.id; adkim=s; aspf=s',
   },
 ];
 
@@ -432,9 +430,6 @@ export default function EmailSettingsPage() {
                 <div key={record.title} className="rounded-xl border border-border bg-muted/40 p-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="min-w-0 flex-1 text-sm font-medium">{record.title}</p>
-                    {record.waiting && (
-                      <Badge variant="secondary" className="bg-warning/10 text-warning">menunggu nilai dari server</Badge>
-                    )}
                     <Button variant="outline" size="sm" onClick={() => copy(record.title, record.copyText)}>
                       {copied === record.title
                         ? <Check className="mr-1.5 h-4 w-4 text-success" />
