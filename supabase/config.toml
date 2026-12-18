@@ -51,3 +51,9 @@ verify_jwt = true
 
 [functions.automation-webhook]
 verify_jwt = true
+
+[functions.email-settings]
+verify_jwt = true
+
+[functions.email-mailbox]
+verify_jwt = true

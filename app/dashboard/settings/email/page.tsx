@@ -237,7 +237,8 @@ export default function EmailSettingsPage() {
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Alamat email CreatorOS, catatan DNS, dan konfigurasi SMTP untuk mengirim email
-          dari creatoros.biz.id.
+          dari creatoros.biz.id. Baca, balas, dan tulis email di{' '}
+          <a className="underline" href="/dashboard/email">Kotak Email</a>.
         </p>
       </div>
 
