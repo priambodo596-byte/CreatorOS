@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight, Menu, X } from 'lucide-react';
 import { AppLogoImage } from '@/components/landing/brand-mark';
 import { NAV_GROUPS, findActiveNav } from './nav-presentation';
 import { countPendingApprovals } from '@/lib/approval-inbox';
+import { ownerStatus } from '@/lib/owner-users';
 import { cn } from '@/lib/utils';
 
 function Brand({ collapsed = false }: { collapsed?: boolean }) {
@@ -44,14 +45,25 @@ function NavList({
   const activeHref = findActiveNav(pathname, searchParams?.toString() ?? '')?.item.href;
   const navRef = useRef<HTMLElement>(null);
   const [approvalCount, setApprovalCount] = useState(0);
+  const [isOwner, setIsOwner] = useState(false);
+  const [newUserCount, setNewUserCount] = useState(0);
 
   // Badge jumlah menunggu di menu Approval, diperbarui berkala.
+  // Menu Pengguna + badge pendaftar baru hanya untuk pemilik.
   useEffect(() => {
     let cancelled = false;
     const refresh = () => {
       countPendingApprovals()
         .then((n) => {
           if (!cancelled) setApprovalCount(n);
+        })
+        .catch(() => undefined);
+      ownerStatus()
+        .then((s) => {
+          if (!cancelled) {
+            setIsOwner(s.isOwner);
+            setNewUserCount(s.newCount);
+          }
         })
         .catch(() => undefined);
     };
@@ -101,7 +113,9 @@ function NavList({
                 </p>
               )}
               <ul className="space-y-0.5">
-                {sub.items.map((item) => {
+                {sub.items
+                  .filter((item) => item.href !== '/dashboard/users' || isOwner)
+                  .map((item) => {
                   const isActive = item.href === activeHref;
                   return (
                     <li key={item.href}>
@@ -139,6 +153,17 @@ function NavList({
                             )}
                           >
                             {approvalCount > 99 ? '99+' : approvalCount}
+                          </span>
+                        )}
+                        {item.href === '/dashboard/users' && newUserCount > 0 && (
+                          <span
+                            aria-label={`${newUserCount} pengguna baru`}
+                            className={cn(
+                              'shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[11px] font-semibold leading-none text-primary-foreground',
+                              collapsed && 'absolute right-1 top-1 px-1',
+                            )}
+                          >
+                            {newUserCount > 99 ? '99+' : newUserCount}
                           </span>
                         )}
                       </Link>

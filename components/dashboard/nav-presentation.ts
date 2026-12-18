@@ -41,6 +41,8 @@ const GROUP_SPECS: { title: string; subGroups: { title: string; items: ItemSpec[
           ['/dashboard', 'Dashboard'],
           ['/dashboard/approval', 'Approval'],
           ['/dashboard/email', 'Kotak Email'],
+          // Khusus pemilik; sidebar menyembunyikannya untuk akun lain.
+          ['/dashboard/users', 'Pengguna'],
           // Di grup Utama agar ketemu dari HP tanpa scroll jauh ke Sistem.
           ['/dashboard/automation/integrations', 'Pusat Integrasi'],
           ['/dashboard/projects', 'Proyek'],

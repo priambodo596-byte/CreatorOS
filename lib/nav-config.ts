@@ -89,6 +89,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: 'Dashboard', icon: LayoutDashboard, href: '/dashboard' },
       { label: 'Approval', icon: ClipboardCheck, href: '/dashboard/approval' },
       { label: 'Email Inbox', icon: Mail, href: '/dashboard/email' },
+      { label: 'Users', icon: Users, href: '/dashboard/users' },
     ],
   },
   {
