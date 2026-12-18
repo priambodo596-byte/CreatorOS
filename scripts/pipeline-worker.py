@@ -21,12 +21,20 @@ import os
 import subprocess
 import sys
 
-sys.path.insert(
-    0, os.path.expanduser("~/workspace/custom-connectors/custom.supabase-creatoros/bin")
-)
-import ai_studio_jobs as queue  # noqa: E402
+ROOT = os.environ.get("CREATOROS_ROOT") or os.path.dirname(
+    os.path.dirname(os.path.abspath(__file__)))
 
-ROOT = os.path.expanduser("~/workspace/creatoros")
+if os.environ.get("SUPABASE_SERVICE_ROLE_KEY"):
+    # Worker selalu-nyala di VPS Rio: kredensial dari environment.
+    sys.path.insert(0, os.path.join(ROOT, "scripts", "agent-worker"))
+    import supabase_api as queue  # noqa: E402
+else:
+    # Cadangan: pengecek antrean Muse lewat connector (surrogate).
+    sys.path.insert(
+        0, os.path.expanduser(
+            "~/workspace/custom-connectors/custom.supabase-creatoros/bin")
+    )
+    import ai_studio_jobs as queue  # noqa: E402
 PIPELINES = f"https://{queue.HOST}/rest/v1/video_pipelines"
 STAGES = f"https://{queue.HOST}/rest/v1/video_pipeline_stages"
 MESSAGES = f"https://{queue.HOST}/rest/v1/agent_messages"

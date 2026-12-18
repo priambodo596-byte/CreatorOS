@@ -1,0 +1,23 @@
+# Worker agen CreatorOS di VPS Rio (/opt/creatoros/worker).
+# .env di folder yang sama (chmod 600) berisi SUPABASE_URL,
+# SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY — jangan commit file itu.
+services:
+  agent-worker:
+    build: .
+    image: creatoros-agent-worker:latest
+    container_name: creatoros-agent-worker
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      WORKER_INTERVAL_SECONDS: "15"
+    # VPS 4 GB / 2 vCPU berbagi dengan Coolify + mail + web:
+    # worker dibatasi supaya render tidak menghabiskan RAM server.
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: 1.5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

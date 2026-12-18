@@ -27,10 +27,20 @@ import sys
 import tempfile
 import textwrap
 
-sys.path.insert(
-    0, os.path.expanduser("~/workspace/custom-connectors/custom.supabase-creatoros/bin")
-)
-import ai_studio_jobs as queue  # noqa: E402
+ROOT = os.environ.get("CREATOROS_ROOT") or os.path.dirname(
+    os.path.dirname(os.path.abspath(__file__)))
+
+if os.environ.get("SUPABASE_SERVICE_ROLE_KEY"):
+    # Worker selalu-nyala di VPS Rio: kredensial dari environment.
+    sys.path.insert(0, os.path.join(ROOT, "scripts", "agent-worker"))
+    import supabase_api as queue  # noqa: E402
+else:
+    # Cadangan: pengecek antrean Muse lewat connector (surrogate).
+    sys.path.insert(
+        0, os.path.expanduser(
+            "~/workspace/custom-connectors/custom.supabase-creatoros/bin")
+    )
+    import ai_studio_jobs as queue  # noqa: E402
 
 HOST = queue.HOST
 BASE = f"https://{HOST}"
@@ -474,22 +484,28 @@ def render(scenes, tmp, out_mp4, title=""):
 
 
 def upload_public(local_path, storage_path):
-    # Pakai request mentah video-clipper (surrogate service-role yang sama).
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import importlib.util
-    spec = importlib.util.spec_from_file_location(
-        "video_clipper", os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                     "video-clipper.py"))
-    vc = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(vc)
     with open(local_path, "rb") as f:
         raw = f.read()
-    vc.request("POST", f"{BASE}/storage/v1/object/clips/{storage_path}",
-               raw=raw, content_type="video/mp4", upsert=True)
+    if hasattr(queue, "request_raw"):
+        # Worker VPS: upload langsung dengan kredensial environment.
+        request = queue.request_raw
+    else:
+        # Cadangan Muse: request mentah video-clipper (surrogate sama).
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "video_clipper", os.path.join(
+                os.path.dirname(os.path.abspath(__file__)),
+                "video-clipper.py"))
+        vc = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(vc)
+        request = vc.request
+    request("POST", f"{BASE}/storage/v1/object/clips/{storage_path}",
+            raw=raw, content_type="video/mp4", upsert=True)
     # Verifikasi objek benar-benar ada di bucket clips dengan ukuran sama,
     # supaya path yang tercatat di draft/library tidak pernah menunjuk
     # file yang tidak ada (penyebab frame-extract 404).
-    _, body = vc.request("GET", f"{BASE}/storage/v1/object/clips/{storage_path}")
+    _, body = request("GET", f"{BASE}/storage/v1/object/clips/{storage_path}")
     if len(body) != len(raw):
         raise SystemExit(
             f"Verifikasi upload gagal: objek clips/{storage_path} "
@@ -520,8 +536,11 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
     lines = [x["text"] for x in scenes]
     if len(lines) < 3:
         raise SystemExit("Naskah tahap 3 tidak punya baris narasi yang bisa dirender.")
-    out_dir = out_dir or os.path.expanduser(
-        f"~/workspace/pipeline-video-{slug(pipeline['idea'])}")
+    render_base = os.environ.get("CREATOROS_RENDER_DIR")
+    out_dir = out_dir or (
+        os.path.join(render_base, slug(pipeline["idea"])) if render_base
+        else os.path.expanduser(
+            f"~/workspace/pipeline-video-{slug(pipeline['idea'])}"))
     os.makedirs(out_dir, exist_ok=True)
     global W, H
     fmt = (pipeline.get("format") or "").lower()
