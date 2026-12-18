@@ -41,6 +41,13 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase-client';
 import { cn } from '@/lib/utils';
+import { VideoModelsPanel } from '@/components/dashboard/video-models-panel';
+import {
+  TEXT_PROVIDER_LABEL,
+  TEXT_TIER_LABEL,
+  TEXT_TIER_MODELS,
+  type TextTier,
+} from '@/lib/text-provider';
 
 interface TeamMember {
   id: string;
@@ -549,32 +556,53 @@ export default function SettingsPage() {
 
         {/* AI Models */}
         <TabsContent value="models">
-          <Card className="p-6">
-            <h2 className="mb-2 font-display text-lg font-semibold">Konfigurasi Model AI</h2>
-            <p className="mb-6 rounded-xl border border-border bg-muted/20 p-3 text-xs text-muted-foreground">
-              Belum ada provider AI yang terhubung. Untuk pemakaian pribadi, permintaan AI Studio masuk antrean
-              ai_studio_jobs dan dikerjakan Muse. Pilihan model/provider untuk launching adalah keputusan nanti
-              (jalur Composio Platform), jadi tidak ada model yang bisa diaktifkan di sini.
-            </p>
-            <div className="space-y-3">
-              {AI_MODELS.map((model) => (
-                <div key={model.name} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 p-4 opacity-60">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
-                      <Sparkles className="h-5 w-5 text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium">{model.name}</p>
-                      <p className="text-xs text-muted-foreground">{model.provider}</p>
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-4">
-                    <Badge variant="secondary" className="hidden sm:inline-flex">{model.status}</Badge>
-                    <Switch checked={false} disabled />
-                  </div>
-                </div>
-              ))}
+          <Card className="space-y-8 p-6">
+            <div>
+              <h2 className="mb-2 font-display text-lg font-semibold">Konfigurasi Model AI</h2>
+              <p className="text-sm text-muted-foreground">
+                Semua model yang dipakai agen CreatorOS diatur di navtab ini:
+                model teks untuk riset/naskah/analisis, dan model video AI
+                untuk gaya animasi premium seperti Vegetable World.
+              </p>
             </div>
+
+            <div className="space-y-3">
+              <h3 className="font-display text-base font-semibold">Model Teks</h3>
+              <p className="text-sm text-muted-foreground">
+                Provider teks {TEXT_PROVIDER_LABEL} (dipantau Muse lewat antrean):
+                pekerjaan teks agen berjalan sesuai tingkat model di bawah, hasil +
+                model + pemakaian token tercatat di riwayat agen dan draft approval.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {(Object.keys(TEXT_TIER_MODELS) as TextTier[]).map((tier) => (
+                  <Badge key={tier} variant="outline" className="text-[11px]">
+                    {TEXT_TIER_LABEL[tier]}: {TEXT_TIER_MODELS[tier].join(' → ')}
+                  </Badge>
+                ))}
+              </div>
+              <div className="space-y-3">
+                {AI_MODELS.map((model) => (
+                  <div key={model.name} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 p-4 opacity-60">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
+                        <Sparkles className="h-5 w-5 text-primary" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium">{model.name}</p>
+                        <p className="text-xs text-muted-foreground">{model.provider}</p>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-4">
+                      <Badge variant="secondary" className="hidden sm:inline-flex">{model.status}</Badge>
+                      <Switch checked={false} disabled />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <Separator />
+            <VideoModelsPanel />
           </Card>
         </TabsContent>
 

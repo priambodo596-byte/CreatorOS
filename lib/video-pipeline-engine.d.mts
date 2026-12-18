@@ -17,6 +17,8 @@ export function buildStagePrompt(
     idea?: string;
     notes?: string;
     format?: string;
+    style?: string;
+    videoModel?: string;
     platforms?: string[];
     previous?: Array<{
       no: number;

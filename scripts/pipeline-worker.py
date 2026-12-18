@@ -85,6 +85,8 @@ def build_prompt(stage_no, pipeline, previous, revision_note=None):
         "idea": pipeline["idea"],
         "notes": pipeline.get("notes") or "",
         "format": pipeline.get("format") or "",
+        "style": pipeline.get("style") or "karakter-2d",
+        "videoModel": pipeline.get("video_model") or "",
         "platforms": pipeline.get("platforms") or [],
         "previous": previous,
         "revisionNote": revision_note or "",
@@ -147,6 +149,36 @@ def enqueue_next(pipeline, stage_no, revision_note=None):
     return job["id"]
 
 
+VIDEO_MODEL_KEYS = f"https://{queue.HOST}/rest/v1/video_model_keys"
+
+
+def vegetable_world_blocked(pipeline):
+    """Gaya Vegetable World butuh model video AI terhubung.
+
+    Tanpa API key tersimpan di Pengaturan > Model AI, tahap produksi
+    berhenti jujur (tidak turun diam-diam ke render vektor 2D).
+    """
+    if (pipeline.get("style") or "karakter-2d") != "vegetable-world":
+        return None
+    try:
+        _, rows = queue.api(
+            "GET",
+            f"{VIDEO_MODEL_KEYS}?select=provider,selected_model,"
+            "api_key_ciphertext")
+    except Exception:
+        rows = []
+    connected = [r for r in (rows or []) if r.get("api_key_ciphertext")]
+    if connected:
+        return None
+    return (
+        "Tahap produksi berhenti: gaya Vegetable World membutuhkan model "
+        "video AI, tetapi belum ada provider terhubung. Sambungkan API key "
+        "model video (Seedance/Kling/Veo/Runway) di Pengaturan > Model AI, "
+        "lalu jalankan ulang tahap produksi. Hasil tidak diganti animasi "
+        "vektor 2D."
+    )
+
+
 def render_video(pipeline):
     """Render MP4 nyata untuk pipeline ini; gagal tidak menggagalkan teks."""
     python = os.path.join(ROOT, ".tts-venv", "bin", "python")
@@ -185,7 +217,8 @@ def sweep_missing_videos(actions):
             continue
         _, pipes = queue.api(
             "GET", f"{PIPELINES}?select=*&id=eq.{st['pipeline_id']}")
-        if pipes and pipes[0]["status"] != "rejected":
+        if pipes and pipes[0]["status"] != "rejected" \
+                and not vegetable_world_blocked(pipes[0]):
             result = render_video(pipes[0])
             actions.append({"pipeline": st["pipeline_id"], "stage": 5,
                             "action": "video_rendered" if result["ok"]
@@ -289,11 +322,45 @@ def main():
             actions.append({"pipeline": pipeline["id"], "stage": 9, "action": "done"})
         elif stage["stage_no"] < 7:
             if stage["stage_no"] == 5:
+                blocked = vegetable_world_blocked(pipeline)
+                if blocked:
+                    queue.api(
+                        "PATCH", f"{STAGES}?id=eq.{stage['id']}",
+                        {"status": "failed", "error_message": blocked},
+                        prefer="return=representation")
+                    queue.api(
+                        "PATCH", f"{PIPELINES}?id=eq.{pipeline['id']}",
+                        {"status": "failed", "current_stage": 5},
+                        prefer="return=representation")
+                    log_message(pipeline, 5, 0, "return", blocked, {},
+                                status="returned")
+                    actions.append({"pipeline": pipeline["id"], "stage": 5,
+                                    "action": "blocked_no_video_model",
+                                    "error": blocked})
+                    continue
                 rendered = render_video(pipeline)
                 actions.append({"pipeline": pipeline["id"], "stage": 5,
                                 "action": "video_rendered" if rendered["ok"]
                                 else "video_render_failed",
                                 "error": rendered.get("error")})
+            if stage["stage_no"] == 4:
+                blocked = vegetable_world_blocked(pipeline)
+                if blocked:
+                    queue.api(
+                        "PATCH",
+                        f"{STAGES}?pipeline_id=eq.{pipeline['id']}&stage_no=eq.5",
+                        {"status": "failed", "error_message": blocked},
+                        prefer="return=representation")
+                    queue.api(
+                        "PATCH", f"{PIPELINES}?id=eq.{pipeline['id']}",
+                        {"status": "failed", "current_stage": 5},
+                        prefer="return=representation")
+                    log_message(pipeline, 5, 0, "return", blocked, {},
+                                status="returned")
+                    actions.append({"pipeline": pipeline["id"], "stage": 5,
+                                    "action": "blocked_no_video_model",
+                                    "error": blocked})
+                    continue
             job_id = enqueue_next(pipeline, stage["stage_no"] + 1)
             actions.append({"pipeline": pipeline["id"], "stage": stage["stage_no"],
                             "action": "advanced", "next_stage": stage["stage_no"] + 1,

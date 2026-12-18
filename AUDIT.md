@@ -1095,3 +1095,23 @@ narator tunggal, teks layar hanya subtitle singkat. QC dan gerbang
 approval final wajib menolak render gaya lama (gambar diam, slide teks,
 narator tunggal, dimensi salah format) berdasarkan metadata render.
 Jujur: animasi vektor 2D lip-sync amplitudo, bukan AI fotorealistik.
+
+### Model Video AI + gaya Vegetable World — 2026-12-18
+
+Rio menunjuk navtab Pengaturan > Model AI sebagai tempat model video
+AI. Registry satu sumber di `lib/video-models.mjs` (Seedance 2.5,
+Kling 4.0, Veo 3.1 Fast via fal.ai; Runway Gen-4.5; Veo 3.1 langsung)
+tampil di navtab itu bersama kategori Model Teks VPS Murah. API key
+provider tersimpan terenkripsi AES-GCM server-side (tabel
+`video_model_keys`, Edge Function `video-model-settings`, admin
+allowlist saja, key tidak pernah kembali ke browser). Harga yang
+tampil perkiraan publik USD/detik dicek Des 2026; pembayaran
+kartu/USD, QRIS belum terverifikasi; belum ada provider yang dibeli
+atau disambungkan. Gaya bernama `vegetable-world` di
+`lib/video-standard.mjs`: karakter sayuran konsisten bergerak alami,
+tanpa dialog/dubbing/voice over, musik instrumental + SFX, 16:9.
+Agen Produksi memilih model dari registry; QC dan gerbang Approval
+final menolak hasil di bawah standar gaya terpilih. Tanpa provider
+terhubung, pipeline gaya itu berhenti jujur di tahap produksi dengan
+pesan menyambungkan model di Pengaturan > Model AI, tidak turun
+diam-diam ke vektor 2D.

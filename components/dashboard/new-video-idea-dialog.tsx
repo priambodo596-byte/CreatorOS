@@ -14,7 +14,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { createPipeline } from "@/lib/video-pipeline";
 import { PIPELINE_PLATFORMS } from "@/lib/video-pipeline-engine.mjs";
-import { VIDEO_FORMATS } from "@/lib/video-standard.mjs";
+import { VIDEO_FORMATS, VIDEO_STYLES } from "@/lib/video-standard.mjs";
 
 const FORMATS = VIDEO_FORMATS;
 
@@ -29,6 +29,7 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
   const [idea, setIdea] = useState("");
   const [notes, setNotes] = useState("");
   const [format, setFormat] = useState(FORMATS[0]);
+  const [style, setStyle] = useState(VIDEO_STYLES[0].id);
   const [platforms, setPlatforms] = useState<string[]>([
     "youtube",
     "facebook",
@@ -44,6 +45,7 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
         idea: idea.trim(),
         notes: notes.trim() || undefined,
         format,
+        style,
         platforms: platforms.length ? platforms : ["youtube"],
       });
       toast({
@@ -133,6 +135,30 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
               ))}
             </SelectContent>
           </Select>
+        </div>
+
+        <div className="space-y-2">
+          <Label>Gaya video</Label>
+          <Select value={style} onValueChange={setStyle}>
+            <SelectTrigger className="h-12 text-base">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {VIDEO_STYLES.map((st) => (
+                <SelectItem key={st.id} value={st.id}>
+                  {st.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {style === "vegetable-world" && (
+            <p className="text-sm text-muted-foreground">
+              Gaya ini memakai model video AI dari Pengaturan &gt; Model AI,
+              formatnya otomatis horizontal 16:9. Bila modelnya belum
+              terhubung, agen berhenti jujur di tahap produksi dan memintamu
+              menyambungkannya di sana.
+            </p>
+          )}
         </div>
 
         <div className="space-y-2">

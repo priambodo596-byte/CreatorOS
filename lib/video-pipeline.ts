@@ -1,5 +1,9 @@
 import { supabase } from './supabase-client';
-import { renderedVideoMeetsStandard } from './video-standard.mjs';
+import {
+  renderedVideoMeetsStandard,
+  videoStyleById,
+} from './video-standard.mjs';
+import { DEFAULT_VIDEO_MODEL_ID } from './video-models.mjs';
 import { withTextProviderParams } from './text-provider';
 import { PIPELINE_STAGES, buildStagePrompt, stageByNo } from './video-pipeline-engine.mjs';
 import { agentRoleByStage } from './agent-orchestration.mjs';
@@ -28,6 +32,8 @@ export interface VideoPipeline {
   idea: string;
   notes: string | null;
   format: string;
+  style: string;
+  video_model: string | null;
   platforms: string[];
   status: PipelineStatus;
   current_stage: number;
@@ -181,6 +187,8 @@ export async function enqueueStageJob(
     idea: pipeline.idea,
     notes: pipeline.notes ?? undefined,
     format: pipeline.format,
+    style: pipeline.style,
+    videoModel: pipeline.video_model ?? undefined,
     platforms: pipeline.platforms,
     previous,
     revisionNote,
@@ -236,9 +244,12 @@ export async function createPipeline(input: {
   idea: string;
   notes?: string;
   format: string;
+  style?: string;
+  videoModel?: string;
   platforms: string[];
   parentPipelineId?: string;
 }): Promise<VideoPipeline> {
+  const style = videoStyleById(input.style);
   const userId = await currentUserId();
   if (!input.idea.trim()) throw new Error('Ide video wajib diisi.');
   const { data, error } = await supabase
@@ -247,7 +258,11 @@ export async function createPipeline(input: {
       user_id: userId,
       idea: input.idea.trim(),
       notes: input.notes?.trim() || null,
-      format: input.format,
+      format: style.format ?? input.format,
+      style: style.id,
+      video_model: style.requiresVideoModel
+        ? input.videoModel ?? DEFAULT_VIDEO_MODEL_ID
+        : null,
       platforms: input.platforms,
       parent_pipeline_id: input.parentPipelineId ?? null,
     })
@@ -311,9 +326,11 @@ export async function approveFinal(
       'File video MP4 belum jadi. Approval final dibuka setelah render selesai dan videonya bisa diputar di menu Approval.',
     );
   }
-  if (!renderedVideoMeetsStandard(renderedVideo)) {
+  if (!renderedVideoMeetsStandard(renderedVideo, pipeline.style)) {
     throw new Error(
-      'Video hasil render belum memenuhi standar karakter bergerak + lip-sync + suara per karakter (masih gaya lama: gambar diam/narator tunggal). Minta Agen Produksi render ulang sebelum approval final.',
+      videoStyleById(pipeline.style).id === 'vegetable-world'
+        ? 'Video belum memenuhi standar Vegetable World (harus hasil model video AI terpilih, karakter konsisten bergerak alami, tanpa dialog/dubbing). Sambungkan model video di Pengaturan > Model AI dan minta Agen Produksi render ulang sebelum approval final.'
+        : 'Video hasil render belum memenuhi standar karakter bergerak + lip-sync + suara per karakter (masih gaya lama: gambar diam/narator tunggal). Minta Agen Produksi render ulang sebelum approval final.',
     );
   }
   const fmt = (pipeline.format || '').toLowerCase();
