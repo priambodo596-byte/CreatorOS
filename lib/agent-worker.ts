@@ -8,7 +8,14 @@ import { supabase, supabaseAnonKey, supabaseUrl } from './supabase-client';
  * tersimpan/tidak, heartbeat worker, dan jumlah job teks menunggu.
  */
 
+export interface TextKeyTest {
+  ok: boolean;
+  message: string;
+  models?: number;
+}
+
 export interface AgentWorkerStatus {
+  keyTest?: TextKeyTest | null;
   textKeySaved: boolean;
   textKeyUpdatedAt: string | null;
   textKeyUpdatedBy: string | null;
@@ -34,7 +41,7 @@ async function call(payload: Record<string, unknown>): Promise<AgentWorkerStatus
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error || `Permintaan gagal (${res.status}).`);
-  return (body.status ?? body) as AgentWorkerStatus;
+  return { ...(body.status ?? body), keyTest: body.keyTest ?? null } as AgentWorkerStatus;
 }
 
 export const fetchAgentWorkerStatus = (): Promise<AgentWorkerStatus> =>
@@ -45,3 +52,6 @@ export const saveTextModelKey = (apiKey: string): Promise<AgentWorkerStatus> =>
 
 export const deleteTextModelKey = (): Promise<AgentWorkerStatus> =>
   call({ action: 'deleteTextKey' });
+
+export const testTextModelKey = (): Promise<AgentWorkerStatus> =>
+  call({ action: 'testTextKey' });

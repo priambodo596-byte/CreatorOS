@@ -51,6 +51,7 @@ const RETRY_AFTER_MS = 10 * 60 * 1000;
 const PROVIDER_TIMEOUT_MS = 60000;
 
 const VPS_CHAT_URL = "https://my.vpsmurah.co.id/api/v1/chat/completions";
+const VPS_MODELS_URL = "https://my.vpsmurah.co.id/api/v1/models";
 // Cloudflare di depan VPS Murah memblokir User-Agent python (error
 // 1010); UA agen sendiri dipakai dulu, bila tetap 1010/403 diulang
 // sekali dengan UA Chrome umum.
@@ -651,6 +652,74 @@ async function processTextJobs(limitRaw: unknown) {
   return { ok: true, limit, candidates: candidates.length, processed };
 }
 
+// --- Validasi API key teks (tanpa membakar kredit) ----------------------
+// GET /models membuktikan key diterima provider dan katalog memuat
+// DeepSeek/Gemini, tanpa biaya chat. Dipakai saat Rio menempel key di
+// navtab dan tombol Tes koneksi, supaya key salah tempat/salah salin
+// ketahuan saat itu juga, bukan saat job agen gagal.
+async function testTextKey(
+  apiKey: string,
+): Promise<{ ok: boolean; message: string; models?: number }> {
+  const attempt = async (ua: string) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 20000);
+    try {
+      const res = await fetch(VPS_MODELS_URL, {
+        headers: { Authorization: `Bearer ${apiKey}`, "User-Agent": ua },
+        signal: ctrl.signal,
+      });
+      return { status: res.status, text: await res.text() };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  try {
+    let resp = await attempt(AGENT_UA);
+    if (
+      (resp.status === 403 || resp.status === 1010) &&
+      /1010|cloudflare/i.test(resp.text)
+    ) {
+      resp = await attempt(CHROME_UA);
+    }
+    if (resp.status === 401 || resp.status === 403) {
+      return {
+        ok: false,
+        message:
+          "API key ditolak VPS Murah. Salin ulang API key teks dari dashboard VPS Murah, jangan key video AIport.",
+      };
+    }
+    if (resp.status !== 200) {
+      return {
+        ok: false,
+        message: `VPS Murah membalas HTTP ${resp.status} saat tes key.`,
+      };
+    }
+    let ids: string[] = [];
+    try {
+      const body = JSON.parse(resp.text) as Record<string, unknown>;
+      const data = Array.isArray(body.data) ? body.data : [];
+      ids = data.map((m) =>
+        String((m as Record<string, unknown>)?.id ?? "")
+      ).filter(Boolean);
+    } catch { /* katalog bukan JSON */ }
+    const hasDeepseek = ids.includes("deepseek-v3");
+    const hasGemini = ids.includes("gemini-35");
+    return {
+      ok: true,
+      models: ids.length,
+      message: hasDeepseek
+        ? `Key diterima VPS Murah, katalog ${ids.length} model memuat DeepSeek${hasGemini ? " dan Gemini" : ""}. Agen server siap jalan sendiri.`
+        : `Key diterima VPS Murah, katalog ${ids.length} model, tetapi deepseek-v3 tidak terlihat di katalog.`,
+    };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    return {
+      ok: false,
+      message: `VPS Murah tidak bisa dihubungi untuk tes key (${msg.slice(0, 100)}).`,
+    };
+  }
+}
+
 // --- Status admin (tanpa API key) -------------------------------------
 
 async function adminStatus() {
@@ -708,11 +777,23 @@ Deno.serve(async (req: Request) => {
 
     if (
       action === "status" || action === "saveTextKey" ||
-      action === "deleteTextKey"
+      action === "deleteTextKey" || action === "testTextKey"
     ) {
       const admin = await requireAdmin(req);
       if ("error" in admin) return json(req, { error: admin.error }, admin.status);
 
+      let keyTest: { ok: boolean; message: string; models?: number } | null =
+        null;
+      if (action === "testTextKey") {
+        const stored = await storedKey("text_model_keys", "vpsmurah");
+        if (!stored) {
+          return json(req, {
+            error:
+              "API key teks belum tersimpan di navtab ini. Key yang dulu ditempel ke Muse tidak terbaca worker server; tempel sekali di panel ini.",
+          }, 400);
+        }
+        keyTest = await testTextKey(stored);
+      }
       if (action === "saveTextKey") {
         const apiKey = typeof payload.apiKey === "string"
           ? payload.apiKey.trim()
@@ -722,6 +803,13 @@ Deno.serve(async (req: Request) => {
             error:
               "API key terlihat tidak valid. Salin utuh dari dashboard VPS Murah.",
           }, 400);
+        }
+        // Validasi dulu sebelum menyimpan: key yang ditolak provider
+        // tidak disimpan, supaya status tidak pernah "tersimpan" padahal
+        // tidak bisa dipakai agen.
+        keyTest = await testTextKey(apiKey);
+        if (!keyTest.ok && /ditolak/.test(keyTest.message)) {
+          return json(req, { error: keyTest.message }, 400);
         }
         const enc = await encryptKey(apiKey);
         const { error } = await svc().from("text_model_keys").upsert(
@@ -742,7 +830,7 @@ Deno.serve(async (req: Request) => {
         if (error) throw new Error(`Gagal menghapus: ${error.message}`);
       }
       const status = await adminStatus();
-      return json(req, { ok: true, ...status, status });
+      return json(req, { ok: true, ...status, status, keyTest });
     }
 
     return json(req, { error: "Aksi tidak dikenal." }, 400);

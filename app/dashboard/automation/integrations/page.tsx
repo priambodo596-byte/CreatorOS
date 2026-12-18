@@ -41,6 +41,7 @@ import { ConnectionsPanel } from "@/components/dashboard/connections-panel";
 import { FacebookPanel } from "@/components/dashboard/facebook-panel";
 import { IntegrationStatusGrid } from "@/components/dashboard/integration-status-grid";
 import { VideoModelsPanel } from "@/components/dashboard/video-models-panel";
+import { TextModelPanel } from "@/components/dashboard/text-model-panel";
 import {
   fetchGoogleConnections,
   fetchSocialConnections,
@@ -910,10 +911,9 @@ export default function IntegrationsCenterPage() {
             <div>
               <h2 className="mb-1 font-display text-lg font-semibold">Provider AI</h2>
               <p className="text-sm text-muted-foreground">
-                Model teks agen berjalan lewat provider teks yang sama dengan
-                Pengaturan &gt; Model AI. Model video AI di bawah ini panel
-                yang sama persis: menyimpan atau memutus key di sini langsung
-                terbaca di Pengaturan, dan sebaliknya.
+                Model teks dan video AI di bawah ini panel yang sama persis
+                dengan Pengaturan &gt; Model AI: menyimpan atau memutus key
+                di sini langsung terbaca di Pengaturan, dan sebaliknya.
               </p>
               <Button variant="outline" size="sm" className="mt-3 min-h-11" asChild>
                 <Link href="/dashboard/settings?tab=models">
@@ -921,6 +921,7 @@ export default function IntegrationsCenterPage() {
                 </Link>
               </Button>
             </div>
+            <TextModelPanel />
             <VideoModelsPanel />
           </Card>
         )}

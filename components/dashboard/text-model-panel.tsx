@@ -11,7 +11,9 @@ import {
   deleteTextModelKey,
   fetchAgentWorkerStatus,
   saveTextModelKey,
+  testTextModelKey,
   type AgentWorkerStatus,
+  type TextKeyTest,
 } from "@/lib/agent-worker";
 
 /**
@@ -50,6 +52,7 @@ export function TextModelPanel() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [apiKey, setApiKey] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [keyTest, setKeyTest] = useState<TextKeyTest | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const load = useCallback(async () => {
@@ -73,17 +76,43 @@ export function TextModelPanel() {
   async function save() {
     setBusy("save");
     try {
-      setStatus(await saveTextModelKey(apiKey.trim()));
+      const next = await saveTextModelKey(apiKey.trim());
+      setStatus(next);
+      setKeyTest(next.keyTest ?? null);
       setApiKey("");
       setNowMs(Date.now());
       toast({
         title: "API key teks VPS Murah tersimpan",
         description:
-          "Agen server langsung memakai DeepSeek, dengan Gemini sebagai cadangan, untuk job teks berikutnya. Key tersimpan terenkripsi dan tidak ditampilkan lagi.",
+          next.keyTest?.message ??
+          "Agen server langsung memakai DeepSeek, dengan Gemini sebagai cadangan, untuk job teks berikutnya.",
       });
     } catch (e) {
       toast({
         title: "Gagal menyimpan",
+        description: e instanceof Error ? e.message : "Terjadi kesalahan.",
+        variant: "destructive",
+      });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function test() {
+    setBusy("test");
+    try {
+      const next = await testTextModelKey();
+      setStatus(next);
+      setKeyTest(next.keyTest ?? null);
+      setNowMs(Date.now());
+      toast({
+        title: next.keyTest?.ok ? "Koneksi key teks berhasil" : "Tes key teks gagal",
+        description: next.keyTest?.message ?? "Tidak ada hasil tes.",
+        variant: next.keyTest?.ok ? undefined : "destructive",
+      });
+    } catch (e) {
+      toast({
+        title: "Tes key teks gagal",
         description: e instanceof Error ? e.message : "Terjadi kesalahan.",
         variant: "destructive",
       });
@@ -201,9 +230,10 @@ export function TextModelPanel() {
               Belum bisa jalan sendiri: API key teks VPS Murah belum ditempel.
             </p>
             <p>
-              Selama belum ditempel, worker server tidak memakai AIport untuk
-              teks; job teks kembali ke antrean Muse. Tempel sekali saja
-              dari HP:
+              Key yang dulu kamu tempel ke Muse tersimpan di brankas Muse
+              dan tidak bisa dibaca worker server, jadi panel ini memang
+              masih kosong. Selama belum ditempel di sini, job teks kembali
+              ke antrean Muse. Tempel sekali saja dari HP:
             </p>
             <ol className="list-decimal space-y-1 pl-5">
               <li>
@@ -228,6 +258,17 @@ export function TextModelPanel() {
           <p className="text-sm text-muted-foreground">
             Status: siap. Worker server memanggil DeepSeek lebih dulu;
             Gemini hanya dipakai bila DeepSeek gagal.
+          </p>
+        )}
+        {keyTest && (
+          <p
+            className={`rounded-lg border p-3 text-sm ${
+              keyTest.ok
+                ? "border-teal-300 bg-teal-50 text-teal-900 dark:border-teal-900 dark:bg-teal-950/40 dark:text-teal-100"
+                : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100"
+            }`}
+          >
+            {keyTest.message}
           </p>
         )}
         <div className="space-y-2">
@@ -258,6 +299,21 @@ export function TextModelPanel() {
             )}
             Simpan key teks
           </Button>
+          {status?.textKeySaved && (
+            <Button
+              variant="outline"
+              className="h-11"
+              onClick={() => void test()}
+              disabled={busy !== null}
+            >
+              {busy === "test" ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <KeyRound className="mr-2 h-4 w-4" />
+              )}
+              Tes koneksi
+            </Button>
+          )}
           {status?.textKeySaved && (
             <Button
               variant="outline"
