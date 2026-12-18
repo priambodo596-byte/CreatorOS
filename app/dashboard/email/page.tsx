@@ -29,6 +29,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
+import { DEFAULT_EMAIL_TEMPLATES } from '@/lib/email-templates-default.mjs';
 import {
   deleteTemplate,
   downloadAttachment,
@@ -312,6 +313,46 @@ export default function KotakEmailPage() {
       toast({ title: 'Gagal menyimpan template', description: e instanceof Error ? e.message : undefined, variant: 'destructive' });
     } finally {
       setTplSaving(false);
+    }
+  };
+
+  const [tplInstalling, setTplInstalling] = useState(false);
+
+  const pasangTemplateBawaan = async () => {
+    const existing = new Set(templates.map((t) => t.name.trim().toLowerCase()));
+    const missing = DEFAULT_EMAIL_TEMPLATES.filter(
+      (t) => !existing.has(t.name.trim().toLowerCase()),
+    );
+    if (missing.length === 0) {
+      toast({ title: 'Template bawaan sudah terpasang semua' });
+      return;
+    }
+    setTplInstalling(true);
+    try {
+      for (const t of missing) {
+        await saveTemplate({ name: t.name, subject: t.subject, bodyHtml: t.bodyHtml, bodyText: t.bodyText });
+      }
+      toast({ title: `${missing.length} template bawaan terpasang` });
+      await muatTemplate();
+    } catch (e) {
+      toast({ title: 'Gagal memasang template bawaan', description: e instanceof Error ? e.message : undefined, variant: 'destructive' });
+    } finally {
+      setTplInstalling(false);
+    }
+  };
+
+  const duplikatTemplate = async (t: MailTemplate) => {
+    try {
+      await saveTemplate({
+        name: `${t.name} (salinan)`,
+        subject: t.subject,
+        bodyHtml: t.bodyHtml,
+        bodyText: t.bodyText,
+      });
+      toast({ title: `Template "${t.name}" diduplikat` });
+      await muatTemplate();
+    } catch (e) {
+      toast({ title: 'Gagal menduplikat template', description: e instanceof Error ? e.message : undefined, variant: 'destructive' });
     }
   };
 
@@ -608,9 +649,17 @@ export default function KotakEmailPage() {
           <Card className="p-4 sm:p-5">
             <h2 className="font-display text-base font-semibold">{tplId ? 'Edit template' : 'Template baru'}</h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              Tulis sendiri atau unggah file .html. Pakai {'{{nama}}'} untuk nama penerima,
-              diganti otomatis saat template dipakai.
+              Tulis sendiri, unggah file .html, atau pasang 20 template profesional bawaan CreatorOS
+              (berlogo dan bertanda tangan). Variabel {'{{nama}}'} diganti otomatis dari nama penerima;
+              variabel lain seperti {'{{brand}}'}, {'{{tautan}}'}, dan {'{{tanggal}}'} isi/ubah dulu
+              di formulir Tulis sebelum mengirim.
             </p>
+            <div className="mt-3">
+              <Button variant="outline" className="min-h-11 w-full sm:w-auto" onClick={pasangTemplateBawaan} disabled={tplInstalling}>
+                {tplInstalling ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                Pasang 20 template bawaan
+              </Button>
+            </div>
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1.5 block text-sm text-muted-foreground">Nama template</label>
@@ -668,6 +717,12 @@ export default function KotakEmailPage() {
                       onClick={() => { setTplId(t.id); setTplName(t.name); setTplSubject(t.subject); setTplHtml(t.bodyHtml); setTplText(t.bodyText); }}
                     >
                       Edit
+                    </Button>
+                    <Button
+                      variant="outline" size="sm" className="min-h-11"
+                      onClick={() => duplikatTemplate(t)}
+                    >
+                      Duplikat
                     </Button>
                     <Button
                       variant="outline" size="sm" className="min-h-11"

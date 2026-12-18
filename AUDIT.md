@@ -1145,3 +1145,21 @@ batas dan mencatat pemakaian sesudah generate berhasil; aturan yang
 sama masuk prompt Agen Produksi (`VIDEO_AI_BUDGET_RULE`). Bila batas
 tercapai agen berhenti jujur dan menawarkan animasi 2D gratis; pilot
 Vegetable World tetap butuh persetujuan Rio dan muat di sisa batas.
+
+### 20 template email profesional bawaan — 2026-12-18
+
+Rio meminta 20 template email profesional. Sumber tunggal
+`lib/email-templates-default.mjs`: sambutan, verifikasi, reset kata
+sandi, undangan kolaborasi, penawaran brand, follow-up, terima kasih,
+konfirmasi pesanan, invoice, pengingat pembayaran, fitur baru,
+newsletter, webinar/event, konfirmasi + pengingat meeting, testimoni,
+survei, maintenance, permintaan maaf gangguan, ucapan hari raya.
+Tiap template: subjek, HTML responsif berheader logo CreatorOS +
+tanda tangan, versi teks, variabel {{nama}} (otomatis) + variabel
+lain yang diisi manual sebelum kirim. Terpasang di tabel
+`email_templates` live (dedupe nama, editan Rio tidak ditimpa) lewat
+`scripts/install-email-templates-run.py`; UI Kotak Email > Template
+punya tombol "Pasang 20 template bawaan" dan tombol Duplikat per
+template. Edge Function `email-mailbox` mengganti {{logo}} dengan
+logo terkonfigurasi dan tidak membungkus ulang template berpenanda
+`data-creatoros-template` (header/tanda tangan tidak dobel).

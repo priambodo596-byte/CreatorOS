@@ -1080,25 +1080,36 @@ function buildMessage(opts: {
   const { account } = opts;
   const signature = (account.signature ?? "").trim();
   let text = opts.text;
-  if (signature && !text.includes(signature)) {
+  // Template bawaan sudah membawa tanda tangannya sendiri; jangan dobel.
+  const textHasOwnSignature = text.includes("Tim CreatorOS") &&
+    text.includes("creatoros.biz.id");
+  if (signature && !text.includes(signature) && !textHasOwnSignature) {
     text = `${text}\n\n-- \n${signature}`;
   }
   // Versi HTML selalu ada: header berlogo + isi + tanda tangan
-  // berlogo, memakai logo yang sama dengan aplikasi.
-  const bodyHtml = opts.html ??
+  // berlogo, memakai logo yang sama dengan aplikasi. Template bawaan
+  // (penanda data-creatoros-template) sudah membawa header logo +
+  // tanda tangan sendiri dengan variabel {{logo}} yang diganti logo
+  // terkonfigurasi di sini, jadi tidak dibungkus ulang agar tidak dobel.
+  const rawHtml = opts.html
+    ? opts.html.replace(/\{\{\s*logo\s*\}\}/gi, opts.logoUrl)
+    : null;
+  const bodyHtml = rawHtml ??
     `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#111827">${
       escapeHtml(opts.text).replace(/\n/g, "<br>")
     }</div>`;
-  const html = `<div style="max-width:640px;margin:0 auto;padding:24px">` +
-    emailHeaderHtml(opts.logoUrl) +
-    bodyHtml +
-    emailSignatureHtml(
-      opts.logoUrl,
-      account.display_name || "CreatorOS",
-      account.address,
-      signature,
-    ) +
-    `</div>`;
+  const html = rawHtml && rawHtml.includes("data-creatoros-template")
+    ? rawHtml
+    : `<div style="max-width:640px;margin:0 auto;padding:24px">` +
+      emailHeaderHtml(opts.logoUrl) +
+      bodyHtml +
+      emailSignatureHtml(
+        opts.logoUrl,
+        account.display_name || "CreatorOS",
+        account.address,
+        signature,
+      ) +
+      `</div>`;
   const displayName = cleanHeaderText(account.display_name, 80)
     .replace(/["<>]/g, "");
   const headers = [
