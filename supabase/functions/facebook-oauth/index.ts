@@ -66,6 +66,21 @@ async function requireUser(req: Request): Promise<{ id: string; email: string | 
     : { id: data.user.id, email: data.user.email?.toLowerCase() ?? null };
 }
 
+const USER_TOKEN_CONFIG_ID = "2542139512977781";
+
+async function logAttempt(userId: string, stage: string, extra: Record<string, unknown> = {}) {
+  try {
+    await svc().from("facebook_oauth_attempts").insert({
+      user_id: userId, stage,
+      config_id: extra.configId ?? null,
+      redirect_uri: extra.redirectUri ?? null,
+      error_code: extra.errorCode ? String(extra.errorCode).slice(0, 120) : null,
+      error_message: extra.errorMessage ? String(extra.errorMessage).slice(0, 500) : null,
+      pages_count: typeof extra.pagesCount === "number" ? extra.pagesCount : null,
+    });
+  } catch { /* diagnostik tidak boleh menggagalkan OAuth */ }
+}
+
 function svc() {
   return createClient(
     Deno.env.get("SUPABASE_URL") ?? "",
@@ -154,7 +169,11 @@ Deno.serve(async (req: Request) => {
       const { data } = await svc().from("facebook_connections")
         .select("fb_user_name,pages,selected_page_id,selected_page_name,scopes,status,connected_at")
         .eq("user_id", userId).maybeSingle();
+      const { data: lastAttempt } = await svc().from("facebook_oauth_attempts")
+        .select("stage,config_id,error_code,error_message,pages_count,created_at")
+        .eq("user_id", userId).order("created_at", { ascending: false }).limit(1).maybeSingle();
       return json(req, {
+        lastAttempt: lastAttempt ?? null,
         configured: Boolean(creds),
         appIdConfigured: Boolean(Deno.env.get("FACEBOOK_APP_ID")),
         configIdConfigured: Boolean(creds?.configId),
@@ -182,11 +201,13 @@ Deno.serve(async (req: Request) => {
           configIdConfigured: false,
         }, 400);
       }
+      const mode = payload.mode === "user" ? "user" : "system";
+      const configId = mode === "user" ? USER_TOKEN_CONFIG_ID : creds.configId;
       const state = `fb_${crypto.randomUUID()}`;
       // Facebook Login for Business: config_id menggantikan scope.
       const params = new URLSearchParams({
         client_id: creds.id,
-        config_id: creds.configId,
+        config_id: configId,
         redirect_uri: redirectUri(req),
         response_type: "code",
         // Wajib untuk Facebook Login for Business: tanpa ini Meta
@@ -194,19 +215,27 @@ Deno.serve(async (req: Request) => {
         // berakhir di "Maaf, ada masalah" setelah user menekan
         // Lanjutkan (terjadi 17 & 18 Des 2026).
         override_default_response_type: "true",
+        display: "page",
         state,
       });
-      console.log(
-        `facebook auth-url dibuat redirect_uri=${redirectUri(req)} config_id=${creds.configId}`,
-      );
+      await logAttempt(userId, "auth_url_created", { configId, redirectUri: redirectUri(req) });
       return json(req, {
         authUrl: `https://www.facebook.com/v21.0/dialog/oauth?${params}`,
         state,
       });
     }
 
+    if (action === "callback-error") {
+      await logAttempt(userId, "callback_error", {
+        configId: creds.configId, redirectUri: redirectUri(req),
+        errorCode: payload.errorCode, errorMessage: payload.errorMessage,
+      });
+      return json(req, { logged: true });
+    }
+
     if (action === "callback") {
       const code = String(payload.code || "");
+      await logAttempt(userId, "callback_received", { configId: creds.configId, redirectUri: redirectUri(req) });
       if (!code) return json(req, { error: "Kode OAuth kosong." }, 400);
       const short = await graph("/oauth/access_token", {
         client_id: creds.id, client_secret: creds.secret,
@@ -236,6 +265,7 @@ Deno.serve(async (req: Request) => {
           String(d.app_id ?? "") === String(creds.id) &&
           /system/i.test(String(d.type ?? ""));
         if (!isSystemUser) {
+          await logAttempt(userId, "wrong_account", { configId: creds.configId, errorMessage: me?.name ?? "akun lain" });
           return json(req, {
             error: `Akun Facebook yang login adalah ${me?.name ?? "akun lain"}, bukan akun utama Antonius Prio. Keluar dari akun itu, login sebagai Antonius Prio, lalu hubungkan lagi. Koneksi tidak disimpan.`,
           }, 400);
@@ -298,6 +328,7 @@ Deno.serve(async (req: Request) => {
         updated_at: new Date().toISOString(),
       }, { onConflict: "user_id" });
       if (error) throw new Error(error.message);
+      await logAttempt(userId, pages.length ? "saved" : "saved_no_pages", { configId: creds.configId, pagesCount: pages.length });
       return json(req, { connected: true, fbUserName: me.name, pages });
     }
 

@@ -13,6 +13,7 @@ export interface FacebookStatus {
   canManageSecret: boolean;
   redirectUri: string;
   scopes: string[];
+  lastAttempt: { stage: string; error_message: string | null; created_at: string } | null;
   connection: {
     fb_user_name: string | null;
     pages: FacebookPage[];
@@ -44,11 +45,14 @@ async function call(fn: string, payload: Record<string, unknown>) {
 export const facebookStatus = (): Promise<FacebookStatus> =>
   call("facebook-oauth", { action: "status" });
 
-export async function startFacebookOAuth() {
-  const { authUrl, state } = await call("facebook-oauth", { action: "auth-url" });
+export async function startFacebookOAuth(mode: "system" | "user" = "system") {
+  const { authUrl, state } = await call("facebook-oauth", { action: "auth-url", mode });
   sessionStorage.setItem("facebook_oauth_state", state);
   window.location.href = authUrl;
 }
+
+export const reportFacebookCallbackError = (errorCode: string, errorMessage: string) =>
+  call("facebook-oauth", { action: "callback-error", errorCode, errorMessage }).catch(() => null);
 
 export const exchangeFacebookCode = (code: string) =>
   call("facebook-oauth", { action: "callback", code });

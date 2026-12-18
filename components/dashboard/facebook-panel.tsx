@@ -12,6 +12,7 @@ import {
   disconnectFacebook,
   exchangeFacebookCode,
   facebookStatus,
+  reportFacebookCallbackError,
   saveFacebookAppSecret,
   saveFacebookConfigId,
   selectFacebookPage,
@@ -58,6 +59,7 @@ export function FacebookPanel() {
     if (oauthError && state?.startsWith("fb_")) {
       // Meta menolak/membatalkan izin: tampilkan alasannya, jangan diam.
       setError(`Hubungkan Facebook belum selesai: ${oauthError}. Ketuk Hubungkan Facebook Page lagi dan setujui semua izin Page-nya.`);
+      reportFacebookCallbackError(params.get("error") || "oauth_error", oauthError);
       const url = new URL(window.location.href);
       ["code", "state", "error", "error_reason", "error_description"].forEach((k) => url.searchParams.delete(k));
       window.history.replaceState({}, "", url.toString());
@@ -362,14 +364,28 @@ export function FacebookPanel() {
           )}
 
           {!loading && configured && status?.configIdConfigured && !conn && (
-            <Button className="min-h-11" disabled={busy} onClick={async () => {
-              setBusy(true);
-              try { await startFacebookOAuth(); }
-              catch (e: any) { toast({ title: "Gagal memulai OAuth", description: e?.message, variant: "destructive" }); setBusy(false); }
-            }}>
-              {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plug className="mr-2 h-4 w-4" />}
-              Hubungkan Facebook Page
-            </Button>
+            <div className="space-y-2">
+              <Button className="min-h-11" disabled={busy} onClick={async () => {
+                setBusy(true);
+                try { await startFacebookOAuth("system"); }
+                catch (e: any) { toast({ title: "Gagal memulai OAuth", description: e?.message, variant: "destructive" }); setBusy(false); }
+              }}>
+                {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plug className="mr-2 h-4 w-4" />}
+                Hubungkan Facebook Page
+              </Button>
+              <Button variant="outline" className="min-h-11" disabled={busy} onClick={async () => {
+                setBusy(true);
+                try { await startFacebookOAuth("user"); }
+                catch (e: any) { toast({ title: "Gagal memulai OAuth", description: e?.message, variant: "destructive" }); setBusy(false); }
+              }}>
+                Jalur cadangan: token pengguna
+              </Button>
+              <p className="text-xs text-muted-foreground">
+                Tombol utama memakai konfigurasi aset Page (token pengguna sistem). Bila dialog Meta
+                berakhir di halaman kesalahan generik, pakai jalur cadangan token pengguna.
+                {status?.lastAttempt ? ` Percobaan terakhir tercatat: ${status.lastAttempt.stage} (${new Date(status.lastAttempt.created_at).toLocaleString("id-ID")}).` : ""}
+              </p>
+            </div>
           )}
 
           {!loading && conn && (
