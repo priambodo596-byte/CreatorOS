@@ -21,10 +21,10 @@ import { OPEN_COPILOT_EVENT } from "./ai-copilot";
 import { useAuth } from "@/lib/auth-context";
 import { toast } from "sonner";
 
-// Wizard hanya dimuat saat dibuka (P2 code-splitting): komponen ini besar
-// dan sebelumnya ikut bundle First Load semua halaman dashboard.
-const NewVideoWizard = dynamic(
-  () => import("./new-video-wizard").then((m) => m.NewVideoWizard),
+// Formulir ide sederhana hanya dimuat saat dibuka: Rio memasukkan ide,
+// agen pipeline mengerjakan sisanya sampai review di menu Approval.
+const NewVideoIdeaDialog = dynamic(
+  () => import("./new-video-idea-dialog").then((m) => m.NewVideoIdeaDialog),
   { ssr: false },
 );
 
@@ -69,7 +69,7 @@ function Breadcrumb() {
 export function DashboardTopbar() {
   const { user, signOut } = useAuth();
   const router = useRouter();
-  const [wizardOpen, setWizardOpen] = useState(false);
+  const [ideaOpen, setIdeaOpen] = useState(false);
 
   const handleSignOut = async () => {
     await signOut();
@@ -100,12 +100,12 @@ export function DashboardTopbar() {
 
         <Button
           size="sm"
-          className="hidden h-9 sm:flex"
-          onClick={() => setWizardOpen(true)}
-          title="Buat video baru lewat wizard"
+          className="flex h-11 px-2.5 sm:h-9 sm:px-3"
+          onClick={() => setIdeaOpen(true)}
+          title="Video baru: tulis ide, agen yang mengerjakan"
         >
-          <Plus className="mr-1.5 h-4 w-4" aria-hidden />
-          Video Baru
+          <Plus className="mr-1 h-4 w-4 sm:mr-1.5" aria-hidden />
+          Video baru
         </Button>
 
         <Button
@@ -158,7 +158,7 @@ export function DashboardTopbar() {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      {wizardOpen && <NewVideoWizard onClose={() => setWizardOpen(false)} />}
+      {ideaOpen && <NewVideoIdeaDialog onClose={() => setIdeaOpen(false)} />}
     </header>
   );
 }

@@ -21,6 +21,15 @@ import type { PipelineStage, VideoPipeline } from './video-pipeline';
 
 export type ApprovalItemKind = 'agent' | 'pipeline-gate' | 'publish';
 
+export interface ApprovalVideoFile {
+  public_url: string;
+  duration_seconds?: number;
+  width?: number;
+  height?: number;
+  size_bytes?: number;
+  voice_source?: string;
+}
+
 export interface ApprovalInboxItem {
   /** Kunci unik lintas jenis, mis. "agent:<id>" / "stage:<id>" / "publish:<id>". */
   key: string;
@@ -38,6 +47,8 @@ export interface ApprovalInboxItem {
   approval?: AgentApprovalRow;
   pipeline?: VideoPipeline;
   stage?: PipelineStage;
+  /** File MP4 hasil render tahap produksi, untuk review hasil akhir. */
+  video?: ApprovalVideoFile | null;
 }
 
 export const APPROVAL_KIND_LABEL: Record<ApprovalItemKind, string> = {
@@ -75,6 +86,30 @@ export async function fetchApprovalInbox(): Promise<ApprovalInboxItem[]> {
     throw new Error(`Gagal membaca item siap publish: ${publishRes.error.message}`);
   }
 
+  // File video hasil render per pipeline, agar review hasil akhir di menu
+  // Approval memuat MP4 yang bisa diputar, bukan hanya teks optimasi.
+  const pipelineIds = [
+    ...new Set([
+      ...((stagesRes.data ?? []) as Array<Record<string, unknown>>).map(
+        (r) => (r.video_pipelines as VideoPipeline).id,
+      ),
+      ...((publishRes.data ?? []) as VideoPipeline[]).map((p) => p.id),
+    ]),
+  ];
+  const videoByPipeline = new Map<string, ApprovalVideoFile>();
+  if (pipelineIds.length) {
+    const { data: videoStages } = await supabase
+      .from('video_pipeline_stages')
+      .select('pipeline_id, provider')
+      .in('pipeline_id', pipelineIds);
+    for (const row of videoStages ?? []) {
+      const video = (row.provider as { video?: ApprovalVideoFile } | null)?.video;
+      if (video?.public_url) {
+        videoByPipeline.set(row.pipeline_id as string, video);
+      }
+    }
+  }
+
   const items: ApprovalInboxItem[] = approvals.map((approval) => ({
     key: `agent:${approval.id}`,
     kind: 'agent',
@@ -105,10 +140,11 @@ export async function fetchApprovalInbox(): Promise<ApprovalInboxItem[]> {
       provider: stageRow.provider ?? null,
       suggestedAt: pipeline.publish_at,
       createdAt: stageRow.updated_at,
-      originHref: '/dashboard/automation/pipeline',
+      originHref: `/dashboard/automation/pipeline?id=${pipeline.id}`,
       originLabel: 'Menu Pipeline Video',
       pipeline,
       stage: stageRow,
+      video: videoByPipeline.get(pipeline.id) ?? null,
     });
   }
 
@@ -127,6 +163,7 @@ export async function fetchApprovalInbox(): Promise<ApprovalInboxItem[]> {
       originHref: '/dashboard/publishing',
       originLabel: 'Upload Center',
       pipeline,
+      video: videoByPipeline.get(pipeline.id) ?? null,
     });
   }
 

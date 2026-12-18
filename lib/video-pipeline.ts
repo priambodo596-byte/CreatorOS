@@ -302,6 +302,14 @@ export async function approveFinal(
   const stages = await listStages(pipeline.id);
   const opt = stages.find((s) => s.stage_no === 7);
   const script = stages.find((s) => s.stage_no === 3);
+  const renderedVideo = stages
+    .map((s) => (s.provider as Record<string, any> | undefined)?.video)
+    .find((v) => v?.public_url);
+  if (!renderedVideo) {
+    throw new Error(
+      'File video MP4 belum jadi. Approval final dibuka setelah render selesai dan videonya bisa diputar di menu Approval.',
+    );
+  }
   const marker = `video-pipeline:${pipeline.id}`;
   const { data: existing } = await supabase
     .from('content_items')

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  Check, ChevronDown, ChevronUp, ClipboardCheck, ExternalLink,
+  Check, ChevronDown, ChevronUp, ClipboardCheck, Download, ExternalLink, Film,
   Loader2, PencilLine, RefreshCw, X,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
@@ -275,6 +275,44 @@ export default function ApprovalPage() {
                   </div>
                 </div>
 
+                {item.pipeline && (item.kind === 'publish' || item.stage?.stage_no === 7) && (
+                  item.video?.public_url ? (
+                    <div className="rounded-lg border border-teal-700/30 bg-teal-700/5 p-3">
+                      <p className="flex items-center gap-2 text-sm font-medium">
+                        <Film className="h-4 w-4 text-teal-700" /> Hasil video untuk direview
+                        {item.video.duration_seconds
+                          ? ` · ${Math.round(item.video.duration_seconds)} detik`
+                          : ''}
+                        {item.video.width && item.video.height
+                          ? ` · ${item.video.width}x${item.video.height}`
+                          : ''}
+                      </p>
+                      <video
+                        controls
+                        playsInline
+                        preload="metadata"
+                        src={item.video.public_url}
+                        className="mx-auto mt-2 aspect-[9/16] w-full max-w-[320px] rounded-lg bg-black"
+                      />
+                      <div className="mt-2 flex justify-center">
+                        <Button asChild variant="outline" className="h-11 lg:h-10">
+                          <a href={item.video.public_url} download target="_blank" rel="noreferrer">
+                            <Download className="mr-1.5 h-4 w-4" /> Unduh MP4
+                          </a>
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
+                      <p className="font-medium">File video belum jadi</p>
+                      <p className="text-muted-foreground">
+                        Render MP4 dari storyboard masih dikerjakan worker. Approval
+                        final dibuka setelah videonya bisa kamu putar di sini.
+                      </p>
+                    </div>
+                  )
+                )}
+
                 <div
                   className={cn(
                     'whitespace-pre-wrap break-words rounded-lg bg-muted/30 p-3 text-sm text-foreground [overflow-wrap:anywhere]',
@@ -331,7 +369,19 @@ export default function ApprovalPage() {
                     {item.kind !== 'publish' && (
                       <Button
                         className="h-11 lg:h-10"
-                        disabled={busy}
+                        disabled={
+                          busy ||
+                          (item.kind === 'pipeline-gate' &&
+                            item.stage?.stage_no === 7 &&
+                            !item.video?.public_url)
+                        }
+                        title={
+                          item.kind === 'pipeline-gate' &&
+                          item.stage?.stage_no === 7 &&
+                          !item.video?.public_url
+                            ? 'Menunggu file video MP4 selesai dirender'
+                            : undefined
+                        }
                         onClick={() => approve(item)}
                       >
                         {busy ? (

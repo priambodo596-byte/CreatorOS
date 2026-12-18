@@ -1,0 +1,187 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Clapperboard, Loader2, Play, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { createPipeline } from "@/lib/video-pipeline";
+import { PIPELINE_PLATFORMS } from "@/lib/video-pipeline-engine.mjs";
+
+const FORMATS = [
+  "Shorts/Reels vertikal 30-60 detik",
+  "Video vertikal 1-3 menit",
+  "Video horizontal 3-8 menit",
+  "Cerita chat vertikal 45-60 detik",
+];
+
+/**
+ * Tombol "Video baru" di header: Rio cukup memasukkan ide.
+ * Agen pipeline mengerjakan tahap demi tahap; Rio hanya mereview
+ * script dan hasil akhir (dengan file MP4) di menu Approval.
+ */
+export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [idea, setIdea] = useState("");
+  const [notes, setNotes] = useState("");
+  const [format, setFormat] = useState(FORMATS[0]);
+  const [platforms, setPlatforms] = useState<string[]>([
+    "youtube",
+    "facebook",
+    "instagram",
+  ]);
+  const [busy, setBusy] = useState(false);
+
+  async function start() {
+    if (!idea.trim() || busy) return;
+    setBusy(true);
+    try {
+      const created = await createPipeline({
+        idea: idea.trim(),
+        notes: notes.trim() || undefined,
+        format,
+        platforms: platforms.length ? platforms : ["youtube"],
+      });
+      toast({
+        title: "Agen mulai bekerja",
+        description:
+          "Pipeline berjalan otomatis tahap demi tahap. Hasil review script dan video akhir akan muncul di menu Approval.",
+      });
+      onClose();
+      router.push(`/dashboard/automation/pipeline?id=${created.id}`);
+    } catch (e) {
+      toast({
+        title: "Gagal memulai",
+        description: e instanceof Error ? e.message : "Terjadi kesalahan.",
+        variant: "destructive",
+      });
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Video baru"
+    >
+      <Card className="max-h-[92dvh] w-full max-w-lg space-y-4 overflow-y-auto border border-border bg-card p-4 shadow-xl md:p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+              <Clapperboard className="h-5 w-5 text-teal-700" /> Video baru
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Tulis idenya saja. Agen mengerjakan riset, strategi, script, aset,
+              produksi video, QC, dan optimasi. Kamu tinggal mereview script dan
+              hasil akhir di menu <strong>Approval</strong>.
+            </p>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-11 w-11 shrink-0"
+            aria-label="Tutup"
+            onClick={onClose}
+            disabled={busy}
+          >
+            <X className="h-5 w-5" />
+          </Button>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="new-video-idea">Ide video</Label>
+          <Textarea
+            id="new-video-idea"
+            autoFocus
+            rows={3}
+            value={idea}
+            onChange={(e) => setIdea(e.target.value)}
+            placeholder="Contoh: Teknologi AI yang akan mengubah dunia pendidikan"
+            className="text-base"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="new-video-notes">Catatan (opsional)</Label>
+          <Textarea
+            id="new-video-notes"
+            rows={2}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Sudut pandang, target penonton, hal yang harus dihindari…"
+            className="text-base"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label>Format</Label>
+          <Select value={format} onValueChange={setFormat}>
+            <SelectTrigger className="h-12 text-base">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {FORMATS.map((f) => (
+                <SelectItem key={f} value={f}>
+                  {f}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-2">
+          <Label>Platform tujuan</Label>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {PIPELINE_PLATFORMS.map((p) => (
+              <label key={p.key} className="flex min-h-11 items-center gap-2 text-sm">
+                <Checkbox
+                  checked={platforms.includes(p.key)}
+                  disabled={!p.connected || busy}
+                  onCheckedChange={(checked) =>
+                    setPlatforms((prev) =>
+                      checked ? [...prev, p.key] : prev.filter((k) => k !== p.key),
+                    )
+                  }
+                />
+                {p.label}
+                {!p.connected && (
+                  <span className="text-xs text-muted-foreground">belum terhubung</span>
+                )}
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <p className="rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">
+          Setelah dimulai, kamu diarahkan ke halaman status pipeline. Badge menu
+          Approval menunjukkan jumlah hasil yang menunggu review-mu. Tidak ada
+          yang diterbitkan tanpa persetujuanmu.
+        </p>
+
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="outline" className="h-12" onClick={onClose} disabled={busy}>
+            Batal
+          </Button>
+          <Button className="h-12" onClick={() => void start()} disabled={busy || !idea.trim()}>
+            {busy ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Play className="mr-2 h-4 w-4" />
+            )}
+            Mulai, agen yang kerjakan
+          </Button>
+        </div>
+      </Card>
+    </div>
+  );
+}

@@ -105,7 +105,8 @@ export default function PipelineVideoPage() {
   }, [selected?.id]);
 
   useEffect(() => {
-    void refresh();
+    const id = new URLSearchParams(window.location.search).get('id') ?? undefined;
+    void refresh(id);
     const timer = setInterval(() => void refresh(), 15000);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -142,6 +143,16 @@ export default function PipelineVideoPage() {
           </Button>
         }
       />
+
+      <div className="rounded-lg border border-teal-700/30 bg-teal-700/5 p-4 text-sm">
+        <p className="font-medium">Cukup masukkan ide, agen yang mengerjakan.</p>
+        <p className="mt-1 text-muted-foreground">
+          Status tiap tahap terlihat di halaman ini. Saat script dan hasil akhir
+          siap, keduanya masuk menu <strong>Approval</strong> (badge-nya menunjukkan
+          jumlah menunggu) untuk kamu setujui, minta revisi, atau tolak. Hasil
+          akhir yang kamu review memuat file video MP4 yang bisa diputar.
+        </p>
+      </div>
 
       <Card className="space-y-4 p-4 sm:p-5">
         <h2 className="flex items-center gap-2 font-semibold">
@@ -463,7 +474,23 @@ export default function PipelineVideoPage() {
                                 />
                               </div>
                               <Button
-                                disabled={busy}
+                                disabled={
+                                  busy ||
+                                  !stages.some(
+                                    (st) =>
+                                      (st.provider as { video?: PipelineVideoFile })?.video
+                                        ?.public_url,
+                                  )
+                                }
+                                title={
+                                  stages.some(
+                                    (st) =>
+                                      (st.provider as { video?: PipelineVideoFile })?.video
+                                        ?.public_url,
+                                  )
+                                    ? undefined
+                                    : 'Menunggu file video MP4 selesai dirender'
+                                }
                                 onClick={() =>
                                   void act(
                                     async () => {
