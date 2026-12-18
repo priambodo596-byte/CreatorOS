@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/cors.ts";
+import { resolveRedirectUri } from "../_shared/redirect.ts";
 
 // Facebook Page OAuth (Meta Graph API). Profil pribadi TIDAK bisa
 // dipublish lewat Graph API; koneksi ini khusus Page yang dikelola user.
@@ -43,8 +44,10 @@ async function isSecretAdmin(email: string | null): Promise<boolean> {
     .select("email").eq("email", email.toLowerCase()).maybeSingle();
   return Boolean(data);
 }
-function redirectUri() {
-  return Deno.env.get("FACEBOOK_REDIRECT_URI") || REDIRECT_URI;
+// Mengikuti origin frontend (VPS atau Netlify lama) selama diizinkan
+// ALLOWED_ORIGINS; kedua URI terdaftar di aplikasi Meta.
+function redirectUri(req: Request) {
+  return resolveRedirectUri(req, "FACEBOOK_REDIRECT_URI", REDIRECT_URI);
 }
 
 async function requireUser(req: Request): Promise<{ id: string; email: string | null } | null> {
@@ -157,7 +160,7 @@ Deno.serve(async (req: Request) => {
         configIdConfigured: Boolean(creds?.configId),
         secretSource: creds?.source ?? null,
         canManageSecret: await isSecretAdmin(user.email),
-        redirectUri: redirectUri(),
+        redirectUri: redirectUri(req),
         scopes: SCOPES.split(","),
         connection: data ?? null,
       });
@@ -167,7 +170,7 @@ Deno.serve(async (req: Request) => {
       return json(req, {
         error: "App Secret Facebook belum tersimpan. Tempel dari kartu Facebook di Pusat Integrasi.",
         configured: false,
-        redirectUri: redirectUri(),
+        redirectUri: redirectUri(req),
       }, 400);
     }
 
@@ -184,7 +187,7 @@ Deno.serve(async (req: Request) => {
       const params = new URLSearchParams({
         client_id: creds.id,
         config_id: creds.configId,
-        redirect_uri: redirectUri(),
+        redirect_uri: redirectUri(req),
         response_type: "code",
         state,
       });
@@ -199,7 +202,7 @@ Deno.serve(async (req: Request) => {
       if (!code) return json(req, { error: "Kode OAuth kosong." }, 400);
       const short = await graph("/oauth/access_token", {
         client_id: creds.id, client_secret: creds.secret,
-        redirect_uri: redirectUri(), code,
+        redirect_uri: redirectUri(req), code,
       });
       // Token user jangka panjang (~60 hari); token Page darinya tidak kedaluwarsa selama izin utuh.
       const long = await graph("/oauth/access_token", {

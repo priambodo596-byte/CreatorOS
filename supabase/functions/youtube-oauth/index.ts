@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 import { getCorsHeaders } from "../_shared/cors.ts";
+import { resolveRedirectUri } from "../_shared/redirect.ts";
 
 function json(req: Request, body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -27,17 +28,12 @@ function getOAuthCredentials() {
   );
 }
 
-// Redirect URI wajib dari env, tanpa fallback domain lama. Nilai ini harus
-// persis sama dengan yang terdaftar di Google Cloud Console dan yang dipakai
-// saat menukar code, jadi kegagalan konfigurasi harus terlihat jelas.
-function getRedirectUri(): string {
-  const uri = Deno.env.get("YOUTUBE_REDIRECT_URI");
-  if (!uri) {
-    throw new Error(
-      "YOUTUBE_REDIRECT_URI belum diset sebagai Supabase Edge Function secret. Set ke URL callback frontend yang terdaftar di Google Cloud Console, lalu deploy ulang youtube-oauth.",
-    );
-  }
-  return uri;
+// Redirect URI mengikuti origin frontend (VPS atau Netlify lama) selama
+// origin itu ada di ALLOWED_ORIGINS; kedua URI terdaftar di Google Cloud.
+// Di luar itu fallback ke secret YOUTUBE_REDIRECT_URI, tanpa fallback
+// domain karangan agar kegagalan konfigurasi terlihat jelas.
+function getRedirectUri(req: Request): string {
+  return resolveRedirectUri(req, "YOUTUBE_REDIRECT_URI");
 }
 
 // youtube.upload dibutuhkan youtube-publish.
@@ -125,7 +121,7 @@ Deno.serve(async (req: Request) => {
       const state = crypto.randomUUID();
       const params = new URLSearchParams({
         client_id: creds.clientId,
-        redirect_uri: getRedirectUri(),
+        redirect_uri: getRedirectUri(req),
         response_type: "code",
         scope: SCOPES,
         // access_type offline + prompt consent wajib untuk reconnect:
@@ -157,7 +153,7 @@ Deno.serve(async (req: Request) => {
           code,
           client_id: creds.clientId,
           client_secret: creds.clientSecret,
-          redirect_uri: getRedirectUri(),
+          redirect_uri: getRedirectUri(req),
           grant_type: "authorization_code",
         }),
       });
