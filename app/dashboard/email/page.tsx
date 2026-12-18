@@ -104,6 +104,8 @@ export default function KotakEmailPage() {
   const [inReplyTo, setInReplyTo] = useState<string | undefined>(undefined);
   const [references, setReferences] = useState<string | undefined>(undefined);
   const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
 
   // Template
   const [templates, setTemplates] = useState<MailTemplate[]>([]);
@@ -176,6 +178,16 @@ export default function KotakEmailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, account]);
 
+  // Balasan dari luar (mis. Gmail) harus muncul tanpa muat ulang manual:
+  // segarkan daftar tiap 30 detik dan saat tab kembali fokus.
+  useEffect(() => {
+    if (tab !== 'masuk' && tab !== 'terkirim') return;
+    const timer = setInterval(() => { if (!opened) muatDaftar(); }, 30_000);
+    const onFocus = () => { if (!opened) muatDaftar(); };
+    window.addEventListener('focus', onFocus);
+    return () => { clearInterval(timer); window.removeEventListener('focus', onFocus); };
+  }, [tab, opened, muatDaftar]);
+
   const bukaEmail = async (m: MailSummary) => {
     setReading(true);
     setOpenedFolder(folder);
@@ -233,8 +245,14 @@ export default function KotakEmailPage() {
     setUseHtml(false);
     setInReplyTo(teruskan ? undefined : opened.messageId || undefined);
     setReferences(teruskan ? undefined : [opened.references, opened.messageId].filter(Boolean).join(' ') || undefined);
+    setSendError(null);
     setOpened(null);
     setTab('tulis');
+    setTimeout(() => {
+      bodyRef.current?.focus();
+      bodyRef.current?.setSelectionRange(0, 0);
+      bodyRef.current?.scrollIntoView({ block: 'center' });
+    }, 50);
   };
 
   const pakaiTemplate = (t: MailTemplate) => {
@@ -248,9 +266,11 @@ export default function KotakEmailPage() {
 
   const kirim = async () => {
     if (!to.trim() || !subject.trim() || (!bodyText.trim() && !bodyHtml.trim())) {
+      setSendError('Lengkapi tujuan, subjek, dan isi email dulu, lalu ketuk Kirim lagi.');
       toast({ title: 'Lengkapi tujuan, subjek, dan isi email dulu', variant: 'destructive' });
       return;
     }
+    setSendError(null);
     setSending(true);
     try {
       const r = await sendMail({
@@ -263,12 +283,15 @@ export default function KotakEmailPage() {
         inReplyTo,
         references,
       });
+      if (!r.ok) throw new Error(r.message || 'Server email menolak kiriman ini.');
       toast({ title: 'Email terkirim', description: r.message });
       setTo(''); setCc(''); setSubject(''); setBodyText(''); setBodyHtml('');
       setInReplyTo(undefined); setReferences(undefined);
       setTab('terkirim');
     } catch (e) {
-      toast({ title: 'Gagal mengirim', description: e instanceof Error ? e.message : undefined, variant: 'destructive' });
+      const pesan = e instanceof Error ? e.message : 'Gagal mengirim email.';
+      setSendError(pesan);
+      toast({ title: 'Gagal mengirim', description: pesan, variant: 'destructive' });
     } finally {
       setSending(false);
     }
@@ -554,7 +577,7 @@ export default function KotakEmailPage() {
           </div>
           <div className="mt-4">
             <label className="mb-1.5 block text-sm text-muted-foreground">Isi email (teks)</label>
-            <Textarea value={bodyText} onChange={(e) => setBodyText(e.target.value)} rows={9} placeholder={'Halo {{nama}},\n\n…'} />
+            <Textarea ref={bodyRef} value={bodyText} onChange={(e) => setBodyText(e.target.value)} rows={9} placeholder={'Tulis balasanmu di sini…\n\nHalo {{nama}}, …'} />
           </div>
           <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-2 text-sm">
             <input type="checkbox" checked={useHtml} onChange={(e) => setUseHtml(e.target.checked)} className="h-4 w-4" />
@@ -566,7 +589,12 @@ export default function KotakEmailPage() {
               <Textarea value={bodyHtml} onChange={(e) => setBodyHtml(e.target.value)} rows={7} className="font-mono text-xs" />
             </div>
           )}
-          <div className="mt-5 flex justify-end">
+          {sendError && (
+            <p role="alert" className="mt-4 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+              {sendError}
+            </p>
+          )}
+          <div className="sticky bottom-3 z-10 mt-5 flex justify-end rounded-xl border border-border bg-background/95 p-2 shadow-sm backdrop-blur">
             <Button className="min-h-11 w-full sm:w-auto" onClick={kirim} disabled={sending}>
               {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
               {sending ? 'Mengirim…' : `Kirim dari ${account}`}
