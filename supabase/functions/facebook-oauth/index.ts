@@ -189,8 +189,16 @@ Deno.serve(async (req: Request) => {
         config_id: creds.configId,
         redirect_uri: redirectUri(req),
         response_type: "code",
+        // Wajib untuk Facebook Login for Business: tanpa ini Meta
+        // menolak response_type code dari configuration dan dialog
+        // berakhir di "Maaf, ada masalah" setelah user menekan
+        // Lanjutkan (terjadi 17 & 18 Des 2026).
+        override_default_response_type: "true",
         state,
       });
+      console.log(
+        `facebook auth-url dibuat redirect_uri=${redirectUri(req)} config_id=${creds.configId}`,
+      );
       return json(req, {
         authUrl: `https://www.facebook.com/v21.0/dialog/oauth?${params}`,
         state,
