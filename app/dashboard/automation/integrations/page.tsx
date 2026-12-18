@@ -39,9 +39,10 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabase-client";
 import { ConnectionsPanel } from "@/components/dashboard/connections-panel";
 import { FacebookPanel } from "@/components/dashboard/facebook-panel";
+import { IntegrationStatusGrid } from "@/components/dashboard/integration-status-grid";
+import { VideoModelsPanel } from "@/components/dashboard/video-models-panel";
 import {
   fetchGoogleConnections,
-  fetchAIProviderKeys,
   fetchSocialConnections,
   fetchAutomationConnections,
   fetchNotificationChannels,
@@ -405,6 +406,16 @@ export default function IntegrationsCenterPage() {
           </div>
         }
       />
+
+      <Card className="bg-card border border-border shadow-xs p-4 sm:p-5">
+        <h2 className="mb-1 font-display text-lg font-semibold">Status semua integrasi</h2>
+        <p className="mb-4 text-sm text-muted-foreground">
+          Ringkasan ini sumbernya sama persis dengan Pengaturan &gt; Integrasi:
+          YouTube, Facebook, model AI, email, dan logo dibaca dari data yang
+          sama, jadi statusnya tidak pernah berbeda antarmenu.
+        </p>
+        <IntegrationStatusGrid />
+      </Card>
 
       <Tabs value={tab} onValueChange={changeTab}>
         <TabsList className="bg-muted border border-border flex flex-wrap gap-2 h-auto p-2">
@@ -893,19 +904,25 @@ export default function IntegrationsCenterPage() {
           />
         )}
 
-        {/* AI Providers */}
+        {/* AI Providers: panel yang sama dengan Pengaturan > Model AI */}
         {tab === "ai" && (
-          <ConnectionsPanel
-            title="Provider AI"
-            description="Kunci API provider AI, tersimpan write-only: tidak bisa dibaca kembali dari browser. AI Studio saat ini tetap antrean pribadi Muse."
-            emptyTitle="Belum ada kunci provider AI"
-            emptyDescription="Tambahkan kunci OpenAI, Anthropic, atau provider lain."
-            table="ai_provider_keys"
-            fetchRows={fetchAIProviderKeys}
-            createFields={[{ key: "provider", label: "Provider", required: true, placeholder: "openai" }, { key: "name", label: "Key Name", placeholder: "Production Key" }, { key: "api_key", label: "API Key", type: "password", required: true, placeholder: "sk-..." }]}
-            initialValues={{status: "configured", is_active: true}}
-            columns={[{ key: "name", label: "Name" }, { key: "provider", label: "Provider" }]}
-          />
+          <Card className="bg-card border border-border shadow-xs space-y-6 p-4 sm:p-5">
+            <div>
+              <h2 className="mb-1 font-display text-lg font-semibold">Provider AI</h2>
+              <p className="text-sm text-muted-foreground">
+                Model teks agen berjalan lewat provider teks yang sama dengan
+                Pengaturan &gt; Model AI. Model video AI di bawah ini panel
+                yang sama persis: menyimpan atau memutus key di sini langsung
+                terbaca di Pengaturan, dan sebaliknya.
+              </p>
+              <Button variant="outline" size="sm" className="mt-3 min-h-11" asChild>
+                <Link href="/dashboard/settings?tab=models">
+                  Buka Pengaturan &gt; Model AI
+                </Link>
+              </Button>
+            </div>
+            <VideoModelsPanel />
+          </Card>
         )}
 
         {/* Storage */}
@@ -913,9 +930,8 @@ export default function IntegrationsCenterPage() {
           <ProviderFramework
             title="Penyimpanan"
             icon={HardDrive}
-            note="Penyimpanan file video dan aset selain Supabase Storage bawaan."
+            note="Supabase Storage bawaan sudah aktif untuk video dan aset. Provider di bawah ini tambahan yang belum terhubung."
             items={[
-              { name: "Supabase Storage", description: "Bucket bawaan proyek Supabase." },
               { name: "Cloudflare R2", description: "Object storage untuk file besar." },
               { name: "Amazon S3", description: "Object storage AWS." },
             ]}
@@ -941,7 +957,7 @@ export default function IntegrationsCenterPage() {
         {tab === "automation" && (
           <ConnectionsPanel
             title="Layanan Otomasi"
-            description="Catatan layanan otomasi eksternal. Executor workflow CreatorOS belum tersedia."
+            description="Catatan layanan otomasi eksternal. Workflow CreatorOS sendiri berjalan di menu Pembuat Workflow dan Agen AI."
             emptyTitle="Belum ada catatan layanan otomasi"
             emptyDescription="Catat Zapier, Make, n8n, atau layanan lain."
             table="automation_connections"
@@ -956,7 +972,7 @@ export default function IntegrationsCenterPage() {
         {tab === "notifications" && (
           <ConnectionsPanel
             title="Kanal Notifikasi"
-            description="Catatan tujuan notifikasi. Pengiriman notifikasi otomatis belum tersedia."
+            description="Catatan tujuan notifikasi eksternal. Pemberitahuan pemilik dan email otomatis diatur di Kotak Email > Otomatisasi."
             emptyTitle="Belum ada catatan kanal notifikasi"
             emptyDescription="Catat email, Slack, Discord, atau webhook."
             table="notification_channels"

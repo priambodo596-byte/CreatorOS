@@ -19,7 +19,6 @@ import {
   Trash2,
   Sparkles,
   Loader2,
-  Youtube,
   Mail,
   ArrowRight,
 } from 'lucide-react';
@@ -42,6 +41,7 @@ import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase-client';
 import { cn } from '@/lib/utils';
 import { VideoModelsPanel } from '@/components/dashboard/video-models-panel';
+import { IntegrationStatusGrid } from '@/components/dashboard/integration-status-grid';
 import {
   TEXT_PROVIDER_LABEL,
   TEXT_TIER_LABEL,
@@ -98,8 +98,18 @@ export default function SettingsPage() {
   const [newKeyName, setNewKeyName] = useState('');
   const [generatedKey, setGeneratedKey] = useState<string | null>(null);
 
-  const [ytConnected, setYtConnected] = useState(false);
-  const [loadingIntegrations, setLoadingIntegrations] = useState(true);
+  const [tab, setTab] = useState('profile');
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get('tab');
+    const tabs = ['profile','workspace','team','billing','api','models','notifications','integrations'];
+    if (wanted && tabs.includes(wanted)) setTab(wanted);
+  }, []);
+  const changeTab = (value: string) => {
+    setTab(value);
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', value);
+    window.history.replaceState({}, '', url.toString());
+  };
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -156,22 +166,11 @@ export default function SettingsPage() {
     setLoadingKeys(false);
   }, [toast]);
 
-  const loadIntegrations = useCallback(async () => {
-    setLoadingIntegrations(true);
-    const { data } = await supabase
-      .from('youtube_connections')
-      .select('id')
-      .maybeSingle();
-    setYtConnected(!!data);
-    setLoadingIntegrations(false);
-  }, []);
-
   useEffect(() => {
     loadData();
     loadTeam();
     loadApiKeys();
-    loadIntegrations();
-  }, [loadData, loadTeam, loadApiKeys, loadIntegrations]);
+  }, [loadData, loadTeam, loadApiKeys ]);
 
   const handleSaveProfile = async () => {
     if (!authUser) return;
@@ -308,8 +307,8 @@ export default function SettingsPage() {
         </div>
       </Card>
 
-      <Tabs defaultValue="profile">
-        <TabsList className="flex-wrap">
+      <Tabs value={tab} onValueChange={changeTab}>
+        <TabsList className="flex h-auto max-w-full flex-wrap justify-start gap-1 p-1">
           <TabsTrigger value="profile"><User className="mr-1.5 h-4 w-4" />Profil</TabsTrigger>
           <TabsTrigger value="workspace"><SettingsIcon className="mr-1.5 h-4 w-4" />Workspace</TabsTrigger>
           <TabsTrigger value="team"><Users className="mr-1.5 h-4 w-4" />Tim</TabsTrigger>
@@ -634,57 +633,16 @@ export default function SettingsPage() {
           </Card>
         </TabsContent>
 
-        {/* Integrations */}
+        {/* Integrations: sumber status yang sama dengan Pusat Integrasi */}
         <TabsContent value="integrations">
-          <Card className="p-6">
-            <h2 className="mb-6 font-display text-lg font-semibold">Integrasi</h2>
-            {loadingIntegrations ? (
-              <div className="flex items-center gap-3 py-8">
-                <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                <span className="text-sm text-muted-foreground">Memuat integrasi…</span>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-                <div className="rounded-xl border border-border bg-muted/40 p-4 hover:border-primary/30 transition-colors">
-                  <div className="mb-3 flex items-center justify-between">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted text-destructive">
-                      <Youtube className="h-5 w-5" />
-                    </div>
-                    <Badge variant="secondary" className={ytConnected ? 'bg-success/15 text-success' : ''}>
-                      {ytConnected ? 'Terhubung' : 'Belum terhubung'}
-                    </Badge>
-                  </div>
-                  <p className="text-sm font-medium">YouTube</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Sinkronkan data dan analitik channel</p>
-                  <Button variant={ytConnected ? 'outline' : 'default'} size="sm" className="mt-3 w-full" asChild>
-                    <a href="/dashboard/automation/integrations">{ytConnected ? 'Kelola' : 'Hubungkan'}</a>
-                  </Button>
-                </div>
-                {[
-                  { name: 'OpenAI', connected: false },
-                  { name: 'Anthropic', connected: false },
-                  { name: 'ElevenLabs', connected: false },
-                  { name: 'Zapier', connected: false },
-                  { name: 'Slack', connected: false },
-                ].map((int) => (
-                  <div key={int.name} className="rounded-xl border border-border bg-muted/40 p-4 hover:border-primary/30 transition-colors">
-                    <div className="mb-3 flex items-center justify-between">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted text-sm font-semibold text-muted-foreground">
-                        {int.name.charAt(0)}
-                      </div>
-                      <Badge variant="secondary" className={int.connected ? 'bg-success/15 text-success' : ''}>
-                        {int.connected ? 'Terhubung' : 'Belum terhubung'}
-                      </Badge>
-                    </div>
-                    <p className="text-sm font-medium">{int.name}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">Belum tersedia — integrasi ini belum dibangun.</p>
-                    <Button variant="outline" size="sm" className="mt-3 w-full" disabled>
-                      Hubungkan (belum tersedia)
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
+          <Card className="p-4 sm:p-6">
+            <h2 className="mb-2 font-display text-lg font-semibold">Integrasi</h2>
+            <p className="mb-4 text-sm text-muted-foreground">
+              Status ini dibaca dari sumber yang sama dengan Pusat Integrasi,
+              jadi tidak ada status yang berbeda antarmenu. Tombol tiap kartu
+              membuka halaman pengelolanya.
+            </p>
+            <IntegrationStatusGrid />
           </Card>
         </TabsContent>
       </Tabs>

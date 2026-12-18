@@ -1200,3 +1200,21 @@ script/style 'unsafe-inline' masih perlu untuk skrip inline hidrasi
 ekspor statis + style inline komponen — itu sisa temuan pemindai yang
 disengaja. Typecheck/lint/build bersih, halaman kunci HTTP 200 live,
 backup versi sebelumnya di /opt/creatoros/site.old.
+
+### Sinkronisasi Pusat Integrasi = Pengaturan + responsif — 2026-12-18
+
+Rio mempertanyakan Pusat Integrasi vs Pengaturan dan UI/UX semua
+device. Audit menemukan tab Integrasi di Pengaturan masih hardcode
+(OpenAI/Anthropic/dll "belum terhubung", tanpa Facebook/model video/
+email/logo) dan tab Provider AI di Pusat Integrasi memakai tabel kunci
+manual terpisah dari Pengaturan > Model AI. Perbaikan: satu komponen
+`IntegrationStatusGrid` (YouTube, Facebook Page, model teks, model
+video + sisa batas, email domain, logo) dirender di kedua menu dari
+sumber data yang sama dengan tautan ke pengelola masing-masing; tab
+Provider AI memakai VideoModelsPanel yang sama dengan Pengaturan;
+Pengaturan mendukung ?tab=models/integrations; badge global boleh
+membungkus teks (sebelumnya meluber 8px di menu Agen AI pada 360px);
+sumber status lambat diberi batas 8 detik agar kartu lain tetap tampil.
+Uji responsif akun sementara (dibersihkan): 29 rute menu utama x
+320/360/393/430/768/1024/1280/1440px = 232 pengukuran, 0 gulir
+horizontal, navtab Pengaturan 44px dan bisa diketuk di HP.
