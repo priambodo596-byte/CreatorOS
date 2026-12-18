@@ -310,6 +310,19 @@ export async function approveFinal(
       'File video MP4 belum jadi. Approval final dibuka setelah render selesai dan videonya bisa diputar di menu Approval.',
     );
   }
+  const fmt = (pipeline.format || '').toLowerCase();
+  const vw = Number(renderedVideo.width || 0);
+  const vh = Number(renderedVideo.height || 0);
+  if (fmt.includes('vertikal') && !(vh > vw)) {
+    throw new Error(
+      `Video hasil render ${vw}x${vh} masih horizontal, padahal format terpilih vertikal. Minta Agen Produksi render ulang vertikal 720x1280 sebelum approval final.`,
+    );
+  }
+  if (fmt.includes('horizontal') && !(vw > vh)) {
+    throw new Error(
+      `Video hasil render ${vw}x${vh} masih vertikal, padahal format terpilih horizontal. Minta Agen Produksi render ulang horizontal 1280x720 sebelum approval final.`,
+    );
+  }
   const marker = `video-pipeline:${pipeline.id}`;
   const { data: existing } = await supabase
     .from('content_items')

@@ -325,7 +325,7 @@ export default function PipelineVideoPage() {
                     <p className="mt-1 text-sm text-muted-foreground">
                       {video.duration_seconds ? `${Math.round(video.duration_seconds)} detik` : ''}
                       {video.width && video.height ? ` · ${video.width}x${video.height}` : ''}
-                      {' · '}visual grafis animasi dibuat sendiri, narasi{' '}
+                      {' · '}visual karakter ilustrasi vektor orisinal (generator gambar AI belum terhubung), narasi{' '}
                       {video.voice_source === 'tanpa-narasi' ? 'belum ada (teks di layar)' : 'TTS Bahasa Indonesia'},
                       subtitle terbakar, musik orisinal. Berhenti di approval kamu, belum diterbitkan.
                     </p>

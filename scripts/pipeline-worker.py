@@ -9,7 +9,7 @@ engine.mjs lewat node, sama persis dengan UI). Tahap 8 publishing tidak
 pernah dijalankan worker ini — publish hanya setelah approval final Rio
 lewat Upload Center/jalur platform yang ada. Setelah tahap 5 selesai,
 worker ini merender FILE VIDEO MP4 nyata dari storyboard tahap 3 lewat
-scripts/pipeline-render.py (grafis animasi sendiri + narasi TTS +
+scripts/pipeline-render.py (karakter ilustrasi vektor + dialog/narasi TTS +
 subtitle terbakar + musik orisinal) dan menautkannya ke tahap 5/7,
 supaya Rio bisa memutarnya di halaman Pipeline Video sebelum approval.
 
@@ -155,7 +155,7 @@ def render_video(pipeline):
     try:
         proc = subprocess.run(
             [python, os.path.join(ROOT, "scripts", "pipeline-render.py"),
-             pipeline["id"]],
+             pipeline["id"], "--force"],
             capture_output=True, text=True, cwd=ROOT, timeout=900)
         if proc.returncode != 0:
             log_message(pipeline, 5, 6, "return",
