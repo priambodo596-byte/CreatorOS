@@ -114,27 +114,32 @@ def headline(text, idx):
 
 def parse_scenes(script_text):
     """Ambil adegan dialog/narasi beserta pembicaranya dari naskah tahap 3."""
-    scenes=[]
+    scenes=[]; quoted=[]
     for raw in (script_text or '').splitlines():
-        line=raw.strip().lstrip('-').strip()
-        m=re.match(r'\*\*([^*]{2,40}?)(?:\s*\([^)]*\))?:\*\*\s*"([^"]+)"', line)
+        is_quote=raw.strip().startswith('>')
+        line=raw.strip().lstrip('>-').strip()
+        m=re.match(r'\*\*([^*]{2,40}?)(?:\s*\([^)]*\))?:\*\*\s*(?:\*\([^)]*\)\*\s*)?"([^"]+)"', line)
         if not m:
-            m=re.match(r'([A-Z][A-Za-zÀ-ÿ ]{1,30}?)(?:\s*\([^)]*\))?:\s*"([^"]+)"', line)
+            m=re.match(r'([A-Z][A-Za-zÀ-ÿ ]{1,30}?)(?:\s*\([^)]*\))?:\s*(?:\*\([^)]*\)\*\s*)?"([^"]+)"', line)
         if m:
             speaker=re.sub(r'\s+',' ',m.group(1)).strip(' *')
-            text=re.sub(r'\s+',' ',m.group(2)).strip()
+            text=re.sub(r'\s+',' ',re.sub(r'[\U0001F000-\U0001FAFF☀-➿️]','',m.group(2))).strip()
             if speaker.lower().startswith(('vo','voice','narator','suara kulkas')):
                 speaker='Narator'
-            if speaker.lower() not in ('teks layar','teks bubble','visual','dialog') and len(text)>8 and (speaker,text) not in [(x['speaker'],x['text']) for x in scenes]:
+            if speaker.lower() not in ('teks layar','teks bubble','visual','dialog','text','teks') and len(re.sub(r'[^A-Za-zÀ-ÿ0-9]','',text))>=3 and (speaker,text) not in [(x['speaker'],x['text']) for x in scenes]:
                 scenes.append({'speaker':speaker,'text':text})
+                if is_quote: quoted.append({'speaker':speaker,'text':text})
+    # Dialog dalam blockquote adalah naskah sebenarnya; baris "Nama: ..."
+    # di bagian aset/catatan sesudahnya bukan dialog.
+    if len(quoted)>=4: scenes=quoted
     if len(scenes)>=4:
         # Utamakan dialog karakter, sisipkan narator secukupnya.
         dialog=[x for x in scenes if x['speaker']!='Narator']
         if len(dialog)>=4:
             # Dialog berkarakter: TANPA narator tunggal. Tiap tokoh
             # berbicara sendiri dengan suaranya masing-masing.
-            return dialog[:12]
-        return scenes[:12]
+            return dialog[:60]
+        return scenes[:60]
     return [{'speaker':'Narator','text':t} for t in parse_narration(script_text)]
 
 CHAR_COLORS=[(249,115,22),(34,197,94),(14,165,233),(236,72,153),(234,179,8),(168,85,247),(239,68,68),(20,184,166)]
@@ -235,7 +240,9 @@ def draw_frame(idx, total, scene, characters, title, t=0.0, mouth=0.0):
     f_name=ImageFont.truetype(FONT_BOLD,27)
     f_sub=ImageFont.truetype(FONT_BOLD,31 if vertical else 30)
     d.rounded_rectangle([28,26,W-28,82],18,fill=(15,23,42,190))
-    tt=title.upper();
+    # Judul bisa berisi teks riset panjang: ambil baris pertama saja dan
+    # potong sebelum diukur, supaya loop textlength tidak O(n^2) per frame.
+    tt=' '.join(str(title).splitlines()[0].strip(' #*').upper().split())[:70] if str(title).strip() else '';
     while d.textlength(tt,font=f_title)>W-90 and len(tt)>10: tt=tt[:-1]
     d.text((W//2,54),tt,font=f_title,fill='white',anchor='mm')
     speaker=scene['speaker']
@@ -256,7 +263,7 @@ def draw_frame(idx, total, scene, characters, title, t=0.0, mouth=0.0):
         active=(name==speaker)
         draw_character(d,name,cx,cy,sc*(1.12 if active else 0.92),idx+(0 if active else 1),active,
                        t=t,mouth=mouth if active else 0.0,phase=ci*1.7)
-        label=name.upper()[:18]
+        label=' '.join(str(name).upper().split())[:18]
         tw=d.textlength(label,font=f_name)
         d.rounded_rectangle([cx-tw/2-14,cy+185*sc,cx+tw/2+14,cy+228*sc],14,fill=(15,23,42,215))
         d.text((cx,cy+206*sc),label,font=f_name,fill='white',anchor='mm')

@@ -16,6 +16,7 @@ supaya Rio bisa memutarnya di halaman Pipeline Video sebelum approval.
 Usage: python3 scripts/pipeline-worker.py
 Exit 0 selalu bila sinkronisasi jalan; JSON ringkasan ke stdout.
 """
+import fcntl
 import json
 import os
 import subprocess
@@ -192,6 +193,15 @@ def render_video(pipeline):
     python = os.path.join(ROOT, ".tts-venv", "bin", "python")
     if not os.path.exists(python):
         python = sys.executable
+    # Satu render saja dalam satu waktu: pengecek antrean berjalan tiap
+    # ±2 menit, render bersamaan hanya saling memperlambat sampai timeout.
+    lock_fh = open(os.path.join(ROOT, ".pipeline-render.lock"), "w")
+    try:
+        fcntl.flock(lock_fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock_fh.close()
+        return {"ok": False, "skipped": True,
+                "error": "Render lain masih berjalan; dilewati run ini."}
     try:
         proc = subprocess.run(
             [python, os.path.join(ROOT, "scripts", "pipeline-render.py"),
@@ -210,6 +220,8 @@ def render_video(pipeline):
         return {"ok": True}
     except Exception as e:  # render tidak boleh menggagalkan pipeline teks
         return {"ok": False, "error": str(e)[:300]}
+    finally:
+        lock_fh.close()
 
 
 def sweep_missing_videos(actions):
@@ -228,10 +240,11 @@ def sweep_missing_videos(actions):
         if pipes and pipes[0]["status"] != "rejected" \
                 and not vegetable_world_blocked(pipes[0]):
             result = render_video(pipes[0])
-            actions.append({"pipeline": st["pipeline_id"], "stage": 5,
-                            "action": "video_rendered" if result["ok"]
-                            else "video_render_failed",
-                            "error": result.get("error")})
+            if not result.get("skipped"):
+                actions.append({"pipeline": st["pipeline_id"], "stage": 5,
+                                "action": "video_rendered" if result["ok"]
+                                else "video_render_failed",
+                                "error": result.get("error")})
 
 
 def main():
@@ -347,10 +360,11 @@ def main():
                                     "error": blocked})
                     continue
                 rendered = render_video(pipeline)
-                actions.append({"pipeline": pipeline["id"], "stage": 5,
-                                "action": "video_rendered" if rendered["ok"]
-                                else "video_render_failed",
-                                "error": rendered.get("error")})
+                if not rendered.get("skipped"):
+                    actions.append({"pipeline": pipeline["id"], "stage": 5,
+                                    "action": "video_rendered" if rendered["ok"]
+                                    else "video_render_failed",
+                                    "error": rendered.get("error")})
             if stage["stage_no"] == 4:
                 blocked = vegetable_world_blocked(pipeline)
                 if blocked:
