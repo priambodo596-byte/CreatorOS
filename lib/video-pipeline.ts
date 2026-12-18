@@ -1,4 +1,5 @@
 import { supabase } from './supabase-client';
+import { renderedVideoMeetsStandard } from './video-standard.mjs';
 import { withTextProviderParams } from './text-provider';
 import { PIPELINE_STAGES, buildStagePrompt, stageByNo } from './video-pipeline-engine.mjs';
 import { agentRoleByStage } from './agent-orchestration.mjs';
@@ -308,6 +309,11 @@ export async function approveFinal(
   if (!renderedVideo) {
     throw new Error(
       'File video MP4 belum jadi. Approval final dibuka setelah render selesai dan videonya bisa diputar di menu Approval.',
+    );
+  }
+  if (!renderedVideoMeetsStandard(renderedVideo)) {
+    throw new Error(
+      'Video hasil render belum memenuhi standar karakter bergerak + lip-sync + suara per karakter (masih gaya lama: gambar diam/narator tunggal). Minta Agen Produksi render ulang sebelum approval final.',
     );
   }
   const fmt = (pipeline.format || '').toLowerCase();

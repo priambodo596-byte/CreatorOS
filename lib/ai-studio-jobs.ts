@@ -1,4 +1,5 @@
 import { supabase } from './supabase-client';
+import { VIDEO_STANDARD } from './video-standard.mjs';
 import { withTextProviderParams } from './text-provider';
 
 /**
@@ -73,7 +74,9 @@ export async function enqueueAIStudioJob(input: {
     .insert({
       user_id: userData.user.id,
       kind: input.kind,
-      prompt: input.prompt,
+      prompt: ['script','storyboard'].includes(input.kind)
+        ? `${input.prompt}\n\n${VIDEO_STANDARD}`
+        : input.prompt,
       params: withTextProviderParams(input.kind, input.params ?? {}),
       status: 'pending',
     })

@@ -121,10 +121,9 @@ def parse_scenes(script_text):
         # Utamakan dialog karakter, sisipkan narator secukupnya.
         dialog=[x for x in scenes if x['speaker']!='Narator']
         if len(dialog)>=4:
-            out=[]; narr=[x for x in scenes if x['speaker']=='Narator']
-            if narr: out.append(narr[0])
-            out+=dialog[:11]
-            return out[:12]
+            # Dialog berkarakter: TANPA narator tunggal. Tiap tokoh
+            # berbicara sendiri dengan suaranya masing-masing.
+            return dialog[:12]
         return scenes[:12]
     return [{'speaker':'Narator','text':t} for t in parse_narration(script_text)]
 
@@ -132,18 +131,26 @@ CHAR_COLORS=[(249,115,22),(34,197,94),(14,165,233),(236,72,153),(234,179,8),(168
 def char_color(name):
     return CHAR_COLORS[sum(name.encode())%len(CHAR_COLORS)]
 
-def draw_character(d, name, cx, cy, scale, expr, active):
+def draw_character(d, name, cx, cy, scale, expr, active, t=0.0, mouth=0.0, phase=0.0):
     """Karakter ilustrasi vektor orisinal, konsisten per nama tokoh."""
     col=char_color(name); low=name.lower(); s=scale
+    # Animasi hidup: badan bergoyang, memantul saat berbicara.
+    bounce = abs(math.sin(t*7.0+phase))*(14 if active else 5)*s
+    sway = math.sin(t*2.6+phase)*(10 if active else 5)*s
+    cx = cx + sway; cy = cy - bounce
     # bayangan + kaki/lengan
     d.ellipse([cx-70*s,cy+150*s,cx+70*s,cy+178*s],fill=(0,0,0,70))
-    arm_y=cy+40*s; lift=(-55 if expr%3==0 else 25)*s
-    d.line([cx-45*s,arm_y,cx-105*s,arm_y+lift],fill=(60,40,30),width=max(5,int(13*s)))
-    d.line([cx+45*s,arm_y,cx+105*s,arm_y-lift],fill=(60,40,30),width=max(5,int(13*s)))
+    arm_y=cy+40*s
+    wave=math.sin(t*9.0+phase)*(46 if active else 14)*s
+    d.line([cx-45*s,arm_y,cx-105*s,arm_y-30*s+wave],fill=(60,40,30),width=max(5,int(13*s)))
+    d.line([cx+45*s,arm_y,cx+105*s,arm_y-30*s-wave],fill=(60,40,30),width=max(5,int(13*s)))
+    for hx,hy in [(cx-105*s,arm_y-30*s+wave),(cx+105*s,arm_y-30*s-wave)]:
+        d.ellipse([hx-13*s,hy-13*s,hx+13*s,hy+13*s],fill=(255,205,160))
     if 'wortel' in low:
         d.polygon([(cx-62*s,cy-95*s),(cx+62*s,cy-95*s),(cx,cy+165*s)],fill=(249,115,22),outline=(154,52,18))
+        leaf=math.sin(t*6.0+phase)*16*s
         for dx in (-38,0,38):
-            d.polygon([(cx+dx*s,cy-95*s),(cx+(dx-18)*s,cy-175*s),(cx+(dx+22)*s,cy-160*s)],fill=(34,197,94))
+            d.polygon([(cx+dx*s,cy-95*s),(cx+(dx-18)*s+leaf,cy-175*s),(cx+(dx+22)*s+leaf,cy-160*s)],fill=(34,197,94))
         face_y=cy-35*s
     elif 'bayam' in low:
         for dx,dy in [(-55,-70),(0,-105),(55,-70),(-35,-20),(35,-20)]:
@@ -165,32 +172,37 @@ def draw_character(d, name, cx, cy, scale, expr, active):
         face_y=cy-48*s
     # wajah: mata, alis, mulut berubah per adegan
     eye_dx=27*s; eye_r=(11 if expr%3 else 8)*s
+    blink = (t+phase) % 3.1 < 0.13
     for dx in (-eye_dx,eye_dx):
-        d.ellipse([cx+dx-eye_r,face_y-eye_r,cx+dx+eye_r,face_y+eye_r],fill=(25,25,25))
-        d.ellipse([cx+dx-3*s,face_y-5*s,cx+dx+3*s,face_y+1*s],fill='white')
+        if blink:
+            d.line([cx+dx-eye_r,face_y,cx+dx+eye_r,face_y],fill=(25,25,25),width=max(3,int(5*s)))
+        else:
+            d.ellipse([cx+dx-eye_r,face_y-eye_r,cx+dx+eye_r,face_y+eye_r],fill=(25,25,25))
+            d.ellipse([cx+dx-3*s,face_y-5*s,cx+dx+3*s,face_y+1*s],fill='white')
     brow=(-12 if expr%3==0 else 4)*s
     d.line([cx-42*s,face_y-28*s+brow,cx-14*s,face_y-34*s],fill=(40,30,25),width=max(3,int(6*s)))
     d.line([cx+14*s,face_y-34*s,cx+42*s,face_y-28*s+brow],fill=(40,30,25),width=max(3,int(6*s)))
-    if expr%3==0:
-        d.ellipse([cx-17*s,face_y+24*s,cx+17*s,face_y+58*s],fill=(120,35,35))
-    elif expr%3==1:
-        d.arc([cx-30*s,face_y+12*s,cx+30*s,face_y+58*s],15,165,fill=(90,35,35),width=max(3,int(6*s)))
+    # Mulut membuka-menutup mengikuti amplitudo suara dialog (lip-sync).
+    if active:
+        mh=(6+44*max(0.0,min(1.0,mouth)))*s; mw=(15+13*mouth)*s
+        d.ellipse([cx-mw,face_y+40*s-mh/2,cx+mw,face_y+40*s+mh/2],fill=(120,35,35))
+        if mouth>0.25:
+            d.ellipse([cx-mw*0.55,face_y+40*s+mh*0.08,cx+mw*0.55,face_y+40*s+mh*0.42],fill=(244,114,182))
     else:
-        d.line([cx-24*s,face_y+40*s,cx+24*s,face_y+34*s],fill=(90,35,35),width=max(3,int(6*s)))
+        d.arc([cx-26*s,face_y+14*s,cx+26*s,face_y+54*s],15,165,fill=(90,35,35),width=max(3,int(6*s)))
     for dx in (-48,48):
         d.ellipse([cx+(dx-13)*s,face_y+16*s,cx+(dx+13)*s,face_y+36*s],fill=(244,114,182,120))
     if active:
         d.ellipse([cx-118*s,cy-190*s,cx+118*s,cy+190*s],outline=(255,255,255,190),width=max(3,int(5*s)))
 
-def draw_scene(path, idx, total, scene, characters, title):
-    from PIL import Image, ImageDraw, ImageFont
-    vertical = H > W
-    img = Image.new("RGB", (W, H), (186, 230, 253))
-    d = ImageDraw.Draw(img, "RGBA")
-    # Latar dapur/kulkas: dinding, rak, lantai — adegan, bukan slide teks.
+_BG_CACHE={}
+def _background():
+    if (W,H) in _BG_CACHE: return _BG_CACHE[(W,H)]
+    from PIL import Image, ImageDraw
+    vertical=H>W
+    img=Image.new('RGB',(W,H),(186,230,253)); d=ImageDraw.Draw(img,'RGBA')
     for y in range(H):
-        t=y/H
-        d.line([(0,y),(W,y)],fill=(int(186-70*t),int(230-80*t),int(253-60*t)))
+        t=y/H; d.line([(0,y),(W,y)],fill=(int(186-70*t),int(230-80*t),int(253-60*t)))
     shelf_ys=[int(H*0.30),int(H*0.52),int(H*0.74)] if vertical else [int(H*0.42),int(H*0.72)]
     for sy in shelf_ys:
         d.rounded_rectangle([int(W*0.05),sy,int(W*0.95),sy+18],8,fill=(255,255,255,210),outline=(100,160,190))
@@ -198,6 +210,17 @@ def draw_scene(path, idx, total, scene, characters, title):
         x=int(W*(0.10+i*0.13)); sy=shelf_ys[i%len(shelf_ys)]
         d.rounded_rectangle([x,sy-58,x+44,sy],10,fill=CHAR_COLORS[i%len(CHAR_COLORS)]+(190,))
     d.rectangle([0,int(H*0.86),W,H],fill=(71,85,105,255))
+    _BG_CACHE[(W,H)]=img; return img
+
+def draw_scene(path, idx, total, scene, characters, title, t=0.0, mouth=0.0):
+    img=draw_frame(idx,total,scene,characters,title,t,mouth)
+    img.save(path,quality=92)
+
+def draw_frame(idx, total, scene, characters, title, t=0.0, mouth=0.0):
+    from PIL import Image, ImageDraw, ImageFont
+    vertical = H > W
+    img = _background().copy()
+    d = ImageDraw.Draw(img, 'RGBA')
     f_title=ImageFont.truetype(FONT_BOLD,30 if vertical else 28)
     f_name=ImageFont.truetype(FONT_BOLD,27)
     f_sub=ImageFont.truetype(FONT_BOLD,31 if vertical else 30)
@@ -219,9 +242,10 @@ def draw_scene(path, idx, total, scene, characters, title):
     # Tokoh aktif di tengah/besar.
     if speaker in cast and len(cast)>1:
         cast.remove(speaker); cast.insert(1 if len(cast)>1 else 0,speaker)
-    for name,(cx,cy,sc) in zip(cast,positions):
+    for ci,(name,(cx,cy,sc)) in enumerate(zip(cast,positions)):
         active=(name==speaker)
-        draw_character(d,name,cx,cy,sc*(1.12 if active else 0.92),idx+(0 if active else 1),active)
+        draw_character(d,name,cx,cy,sc*(1.12 if active else 0.92),idx+(0 if active else 1),active,
+                       t=t,mouth=mouth if active else 0.0,phase=ci*1.7)
         label=name.upper()[:18]
         tw=d.textlength(label,font=f_name)
         d.rounded_rectangle([cx-tw/2-14,cy+185*sc,cx+tw/2+14,cy+228*sc],14,fill=(15,23,42,215))
@@ -238,7 +262,97 @@ def draw_scene(path, idx, total, scene, characters, title):
     # Progress bar.
     d.rounded_rectangle([48,H-42,W-48,H-30],6,fill=(255,255,255,90))
     d.rounded_rectangle([48,H-42,48+int((W-96)*(idx+1)/total),H-30],6,fill=(15,118,110,255))
-    img.save(path,quality=92)
+    return img
+
+
+# Suara berbeda per karakter: voice + pitch + rate khas tiap tokoh.
+VOICE_PROFILES=[
+    ("id-ID-ArdiNeural","+18Hz","+6%"),
+    ("id-ID-GadisNeural","-12Hz","-2%"),
+    ("id-ID-ArdiNeural","-28Hz","-6%"),
+    ("id-ID-GadisNeural","+30Hz","+10%"),
+    ("id-ID-ArdiNeural","+42Hz","+12%"),
+    ("id-ID-GadisNeural","-30Hz","-8%"),
+]
+def voice_profile(name, characters):
+    cast=[c for c in characters if c!="Narator"]
+    idx=cast.index(name) if name in cast else 0
+    return VOICE_PROFILES[idx % len(VOICE_PROFILES)]
+
+async def tts_character(text, out, profile):
+    import edge_tts
+    voice,pitch,rate=profile
+    await edge_tts.Communicate(text,voice,rate=rate,pitch=pitch).save(out)
+
+def amplitude_envelope(wav_path, fps=24):
+    """RMS per frame dari wav mono 16k untuk lip-sync mulut."""
+    import struct
+    raw=subprocess.run(["ffmpeg","-v","quiet","-i",wav_path,"-ac","1","-ar","16000",
+                        "-f","s16le","-"],capture_output=True).stdout
+    n=len(raw)//2
+    if not n: return []
+    samples=struct.unpack("<%dh"%n, raw[:n*2])
+    per=max(1,int(16000/fps)); env=[]
+    for i in range(0,n,per):
+        chunk=samples[i:i+per]
+        rms=math.sqrt(sum(x*x for x in chunk)/len(chunk))/32768.0
+        env.append(min(1.0, rms*4.2))
+    # Haluskan agar mulut tidak bergetar kasar.
+    return [sum(env[max(0,i-1):i+2])/len(env[max(0,i-1):i+2]) for i in range(len(env))]
+
+def make_dialogue(scenes, characters, tmp):
+    """TTS per dialog dengan suara khas tiap karakter.
+
+    Kembalikan (voice_wav, [durasi], [envelope_per_adegan], sumber).
+    Tanpa narator tunggal bila naskah berdialog.
+    """
+    have_edge=have_gtts=False
+    try:
+        import edge_tts  # noqa
+        have_edge=True
+    except ImportError:
+        pass
+    try:
+        from gtts import gTTS  # noqa
+        have_gtts=True
+    except ImportError:
+        pass
+    if not have_edge and not have_gtts:
+        durs=[max(3.2,len(x["text"])/14.0) for x in scenes]
+        return None,durs,[[0.5]*int(d*24) for d in durs],"tanpa-suara"
+    source="gtts-pitch-per-karakter" if have_gtts else "edge-tts-per-karakter"
+    parts,durations,envelopes=[],[],[]
+    for i,scene in enumerate(scenes):
+        profile=voice_profile(scene["speaker"],characters)
+        raw=os.path.join(tmp,f"dlg-{i}.mp3")
+        try:
+            if have_gtts:
+                from gtts import gTTS
+                gTTS(scene["text"],lang="id").save(raw)
+            else:
+                asyncio.run(tts_character(scene["text"],raw,profile))
+        except Exception:
+            durs=[max(3.2,len(x["text"])/14.0) for x in scenes]
+            return None,durs,[[0.5]*int(d*24) for d in durs],"tanpa-suara"
+        padded=os.path.join(tmp,f"dlg-pad-{i}.wav")
+        if not have_gtts:
+            af="apad=pad_dur=0.30"
+        else:
+            # Geser pitch gTTS per karakter agar suara tokoh berbeda.
+            cast=[c for c in characters if c!='Narator']; ci=cast.index(scene['speaker']) if scene['speaker'] in cast else 0; semis=[4,-2,-5,7,9,-7][ci%6]
+            factor=2**(semis/12.0)
+            af=f"asetrate=44100*{factor:.3f},aresample=44100,atempo={1/factor:.3f},apad=pad_dur=0.30"
+        run(["ffmpeg","-y","-i",raw,"-af",af,"-ar","44100","-ac","2",padded])
+        dur,*_=probe(padded)
+        durations.append(dur)
+        envelopes.append(amplitude_envelope(padded))
+        parts.append(padded)
+    list_path=os.path.join(tmp,"dlg-list.txt")
+    with open(list_path,"w") as f:
+        for pth in parts: f.write(f"file '{pth}'\n")
+    voice=os.path.join(tmp,"voice.wav")
+    run(["ffmpeg","-y","-f","concat","-safe","0","-i",list_path,"-c:a","pcm_s16le",voice])
+    return voice,durations,envelopes,source
 
 async def tts_one(text, out):
     import edge_tts
@@ -318,36 +432,34 @@ def make_music(tmp, duration):
 
 
 def render(scenes, tmp, out_mp4, title=""):
-    lines=[x["text"] for x in scenes]
     characters=[]
     for x in scenes:
         if x["speaker"] not in characters: characters.append(x["speaker"])
-    voice, durations, voice_source = make_narration(lines, tmp)
+    voice, durations, envelopes, voice_source = make_dialogue(scenes, characters, tmp)
     total = sum(durations)
-    segments = []
-    for i, (scene, dur) in enumerate(zip(scenes, durations)):
-        img = os.path.join(tmp, f"scene-{i}.jpg")
-        draw_scene(img, i, len(scenes), scene, characters, title)
-        seg = os.path.join(tmp, f"seg-{i}.mp4")
-        frames = max(1, int(dur * 30))
-        run(["ffmpeg", "-y", "-loop", "1", "-i", img,
-             "-vf", (f"scale={int(W*1.1)}:{int(H*1.1)},zoompan=z='min(zoom+0.0009,1.07)':"
-                     f"d={frames}:s={W}x{H}:fps=30,format=yuv420p"),
-             "-t", f"{dur:.2f}", "-c:v", "libx264", "-preset", "veryfast",
-             "-crf", "21", "-r", "30", seg])
-        segments.append(seg)
-    list_path = os.path.join(tmp, "scene-list.txt")
-    with open(list_path, "w") as f:
-        for p in segments:
-            f.write(f"file '{p}'\n")
-    silent = os.path.join(tmp, "silent.mp4")
-    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", list_path,
-         "-c", "copy", silent])
+    fps=24
+    silent=os.path.join(tmp,"silent.mp4")
+    proc=subprocess.Popen(
+        ["ffmpeg","-y","-f","image2pipe","-framerate",str(fps),"-i","-",
+         "-an","-c:v","libx264","-preset","veryfast","-crf","21",
+         "-pix_fmt","yuv420p","-r",str(fps),silent],
+        stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    import io
+    for i,(scene,dur,env) in enumerate(zip(scenes,durations,envelopes)):
+        frames=max(1,int(dur*fps))
+        for f in range(frames):
+            mouth=env[min(f,len(env)-1)] if env else 0.0
+            img=draw_frame(i,len(scenes),scene,characters,title,t=f/fps,mouth=mouth)
+            buf=io.BytesIO(); img.save(buf,format="JPEG",quality=88)
+            proc.stdin.write(buf.getvalue())
+    proc.stdin.close(); proc.wait()
+    if proc.returncode!=0:
+        raise RuntimeError("ffmpeg render animasi gagal")
     music = make_music(tmp, total)
     if voice:
         run(["ffmpeg", "-y", "-i", silent, "-i", voice, "-i", music,
              "-filter_complex",
-             "[1:a]volume=1.0[v];[2:a]volume=0.5[m];"
+             "[1:a]volume=1.0[v];[2:a]volume=0.35[m];"
              "[v][m]amix=inputs=2:duration=first:dropout_transition=0,"
              "alimiter=limit=0.95[a]",
              "-map", "0:v", "-map", "[a]", "-c:v", "copy",
@@ -414,7 +526,7 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
     global W, H
     fmt = (pipeline.get("format") or "").lower()
     W, H = (1280, 720) if "horizontal" in fmt else (720, 1280)
-    version = "v2-karakter-vertikal" if H > W else "v2-karakter-horizontal"
+    version = "v3-animasi-berbicara" if H > W else "v3-animasi-berbicara-horizontal"
     out_mp4 = os.path.join(out_dir, f"{slug(pipeline['idea'])}-{version}.mp4")
     with tempfile.TemporaryDirectory() as tmp:
         voice_source = render(scenes, tmp, out_mp4, pipeline["idea"])
@@ -427,7 +539,8 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
         "duration_seconds": round(duration, 2), "width": width, "height": height,
         "has_audio": has_audio, "scene_count": len(lines),
         "voice_source": voice_source,
-        "visual_source": "karakter-ilustrasi-vektor-orisinal",
+        "visual_source": "animasi-vektor-2d-karakter-bergerak-lipsync",
+        "animation": "karakter bergerak, mata berkedip, tangan/daun bergerak, mulut lip-sync amplitudo dialog",
         "format": pipeline.get("format"), "characters": sorted({x["speaker"] for x in scenes}),
         "music_source": "musik-orisinal-generate-ffmpeg",
         "rendered_by": "muse-pipeline-render",

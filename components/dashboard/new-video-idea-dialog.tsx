@@ -14,13 +14,9 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { createPipeline } from "@/lib/video-pipeline";
 import { PIPELINE_PLATFORMS } from "@/lib/video-pipeline-engine.mjs";
+import { VIDEO_FORMATS } from "@/lib/video-standard.mjs";
 
-const FORMATS = [
-  "Shorts/Reels vertikal 30-60 detik",
-  "Video vertikal 1-3 menit",
-  "Video horizontal 3-8 menit",
-  "Cerita chat vertikal 45-60 detik",
-];
+const FORMATS = VIDEO_FORMATS;
 
 /**
  * Tombol "Video baru" di header: Rio cukup memasukkan ide.

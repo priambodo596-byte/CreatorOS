@@ -1079,3 +1079,19 @@ jadwal, disclosure, konfirmasi Rio). Belum terhubung: secret
 FACEBOOK_APP_ID/SECRET belum ada, jadi status configured=false dan
 auth-url/publish menolak jujur (terbukti akun uji sementara, dihapus).
 Page yang masih dikelola Rio per pemeriksaan 2026-12-17: Gaming SQUAT.
+
+### Standar video bersama — 2026-12-18
+
+Rio menolak hasil pipeline yang karakternya gambar diam dengan dubbing
+narator tunggal. Standar permanen CreatorOS, satu sumber di
+`lib/video-standard.mjs` dan wajib dipakai semua jalur (preset agen,
+Pipeline Video, dialog Video baru, AI Studio script/storyboard,
+Editor/QC, gerbang Approval final): format mengikat dimensi (vertikal
+720x1280 bawaan Shorts/Reels, horizontal 1280x720); naskah berdialog
+berarti animasi vektor 2D karakter BERGERAK (goyang badan, kedip mata,
+gerak tangan/daun, karakter aktif bergerak saat dialog), mulut lip-sync
+mengikuti amplitudo suara dialog, suara TTS berbeda per karakter tanpa
+narator tunggal, teks layar hanya subtitle singkat. QC dan gerbang
+approval final wajib menolak render gaya lama (gambar diam, slide teks,
+narator tunggal, dimensi salah format) berdasarkan metadata render.
+Jujur: animasi vektor 2D lip-sync amplitudo, bukan AI fotorealistik.
