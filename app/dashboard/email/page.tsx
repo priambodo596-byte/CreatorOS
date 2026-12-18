@@ -935,6 +935,10 @@ export default function KotakEmailPage() {
               setAutomationDraft((prev) => ({ ...prev, [rule.key]: { ...draft, ...patch } }));
             const setSchedule = (patch: Partial<typeof schedule>) =>
               setScheduleDraft((prev) => ({ ...prev, [rule.key]: { ...schedule, ...patch } }));
+            // Verifikasi email & reset kata sandi dikirim sistem Auth yang
+            // sudah tersinkron ke mail CreatorOS, bukan antrean Kotak Email,
+            // jadi tidak ada saklar/template/jeda yang perlu diatur di sini.
+            const isAuthRule = rule.key === 'verification' || rule.key === 'password_reset';
             return (
               <Card key={rule.key} className="p-4 sm:p-5">
                 <div className="flex flex-wrap items-start gap-2">
@@ -942,7 +946,9 @@ export default function KotakEmailPage() {
                     <h3 className="break-words font-display text-base font-semibold">{rule.name}</h3>
                     <p className="mt-1 break-words text-sm text-muted-foreground">{rule.description}</p>
                   </div>
-                  {!rule.available ? (
+                  {isAuthRule && rule.available ? (
+                    <Badge variant="secondary" className="bg-success/15 text-success">aktif · tersinkron Auth</Badge>
+                  ) : !rule.available ? (
                     <Badge variant="secondary" className="bg-warning/10 text-warning">belum aktif</Badge>
                   ) : rule.enabled ? (
                     <Badge variant="secondary" className="bg-success/15 text-success">aktif</Badge>
@@ -957,6 +963,15 @@ export default function KotakEmailPage() {
                   </p>
                 )}
 
+                {isAuthRule && rule.available && (
+                  <p className="mt-3 rounded-xl border border-success/40 bg-success/10 p-3 text-sm">
+                    Sudah tersinkron ke mail CreatorOS dari sisi sistem, kamu tidak perlu membuka
+                    Supabase. Template: {rule.templateName} berlogo · Pengirim: {rule.sender}
+                  </p>
+                )}
+
+                {!isAuthRule && (
+                <>
                 <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
                     <label className="mb-1.5 block text-sm text-muted-foreground">Template</label>
@@ -1016,6 +1031,8 @@ export default function KotakEmailPage() {
                     </Button>
                   )}
                 </div>
+                </>
+                )}
 
                 {(rule.key === 'meeting_reminder' || rule.key === 'payment_reminder') && (
                   <div className="mt-5 rounded-xl border border-border bg-muted/40 p-3 sm:p-4">
