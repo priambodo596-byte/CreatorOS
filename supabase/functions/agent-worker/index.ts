@@ -18,11 +18,11 @@ import { getCorsHeaders } from "../_shared/cors.ts";
 //   params.model_chain/tier persis routing_for di
 //   scripts/text-provider-worker.py (yang juga harus sama dengan
 //   lib/text-provider.ts).
-// - Bila key VPS Murah belum tersimpan: cadangan AIport
-//   (https://aiport.id/v1/chat/completions) memakai key aiport
-//   terdekripsi dari video_model_keys, rantai model murah AIport
-//   untuk semua tier, dilabeli provider aiport di result (memakai
-//   saldo AIport Rio).
+// - Keputusan Rio 2026-12-18: teks hanya DeepSeek murah sebagai utama
+//   dan Gemini sebagai cadangan, semua tier sama. AIport TIDAK dipakai
+//   untuk teks lagi (saldonya khusus video); bila key VPS Murah belum
+//   ditempel di navtab, job kembali ke antrean Muse dengan alasan
+//   jujur sampai Rio menempel key-nya.
 //
 // Keamanan (pola video-model-settings):
 // - processTextJobs hanya untuk Bearer service_role: persis env
@@ -35,10 +35,11 @@ import { getCorsHeaders } from "../_shared/cors.ts";
 //   EMAIL_SETTINGS_ENCRYPTION_KEY dipakai bersama) dan tidak pernah
 //   dikembalikan ke browser; hanya status tersimpan/tidak.
 
+const TEXT_CHAIN = ["deepseek-v3", "gemini-35"];
 const TIER_MODELS: Record<string, string[]> = {
-  "murah": ["deepseek-v3", "qwen3-flash", "gpt-4o-mini"],
-  "kualitas": ["sonnet-55", "gpt-6-sol", "gemini-38"],
-  "premium": ["opus-5", "sonnet-55"],
+  "murah": TEXT_CHAIN,
+  "kualitas": TEXT_CHAIN,
+  "premium": TEXT_CHAIN,
 };
 const NON_TEXT_FEATURES = new Set([
   "video-clipper", "youtube-download-own", "scene-detect", "scene-export",
@@ -50,8 +51,6 @@ const RETRY_AFTER_MS = 10 * 60 * 1000;
 const PROVIDER_TIMEOUT_MS = 60000;
 
 const VPS_CHAT_URL = "https://my.vpsmurah.co.id/api/v1/chat/completions";
-const AIPORT_CHAT_URL = "https://aiport.id/v1/chat/completions";
-const AIPORT_TEXT_MODELS = ["gemini-3.1-flash-lite", "glm-5.3-flash", "deepseek-v4-flash"];
 // Cloudflare di depan VPS Murah memblokir User-Agent python (error
 // 1010); UA agen sendiri dipakai dulu, bila tetap 1010/403 diulang
 // sekali dengan UA Chrome umum.
@@ -232,13 +231,10 @@ function routingFor(job: JobRow): { tier: string; chain: string[]; maxTokens: nu
   const tier = typeof params.tier === "string" && params.tier
     ? params.tier
     : "murah";
-  let chain: string[];
-  if (Array.isArray(params.model_chain) && params.model_chain.length > 0) {
-    chain = params.model_chain.map((m) => String(m));
-  } else {
-    chain = [...(TIER_MODELS[tier] ?? TIER_MODELS["murah"])];
-    chain.push(TIER_MODELS[tier === "kualitas" ? "murah" : "kualitas"][0]);
-  }
+  // Job lama bisa membawa rantai model mahal; paksa standar Rio
+  // sekarang (DeepSeek utama, Gemini cadangan) apa pun params lama.
+  const chain = [...TEXT_CHAIN];
+  void TIER_MODELS;
   const maxTokens = Number(params.max_tokens) || 1500;
   return { tier, chain, maxTokens: Math.trunc(maxTokens) };
 }
@@ -275,9 +271,6 @@ async function callProviderOnce(
           { role: "user", content: prompt },
         ],
         max_tokens: maxTokens,
-        // Model reasoning bisa menghabiskan token di penalaran dan
-        // membalas content kosong; matikan reasoning untuk job teks agen.
-        ...(url.includes("aiport.id") ? { reasoning_effort: "none" } : {}),
       }),
       signal: ctrl.signal,
     });
@@ -500,8 +493,8 @@ async function processOneJob(
   }
   const system = systemForFeature(feature);
 
-  // Provider: utama VPS Murah bila key teks tersimpan; bila belum,
-  // cadangan AIport model murah memakai saldo AIport.
+  // Provider teks satu-satunya: VPS Murah DeepSeek -> Gemini.
+  // AIport tidak dipakai untuk teks (saldo khusus video).
   let provider: { id: string; label: string; url: string; apiKey: string } | null =
     null;
   let models: string[] = [];
@@ -509,19 +502,6 @@ async function processOneJob(
   if (vpsKey) {
     provider = { id: "vpsmurah", label: "VPS Murah", url: VPS_CHAT_URL, apiKey: vpsKey };
     models = chain;
-  } else {
-    const aiportApiKey = await storedKey("video_model_keys", "aiport");
-    if (aiportApiKey) {
-      provider = {
-        id: "aiport",
-        label: "AIport",
-        url: AIPORT_CHAT_URL,
-        apiKey: aiportApiKey,
-      };
-      // Rantai model murah AIport (id terbukti dari GET /v1/models):
-      // satu model membalas kosong tidak langsung menggagalkan job.
-      models = [...AIPORT_TEXT_MODELS];
-    }
   }
 
   const attempts: Attempt[] = [];
@@ -546,8 +526,8 @@ async function processOneJob(
       status: null,
       error:
         "API key teks VPS Murah belum ditempel di Pengaturan > Model AI, " +
-        "dan key AIport juga belum tersimpan, jadi agen server belum bisa " +
-        "memanggil provider teks.",
+        "jadi agen server belum bisa memanggil DeepSeek/Gemini. AIport " +
+        "tidak dipakai untuk teks agar saldonya khusus video.",
     });
   }
 
@@ -678,9 +658,6 @@ async function adminStatus() {
   const { data: textRow } = await db.from("text_model_keys")
     .select("api_key_ciphertext, api_key_iv, updated_at, updated_by")
     .eq("provider", "vpsmurah").maybeSingle();
-  const { data: aiportRow } = await db.from("video_model_keys")
-    .select("api_key_ciphertext, api_key_iv")
-    .eq("provider", "aiport").maybeSingle();
   const { data: worker } = await db.from("agent_worker_status")
     .select("last_seen_at, detail").eq("id", 1).maybeSingle();
   const { data: pending } = await db.from("ai_studio_jobs")
@@ -694,9 +671,8 @@ async function adminStatus() {
     textKeySaved: Boolean(textRow?.api_key_ciphertext && textRow?.api_key_iv),
     textKeyUpdatedAt: textRow?.updated_at ?? null,
     textKeyUpdatedBy: textRow?.updated_by ?? null,
-    aiportKeySaved: Boolean(
-      aiportRow?.api_key_ciphertext && aiportRow?.api_key_iv,
-    ),
+    textRouting: TEXT_CHAIN,
+    textProviderReady: Boolean(textRow?.api_key_ciphertext && textRow?.api_key_iv),
     workerLastSeen: worker?.last_seen_at ?? null,
     workerDetail: worker?.detail ?? null,
     pendingTextJobs,
@@ -721,28 +697,11 @@ Deno.serve(async (req: Request) => {
   const action = String(payload.action ?? "status");
 
   try {
-    if (action === "processTextJobs" || action === "probeAiportTextModels") {
+    if (action === "processTextJobs") {
       if (!(await isServiceRole(req))) {
         return json(req, {
           error: "Aksi worker hanya untuk service role CreatorOS.",
         }, 403);
-      }
-      if (action === "probeAiportTextModels") {
-        const key = await storedKey("video_model_keys", "aiport");
-        if (!key) return json(req, { ok: false, error: "Key AIport belum tersimpan." });
-        const res = await fetch("https://aiport.id/v1/models?modality=text", {
-          headers: { Authorization: `Bearer ${key}` },
-        });
-        const body = await res.json().catch(() => ({}));
-        const data = Array.isArray(body?.data) ? body.data : [];
-        return json(req, {
-          ok: res.ok,
-          status: res.status,
-          models: data.map((m: Record<string, unknown>) => ({
-            id: m.id,
-            pricing: m.pricing ?? null,
-          })),
-        });
       }
       return json(req, await processTextJobs(payload.limit));
     }

@@ -79,7 +79,7 @@ export function TextModelPanel() {
       toast({
         title: "API key teks VPS Murah tersimpan",
         description:
-          "Agen server langsung memakai key ini untuk job teks berikutnya. Key tersimpan terenkripsi dan tidak ditampilkan lagi.",
+          "Agen server langsung memakai DeepSeek, dengan Gemini sebagai cadangan, untuk job teks berikutnya. Key tersimpan terenkripsi dan tidak ditampilkan lagi.",
       });
     } catch (e) {
       toast({
@@ -100,7 +100,7 @@ export function TextModelPanel() {
       toast({
         title: "API key teks VPS Murah dihapus",
         description:
-          "Agen server kembali ke cadangan AIport model murah selama key AIport tersimpan.",
+          "Agen server berhenti memanggil provider teks sampai key ditempel lagi. AIport tidak dipakai untuk teks, saldonya khusus video.",
       });
     } catch (e) {
       toast({
@@ -189,16 +189,45 @@ export function TextModelPanel() {
           )}
         </div>
         <p className="text-sm text-muted-foreground">
-          Tempel API key dari dashboard VPS Murah supaya agen server memakai
-          rantai model teks VPS Murah sesuai tingkatnya (murah/kualitas/
-          premium). Key tersimpan terenkripsi di server dan tidak pernah
+          Routing teks semua agen, pipeline, dan AI Studio:{" "}
+          <strong>DeepSeek (deepseek-v3) utama → Gemini (gemini-35) cadangan</strong>,
+          lewat VPS Murah. AIport tidak dipakai untuk teks lagi, saldonya
+          khusus video. Key tersimpan terenkripsi di server dan tidak pernah
           ditampilkan lagi.
         </p>
         {status && !status.textKeySaved && (
+          <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+            <p className="font-medium">
+              Belum bisa jalan sendiri: API key teks VPS Murah belum ditempel.
+            </p>
+            <p>
+              Selama belum ditempel, worker server tidak memakai AIport untuk
+              teks; job teks kembali ke antrean Muse. Tempel sekali saja
+              dari HP:
+            </p>
+            <ol className="list-decimal space-y-1 pl-5">
+              <li>
+                Buka{" "}
+                <a
+                  className="font-medium underline"
+                  href="https://my.vpsmurah.co.id/"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  dashboard VPS Murah
+                </a>{" "}
+                dan masuk ke menu API Key AI.
+              </li>
+              <li>Salin API key teks yang sama dengan yang sudah kamu buat.</li>
+              <li>Tempel di kolom besar di bawah ini, lalu ketuk Simpan key teks.</li>
+            </ol>
+            <p>Jangan kirim key lewat chat.</p>
+          </div>
+        )}
+        {status?.textKeySaved && (
           <p className="text-sm text-muted-foreground">
-            {status.aiportKeySaved
-              ? "Selama key ini belum ditempel, agen server memakai cadangan AIport model murah (deepseek-flash) untuk semua tingkat, memakai saldo AIport-mu."
-              : "Key AIport juga belum tersimpan, jadi agen server belum bisa memanggil provider teks; job teks akan kembali ke antrean Muse sampai salah satu key ditempel."}
+            Status: siap. Worker server memanggil DeepSeek lebih dulu;
+            Gemini hanya dipakai bila DeepSeek gagal.
           </p>
         )}
         <div className="space-y-2">

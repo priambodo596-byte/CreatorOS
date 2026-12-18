@@ -1218,3 +1218,13 @@ sumber status lambat diberi batas 8 detik agar kartu lain tetap tampil.
 Uji responsif akun sementara (dibersihkan): 29 rute menu utama x
 320/360/393/430/768/1024/1280/1440px = 232 pengukuran, 0 gulir
 horizontal, navtab Pengaturan 44px dan bisa diketuk di HP.
+
+## Routing teks DeepSeek -> Gemini (2026-12-18)
+Keputusan Rio: semua job teks agen/pipeline/AI Studio memakai DeepSeek
+murah (`deepseek-v3`) sebagai utama dan Gemini (`gemini-35`) sebagai
+cadangan lewat VPS Murah, semua tingkat sama. AIport tidak dipakai untuk
+teks lagi (saldo khusus video); worker server tidak lagi jatuh ke teks
+AIport bila key VPS Murah belum ditempel, job kembali ke antrean Muse
+dengan alasan jujur. Job lama dengan rantai model mahal dipaksa ke rantai
+baru oleh worker. Key teks VPS Murah harus ditempel Rio sekali di
+Pengaturan > Model AI agar worker server bisa memanggil provider sendiri.

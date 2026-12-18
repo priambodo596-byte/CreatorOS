@@ -47,10 +47,11 @@ AGENT_NAMES = {
 }
 MAX_RETURNS = 2
 GATE_STAGES = {3, 7}
+# Keputusan Rio 2026-12-18: teks hanya DeepSeek murah -> Gemini cadangan.
 TIER_MODELS = {
-    "murah": ["deepseek-v3", "qwen3-flash", "gpt-4o-mini", "sonnet-55"],
-    "kualitas": ["sonnet-55", "gpt-6-sol", "gemini-38", "deepseek-v3"],
-    "premium": ["opus-5", "sonnet-55"],
+    "murah": ["deepseek-v3", "gemini-35"],
+    "kualitas": ["deepseek-v3", "gemini-35"],
+    "premium": ["deepseek-v3", "gemini-35"],
 }
 STAGE_TIER = {1: "kualitas", 2: "kualitas", 3: "kualitas", 4: "murah",
               5: "murah", 6: "kualitas", 7: "murah", 9: "kualitas"}

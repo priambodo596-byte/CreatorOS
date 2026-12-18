@@ -39,11 +39,13 @@ VPS_HELPER = os.path.expanduser(
 VPS_BASE = "https://my.vpsmurah.co.id/api/v1"
 CONTENT_BASE = f"https://{queue.HOST}/rest/v1/content_items"
 
+# Keputusan Rio 2026-12-18: teks hanya DeepSeek murah -> Gemini cadangan.
 TIER_MODELS = {
-    "murah": ["deepseek-v3", "qwen3-flash", "gpt-4o-mini"],
-    "kualitas": ["sonnet-55", "gpt-6-sol", "gemini-38"],
-    "premium": ["opus-5", "sonnet-55"],
+    "murah": ["deepseek-v3", "gemini-35"],
+    "kualitas": ["deepseek-v3", "gemini-35"],
+    "premium": ["deepseek-v3", "gemini-35"],
 }
+TEXT_CHAIN = ["deepseek-v3", "gemini-35"]
 NON_TEXT_FEATURES = {
     "video-clipper", "youtube-download-own", "scene-detect", "scene-export",
     "video-editor-export", "thumbnail-generate", "thumbnail", "subtitles",
@@ -63,13 +65,11 @@ SYSTEM_BASE = (
 
 def routing_for(job):
     params = job.get("params") or {}
-    chain = params.get("model_chain")
     tier = params.get("tier") or "murah"
-    if not (isinstance(chain, list) and chain):
-        chain = list(TIER_MODELS.get(tier, TIER_MODELS["murah"]))
-        chain.append(TIER_MODELS["murah" if tier == "kualitas" else "kualitas"][0])
+    # Job lama bisa membawa rantai model mahal; paksa standar Rio sekarang
+    # (DeepSeek utama, Gemini cadangan) apa pun isi params lama.
     max_tokens = params.get("max_tokens") or 1500
-    return tier, [str(m) for m in chain], int(max_tokens)
+    return tier, list(TEXT_CHAIN), int(max_tokens)
 
 
 def call_model(model, prompt, system, max_tokens):

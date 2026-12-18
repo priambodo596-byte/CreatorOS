@@ -56,7 +56,7 @@ const GUIDE_LINKS = [
   {
     title: 'AI Studio (provider teks VPS Murah + antrean Muse)',
     description:
-      'Permintaan naskah, hook, storyboard, CTA, tulis ulang, dan terjemahan masuk antrean, lalu dijalankan provider teks VPS Murah pada pengecekan Muse tiap ±2 menit (model dan pemakaian token tampil di tiap job; bila provider gagal, Muse yang mengerjakan). Hasilnya muncul di halaman tempat kamu meminta.',
+      'Permintaan naskah, hook, storyboard, CTA, tulis ulang, dan terjemahan masuk antrean, lalu dijalankan worker server memakai DeepSeek sebagai utama dan Gemini sebagai cadangan lewat VPS Murah (model dan pemakaian token tampil di tiap job; bila key belum ditempel atau provider gagal, job diteruskan ke antrean Muse). Hasilnya muncul di halaman tempat kamu meminta.',
     href: '/dashboard/ai-studio',
     icon: Sparkles,
   },
@@ -109,7 +109,7 @@ const FAQ_ITEMS = [
   {
     question: 'Bagaimana AI Studio bekerja? Apakah ada model AI yang terhubung langsung?',
     answer:
-      'Provider teks VPS Murah terhubung lewat antrean yang dipantau Muse. Setiap permintaan teks AI Studio (naskah, hook, storyboard, CTA, tulis ulang, terjemahan, riset) masuk antrean pekerjaan, lalu pada pengecekan ±2 menit Muse menjalankannya lewat model VPS Murah sesuai tingkat (murah untuk harian, kualitas untuk naskah/riset/analisis), dengan model dan pemakaian token tercatat di job. Bila provider gagal, misalnya saldo habis, pekerjaan diteruskan ke Muse sendiri. Job video/berat tetap dikerjakan worker Muse. Kamu bisa memantau tahapnya — menunggu antrean, diambil Muse, sedang dikerjakan, selesai/gagal — dari indikator proses di halaman tersebut, dan hasilnya tampil di halaman tempat kamu meminta. Karena dikerjakan lewat antrean, hasil tidak selalu muncul seketika.',
+      'Provider teks memakai DeepSeek murah sebagai utama dan Gemini sebagai cadangan lewat VPS Murah, dikerjakan worker server begitu job masuk. AIport tidak dipakai untuk teks, saldonya khusus video. Setiap permintaan teks AI Studio (naskah, hook, storyboard, CTA, tulis ulang, terjemahan, riset) masuk antrean pekerjaan, dengan model dan pemakaian token tercatat di job. Bila API key teks belum ditempel di Pengaturan > Model AI atau provider gagal, misalnya saldo habis, pekerjaan diteruskan ke antrean Muse dengan alasan jujur. Job video/berat tetap dikerjakan worker Muse. Kamu bisa memantau tahapnya — menunggu antrean, diambil Muse, sedang dikerjakan, selesai/gagal — dari indikator proses di halaman tersebut, dan hasilnya tampil di halaman tempat kamu meminta. Karena dikerjakan lewat antrean, hasil tidak selalu muncul seketika.',
   },
   {
     question: 'Bagaimana cara menghubungkan channel YouTube dan mengupload video?',

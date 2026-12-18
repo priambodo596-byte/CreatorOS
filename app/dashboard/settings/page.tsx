@@ -570,10 +570,11 @@ export default function SettingsPage() {
             <div className="space-y-3">
               <h3 className="font-display text-base font-semibold">Model Teks</h3>
               <p className="text-sm text-muted-foreground">
-                Provider teks {TEXT_PROVIDER_LABEL} dikerjakan worker agen server
-                di VPS-mu begitu job masuk, sesuai tingkat model di bawah; hasil +
-                model + pemakaian token tercatat di riwayat agen dan draft approval.
-                Muse hanya cadangan/pemantau bila provider gagal.
+                Teks semua agen memakai DeepSeek murah sebagai utama dan Gemini
+                sebagai cadangan lewat {TEXT_PROVIDER_LABEL}, dikerjakan worker
+                agen server di VPS-mu begitu job masuk. AIport khusus video,
+                tidak dipakai untuk teks. Hasil + model + pemakaian token
+                tercatat di riwayat agen dan draft approval.
               </p>
               <TextModelPanel />
               <div className="flex flex-wrap gap-2">

@@ -75,7 +75,7 @@ export function JobQueue({
         <div>
           <h3 className="text-sm font-semibold">{title}</h3>
           <p className="text-xs text-muted-foreground">
-            Job teks dijalankan provider VPS Murah lewat pengecekan antrean Muse (±2 menit); job video/berat dikerjakan worker Muse.
+            Job teks dijalankan worker server: DeepSeek utama, Gemini cadangan, lewat VPS Murah; AIport khusus video.
           </p>
         </div>
         <Button variant="ghost" size="sm" onClick={() => void load()} title="Muat ulang antrean">

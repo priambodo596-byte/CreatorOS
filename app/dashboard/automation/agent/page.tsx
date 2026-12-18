@@ -533,7 +533,7 @@ export default function AutomationAgentPage() {
       } else {
         toast({
           title: 'Agen berjalan — masuk antrean',
-          description: `Tugas "${agent.name}" masuk antrean; pekerjaan teks dijalankan provider VPS Murah pada pengecekan Muse (±2 menit). Draft hasilnya masuk kotak approval di halaman ini.`,
+          description: `Tugas "${agent.name}" masuk antrean; pekerjaan teks dijalankan worker server memakai DeepSeek, Gemini sebagai cadangan, lewat VPS Murah. Draft hasilnya masuk kotak approval di halaman ini.`,
         });
       }
     } catch (e: any) {
@@ -757,14 +757,14 @@ export default function AutomationAgentPage() {
       </section>
 
       <Card className="bg-card border border-border shadow-xs space-y-2 p-4 text-sm">
-        <p className="font-medium">Provider teks: VPS Murah (dipantau Muse)</p>
+        <p className="font-medium">Provider teks: DeepSeek → Gemini via VPS Murah</p>
         <p className="text-muted-foreground">
-          Pekerjaan teks agen (riset, naskah, analisis, SEO) masuk antrean, lalu pada
-          pengecekan ±2 menit Muse menjalankannya lewat model VPS Murah sesuai tingkat,
-          menulis hasil + model + pemakaian token ke riwayat run dan draft approval. Bila
-          provider gagal (mis. saldo habis), pekerjaan diteruskan ke Muse sendiri, bukan
-          hilang. Agen terjadwal dijalankan worker yang sama saat jatuh tempo, tanpa perlu
-          halaman ini terbuka.
+          Pekerjaan teks agen (riset, naskah, analisis, SEO) dikerjakan worker
+          server begitu masuk antrean: DeepSeek murah sebagai utama, Gemini
+          sebagai cadangan, lewat VPS Murah. AIport tidak dipakai untuk teks.
+          Hasil + model + pemakaian token ditulis ke riwayat run dan draft
+          approval. Bila key teks belum ditempel atau provider gagal, pekerjaan
+          diteruskan ke antrean Muse dengan alasan jujur, bukan hilang.
         </p>
         <div className="flex flex-wrap gap-2">
           {(Object.keys(TEXT_TIER_MODELS) as TextTier[]).map((tier) => (

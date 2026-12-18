@@ -178,12 +178,12 @@ export default function AIStudioPage() {
           id: `${Date.now()}-queued`,
           role: 'assistant' as const,
           content:
-            'Permintaanmu masuk antrean AI Studio; job teks dijalankan provider VPS Murah pada pengecekan antrean Muse (±2 menit). ' +
+            'Permintaanmu masuk antrean AI Studio; job teks dijalankan worker server memakai DeepSeek, Gemini sebagai cadangan, lewat VPS Murah. ' +
             'Hasilnya akan muncul di daftar antrean di bawah, bukan jawaban instan.',
           timestamp: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
         },
       ]);
-      toast({ title: 'Masuk antrean', description: 'Dijalankan provider teks VPS Murah lewat pengecekan antrean (±2 menit).' });
+      toast({ title: 'Masuk antrean', description: 'Dijalankan worker server: DeepSeek utama, Gemini cadangan, lewat VPS Murah.' });
     } catch (e) {
       toast({
         title: 'Gagal masuk antrean',
@@ -224,7 +224,7 @@ export default function AIStudioPage() {
         },
       });
       setJobsRefreshSignal((n) => n + 1);
-      toast({ title: 'Masuk antrean', description: 'Dijalankan provider teks VPS Murah lewat pengecekan antrean (±2 menit).' });
+      toast({ title: 'Masuk antrean', description: 'Dijalankan worker server: DeepSeek utama, Gemini cadangan, lewat VPS Murah.' });
     } catch (e) {
       toast({
         title: 'Gagal masuk antrean',
@@ -253,7 +253,7 @@ export default function AIStudioPage() {
         params: { continue: true, modelPreference: model, language, tone, audience },
       });
       setJobsRefreshSignal((n) => n + 1);
-      toast({ title: 'Permintaan lanjutan masuk antrean', description: 'Dijalankan provider teks VPS Murah lewat pengecekan antrean (±2 menit).' });
+      toast({ title: 'Permintaan lanjutan masuk antrean', description: 'Dijalankan worker server: DeepSeek utama, Gemini cadangan, lewat VPS Murah.' });
     } catch (e) {
       toast({
         title: 'Gagal masuk antrean',

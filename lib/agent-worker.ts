@@ -12,7 +12,8 @@ export interface AgentWorkerStatus {
   textKeySaved: boolean;
   textKeyUpdatedAt: string | null;
   textKeyUpdatedBy: string | null;
-  aiportKeySaved: boolean;
+  textRouting: string[];
+  textProviderReady: boolean;
   workerLastSeen: string | null;
   workerDetail: Record<string, unknown> | null;
   pendingTextJobs: number;
