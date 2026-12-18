@@ -11,7 +11,8 @@ import { resolveRedirectUri } from "../_shared/redirect.ts";
 // ke browser). Token Page hanya tersimpan server-side.
 
 const GRAPH = "https://graph.facebook.com/v21.0";
-const SCOPES = "pages_show_list,pages_read_engagement,pages_manage_posts";
+const SCOPES =
+  "pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata";
 export const REDIRECT_URI =
   "https://creatoros-rio-baru.netlify.app/dashboard/automation/integrations";
 
@@ -364,6 +365,16 @@ Deno.serve(async (req: Request) => {
         display: "page",
         state,
       });
+      if (mode === "user") {
+        // Jalur cadangan dipakai untuk menghubungkan ulang setelah
+        // izin baru (pages_manage_metadata) ditambahkan ke
+        // configuration. Tanpa rerequest Meta tidak menampilkan
+        // dialog izin baru untuk user yang sudah pernah menyetujui
+        // dan dialog berakhir di halaman "Kesalahan" generik
+        // (terjadi 18 Des 2026 11.45-11.47 WIB, callback tidak
+        // pernah sampai). rerequest memaksa dialog izin tampil.
+        params.set("auth_type", "rerequest");
+      }
       await logAttempt(userId, "auth_url_created", { configId, redirectUri: redirectUri(req) });
       return json(req, {
         authUrl: `https://www.facebook.com/v21.0/dialog/oauth?${params}`,
