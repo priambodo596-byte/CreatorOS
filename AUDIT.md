@@ -1115,3 +1115,20 @@ final menolak hasil di bawah standar gaya terpilih. Tanpa provider
 terhubung, pipeline gaya itu berhenti jujur di tahap produksi dengan
 pesan menyambungkan model di Pengaturan > Model AI, tidak turun
 diam-diam ke vektor 2D.
+
+### AIport QRIS + pilot Vegetable World — 2026-12-18
+
+Rio memilih menyiapkan AIport dulu dan sementara produksi memakai
+animasi 2D bergerak bawaan. Provider AIport (agregator pihak ketiga,
+top-up QRIS/e-wallet/transfer, sarankan top-up kecil) masuk registry
+`lib/video-models.mjs` dan Edge Function `video-model-settings`:
+MiniMax H3 Enhanced 720p perkiraan ±Rp950/detik dan Seedance 2.0 Fast
+720p perkiraan ±Rp3.230/detik, ditandai cek ulang, status belum
+terhubung, formulir API key aman yang sama. Rencana pilot Vegetable
+World 30 detik (5 adegan x 6 detik, 16:9, tanpa dialog) siap jalan
+begitu API key AIport tersambung, dengan batas biaya pilot
+(±Rp28.500 MiniMax / ±Rp96.900 Seedance) dan gerbang approval Rio
+sebelum generate berbayar; belum ada yang di-generate, di-top-up, atau
+disambungkan. Gaya bawaan `karakter-2d` tetap default produksi;
+Vegetable World tidak memaksa provider berbayar sebelum Rio
+menyambungkannya dan menyetujui pilot.

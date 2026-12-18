@@ -154,9 +154,11 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
           {style === "vegetable-world" && (
             <p className="text-sm text-muted-foreground">
               Gaya ini memakai model video AI dari Pengaturan &gt; Model AI,
-              formatnya otomatis horizontal 16:9. Bila modelnya belum
-              terhubung, agen berhenti jujur di tahap produksi dan memintamu
-              menyambungkannya di sana.
+              formatnya otomatis horizontal 16:9. Pilot 30 detik (5 adegan x
+              6 detik) sudah disiapkan lewat AIport QRIS dengan batas biaya
+              dan persetujuanmu sebelum generate berbayar. Bila modelnya
+              belum terhubung, agen berhenti jujur di tahap produksi;
+              produksi harian tetap animasi 2D bergerak bawaan.
             </p>
           )}
         </div>

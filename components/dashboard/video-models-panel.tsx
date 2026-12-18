@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import {
+  VEGETABLE_WORLD_PILOT,
   VIDEO_MODELS,
   VIDEO_MODEL_PROVIDERS,
   videoModelById,
@@ -136,6 +137,22 @@ export function VideoModelsPanel() {
         )}
       </div>
 
+      <div className="space-y-2 rounded-xl border border-teal-700/30 bg-teal-700/5 p-4">
+        <p className="font-medium">{VEGETABLE_WORLD_PILOT.label} — siap jalan</p>
+        <p className="text-sm text-muted-foreground">
+          Rencana pilot sudah disiapkan: {VEGETABLE_WORLD_PILOT.scenes.length} adegan
+          ({VEGETABLE_WORLD_PILOT.scenes.map((sc) => sc.title).join(", ")}),{" "}
+          {VEGETABLE_WORLD_PILOT.aspect}, tanpa dialog/dubbing, musik + efek suara.
+          Model bawaan pilot MiniMax H3 Enhanced via AIport (QRIS).
+        </p>
+        <p className="text-sm text-muted-foreground">{VEGETABLE_WORLD_PILOT.costCapNote}</p>
+        <p className="text-sm text-muted-foreground">
+          {VEGETABLE_WORLD_PILOT.approvalGate} Selama API key AIport belum
+          tersambung, belum ada yang di-generate dan produksi harian tetap
+          animasi 2D bergerak bawaan.
+        </p>
+      </div>
+
       {VIDEO_MODEL_PROVIDERS.map((provider) => {
         const providerStatus = status?.providers.find(
           (p) => p.provider === provider.id,
@@ -244,9 +261,10 @@ export function VideoModelsPanel() {
       })}
 
       <p className="text-xs text-muted-foreground">
-        Harga di atas perkiraan publik USD/detik yang dicek Desember 2026 dan berubah
-        cepat — cek ulang di halaman provider sebelum top-up. Pembayaran umumnya
-        kartu/USD; QRIS/rupiah belum terverifikasi. API key hanya bisa disimpan akun
+        Harga di atas perkiraan publik per detik yang dicek Desember 2026 dan berubah
+        cepat — cek ulang di halaman provider sebelum top-up. AIport menerima
+        QRIS/e-wallet/transfer rupiah (agregator pihak ketiga, top-up kecil saja
+        untuk tes); provider lain umumnya kartu/USD. API key hanya bisa disimpan akun
         admin CreatorOS, tersimpan terenkripsi di server, dan tidak pernah
         dikembalikan ke browser.
       </p>

@@ -3,7 +3,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/cors.ts";
 
 // Pengaturan > Model AI > Model Video AI: API key provider video
-// (fal.ai / Runway / Google Veo) untuk gaya Vegetable World.
+// (AIport QRIS / fal.ai / Runway / Google Veo) untuk gaya Vegetable World.
 //
 // Keamanan (pola email-settings):
 // - Hanya admin allowlist landing_editors yang boleh baca/ubah.
@@ -15,6 +15,7 @@ import { getCorsHeaders } from "../_shared/cors.ts";
 // - Registry model/provider harus sama dengan lib/video-models.mjs.
 
 const PROVIDERS: Record<string, string[]> = {
+  "aiport": ["aiport-minimax-h3-enhanced", "aiport-seedance-2-0-fast"],
   "fal": ["fal-seedance-2-5", "fal-kling-4-0", "fal-veo-3-1-fast"],
   "runway": ["runway-gen-4-5"],
   "google-veo": ["google-veo-3-1"],
