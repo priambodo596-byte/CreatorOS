@@ -41,6 +41,7 @@ import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase-client';
 import { cn } from '@/lib/utils';
 import { VideoModelsPanel } from '@/components/dashboard/video-models-panel';
+import { TextModelPanel } from '@/components/dashboard/text-model-panel';
 import { IntegrationStatusGrid } from '@/components/dashboard/integration-status-grid';
 import {
   TEXT_PROVIDER_LABEL,
@@ -65,10 +66,11 @@ interface ApiKey {
   created_at: string;
 }
 
-// Status jujur: AI Studio dikerjakan Muse lewat antrean; provider AI lain
-// belum terhubung, jadi tidak ada model yang bisa diaktifkan di sini.
+// Status jujur: job teks agen dikerjakan worker agen server di VPS Rio
+// begitu masuk antrean; Muse hanya cadangan/pemantau bila provider
+// gagal. Provider gambar/suara belum terhubung.
 const AI_MODELS = [
-  { name: 'AI Studio (antrean Muse)', provider: 'Permintaan dikerjakan Muse lewat antrean ai_studio_jobs', status: 'Aktif via antrean' },
+  { name: 'Agen teks (worker server)', provider: 'Job teks jalan di server Rio begitu masuk; Muse hanya cadangan/pemantau', status: 'Aktif di server' },
   { name: 'Provider gambar AI', provider: 'Thumbnail saat ini render lokal oleh worker Muse', status: 'Belum terhubung' },
   { name: 'Provider suara (TTS)', provider: 'Voice over saat ini hanya preferensi + antrean Muse', status: 'Belum terhubung' },
 ];
@@ -568,10 +570,12 @@ export default function SettingsPage() {
             <div className="space-y-3">
               <h3 className="font-display text-base font-semibold">Model Teks</h3>
               <p className="text-sm text-muted-foreground">
-                Provider teks {TEXT_PROVIDER_LABEL} (dipantau Muse lewat antrean):
-                pekerjaan teks agen berjalan sesuai tingkat model di bawah, hasil +
+                Provider teks {TEXT_PROVIDER_LABEL} dikerjakan worker agen server
+                di VPS-mu begitu job masuk, sesuai tingkat model di bawah; hasil +
                 model + pemakaian token tercatat di riwayat agen dan draft approval.
+                Muse hanya cadangan/pemantau bila provider gagal.
               </p>
+              <TextModelPanel />
               <div className="flex flex-wrap gap-2">
                 {(Object.keys(TEXT_TIER_MODELS) as TextTier[]).map((tier) => (
                   <Badge key={tier} variant="outline" className="text-[11px]">

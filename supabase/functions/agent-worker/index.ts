@@ -1,0 +1,757 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
+import { getCorsHeaders } from "../_shared/cors.ts";
+
+// Worker agen server CreatorOS (Rio, 2026-12-18).
+//
+// Job teks agen (ai_studio_jobs, params.provider="vpsmurah") dikerjakan
+// worker selalu-nyala di VPS Rio yang memanggil action processTextJobs
+// di sini, begitu job masuk — tidak lagi menunggu antrean Muse.
+// Muse hanya cadangan/pemantau: bila semua provider gagal, job
+// kembali pending dengan params.provider_fallback="muse" +
+// worker_retry_after 10 menit (worker tidak memutar provider tanpa
+// henti; sesudah lewat, worker boleh mencoba lagi).
+//
+// Provider teks OpenAI-compatible:
+// - Utama VPS Murah (https://my.vpsmurah.co.id/api/v1) memakai API key
+//   terdekripsi dari text_model_keys provider "vpsmurah", rantai model
+//   params.model_chain/tier persis routing_for di
+//   scripts/text-provider-worker.py (yang juga harus sama dengan
+//   lib/text-provider.ts).
+// - Bila key VPS Murah belum tersimpan: cadangan AIport
+//   (https://aiport.id/v1/chat/completions) memakai key aiport
+//   terdekripsi dari video_model_keys, model murah "deepseek-flash"
+//   untuk semua tier, dilabeli provider aiport di result (memakai
+//   saldo AIport Rio).
+//
+// Keamanan (pola video-model-settings):
+// - processTextJobs hanya untuk Bearer service_role: persis env
+//   SUPABASE_SERVICE_ROLE_KEY, atau service_role JWT klasik yang
+//   terbukti lolos uji kapabilitas PostgREST ke tabel deny-all
+//   (env EF bisa berformat key baru sb_secret_...).
+// - Aksi admin (status/saveTextKey/deleteTextKey) hanya admin
+//   allowlist landing_editors.
+// - API key tersimpan terenkripsi AES-GCM (secret
+//   EMAIL_SETTINGS_ENCRYPTION_KEY dipakai bersama) dan tidak pernah
+//   dikembalikan ke browser; hanya status tersimpan/tidak.
+
+const TIER_MODELS: Record<string, string[]> = {
+  "murah": ["deepseek-v3", "qwen3-flash", "gpt-4o-mini"],
+  "kualitas": ["sonnet-55", "gpt-6-sol", "gemini-38"],
+  "premium": ["opus-5", "sonnet-55"],
+};
+const NON_TEXT_FEATURES = new Set([
+  "video-clipper", "youtube-download-own", "scene-detect", "scene-export",
+  "video-editor-export", "thumbnail-generate", "thumbnail", "subtitles",
+  "transcription", "hook-analyzer", "video-analyzer",
+]);
+const MAX_PROMPT_CHARS = 24000;
+const RETRY_AFTER_MS = 10 * 60 * 1000;
+const PROVIDER_TIMEOUT_MS = 60000;
+
+const VPS_CHAT_URL = "https://my.vpsmurah.co.id/api/v1/chat/completions";
+const AIPORT_CHAT_URL = "https://aiport.id/v1/chat/completions";
+const AIPORT_TEXT_MODEL = "deepseek-flash";
+// Cloudflare di depan VPS Murah memblokir User-Agent python (error
+// 1010); UA agen sendiri dipakai dulu, bila tetap 1010/403 diulang
+// sekali dengan UA Chrome umum.
+const AGENT_UA = "CreatorOS-Agent/1.0";
+const CHROME_UA =
+  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+const SYSTEM_BASE =
+  "Kamu asisten konten untuk kreator Indonesia (channel Pridev: pejuang " +
+  "rupiah, cerita chat fiksi, keseharian pekerja). Jawab dalam Bahasa " +
+  "Indonesia kecuali diminta bahasa lain. Hasil harus nyata dan bisa " +
+  "langsung dipakai, bukan templat kosong. Jangan mengarang metrik, " +
+  "skor CTR/retention, atau data yang tidak diberikan. Konten harus " +
+  "orisinal; jangan meniru persis karya kreator lain.";
+
+function json(req: Request, body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
+  });
+}
+
+function svc() {
+  return createClient(
+    Deno.env.get("SUPABASE_URL") ?? "",
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+    { auth: { persistSession: false } },
+  );
+}
+
+function bearerToken(req: Request): string {
+  const h = req.headers.get("Authorization") ?? "";
+  return h.startsWith("Bearer ") ? h.slice(7).trim() : "";
+}
+
+async function isServiceRole(req: Request): Promise<boolean> {
+  const expected = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const token = bearerToken(req);
+  if (!token) return false;
+  if (expected && token === expected) return true;
+  // Env EF bisa berformat key baru (sb_secret_...) sedangkan worker
+  // memegang service_role JWT klasik (atau sebaliknya). Token selain
+  // persis env diterima hanya bila terbukti service_role sungguhan:
+  // PostgREST memverifikasi signature JWT, dan tabel text_model_keys
+  // deny-all untuk anon/authenticated — hanya service_role yang
+  // mendapat HTTP 200 di sini.
+  try {
+    const res = await fetch(
+      `${Deno.env.get("SUPABASE_URL") ?? ""}/rest/v1/text_model_keys?select=provider&limit=1`,
+      {
+        headers: {
+          apikey: token,
+          Authorization: `Bearer ${token}`,
+        },
+      },
+    );
+    await res.text();
+    return res.status === 200;
+  } catch {
+    return false;
+  }
+}
+
+async function requireAdmin(
+  req: Request,
+): Promise<{ email: string } | { error: string; status: number }> {
+  const token = bearerToken(req);
+  if (!token) {
+    return { error: "Sesi login tidak ada. Masuk lagi dulu.", status: 401 };
+  }
+  const c = createClient(
+    Deno.env.get("SUPABASE_URL") ?? "",
+    Deno.env.get("SUPABASE_ANON_KEY") ?? "",
+    {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { persistSession: false },
+    },
+  );
+  const { data, error } = await c.auth.getUser(token);
+  if (error || !data.user?.email) {
+    return { error: "Sesi login tidak valid. Masuk lagi dulu.", status: 401 };
+  }
+  const email = data.user.email.toLowerCase();
+  const { data: admin } = await svc().from("landing_editors")
+    .select("email").eq("email", email).maybeSingle();
+  if (!admin) {
+    return {
+      error:
+        "Akun ini bukan admin CreatorOS, jadi pengaturan worker agen tidak bisa dibuka.",
+      status: 403,
+    };
+  }
+  return { email };
+}
+
+// --- Enkripsi API key (AES-GCM, pola video-model-settings) ------------
+
+function b64encode(bytes: Uint8Array): string {
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+function b64decode(s: string): Uint8Array {
+  const bin = atob(s);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+async function encryptionKey(): Promise<CryptoKey> {
+  const raw = Deno.env.get("EMAIL_SETTINGS_ENCRYPTION_KEY") ?? "";
+  if (!raw) {
+    throw new Error(
+      "Kunci enkripsi server belum terpasang, jadi API key belum bisa disimpan dengan aman.",
+    );
+  }
+  const bytes = b64decode(raw.trim());
+  if (bytes.length !== 32) {
+    throw new Error("Kunci enkripsi server tidak valid (harus 32 byte).");
+  }
+  return await crypto.subtle.importKey(
+    "raw",
+    bytes as BufferSource,
+    { name: "AES-GCM" },
+    false,
+    ["encrypt", "decrypt"],
+  );
+}
+
+async function encryptKey(
+  apiKey: string,
+): Promise<{ ciphertext: string; iv: string }> {
+  const key = await encryptionKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv: iv as BufferSource },
+    key,
+    new TextEncoder().encode(apiKey),
+  );
+  return { ciphertext: b64encode(new Uint8Array(cipher)), iv: b64encode(iv) };
+}
+
+async function decryptKey(ciphertext: string, iv: string): Promise<string> {
+  const key = await encryptionKey();
+  const plain = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: b64decode(iv) as BufferSource },
+    key,
+    b64decode(ciphertext) as BufferSource,
+  );
+  return new TextDecoder().decode(plain);
+}
+
+async function storedKey(
+  table: string,
+  provider: string,
+): Promise<string | null> {
+  const { data } = await svc().from(table)
+    .select("api_key_ciphertext, api_key_iv")
+    .eq("provider", provider).maybeSingle();
+  if (!data?.api_key_ciphertext || !data?.api_key_iv) return null;
+  return await decryptKey(data.api_key_ciphertext, data.api_key_iv);
+}
+
+// --- Routing + panggilan provider teks --------------------------------
+
+interface JobRow {
+  id: string;
+  kind: string;
+  prompt: string | null;
+  params: Record<string, unknown> | null;
+  status: string;
+  user_id: string;
+}
+
+function routingFor(job: JobRow): { tier: string; chain: string[]; maxTokens: number } {
+  const params = job.params ?? {};
+  const tier = typeof params.tier === "string" && params.tier
+    ? params.tier
+    : "murah";
+  let chain: string[];
+  if (Array.isArray(params.model_chain) && params.model_chain.length > 0) {
+    chain = params.model_chain.map((m) => String(m));
+  } else {
+    chain = [...(TIER_MODELS[tier] ?? TIER_MODELS["murah"])];
+    chain.push(TIER_MODELS[tier === "kualitas" ? "murah" : "kualitas"][0]);
+  }
+  const maxTokens = Number(params.max_tokens) || 1500;
+  return { tier, chain, maxTokens: Math.trunc(maxTokens) };
+}
+
+interface Attempt {
+  model: string;
+  status: number | null;
+  error?: string;
+}
+
+async function callProviderOnce(
+  url: string,
+  apiKey: string,
+  userAgent: string,
+  model: string,
+  prompt: string,
+  system: string,
+  maxTokens: number,
+): Promise<{ status: number; body: Record<string, unknown>; rawText: string }> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), PROVIDER_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        "User-Agent": userAgent,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: prompt },
+        ],
+        max_tokens: maxTokens,
+      }),
+      signal: ctrl.signal,
+    });
+    const rawText = await res.text();
+    let body: Record<string, unknown> = {};
+    try {
+      body = JSON.parse(rawText) as Record<string, unknown>;
+    } catch { /* respons bukan JSON */ }
+    return { status: res.status, body, rawText };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function callModel(
+  provider: { id: string; label: string; url: string; apiKey: string },
+  model: string,
+  prompt: string,
+  system: string,
+  maxTokens: number,
+): Promise<
+  | { ok: true; text: string; usage: Record<string, unknown> }
+  | { ok: false; attempt: Attempt }
+> {
+  let resp: { status: number; body: Record<string, unknown>; rawText: string };
+  try {
+    resp = await callProviderOnce(
+      provider.url, provider.apiKey, AGENT_UA, model, prompt, system, maxTokens,
+    );
+    // Cloudflare memblokir UA non-browser (error 1010): ulang sekali
+    // dengan UA Chrome umum.
+    if (
+      (resp.status === 403 || resp.status === 1010) &&
+      /1010|cloudflare/i.test(resp.rawText)
+    ) {
+      resp = await callProviderOnce(
+        provider.url, provider.apiKey, CHROME_UA, model, prompt, system, maxTokens,
+      );
+    }
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    return {
+      ok: false,
+      attempt: {
+        model,
+        status: null,
+        error: `Provider ${provider.label} tidak bisa dihubungi (${msg.slice(0, 120)}).`,
+      },
+    };
+  }
+  const { status, body } = resp;
+  if (status === 200) {
+    let text = "";
+    try {
+      const choices = body.choices as Array<Record<string, unknown>>;
+      const message = choices[0].message as Record<string, unknown>;
+      text = String(message.content ?? "").trim();
+    } catch { /* bentuk respons tidak dikenal */ }
+    if (text) {
+      return {
+        ok: true,
+        text,
+        usage: (body.usage as Record<string, unknown>) ?? {},
+      };
+    }
+    return {
+      ok: false,
+      attempt: { model, status, error: "Model membalas kosong." },
+    };
+  }
+  let err = "";
+  const e = body.error;
+  if (e && typeof e === "object") {
+    err = String((e as Record<string, unknown>).message ?? "");
+  } else if (e) {
+    err = String(e);
+  }
+  let friendly: string;
+  if (status === 402) {
+    friendly =
+      `Saldo/kredit ${provider.label} habis; top-up dulu di dashboard ${provider.label}.`;
+  } else if (status === 404) {
+    friendly = `Model ${model} tidak tersedia di katalog ${provider.label}.`;
+  } else if (status === 401 || status === 403) {
+    friendly =
+      `API key ${provider.label} ditolak; periksa key di dashboard ${provider.label}.`;
+  } else if (status === 429) {
+    friendly = "Provider membatasi laju permintaan (rate limit).";
+  } else {
+    friendly = `Provider membalas HTTP ${status}.`;
+  }
+  return {
+    ok: false,
+    attempt: {
+      model,
+      status,
+      error: friendly + (err ? ` (${err.slice(0, 160)})` : ""),
+    },
+  };
+}
+
+function extractJson(text: string): Record<string, unknown> | null {
+  const m = text.match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try {
+    const parsed = JSON.parse(m[0]);
+    return parsed && typeof parsed === "object"
+      ? parsed as Record<string, unknown>
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+async function saveResearchIdeas(
+  job: JobRow,
+  ideas: unknown[],
+): Promise<string[]> {
+  const saved: string[] = [];
+  for (const idea of ideas.slice(0, 5)) {
+    if (!idea || typeof idea !== "object") continue;
+    const rec = idea as Record<string, unknown>;
+    const title = String(rec.title ?? "").trim();
+    if (!title) continue;
+    const tags = Array.isArray(rec.tags)
+      ? rec.tags.filter((t): t is string => typeof t === "string")
+      : [];
+    const row = {
+      user_id: job.user_id,
+      title: title.slice(0, 200),
+      description: String(rec.description ?? "") || null,
+      content_type: "video",
+      status: "draft",
+      visibility: "private",
+      tags: [...new Set([...tags, "ide-riset"])].sort(),
+    };
+    const { data, error } = await svc().from("content_items")
+      .insert(row).select("id");
+    if (error || !data?.length) break;
+    saved.push(String(data[0].id));
+  }
+  return saved;
+}
+
+function systemForFeature(feature: string): string {
+  let system = SYSTEM_BASE;
+  if (feature === "research-ideas") {
+    system +=
+      " Akhiri jawaban dengan SATU blok JSON persis bentuk " +
+      '{"ideas":[{"title":"...","description":"...","tags":["..."]}]} ' +
+      "berisi ide-ide yang sama dengan ringkasanmu.";
+  } else if (feature === "publishing-optimize") {
+    system +=
+      " Akhiri jawaban dengan SATU blok JSON persis bentuk " +
+      '{"title":"...","description":"...","tags":["..."],"hashtags":["#..."]} ' +
+      "berisi usulan judul, deskripsi, tag, dan hashtag yang sama dengan ringkasanmu.";
+  } else if (feature === "research-hook") {
+    system +=
+      " Akhiri jawaban dengan SATU blok JSON persis bentuk " +
+      '{"hooks":[{"title":"...","description":"...","tags":["..."]}]} ' +
+      "berisi hook-hook yang sama dengan daftarmu.";
+  }
+  return system;
+}
+
+function isTextJob(job: JobRow, nowMs: number): boolean {
+  const params = job.params ?? {};
+  if (params.provider !== "vpsmurah") return false;
+  const feature = typeof params.feature === "string" ? params.feature : "";
+  if (NON_TEXT_FEATURES.has(feature)) return false;
+  if (params.storage_path) return false;
+  const retryAfter = typeof params.worker_retry_after === "string"
+    ? Date.parse(params.worker_retry_after)
+    : NaN;
+  if (!Number.isNaN(retryAfter) && retryAfter > nowMs) return false;
+  return true;
+}
+
+async function processOneJob(
+  candidate: JobRow,
+): Promise<Record<string, unknown>> {
+  const db = svc();
+  // Klaim atomik pending -> in_progress.
+  const { data: claimed } = await db.from("ai_studio_jobs")
+    .update({
+      status: "in_progress",
+      started_at: new Date().toISOString(),
+      error_message: null,
+    })
+    .eq("id", candidate.id)
+    .eq("status", "pending")
+    .select("id,kind,prompt,params,status,user_id");
+  if (!claimed?.length) {
+    return { job_id: candidate.id, ok: false, skip: "sudah diklaim pekerja lain" };
+  }
+  const job = claimed[0] as JobRow;
+  const params = job.params ?? {};
+  const feature = typeof params.feature === "string" ? params.feature : "";
+  const { tier, chain, maxTokens } = routingFor(job);
+  let prompt = job.prompt ?? "";
+  const truncated = prompt.length > MAX_PROMPT_CHARS;
+  if (truncated) {
+    prompt = prompt.slice(0, MAX_PROMPT_CHARS) +
+      "\n\n[Prompt dipotong worker agar hemat token.]";
+  }
+  const system = systemForFeature(feature);
+
+  // Provider: utama VPS Murah bila key teks tersimpan; bila belum,
+  // cadangan AIport model murah memakai saldo AIport.
+  let provider: { id: string; label: string; url: string; apiKey: string } | null =
+    null;
+  let models: string[] = [];
+  const vpsKey = await storedKey("text_model_keys", "vpsmurah");
+  if (vpsKey) {
+    provider = { id: "vpsmurah", label: "VPS Murah", url: VPS_CHAT_URL, apiKey: vpsKey };
+    models = chain;
+  } else {
+    const aiportApiKey = await storedKey("video_model_keys", "aiport");
+    if (aiportApiKey) {
+      provider = {
+        id: "aiport",
+        label: "AIport",
+        url: AIPORT_CHAT_URL,
+        apiKey: aiportApiKey,
+      };
+      models = [AIPORT_TEXT_MODEL];
+    }
+  }
+
+  const attempts: Attempt[] = [];
+  let resultText: string | null = null;
+  let usage: Record<string, unknown> = {};
+  let usedModel: string | null = null;
+  if (provider) {
+    for (const model of models) {
+      const got = await callModel(provider, model, prompt, system, maxTokens);
+      if (got.ok) {
+        resultText = got.text;
+        usage = got.usage;
+        usedModel = model;
+        attempts.push({ model, status: 200 });
+        break;
+      }
+      attempts.push(got.attempt);
+    }
+  } else {
+    attempts.push({
+      model: chain[0] ?? "",
+      status: null,
+      error:
+        "API key teks VPS Murah belum ditempel di Pengaturan > Model AI, " +
+        "dan key AIport juga belum tersimpan, jadi agen server belum bisa " +
+        "memanggil provider teks.",
+    });
+  }
+
+  if (!resultText || !provider || !usedModel) {
+    // Fallback jujur ke antrean Muse: job kembali pending, ditandai
+    // agar Muse mengerjakannya sendiri; worker_retry_after mencegah
+    // worker memutar provider tanpa henti (boleh coba lagi sesudahnya).
+    const last = attempts.length
+      ? attempts[attempts.length - 1].error ?? "Provider tidak menjawab."
+      : "Provider tidak menjawab.";
+    const newParams = {
+      ...params,
+      provider_fallback: "muse",
+      provider_error: last,
+      provider_attempts: attempts,
+      worker_retry_after: new Date(Date.now() + RETRY_AFTER_MS).toISOString(),
+    };
+    await db.from("ai_studio_jobs")
+      .update({ status: "pending", params: newParams, started_at: null })
+      .eq("id", job.id)
+      .eq("status", "in_progress");
+    return {
+      job_id: job.id,
+      ok: false,
+      fallback: "muse",
+      attempts,
+      message:
+        `Provider teks gagal (${last}) Job dikembalikan ke antrean Muse; ` +
+        "worker agen mencoba lagi paling cepat 10 menit lagi.",
+    };
+  }
+
+  const result: Record<string, unknown> = {
+    provider: {
+      provider: provider.id,
+      label: provider.label,
+      model: usedModel,
+      tier,
+      usage,
+      attempts,
+      max_tokens: maxTokens,
+      prompt_truncated: truncated,
+    },
+  };
+  if (feature === "publishing-optimize") {
+    const parsed = extractJson(resultText) ?? {};
+    result.optimization = {
+      title: String(parsed.title ?? "").slice(0, 100),
+      description: String(parsed.description ?? ""),
+      tags: Array.isArray(parsed.tags)
+        ? parsed.tags.map((t) => String(t)).filter((t) => t.trim()).slice(0, 15)
+        : [],
+      hashtags: Array.isArray(parsed.hashtags)
+        ? parsed.hashtags.map((t) => String(t)).filter((t) => t.trim()).slice(0, 10)
+        : [],
+    };
+  }
+  if (feature === "research-ideas" || feature === "research-hook") {
+    const parsed = extractJson(resultText) ?? {};
+    const key = feature === "research-ideas" ? "ideas" : "hooks";
+    const entries = Array.isArray(parsed[key]) ? parsed[key] as unknown[] : [];
+    result[key] = entries;
+    if (feature === "research-ideas") {
+      result.saved_content_ids = await saveResearchIdeas(job, entries);
+    }
+  }
+
+  await db.from("ai_studio_jobs")
+    .update({
+      status: "done",
+      result_text: resultText,
+      result,
+      error_message: null,
+      completed_at: new Date().toISOString(),
+    })
+    .eq("id", job.id)
+    .eq("status", "in_progress");
+  return {
+    job_id: job.id,
+    ok: true,
+    provider: provider.id,
+    model: usedModel,
+    tier,
+    usage,
+    attempts,
+  };
+}
+
+async function processTextJobs(limitRaw: unknown) {
+  const limit = Math.min(5, Math.max(1, Math.trunc(Number(limitRaw)) || 3));
+  const nowMs = Date.now();
+  const { data, error } = await svc().from("ai_studio_jobs")
+    .select("id,kind,prompt,params,status,user_id")
+    .eq("status", "pending")
+    .order("created_at", { ascending: true })
+    .limit(50);
+  if (error) throw new Error(`Gagal membaca antrean job: ${error.message}`);
+  const candidates = ((data ?? []) as JobRow[])
+    .filter((job) => isTextJob(job, nowMs))
+    .slice(0, limit);
+  const processed: Record<string, unknown>[] = [];
+  for (const candidate of candidates) {
+    processed.push(await processOneJob(candidate));
+  }
+  const detail = {
+    source: "agent-worker/processTextJobs",
+    checked_at: new Date().toISOString(),
+    candidates: candidates.length,
+    processed: processed.map((p) => ({
+      job_id: p.job_id,
+      ok: p.ok,
+      provider: p.provider ?? null,
+      fallback: p.fallback ?? null,
+    })),
+  };
+  // Heartbeat worker agen server untuk kartu status di Pengaturan.
+  await svc().from("agent_worker_status").upsert(
+    { id: 1, last_seen_at: new Date().toISOString(), detail },
+    { onConflict: "id" },
+  );
+  return { ok: true, limit, candidates: candidates.length, processed };
+}
+
+// --- Status admin (tanpa API key) -------------------------------------
+
+async function adminStatus() {
+  const db = svc();
+  const { data: textRow } = await db.from("text_model_keys")
+    .select("api_key_ciphertext, api_key_iv, updated_at, updated_by")
+    .eq("provider", "vpsmurah").maybeSingle();
+  const { data: aiportRow } = await db.from("video_model_keys")
+    .select("api_key_ciphertext, api_key_iv")
+    .eq("provider", "aiport").maybeSingle();
+  const { data: worker } = await db.from("agent_worker_status")
+    .select("last_seen_at, detail").eq("id", 1).maybeSingle();
+  const { data: pending } = await db.from("ai_studio_jobs")
+    .select("id,kind,prompt,params,status,user_id")
+    .eq("status", "pending")
+    .order("created_at", { ascending: true })
+    .limit(200);
+  const pendingTextJobs = ((pending ?? []) as JobRow[])
+    .filter((job) => isTextJob(job, Date.now())).length;
+  return {
+    textKeySaved: Boolean(textRow?.api_key_ciphertext && textRow?.api_key_iv),
+    textKeyUpdatedAt: textRow?.updated_at ?? null,
+    textKeyUpdatedBy: textRow?.updated_by ?? null,
+    aiportKeySaved: Boolean(
+      aiportRow?.api_key_ciphertext && aiportRow?.api_key_iv,
+    ),
+    workerLastSeen: worker?.last_seen_at ?? null,
+    workerDetail: worker?.detail ?? null,
+    pendingTextJobs,
+  };
+}
+
+// --- Handler ----------------------------------------------------------
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: getCorsHeaders(req) });
+  }
+  if (req.method !== "POST") {
+    return json(req, { error: "Metode tidak didukung." }, 405);
+  }
+  let payload: Record<string, unknown>;
+  try {
+    payload = await req.json();
+  } catch {
+    return json(req, { error: "Permintaan tidak valid." }, 400);
+  }
+  const action = String(payload.action ?? "status");
+
+  try {
+    if (action === "processTextJobs") {
+      if (!(await isServiceRole(req))) {
+        return json(req, {
+          error: "Aksi worker hanya untuk service role CreatorOS.",
+        }, 403);
+      }
+      return json(req, await processTextJobs(payload.limit));
+    }
+
+    if (
+      action === "status" || action === "saveTextKey" ||
+      action === "deleteTextKey"
+    ) {
+      const admin = await requireAdmin(req);
+      if ("error" in admin) return json(req, { error: admin.error }, admin.status);
+
+      if (action === "saveTextKey") {
+        const apiKey = typeof payload.apiKey === "string"
+          ? payload.apiKey.trim()
+          : "";
+        if (!apiKey || apiKey.length < 8 || /\s/.test(apiKey)) {
+          return json(req, {
+            error:
+              "API key terlihat tidak valid. Salin utuh dari dashboard VPS Murah.",
+          }, 400);
+        }
+        const enc = await encryptKey(apiKey);
+        const { error } = await svc().from("text_model_keys").upsert(
+          {
+            provider: "vpsmurah",
+            api_key_ciphertext: enc.ciphertext,
+            api_key_iv: enc.iv,
+            updated_at: new Date().toISOString(),
+            updated_by: admin.email,
+          },
+          { onConflict: "provider" },
+        );
+        if (error) throw new Error(`Gagal menyimpan: ${error.message}`);
+      }
+      if (action === "deleteTextKey") {
+        const { error } = await svc().from("text_model_keys")
+          .delete().eq("provider", "vpsmurah");
+        if (error) throw new Error(`Gagal menghapus: ${error.message}`);
+      }
+      const status = await adminStatus();
+      return json(req, { ok: true, ...status, status });
+    }
+
+    return json(req, { error: "Aksi tidak dikenal." }, 400);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    return json(req, { error: msg.slice(0, 300) }, 500);
+  }
+});
