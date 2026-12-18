@@ -19,6 +19,7 @@ import {
   Search,
   Send,
   Settings2,
+  Workflow,
   Trash2,
   Upload,
   XCircle,
@@ -33,23 +34,29 @@ import { DEFAULT_EMAIL_TEMPLATES } from '@/lib/email-templates-default.mjs';
 import {
   deleteTemplate,
   downloadAttachment,
+  listAutomation,
   listMail,
   listTemplates,
   mailboxStatus,
   markMailRead,
   readMail,
+  saveAutomationRule,
   saveMailAccount,
   saveTemplate,
+  scheduleAutomationReminder,
   sendMail,
+  testAutomationRule,
   type MailAccount,
   type MailMessage,
   type MailSummary,
+  type MailAutomationJob,
+  type MailAutomationRule,
   type MailTemplate,
   type MailboxStatus,
 } from '@/lib/email-mailbox';
 
 type Folder = 'INBOX' | 'Sent';
-type Tab = 'masuk' | 'terkirim' | 'tulis' | 'template' | 'konfigurasi';
+type Tab = 'masuk' | 'terkirim' | 'tulis' | 'template' | 'otomatisasi' | 'konfigurasi';
 
 function formatWaktu(iso: string | null): string {
   if (!iso) return '-';
@@ -102,6 +109,7 @@ export default function KotakEmailPage() {
   const [bodyHtml, setBodyHtml] = useState('');
   const [useHtml, setUseHtml] = useState(false);
   const [namaPenerima, setNamaPenerima] = useState('');
+  const [usedTemplateName, setUsedTemplateName] = useState('');
   const [inReplyTo, setInReplyTo] = useState<string | undefined>(undefined);
   const [references, setReferences] = useState<string | undefined>(undefined);
   const [sending, setSending] = useState(false);
@@ -121,6 +129,15 @@ export default function KotakEmailPage() {
   // Konfigurasi per akun
   const [cfg, setCfg] = useState<Record<string, { displayName: string; replyTo: string; signature: string; password: string }>>({});
   const [cfgSaving, setCfgSaving] = useState<string | null>(null);
+
+  // Otomatisasi
+  const [automationRules, setAutomationRules] = useState<MailAutomationRule[]>([]);
+  const [automationJobs, setAutomationJobs] = useState<MailAutomationJob[]>([]);
+  const [automationLoading, setAutomationLoading] = useState(false);
+  const [automationSaving, setAutomationSaving] = useState<string | null>(null);
+  const [automationDraft, setAutomationDraft] = useState<Record<string, { templateId: string; sender: string; delayValue: string }>>({});
+  const [testRecipient, setTestRecipient] = useState('antoniusprio66@gmail.com');
+  const [scheduleDraft, setScheduleDraft] = useState<Record<string, { recipient: string; recipientName: string; eventAt: string; detail: string; link: string; amount: string }>>({});
 
   const folder: Folder = tab === 'terkirim' ? 'Sent' : 'INBOX';
 
@@ -173,7 +190,36 @@ export default function KotakEmailPage() {
     }
   }, [toast]);
 
+  const muatOtomatisasi = useCallback(async () => {
+    setAutomationLoading(true);
+    try {
+      const r = await listAutomation();
+      setAutomationRules(r.rules);
+      setAutomationJobs(r.jobs);
+      setAutomationDraft(Object.fromEntries(r.rules.map((rule) => [rule.key, {
+        templateId: rule.templateId || '',
+        sender: rule.sender,
+        delayValue: String(
+          rule.key === 'offer_followup' || rule.key === 'payment_reminder'
+            ? Math.round(rule.delayMinutes / 1440)
+            : rule.delayMinutes,
+        ),
+      }])));
+    } catch (e) {
+      toast({
+        title: 'Gagal memuat otomatisasi',
+        description: e instanceof Error ? e.message : undefined,
+        variant: 'destructive',
+      });
+    } finally {
+      setAutomationLoading(false);
+    }
+  }, [toast]);
+
   useEffect(() => { muatStatus(); muatTemplate(); }, [muatStatus, muatTemplate]);
+  useEffect(() => {
+    if (tab === 'otomatisasi') muatOtomatisasi();
+  }, [tab, muatOtomatisasi]);
   useEffect(() => {
     if (tab === 'masuk' || tab === 'terkirim') muatDaftar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -261,6 +307,7 @@ export default function KotakEmailPage() {
     setBodyText(terapkanVariabel(t.bodyText, namaPenerima));
     setBodyHtml(terapkanVariabel(t.bodyHtml, namaPenerima));
     setUseHtml(Boolean(t.bodyHtml.trim()));
+    setUsedTemplateName(t.name);
     setTab('tulis');
     toast({ title: `Template "${t.name}" dipakai`, description: 'Variabel {{nama}} sudah diganti. Periksa sebelum kirim.' });
   };
@@ -283,10 +330,12 @@ export default function KotakEmailPage() {
         html: useHtml && bodyHtml.trim() ? terapkanVariabel(bodyHtml, namaPenerima) : undefined,
         inReplyTo,
         references,
+        templateName: usedTemplateName || undefined,
+        recipientName: namaPenerima.trim() || undefined,
       });
       if (!r.ok) throw new Error(r.message || 'Server email menolak kiriman ini.');
       toast({ title: 'Email terkirim', description: r.message });
-      setTo(''); setCc(''); setSubject(''); setBodyText(''); setBodyHtml('');
+      setTo(''); setCc(''); setSubject(''); setBodyText(''); setBodyHtml(''); setUsedTemplateName('');
       setInReplyTo(undefined); setReferences(undefined);
       setTab('terkirim');
     } catch (e) {
@@ -399,6 +448,101 @@ export default function KotakEmailPage() {
     }
   };
 
+  const delayMinutesDariDraft = (rule: MailAutomationRule) => {
+    const value = Number(automationDraft[rule.key]?.delayValue ?? 0);
+    const safe = Number.isFinite(value) && value >= 0 ? value : 0;
+    return rule.key === 'offer_followup' || rule.key === 'payment_reminder'
+      ? Math.round(safe * 1440)
+      : Math.round(safe);
+  };
+
+  const simpanAturan = async (rule: MailAutomationRule, enabled: boolean, approve = false) => {
+    const draft = automationDraft[rule.key];
+    setAutomationSaving(rule.key);
+    try {
+      await saveAutomationRule({
+        key: rule.key,
+        templateId: draft?.templateId || rule.templateId,
+        sender: draft?.sender || rule.sender,
+        delayMinutes: delayMinutesDariDraft(rule),
+        enabled,
+        approve,
+      });
+      toast({
+        title: enabled ? `Otomatisasi "${rule.name}" aktif` : `Pengaturan "${rule.name}" tersimpan`,
+        description: enabled ? 'Aturan berjalan sesuai pemicunya.' : undefined,
+      });
+      await muatOtomatisasi();
+    } catch (e) {
+      toast({ title: 'Gagal menyimpan otomatisasi', description: e instanceof Error ? e.message : undefined, variant: 'destructive' });
+    } finally {
+      setAutomationSaving(null);
+    }
+  };
+
+  const tesAturan = async (rule: MailAutomationRule) => {
+    if (!testRecipient.trim()) {
+      toast({ title: 'Isi alamat email tes dulu', variant: 'destructive' });
+      return;
+    }
+    setAutomationSaving(`tes-${rule.key}`);
+    try {
+      const r = await testAutomationRule({ key: rule.key, recipient: testRecipient.trim(), recipientName: 'Rio' });
+      if (!r.ok) throw new Error(r.message);
+      toast({ title: 'Email tes terkirim', description: r.message });
+      await muatOtomatisasi();
+    } catch (e) {
+      toast({ title: 'Email tes gagal', description: e instanceof Error ? e.message : undefined, variant: 'destructive' });
+      await muatOtomatisasi();
+    } finally {
+      setAutomationSaving(null);
+    }
+  };
+
+  const jadwalkanPengingat = async (rule: MailAutomationRule) => {
+    const draft = scheduleDraft[rule.key];
+    if (!draft?.recipient.trim() || !draft.eventAt) {
+      toast({ title: 'Lengkapi penerima dan tanggal/jamnya', variant: 'destructive' });
+      return;
+    }
+    const eventDate = new Date(draft.eventAt);
+    const tanggal = eventDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
+    const waktu = eventDate.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).replace(':', '.');
+    const variables: Record<string, string> = rule.key === 'meeting_reminder'
+      ? {
+          tanggal_meeting: tanggal,
+          waktu_meeting: waktu,
+          media_meeting: draft.link.trim() ? 'tautan online' : 'sesuai kesepakatan',
+          agenda_meeting: draft.detail.trim() || 'Meeting CreatorOS',
+          tautan_meeting: draft.link.trim() || 'https://creatoros.biz.id/dashboard/email',
+        }
+      : {
+          nomor_invoice: draft.detail.trim() || 'INV-CreatorOS',
+          layanan: 'CreatorOS',
+          periode: tanggal,
+          total_tagihan: draft.amount.trim() || '-',
+          jatuh_tempo: tanggal,
+          tautan_invoice: draft.link.trim() || 'https://creatoros.biz.id/dashboard/email',
+        };
+    setAutomationSaving(`jadwal-${rule.key}`);
+    try {
+      const r = await scheduleAutomationReminder({
+        key: rule.key as 'meeting_reminder' | 'payment_reminder',
+        recipient: draft.recipient.trim(),
+        recipientName: draft.recipientName.trim() || undefined,
+        eventAt: eventDate.toISOString(),
+        variables,
+      });
+      if (!r.ok) throw new Error(r.message);
+      toast({ title: 'Pengingat terantre', description: r.message });
+      await muatOtomatisasi();
+    } catch (e) {
+      toast({ title: 'Gagal menjadwalkan pengingat', description: e instanceof Error ? e.message : undefined, variant: 'destructive' });
+    } finally {
+      setAutomationSaving(null);
+    }
+  };
+
   const tabButton = (key: Tab, label: string, Icon: typeof Inbox) => (
     <Button
       key={key}
@@ -462,6 +606,7 @@ export default function KotakEmailPage() {
         {tabButton('terkirim', 'Terkirim', Send)}
         {tabButton('tulis', 'Tulis Email', PenSquare)}
         {tabButton('template', 'Template', Save)}
+        {tabButton('otomatisasi', 'Otomatisasi', Workflow)}
         {tabButton('konfigurasi', 'Konfigurasi', Settings2)}
       </div>
 
@@ -741,6 +886,207 @@ export default function KotakEmailPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {tab === 'otomatisasi' && (
+        <div className="space-y-4">
+          <Card className="p-4 sm:p-5">
+            <h2 className="font-display text-base font-semibold">Otomatisasi email</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Aturan memakai template yang sama dengan tab Template. Tidak ada aturan yang aktif
+              sebelum kamu menekan <strong>Setujui &amp; aktifkan</strong>. Antrean diperiksa
+              berkala oleh sistem CreatorOS dan riwayatnya tampil di bawah.
+            </p>
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+              <div>
+                <label className="mb-1.5 block text-sm text-muted-foreground">Alamat email untuk tes aturan</label>
+                <Input value={testRecipient} onChange={(e) => setTestRecipient(e.target.value)} type="email" autoCapitalize="none" className="h-11" />
+              </div>
+              <Button variant="outline" className="min-h-11" onClick={muatOtomatisasi} disabled={automationLoading}>
+                {automationLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+                Muat ulang
+              </Button>
+            </div>
+          </Card>
+
+          {automationLoading && automationRules.length === 0 ? (
+            <Card className="p-5">
+              <div className="flex items-center gap-3">
+                <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                <span className="text-sm text-muted-foreground">Memuat aturan otomatisasi…</span>
+              </div>
+            </Card>
+          ) : automationRules.map((rule) => {
+            const draft = automationDraft[rule.key] || { templateId: rule.templateId || '', sender: rule.sender, delayValue: '0' };
+            const schedule = scheduleDraft[rule.key] || { recipient: '', recipientName: '', eventAt: '', detail: '', link: '', amount: '' };
+            const delayLabel = rule.key === 'welcome'
+              ? 'Jeda setelah daftar (menit)'
+              : rule.key === 'meeting_reminder'
+                ? 'Kirim sebelum meeting (menit)'
+                : rule.key === 'offer_followup'
+                  ? 'Follow-up setelah penawaran terkirim (hari)'
+                  : rule.key === 'payment_reminder'
+                    ? 'Kirim sebelum jatuh tempo (hari)'
+                    : 'Jeda (menit)';
+            const setDraft = (patch: Partial<typeof draft>) =>
+              setAutomationDraft((prev) => ({ ...prev, [rule.key]: { ...draft, ...patch } }));
+            const setSchedule = (patch: Partial<typeof schedule>) =>
+              setScheduleDraft((prev) => ({ ...prev, [rule.key]: { ...schedule, ...patch } }));
+            return (
+              <Card key={rule.key} className="p-4 sm:p-5">
+                <div className="flex flex-wrap items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="break-words font-display text-base font-semibold">{rule.name}</h3>
+                    <p className="mt-1 break-words text-sm text-muted-foreground">{rule.description}</p>
+                  </div>
+                  {!rule.available ? (
+                    <Badge variant="secondary" className="bg-warning/10 text-warning">belum aktif</Badge>
+                  ) : rule.enabled ? (
+                    <Badge variant="secondary" className="bg-success/15 text-success">aktif</Badge>
+                  ) : (
+                    <Badge variant="secondary">nonaktif</Badge>
+                  )}
+                </div>
+
+                {!rule.available && rule.unavailableReason && (
+                  <p className="mt-3 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">
+                    {rule.unavailableReason}
+                  </p>
+                )}
+
+                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div>
+                    <label className="mb-1.5 block text-sm text-muted-foreground">Template</label>
+                    <select
+                      value={draft.templateId}
+                      onChange={(e) => setDraft({ templateId: e.target.value })}
+                      className="h-11 w-full rounded-lg border border-border bg-transparent px-3 text-sm"
+                      aria-label={`Template ${rule.name}`}
+                    >
+                      <option value="">{rule.templateName} (bawaan)</option>
+                      {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-sm text-muted-foreground">Pengirim</label>
+                    <select
+                      value={draft.sender}
+                      onChange={(e) => setDraft({ sender: e.target.value })}
+                      className="h-11 w-full rounded-lg border border-border bg-transparent px-3 text-sm"
+                      aria-label={`Pengirim ${rule.name}`}
+                    >
+                      <option value="halo@creatoros.biz.id">halo@creatoros.biz.id</option>
+                      <option value="admin@creatoros.biz.id">admin@creatoros.biz.id</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-sm text-muted-foreground">{delayLabel}</label>
+                    <Input
+                      value={draft.delayValue}
+                      onChange={(e) => setDraft({ delayValue: e.target.value })}
+                      type="number"
+                      min="0"
+                      className="h-11"
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                  {rule.available && !rule.enabled && (
+                    <Button className="min-h-11" onClick={() => simpanAturan(rule, true, true)} disabled={automationSaving === rule.key}>
+                      {automationSaving === rule.key ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
+                      Setujui &amp; aktifkan
+                    </Button>
+                  )}
+                  {rule.available && rule.enabled && (
+                    <Button variant="outline" className="min-h-11" onClick={() => simpanAturan(rule, false)} disabled={automationSaving === rule.key}>
+                      Matikan aturan
+                    </Button>
+                  )}
+                  <Button variant="outline" className="min-h-11" onClick={() => simpanAturan(rule, rule.enabled)} disabled={automationSaving === rule.key}>
+                    <Save className="mr-2 h-4 w-4" /> Simpan pengaturan
+                  </Button>
+                  {rule.available && (
+                    <Button variant="outline" className="min-h-11" onClick={() => tesAturan(rule)} disabled={automationSaving === `tes-${rule.key}`}>
+                      {automationSaving === `tes-${rule.key}` ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
+                      Tes kirim
+                    </Button>
+                  )}
+                </div>
+
+                {(rule.key === 'meeting_reminder' || rule.key === 'payment_reminder') && (
+                  <div className="mt-5 rounded-xl border border-border bg-muted/40 p-3 sm:p-4">
+                    <p className="text-sm font-medium">
+                      {rule.key === 'meeting_reminder' ? 'Catat jadwal meeting' : 'Catat invoice belum lunas'}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {rule.enabled
+                        ? 'Pengingat akan terantre otomatis sesuai jeda di atas.'
+                        : 'Aktifkan aturan dulu, lalu catat jadwalnya di sini.'}
+                    </p>
+                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <Input value={schedule.recipient} onChange={(e) => setSchedule({ recipient: e.target.value })} placeholder="Email penerima" type="email" autoCapitalize="none" className="h-11" />
+                      <Input value={schedule.recipientName} onChange={(e) => setSchedule({ recipientName: e.target.value })} placeholder="Nama penerima" className="h-11" />
+                      <Input value={schedule.eventAt} onChange={(e) => setSchedule({ eventAt: e.target.value })} type="datetime-local" className="h-11" aria-label={rule.key === 'meeting_reminder' ? 'Tanggal dan jam meeting' : 'Tanggal jatuh tempo'} />
+                      <Input
+                        value={schedule.detail}
+                        onChange={(e) => setSchedule({ detail: e.target.value })}
+                        placeholder={rule.key === 'meeting_reminder' ? 'Agenda meeting' : 'Nomor invoice'}
+                        className="h-11"
+                      />
+                      {rule.key === 'payment_reminder' && (
+                        <Input value={schedule.amount} onChange={(e) => setSchedule({ amount: e.target.value })} placeholder="Total tagihan, mis. Rp500.000" className="h-11" />
+                      )}
+                      <Input
+                        value={schedule.link}
+                        onChange={(e) => setSchedule({ link: e.target.value })}
+                        placeholder={rule.key === 'meeting_reminder' ? 'Tautan meeting (opsional)' : 'Tautan invoice (opsional)'}
+                        className="h-11"
+                      />
+                    </div>
+                    <Button
+                      className="mt-3 min-h-11 w-full sm:w-auto"
+                      onClick={() => jadwalkanPengingat(rule)}
+                      disabled={!rule.enabled || automationSaving === `jadwal-${rule.key}`}
+                    >
+                      {automationSaving === `jadwal-${rule.key}` ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Workflow className="mr-2 h-4 w-4" />}
+                      Jadwalkan pengingat
+                    </Button>
+                  </div>
+                )}
+              </Card>
+            );
+          })}
+
+          <Card className="p-4 sm:p-5">
+            <h3 className="font-display text-base font-semibold">Riwayat email otomatis</h3>
+            <div className="mt-3 space-y-2">
+              {automationJobs.length === 0 ? (
+                <p className="py-4 text-center text-sm text-muted-foreground">Belum ada email otomatis yang terantre atau terkirim.</p>
+              ) : automationJobs.map((job) => {
+                const rule = automationRules.find((r) => r.key === job.ruleKey);
+                return (
+                  <div key={job.id} className="rounded-xl border border-border bg-muted/40 p-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="min-w-0 flex-1 break-words text-sm font-medium">
+                        {rule?.name || job.ruleKey} → {job.recipient}
+                      </p>
+                      <Badge variant="secondary" className={job.status === 'sent' ? 'bg-success/15 text-success' : job.status === 'failed' ? 'bg-destructive/10 text-destructive' : ''}>
+                        {job.status === 'sent' ? 'terkirim' : job.status === 'failed' ? 'gagal' : job.status === 'skipped' ? 'dilewati' : job.status === 'sending' ? 'mengirim' : 'menunggu'}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Jadwal {formatWaktu(job.scheduledFor)}
+                      {job.sentAt ? ` · terkirim ${formatWaktu(job.sentAt)}` : ''}
+                      {job.sourceType === 'test' ? ' · tes' : ''}
+                    </p>
+                    {job.lastError && <p className="mt-1 break-words text-xs text-destructive">{job.lastError}</p>}
+                  </div>
+                );
+              })}
             </div>
           </Card>
         </div>

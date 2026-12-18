@@ -1163,3 +1163,23 @@ punya tombol "Pasang 20 template bawaan" dan tombol Duplikat per
 template. Edge Function `email-mailbox` mengganti {{logo}} dengan
 logo terkonfigurasi dan tidak membungkus ulang template berpenanda
 `data-creatoros-template` (header/tanda tangan tidak dobel).
+
+### Otomatisasi email — 2026-12-18
+
+Kotak Email > tab Otomatisasi: aturan sambutan pengguna baru (trigger
+`auth.users`), follow-up 3 hari setelah email Penawaran Kerja Sama
+Brand terkirim memakai template itu, pengingat meeting (bawaan 60
+menit sebelum jadwal yang dicatat di tab), dan pengingat pembayaran
+(bawaan 3 hari sebelum jatuh tempo invoice yang dicatat di tab).
+Tabel `email_automation_rules` + `email_automation_jobs`
+(service_role only); tiap aturan memilih template dari 20 template
+yang sama, pengirim halo@/admin@, dan jeda. Semua aturan bawaan
+nonaktif dan hanya jalan setelah Rio menekan Setujui & aktifkan;
+antrean jatuh tempo diproses `automation-worker run` (cron 2 menit)
+lewat Edge Function `email-mailbox` aksi `automationRun`
+(service-role saja), riwayat tampil di tab yang sama. Verifikasi
+email dan reset kata sandi dilabeli belum aktif: konfirmasi Auth
+dimatikan dan SMTP/template Supabase Auth belum disinkronkan ke mail
+CreatorOS, jadi template siap tetapi aturan tidak pura-pura jalan.
+Tes sambutan ke Gmail Rio terkirim 2026-12-18 15.39 WIB dan aturan
+kembali nonaktif sesudah tes.

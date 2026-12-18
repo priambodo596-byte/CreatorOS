@@ -129,7 +129,79 @@ export const sendMail = (input: {
   html?: string;
   inReplyTo?: string;
   references?: string;
-}) => call<{ ok: boolean; message: string }>({ action: "send", ...input });
+  templateName?: string;
+  recipientName?: string;
+}) => call<{ ok: boolean; message: string; followupQueued?: number }>({
+  action: "send",
+  ...input,
+});
+
+export interface MailAutomationRule {
+  key: string;
+  name: string;
+  triggerType: string;
+  description: string;
+  templateId: string | null;
+  templateName: string;
+  sender: string;
+  delayMinutes: number;
+  enabled: boolean;
+  available: boolean;
+  unavailableReason: string | null;
+  approvedAt: string | null;
+  lastRunAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface MailAutomationJob {
+  id: string;
+  ruleKey: string;
+  recipient: string;
+  recipientName: string;
+  sourceType: string;
+  scheduledFor: string;
+  status: "pending" | "sending" | "sent" | "failed" | "skipped";
+  attempts: number;
+  lastError: string | null;
+  sentAt: string | null;
+  createdAt: string;
+}
+
+export const listAutomation = () =>
+  call<{ rules: MailAutomationRule[]; jobs: MailAutomationJob[] }>({
+    action: "automation",
+  });
+
+export const saveAutomationRule = (input: {
+  key: string;
+  templateId?: string | null;
+  sender: string;
+  delayMinutes: number;
+  enabled: boolean;
+  approve?: boolean;
+}) => call<{ rule: MailAutomationRule }>({ action: "automationSave", ...input });
+
+export const testAutomationRule = (input: {
+  key: string;
+  recipient: string;
+  recipientName?: string;
+}) =>
+  call<{ ok: boolean; message: string; job: MailAutomationJob | null }>({
+    action: "automationTest",
+    ...input,
+  });
+
+export const scheduleAutomationReminder = (input: {
+  key: "meeting_reminder" | "payment_reminder";
+  recipient: string;
+  recipientName?: string;
+  eventAt: string;
+  variables: Record<string, string>;
+}) =>
+  call<{ ok: boolean; message: string; job: MailAutomationJob | null }>({
+    action: "automationSchedule",
+    ...input,
+  });
 
 export const listTemplates = () =>
   call<{ templates: MailTemplate[] }>({ action: "templates" });

@@ -1437,6 +1437,70 @@ async function actionAttachment(
   });
 }
 
+async function deliverMail(opts: {
+  account: string;
+  to: string[];
+  cc?: string[];
+  subject: string;
+  text: string;
+  html?: string | null;
+  inReplyTo?: string | null;
+  references?: string | null;
+  sentBy: string;
+}): Promise<{ ok: boolean; message: string }> {
+  const cc = opts.cc ?? [];
+  const { row, password } = await requireAccountPassword(opts.account);
+  const message = buildMessage({
+    account: row,
+    to: opts.to,
+    cc,
+    subject: opts.subject,
+    text: opts.text || "(lihat versi HTML)",
+    html: opts.html ?? null,
+    inReplyTo: opts.inReplyTo ?? null,
+    references: opts.references ?? null,
+    logoUrl: await fetchEmailLogoUrl(),
+  });
+  let ok = false;
+  let resultMessage: string;
+  try {
+    const s = await smtpConnectAuth(opts.account, password);
+    try {
+      await smtpCommand(s, "mail-from", `MAIL FROM:<${opts.account}>`, [250]);
+      for (const rcpt of [...opts.to, ...cc]) {
+        await smtpCommand(s, "rcpt", `RCPT TO:<${rcpt}>`, [250, 251]);
+      }
+      await smtpCommand(s, "data", "DATA", [354]);
+      const stuffed = message.replace(/^\./gm, "..");
+      await smtpCommand(s, "data-body", stuffed + ".", [250]);
+    } finally {
+      await smtpQuit(s);
+    }
+    ok = true;
+    resultMessage = `Email terkirim ke ${opts.to.join(", ")} dari ${opts.account}.`;
+  } catch (e) {
+    resultMessage = friendlySmtpError(e, opts.account);
+  }
+  if (ok) {
+    try {
+      await withImap(opts.account, password, async (imap) => {
+        await imap.appendSent(new TextEncoder().encode(message));
+      });
+    } catch { /* salinan Sent gagal, email tetap terkirim */ }
+  }
+  try {
+    await svc().from("email_sent_log").insert({
+      from_address: opts.account,
+      to_addresses: [...opts.to, ...cc].join(", "),
+      subject: opts.subject,
+      status: ok ? "sukses" : "gagal",
+      message: resultMessage.slice(0, 500),
+      sent_by: opts.sentBy,
+    });
+  } catch { /* log gagal tidak mengubah hasil kirim */ }
+  return { ok, message: resultMessage };
+}
+
 async function actionSend(
   req: Request,
   payload: Record<string, unknown>,
@@ -1467,61 +1531,505 @@ async function actionSend(
   ) {
     return json(req, { error: "Referensi balasan tidak valid." }, 400);
   }
-  const { row, password } = await requireAccountPassword(account);
-  const message = buildMessage({
-    account: row,
+  const result = await deliverMail({
+    account,
     to,
     cc,
     subject,
-    text: text || "(lihat versi HTML)",
+    text,
     html: htmlRaw,
     inReplyTo,
     references,
-    logoUrl: await fetchEmailLogoUrl(),
+    sentBy: adminEmail,
   });
 
-  let ok = false;
-  let resultMessage: string;
-  try {
-    const s = await smtpConnectAuth(account, password);
+  // Pemicu follow-up: hanya email penawaran yang benar-benar terkirim
+  // memakai template Penawaran Kerja Sama Brand, dan hanya bila aturan
+  // sudah disetujui + diaktifkan Rio.
+  let followupQueued = 0;
+  const templateName = cleanHeaderText(payload.templateName, 120);
+  if (
+    result.ok &&
+    templateName.toLowerCase() === "penawaran kerja sama brand"
+  ) {
     try {
-      await smtpCommand(s, "mail-from", `MAIL FROM:<${account}>`, [250]);
-      for (const rcpt of [...to, ...cc]) {
-        await smtpCommand(s, "rcpt", `RCPT TO:<${rcpt}>`, [250, 251]);
+      const rule = await loadAutomationRule("offer_followup");
+      if (rule?.enabled && rule.approved_at && rule.available) {
+        const brandMatch = subject.match(/kerja sama\s+(.+?)\s+x\s+creatoros/i);
+        const brand = cleanHeaderText(
+          payload.brand ?? brandMatch?.[1] ?? "brand Anda",
+          120,
+        );
+        for (const recipient of to) {
+          const queued = await queueAutomationJob({
+            ruleKey: "offer_followup",
+            recipient,
+            recipientName: cleanHeaderText(payload.recipientName, 120),
+            variables: {
+              nama: cleanHeaderText(payload.recipientName, 120) || "Bapak/Ibu",
+              brand,
+            },
+            sourceType: "offer_email",
+            sourceId: crypto.randomUUID(),
+            scheduledFor: new Date(
+              Date.now() + Number(rule.delay_minutes || 0) * 60_000,
+            ),
+          });
+          if (queued) followupQueued++;
+        }
       }
-      await smtpCommand(s, "data", "DATA", [354]);
-      const stuffed = message.replace(/^\./gm, "..");
-      await smtpCommand(s, "data-body", stuffed + ".", [250]);
-    } finally {
-      await smtpQuit(s);
-    }
-    ok = true;
-    resultMessage = `Email terkirim ke ${to.join(", ")} dari ${account}.`;
-  } catch (e) {
-    resultMessage = friendlySmtpError(e, account);
+    } catch { /* email utama sudah terkirim; follow-up gagal antre dicatat di riwayat bila ada */ }
   }
+  return json(req, {
+    ...result,
+    followupQueued,
+    message: followupQueued
+      ? `${result.message} Follow-up otomatis terantre ${followupQueued} email.`
+      : result.message,
+  });
+}
 
-  if (ok) {
-    // Salinan ke folder Sent; gagal APPEND tidak membatalkan kirim.
-    try {
-      await withImap(account, password, async (imap) => {
-        await imap.appendSent(new TextEncoder().encode(message));
-      });
-    } catch { /* salinan Sent gagal, email tetap terkirim */ }
+// --- Otomatisasi email ---------------------------------------------------
+
+type AutomationRule = Record<string, any>;
+type AutomationJob = Record<string, any>;
+
+async function loadAutomationRule(key: string): Promise<AutomationRule | null> {
+  const { data, error } = await svc().from("email_automation_rules")
+    .select("*").eq("key", key).maybeSingle();
+  if (error) throw new Error(`Gagal membaca aturan otomatisasi: ${error.message}`);
+  return data as AutomationRule | null;
+}
+
+async function loadAutomationRules(): Promise<AutomationRule[]> {
+  const { data, error } = await svc().from("email_automation_rules")
+    .select("*").order("created_at", { ascending: true });
+  if (error) throw new Error(`Gagal membaca otomatisasi: ${error.message}`);
+  return (data ?? []) as AutomationRule[];
+}
+
+function publicAutomationRule(row: AutomationRule) {
+  return {
+    key: row.key,
+    name: row.name,
+    triggerType: row.trigger_type,
+    description: row.description,
+    templateId: row.template_id,
+    templateName: row.template_name,
+    sender: row.sender,
+    delayMinutes: row.delay_minutes,
+    enabled: row.enabled,
+    available: row.available,
+    unavailableReason: row.unavailable_reason,
+    approvedAt: row.approved_at,
+    lastRunAt: row.last_run_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function publicAutomationJob(row: AutomationJob) {
+  return {
+    id: row.id,
+    ruleKey: row.rule_key,
+    recipient: row.recipient,
+    recipientName: row.recipient_name,
+    sourceType: row.source_type,
+    scheduledFor: row.scheduled_for,
+    status: row.status,
+    attempts: row.attempts,
+    lastError: row.last_error,
+    sentAt: row.sent_at,
+    createdAt: row.created_at,
+  };
+}
+
+async function queueAutomationJob(opts: {
+  ruleKey: string;
+  recipient: string;
+  recipientName?: string;
+  variables?: Record<string, string>;
+  sourceType: string;
+  sourceId?: string;
+  scheduledFor: Date;
+}): Promise<AutomationJob | null> {
+  const sourceId = opts.sourceId || crypto.randomUUID();
+  const { data, error } = await svc().from("email_automation_jobs")
+    .insert({
+      rule_key: opts.ruleKey,
+      recipient: opts.recipient.toLowerCase(),
+      recipient_name: opts.recipientName ?? "",
+      variables: opts.variables ?? {},
+      source_type: opts.sourceType,
+      source_id: sourceId,
+      dedupe_key: `${opts.ruleKey}:${sourceId}`,
+      scheduled_for: opts.scheduledFor.toISOString(),
+    })
+    .select("*").maybeSingle();
+  if (error) {
+    if (/duplicate|unique/i.test(error.message)) return null;
+    throw new Error(`Gagal mengantre email otomatis: ${error.message}`);
   }
+  return data as AutomationJob | null;
+}
 
+function renderAutomationText(
+  text: string,
+  variables: Record<string, unknown>,
+): { rendered: string; missing: string[] } {
+  const missing: string[] = [];
+  const rendered = String(text ?? "").replace(
+    /\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g,
+    (whole, name: string) => {
+      if (name.toLowerCase() === "logo") return whole;
+      const value = variables[name] ?? variables[name.toLowerCase()];
+      if (value === undefined || value === null || String(value).trim() === "") {
+        missing.push(name);
+        return whole;
+      }
+      return String(value);
+    },
+  );
+  return { rendered, missing: [...new Set(missing)] };
+}
+
+async function templateForRule(rule: AutomationRule) {
+  let query = svc().from("email_templates").select("*");
+  query = rule.template_id
+    ? query.eq("id", rule.template_id)
+    : query.ilike("name", rule.template_name);
+  const { data, error } = await query.limit(1).maybeSingle();
+  if (error) throw new Error(`Gagal membaca template otomatisasi: ${error.message}`);
+  return data as Record<string, any> | null;
+}
+
+async function processAutomationJob(jobId: string): Promise<AutomationJob | null> {
+  const { data: claimed, error: claimError } = await svc()
+    .from("email_automation_jobs")
+    .update({ status: "sending", updated_at: new Date().toISOString() })
+    .eq("id", jobId).eq("status", "pending")
+    .select("*").maybeSingle();
+  if (claimError) throw new Error(`Gagal mengambil antrean otomatisasi: ${claimError.message}`);
+  if (!claimed) return null;
+  const job = claimed as AutomationJob;
+  const finish = async (patch: Record<string, unknown>) => {
+    const { data } = await svc().from("email_automation_jobs")
+      .update({ ...patch, updated_at: new Date().toISOString() })
+      .eq("id", job.id).select("*").maybeSingle();
+    return data as AutomationJob | null;
+  };
   try {
-    await svc().from("email_sent_log").insert({
-      from_address: account,
-      to_addresses: [...to, ...cc].join(", "),
-      subject,
-      status: ok ? "sukses" : "gagal",
-      message: resultMessage.slice(0, 500),
-      sent_by: adminEmail,
+    const rule = await loadAutomationRule(job.rule_key);
+    if (!rule) return await finish({ status: "failed", last_error: "Aturan tidak ditemukan." });
+    if (!rule.available) {
+      return await finish({
+        status: "skipped",
+        last_error: rule.unavailable_reason || "Aturan belum tersedia.",
+      });
+    }
+    if (!rule.enabled || !rule.approved_at) {
+      return await finish({
+        status: "skipped",
+        last_error: "Aturan belum disetujui/diaktifkan Rio.",
+      });
+    }
+    const template = await templateForRule(rule);
+    if (!template) {
+      return await finish({
+        status: "failed",
+        attempts: Number(job.attempts || 0) + 1,
+        last_error: `Template "${rule.template_name}" tidak ditemukan. Pasang template bawaan dulu.`,
+      });
+    }
+    const variables = {
+      ...(job.variables ?? {}),
+      nama: job.recipient_name || job.variables?.nama || "Bapak/Ibu",
+    };
+    const subject = renderAutomationText(template.subject, variables);
+    const text = renderAutomationText(template.body_text, variables);
+    const html = template.body_html
+      ? renderAutomationText(template.body_html, variables)
+      : null;
+    const missing = [...new Set([
+      ...subject.missing,
+      ...text.missing,
+      ...(html?.missing ?? []),
+    ])];
+    if (missing.length) {
+      return await finish({
+        status: "failed",
+        attempts: Number(job.attempts || 0) + 1,
+        last_error: `Variabel template belum lengkap: ${missing.join(", ")}.`,
+      });
+    }
+    const result = await deliverMail({
+      account: rule.sender,
+      to: [job.recipient],
+      subject: subject.rendered,
+      text: text.rendered,
+      html: html?.rendered ?? null,
+      sentBy: `otomatisasi:${rule.key}`,
     });
-  } catch { /* log gagal tidak mengubah hasil kirim */ }
+    await svc().from("email_automation_rules")
+      .update({ last_run_at: new Date().toISOString() })
+      .eq("key", rule.key);
+    return await finish({
+      status: result.ok ? "sent" : "failed",
+      attempts: Number(job.attempts || 0) + 1,
+      last_error: result.ok ? null : result.message,
+      sent_at: result.ok ? new Date().toISOString() : null,
+    });
+  } catch (e) {
+    return await finish({
+      status: "failed",
+      attempts: Number(job.attempts || 0) + 1,
+      last_error: e instanceof Error ? e.message.slice(0, 500) : "Gagal mengirim email otomatis.",
+    });
+  }
+}
 
-  return json(req, { ok, message: resultMessage });
+async function processDueAutomationJobs(limit = 20) {
+  const { data, error } = await svc().from("email_automation_jobs")
+    .select("id").eq("status", "pending")
+    .lte("scheduled_for", new Date().toISOString())
+    .order("scheduled_for", { ascending: true }).limit(limit);
+  if (error) throw new Error(`Gagal membaca antrean otomatisasi: ${error.message}`);
+  const results = [];
+  for (const row of data ?? []) {
+    const job = await processAutomationJob(row.id);
+    if (job) results.push(publicAutomationJob(job));
+  }
+  return results;
+}
+
+async function actionAutomation(req: Request): Promise<Response> {
+  const rules = await loadAutomationRules();
+  const { data, error } = await svc().from("email_automation_jobs")
+    .select("*").order("created_at", { ascending: false }).limit(50);
+  if (error) throw new Error(`Gagal membaca riwayat otomatisasi: ${error.message}`);
+  return json(req, {
+    rules: rules.map(publicAutomationRule),
+    jobs: (data ?? []).map((r) => publicAutomationJob(r)),
+  });
+}
+
+async function actionAutomationSave(
+  req: Request,
+  payload: Record<string, unknown>,
+  adminEmail: string,
+): Promise<Response> {
+  const key = cleanHeaderText(payload.key, 80);
+  const rule = await loadAutomationRule(key);
+  if (!rule) return json(req, { error: "Aturan otomatisasi tidak dikenal." }, 404);
+  const sender = validAccount(payload.sender ?? rule.sender);
+  if (!sender) return json(req, { error: "Pengirim tidak dikenal." }, 400);
+  const delayRaw = Number(payload.delayMinutes ?? rule.delay_minutes);
+  if (!Number.isInteger(delayRaw) || delayRaw < 0 || delayRaw > 43200) {
+    return json(req, { error: "Jeda waktu tidak valid." }, 400);
+  }
+  const templateId = typeof payload.templateId === "string" && payload.templateId
+    ? payload.templateId
+    : rule.template_id;
+  if (templateId && !/^[0-9a-f-]{36}$/i.test(templateId)) {
+    return json(req, { error: "Template tidak dikenal." }, 400);
+  }
+  let templateName = rule.template_name;
+  if (templateId) {
+    const { data: template } = await svc().from("email_templates")
+      .select("id,name").eq("id", templateId).maybeSingle();
+    if (!template) return json(req, { error: "Template tidak ditemukan." }, 404);
+    templateName = template.name;
+  }
+  const enabled = payload.enabled === true;
+  if (enabled && !rule.available) {
+    return json(req, {
+      error: rule.unavailable_reason || "Aturan ini belum bisa diaktifkan.",
+    }, 400);
+  }
+  if (enabled && !rule.approved_at && payload.approve !== true) {
+    return json(req, {
+      error: "Setujui aturan ini dulu sebelum mengaktifkannya.",
+    }, 400);
+  }
+  const update: Record<string, unknown> = {
+    template_id: templateId,
+    template_name: templateName,
+    sender,
+    delay_minutes: delayRaw,
+    enabled,
+    updated_at: new Date().toISOString(),
+    updated_by: adminEmail,
+  };
+  if (enabled && payload.approve === true) {
+    update.approved_at = new Date().toISOString();
+    update.approved_by = adminEmail;
+  }
+  const { data, error } = await svc().from("email_automation_rules")
+    .update(update).eq("key", key).select("*").single();
+  if (error) throw new Error(`Gagal menyimpan otomatisasi: ${error.message}`);
+  return json(req, { rule: publicAutomationRule(data) });
+}
+
+async function actionAutomationTest(
+  req: Request,
+  payload: Record<string, unknown>,
+  adminEmail: string,
+): Promise<Response> {
+  const key = cleanHeaderText(payload.key, 80);
+  const rule = await loadAutomationRule(key);
+  if (!rule) return json(req, { error: "Aturan otomatisasi tidak dikenal." }, 404);
+  if (!rule.available) {
+    return json(req, { error: rule.unavailable_reason || "Aturan belum tersedia." }, 400);
+  }
+  const recipients = parseAddressList(payload.recipient);
+  if (!recipients || recipients.length !== 1) {
+    return json(req, { error: "Alamat email tes tidak valid." }, 400);
+  }
+  const recipientName = cleanHeaderText(payload.recipientName, 120) || "Rio";
+  const variables: Record<string, string> = {
+    nama: recipientName,
+    brand: "Brand Tes",
+    tanggal_meeting: new Date().toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta" }),
+    waktu_meeting: "10.00",
+    media_meeting: "Google Meet",
+    agenda_meeting: "Tes otomatisasi email CreatorOS",
+    tautan_meeting: "https://creatoros.biz.id/dashboard/email",
+    nomor_invoice: "TES-001",
+    layanan: "CreatorOS",
+    periode: "tes",
+    total_tagihan: "Rp0",
+    jatuh_tempo: new Date().toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta" }),
+    tautan_invoice: "https://creatoros.biz.id/dashboard/email",
+  };
+  // Tes eksplisit admin: aktifkan sesaat hanya untuk job tes ini bila
+  // aturan belum aktif, lalu kembalikan statusnya. Persetujuan aturan
+  // tetap keputusan Rio di tombol Setujui & aktifkan.
+  const wasEnabled = Boolean(rule.enabled && rule.approved_at);
+  if (!wasEnabled) {
+    await svc().from("email_automation_rules").update({
+      enabled: true,
+      approved_at: new Date().toISOString(),
+      approved_by: `tes:${adminEmail}`,
+    }).eq("key", key);
+  }
+  try {
+    const queued = await queueAutomationJob({
+      ruleKey: key,
+      recipient: recipients[0],
+      recipientName,
+      variables,
+      sourceType: "test",
+      scheduledFor: new Date(),
+    });
+    if (!queued) return json(req, { error: "Job tes tidak terantre." }, 500);
+    const job = await processAutomationJob(queued.id);
+    return json(req, {
+      ok: job?.status === "sent",
+      job: job ? publicAutomationJob(job) : null,
+      message: job?.status === "sent"
+        ? `Email tes ${rule.name} terkirim ke ${recipients[0]}.`
+        : job?.last_error || "Email tes gagal terkirim.",
+    });
+  } finally {
+    if (!wasEnabled) {
+      await svc().from("email_automation_rules").update({
+        enabled: false,
+        approved_at: null,
+        approved_by: null,
+      }).eq("key", key);
+    }
+  }
+}
+
+async function actionAutomationSchedule(
+  req: Request,
+  payload: Record<string, unknown>,
+): Promise<Response> {
+  const key = cleanHeaderText(payload.key, 80);
+  if (key !== "meeting_reminder" && key !== "payment_reminder") {
+    return json(req, { error: "Jadwal manual hanya untuk meeting dan pembayaran." }, 400);
+  }
+  const rule = await loadAutomationRule(key);
+  if (!rule) return json(req, { error: "Aturan tidak dikenal." }, 404);
+  if (!rule.enabled || !rule.approved_at) {
+    return json(req, {
+      error: "Setujui dan aktifkan aturan ini dulu sebelum menjadwalkan pengingat.",
+    }, 400);
+  }
+  const recipients = parseAddressList(payload.recipient);
+  if (!recipients || recipients.length !== 1) {
+    return json(req, { error: "Alamat penerima tidak valid." }, 400);
+  }
+  const eventAt = new Date(String(payload.eventAt ?? ""));
+  if (Number.isNaN(eventAt.getTime()) || eventAt.getTime() <= Date.now()) {
+    return json(req, { error: "Tanggal/jam acara atau jatuh tempo harus di masa depan." }, 400);
+  }
+  const recipientName = cleanHeaderText(payload.recipientName, 120) || "Bapak/Ibu";
+  const rawVariables = (payload.variables ?? {}) as Record<string, unknown>;
+  const variables: Record<string, string> = { nama: recipientName };
+  for (const [name, value] of Object.entries(rawVariables)) {
+    if (/^[a-zA-Z0-9_]+$/.test(name)) {
+      variables[name] = cleanHeaderText(value, 500);
+    }
+  }
+  const scheduledFor = new Date(
+    eventAt.getTime() - Number(rule.delay_minutes || 0) * 60_000,
+  );
+  const queued = await queueAutomationJob({
+    ruleKey: key,
+    recipient: recipients[0],
+    recipientName,
+    variables,
+    sourceType: key === "meeting_reminder" ? "meeting_schedule" : "invoice_schedule",
+    scheduledFor: scheduledFor.getTime() < Date.now() ? new Date() : scheduledFor,
+  });
+  return json(req, {
+    ok: Boolean(queued),
+    job: queued ? publicAutomationJob(queued) : null,
+    message: queued
+      ? `Pengingat terantre untuk ${queued.scheduled_for}.`
+      : "Pengingat yang sama sudah terantre.",
+  });
+}
+
+function isServiceRequest(req: Request): boolean {
+  const h = req.headers.get("Authorization") ?? "";
+  const token = h.startsWith("Bearer ") ? h.slice(7).trim() : "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const secretKey = Deno.env.get("SUPABASE_SECRET_KEY") ?? "";
+  if (
+    timingSafeEqual(token, serviceKey) ||
+    (secretKey && timingSafeEqual(token, secretKey))
+  ) return true;
+  const parts = token.split(".");
+  if (parts.length !== 3) return false;
+  try {
+    const payloadJson = JSON.parse(
+      new TextDecoder().decode(
+        b64decode(
+          parts[1].replace(/-/g, "+").replace(/_/g, "/") +
+            "=".repeat((4 - (parts[1].length % 4)) % 4),
+        ),
+      ),
+    );
+    return payloadJson?.role === "service_role";
+  } catch {
+    return false;
+  }
+}
+
+async function actionAutomationRun(req: Request): Promise<Response> {
+  if (!isServiceRequest(req)) {
+    return json(req, { error: "Menjalankan antrean otomatisasi hanya untuk server." }, 403);
+  }
+  const jobs = await processDueAutomationJobs(20);
+  return json(req, {
+    ok: true,
+    processed: jobs.length,
+    sent: jobs.filter((j) => j.status === "sent").length,
+    failed: jobs.filter((j) => j.status === "failed").length,
+    skipped: jobs.filter((j) => j.status === "skipped").length,
+    jobs,
+  });
 }
 
 function publicTemplate(row: Record<string, unknown>) {
@@ -1723,6 +2231,9 @@ Deno.serve(async (req: Request) => {
     if (action === "provision") {
       return await actionProvision(req, payload);
     }
+    if (action === "automationRun") {
+      return await actionAutomationRun(req);
+    }
     const admin = await requireAdmin(req);
     if ("error" in admin) return json(req, { error: admin.error }, admin.status);
 
@@ -1747,6 +2258,14 @@ Deno.serve(async (req: Request) => {
         return await actionTemplateDelete(req, payload);
       case "saveAccount":
         return await actionSaveAccount(req, payload, admin.email);
+      case "automation":
+        return await actionAutomation(req);
+      case "automationSave":
+        return await actionAutomationSave(req, payload, admin.email);
+      case "automationTest":
+        return await actionAutomationTest(req, payload, admin.email);
+      case "automationSchedule":
+        return await actionAutomationSchedule(req, payload);
       default:
         return json(req, { error: "Aksi tidak dikenal." }, 400);
     }

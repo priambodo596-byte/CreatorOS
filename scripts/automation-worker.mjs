@@ -19,7 +19,10 @@
  *      ready-made presets) into pending agent_approvals drafts for Rio to
  *      approve/revise/reject in the Agen AI menu — nothing is published
  *      automatically — and reports approvals_created + pending_approvals
- *      in its JSON output so the cron can tell Rio on WhatsApp.
+ *      in its JSON output so the cron can tell Rio on WhatsApp,
+ *   7. processes due CreatorOS email-automation jobs through the
+ *      email-mailbox Edge Function (welcome, meeting/payment reminders,
+ *      offer follow-ups) and reports email_automation in its JSON.
  *
  * Agent schedules support daily@HH:MM and weekly@D HH:MM in WIB
  * (lib/automation-engine.mjs nextRunAt); manual/paused/stopped agents are
@@ -320,6 +323,24 @@ async function backfillApprovals(limit = 50) {
 }
 
 /** Draft approval pending saat ini (untuk laporan cron ke Rio). */
+async function runEmailAutomation() {
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/email-mailbox`, {
+    method: 'POST',
+    headers: HEADERS,
+    body: JSON.stringify({ action: 'automationRun' }),
+    redirect: 'manual',
+  });
+  const text = await res.text();
+  let body = null;
+  try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+  if (!res.ok) {
+    throw new Error(
+      `Otomatisasi email HTTP ${res.status}: ${typeof body === 'string' ? body : JSON.stringify(body)}`,
+    );
+  }
+  return body;
+}
+
 async function pendingApprovalsSummary() {
   try {
     const rows = await select(
@@ -1397,6 +1418,13 @@ if (command === 'list' || (command === 'run' && flags.dryRun)) {
     await attempt('agent', agent.id, () => runAgent(agent.id, { source: 'schedule' }));
   }
 
+  let emailAutomation = null;
+  try {
+    emailAutomation = await runEmailAutomation();
+  } catch (e) {
+    errors.push({ kind: 'email_automation', id: 'email-mailbox', error: e.message ?? String(e) });
+  }
+
   const backfilled = await backfillApprovals();
   const approvalsCreated = [
     ...new Set([
@@ -1411,6 +1439,7 @@ if (command === 'list' || (command === 'run' && flags.dryRun)) {
         errors,
         approvals_created: approvalsCreated,
         pending_approvals: await pendingApprovalsSummary(),
+        email_automation: emailAutomation,
       },
       null,
       2,
