@@ -292,7 +292,17 @@ export default function ApprovalPage() {
                         playsInline
                         preload="metadata"
                         src={item.video.public_url}
-                        className="mx-auto mt-2 aspect-[9/16] w-full max-w-[320px] rounded-lg bg-black"
+                        style={{
+                          aspectRatio:
+                            item.video.width && item.video.height
+                              ? `${item.video.width} / ${item.video.height}`
+                              : '9 / 16',
+                        }}
+                        className={`mx-auto mt-2 w-full rounded-lg bg-black ${
+                          item.video.width && item.video.height && item.video.width > item.video.height
+                            ? 'max-w-[560px]'
+                            : 'max-w-[320px]'
+                        }`}
                       />
                       <div className="mt-2 flex justify-center">
                         <Button asChild variant="outline" className="h-11 lg:h-10">

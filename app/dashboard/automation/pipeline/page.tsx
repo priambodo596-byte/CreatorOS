@@ -325,16 +325,28 @@ export default function PipelineVideoPage() {
                     <p className="mt-1 text-sm text-muted-foreground">
                       {video.duration_seconds ? `${Math.round(video.duration_seconds)} detik` : ''}
                       {video.width && video.height ? ` · ${video.width}x${video.height}` : ''}
-                      {' · '}animasi vektor 2D: karakter bergerak dengan mulut lip-sync dialog, suara berbeda per karakter (bukan animasi AI fotorealistik), suara{' '}
-                      {video.voice_source === 'tanpa-suara' || video.voice_source === 'tanpa-narasi' ? 'belum ada (teks di layar)' : 'TTS Bahasa Indonesia'},
-                      subtitle terbakar, musik orisinal. Berhenti di approval kamu, belum diterbitkan.
+                      {' · '}
+                      {video.visual_source?.includes('video-ai')
+                        ? 'hasil model video AI terpilih, tanpa dialog/dubbing (musik + efek suara).'
+                        : `animasi vektor 2D: karakter bergerak dengan mulut lip-sync dialog, suara berbeda per karakter (bukan animasi AI fotorealistik), suara ${video.voice_source === 'tanpa-suara' || video.voice_source === 'tanpa-narasi' ? 'belum ada (teks di layar)' : 'TTS Bahasa Indonesia'}, subtitle terbakar, musik orisinal.`}
+                      {' '}Berhenti di approval kamu, belum diterbitkan.
                     </p>
                     <video
                       controls
                       playsInline
                       preload="metadata"
                       src={video.public_url}
-                      className="mx-auto mt-3 aspect-[9/16] w-full max-w-[320px] rounded-lg bg-black"
+                      style={{
+                        aspectRatio:
+                          video.width && video.height
+                            ? `${video.width} / ${video.height}`
+                            : '9 / 16',
+                      }}
+                      className={`mx-auto mt-3 w-full rounded-lg bg-black ${
+                        video.width && video.height && video.width > video.height
+                          ? 'max-w-[560px]'
+                          : 'max-w-[320px]'
+                      }`}
                     />
                     <div className="mt-3 flex justify-center">
                       <Button asChild variant="outline">
