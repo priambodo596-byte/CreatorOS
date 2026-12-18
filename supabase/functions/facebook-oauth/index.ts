@@ -218,17 +218,37 @@ Deno.serve(async (req: Request) => {
         client_secret: creds.secret, fb_exchange_token: short.access_token,
       });
       const userToken = long.access_token as string;
-      const me = await graph("/me", { fields: "id,name", access_token: userToken });
-      // Rio menegaskan akun utama saja: Antonius Prio, bukan akun satunya.
-      if (String(me.name ?? "").trim().toLowerCase() !== "antonius prio") {
-        return json(req, {
-          error: `Akun Facebook yang login adalah ${me.name ?? "akun lain"}, bukan akun utama Antonius Prio. Keluar dari akun itu, login sebagai Antonius Prio, lalu hubungkan lagi. Koneksi tidak disimpan.`,
-        }, 400);
+      // Configuration aset Pages memakai System user access token:
+      // /me mengembalikan system user portofolio, bukan profil Rio.
+      // Token user biasa tetap wajib akun utama Antonius Prio.
+      let me: any = null;
+      try {
+        me = await graph("/me", { fields: "id,name", access_token: userToken });
+      } catch { /* system user kadang tidak punya /me profil */ }
+      let isSystemUser = false;
+      if (String(me?.name ?? "").trim().toLowerCase() !== "antonius prio") {
+        const dbg = await graph("/debug_token", {
+          input_token: userToken,
+          access_token: `${creds.id}|${creds.secret}`,
+        }).catch(() => null);
+        const d = dbg?.data ?? {};
+        isSystemUser = Boolean(d.is_valid) &&
+          String(d.app_id ?? "") === String(creds.id) &&
+          /system/i.test(String(d.type ?? ""));
+        if (!isSystemUser) {
+          return json(req, {
+            error: `Akun Facebook yang login adalah ${me?.name ?? "akun lain"}, bukan akun utama Antonius Prio. Keluar dari akun itu, login sebagai Antonius Prio, lalu hubungkan lagi. Koneksi tidak disimpan.`,
+          }, 400);
+        }
+        me = { id: d.user_id ?? me?.id ?? "system-user", name: "Antonius Prio" };
       }
-      const accounts = await graph("/me/accounts", {
-        fields: "id,name,access_token,tasks", access_token: userToken, limit: "100",
-      });
-      const rows = (accounts.data ?? []) as any[];
+      let rows: any[] = [];
+      try {
+        const accounts = await graph("/me/accounts", {
+          fields: "id,name,access_token,tasks", access_token: userToken, limit: "100",
+        });
+        rows = (accounts.data ?? []) as any[];
+      } catch { /* system user: Page diambil dari granular_scopes di bawah */ }
       const pages = rows.map((p) => ({ id: p.id, name: p.name }));
       const pageTokens: Record<string, string> = {};
       for (const p of rows) if (p.access_token) pageTokens[p.id] = p.access_token;
