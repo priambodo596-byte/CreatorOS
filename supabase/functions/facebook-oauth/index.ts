@@ -98,23 +98,106 @@ async function graph(path: string, params: Record<string, string>) {
   return body;
 }
 
+// --- Profil Page (bio/website/foto/sampul) memakai token Page
+// tersimpan server-side; token tidak pernah keluar dari function.
+async function graphPost(path: string, params: Record<string, string>) {
+  const res = await fetch(`${GRAPH}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(params),
+  });
+  const body = await res.json().catch(() => ({}));
+  const err = body?.error;
+  return {
+    ok: res.ok && !err,
+    status: res.status,
+    body: err ? undefined : body,
+    error: err
+      ? { message: String(err.message ?? ""), code: err.code ?? null,
+          subcode: err.error_subcode ?? null, type: err.type ?? null }
+      : undefined,
+  };
+}
+
+function b64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function uploadPublicImage(path: string, b64: string): Promise<string> {
+  const { error } = await svc().storage.from("creatoros-assets")
+    .upload(path, b64ToBytes(b64), { contentType: "image/jpeg", upsert: true });
+  if (error) throw new Error(`Upload gambar gagal: ${error.message}`);
+  const { data } = svc().storage.from("creatoros-assets").getPublicUrl(path);
+  return data.publicUrl;
+}
+
+async function pageConnection(userId: string | null, pageName: string | null) {
+  let q = svc().from("facebook_connections")
+    .select("user_id,selected_page_id,selected_page_name,page_access_tokens,status");
+  q = userId ? q.eq("user_id", userId) : q.eq("selected_page_name", pageName ?? "");
+  const { data, error } = await q;
+  if (error) throw new Error(error.message);
+  const rows = data ?? [];
+  if (rows.length !== 1) {
+    throw new Error(`Koneksi Page ditemukan ${rows.length}, harus tepat 1.`);
+  }
+  const conn = rows[0] as any;
+  const token = conn.page_access_tokens?.[conn.selected_page_id] as string | undefined;
+  if (!conn.selected_page_id || !token) {
+    throw new Error("Token Page tersimpan tidak ada untuk Page terpilih.");
+  }
+  return { conn, pageId: String(conn.selected_page_id), token };
+}
+
+async function fetchPageProfile(pageId: string, token: string) {
+  const fields = "name,about,description,website,category,category_list,picture{url},cover{source}";
+  const res = await fetch(`${GRAPH}/${pageId}?${new URLSearchParams({ fields, access_token: token })}`);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || body?.error) {
+    return { ok: false, status: res.status, error: body?.error?.message ?? "GET profil gagal" };
+  }
+  return { ok: true, status: res.status, profile: body };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: getCorsHeaders(req) });
   }
   try {
-    const user = await requireUser(req);
-    if (!user) return json(req, { error: "Unauthorized" }, 401);
-    const userId = user.id;
     let payload: Record<string, unknown> = {};
     if (req.method === "POST") {
       try { payload = await req.json(); } catch { /* kosong */ }
     }
     const action = String(payload.action || new URL(req.url).searchParams.get("action") || "status");
+    // Worker/admin server boleh menjalankan action profil Page dengan
+    // service-role key (sesi admin yang sudah dipakai worker); action
+    // lain tetap wajib sesi user Rio.
+    const bearer = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+    // Gateway (verify_jwt) sudah memverifikasi tanda tangan JWT
+    // sebelum function jalan; klaim role service_role di dalamnya
+    // boleh dipercaya. Kesamaan persis dengan env juga diterima
+    // (format kunci sb_secret_).
+    let jwtRole = "";
+    try {
+      const part = bearer.split(".")[1] ?? "";
+      jwtRole = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/"))).role ?? "";
+    } catch { /* bukan JWT */ }
+    const isService = Boolean(bearer) &&
+      (jwtRole === "service_role" ||
+        bearer === (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "\0"));
+    const user = isService ? null : await requireUser(req);
+    if (!user && !isService) return json(req, { error: "Unauthorized" }, 401);
+    if (isService && !["page-profile", "update-page-profile"].includes(action)) {
+      return json(req, { error: "Service role hanya untuk action profil Page." }, 403);
+    }
+    const userId = user?.id ?? "";
     const creds = await appCreds();
 
     if (action === "save-config-id") {
-      if (!(await isSecretAdmin(user.email))) {
+      if (!(await isSecretAdmin(user?.email ?? null))) {
         return json(req, {
           error: "Hanya akun Rio yang boleh mengelola konfigurasi Facebook.",
         }, 403);
@@ -133,14 +216,14 @@ Deno.serve(async (req: Request) => {
         }, 400);
       }
       const { error } = await svc().from("facebook_app_secret")
-        .update({ login_config_id: configId, updated_at: new Date().toISOString(), updated_by: user.email })
+        .update({ login_config_id: configId, updated_at: new Date().toISOString(), updated_by: user?.email ?? null })
         .eq("id", 1);
       if (error) throw new Error(error.message);
       return json(req, { saved: true, configIdConfigured: true });
     }
 
     if (action === "save-secret" || action === "delete-secret") {
-      if (!(await isSecretAdmin(user.email))) {
+      if (!(await isSecretAdmin(user?.email ?? null))) {
         return json(req, {
           error: "Hanya akun Rio yang boleh mengelola App Secret Facebook.",
         }, 403);
@@ -158,7 +241,7 @@ Deno.serve(async (req: Request) => {
       }
       const { error } = await svc().from("facebook_app_secret").upsert({
         id: 1, app_secret: secret,
-        updated_at: new Date().toISOString(), updated_by: user.email,
+        updated_at: new Date().toISOString(), updated_by: user?.email ?? null,
       }, { onConflict: "id" });
       if (error) throw new Error(error.message);
       // Nilai tidak pernah dikembalikan; hanya status.
@@ -178,10 +261,73 @@ Deno.serve(async (req: Request) => {
         appIdConfigured: Boolean(Deno.env.get("FACEBOOK_APP_ID")),
         configIdConfigured: Boolean(creds?.configId),
         secretSource: creds?.source ?? null,
-        canManageSecret: await isSecretAdmin(user.email),
+        canManageSecret: await isSecretAdmin(user?.email ?? null),
         redirectUri: redirectUri(req),
         scopes: SCOPES.split(","),
         connection: data ?? null,
+      });
+    }
+
+
+    if (action === "page-profile" || action === "update-page-profile") {
+      const expectedName = String(payload.pageName || "").trim() || null;
+      const { conn, pageId, token } = await pageConnection(
+        user?.id ?? null, expectedName);
+      if (expectedName && conn.selected_page_name !== expectedName) {
+        return json(req, {
+          error: `Page terpilih "${conn.selected_page_name}" bukan "${expectedName}". Berhenti.`,
+        }, 400);
+      }
+      if (action === "page-profile") {
+        return json(req, {
+          pageName: conn.selected_page_name,
+          ...(await fetchPageProfile(pageId, token)),
+        });
+      }
+      const steps: Record<string, unknown> = {};
+      const bio = String(payload.bio || "").trim();
+      const websites = (Array.isArray(payload.websites) ? payload.websites : [])
+        .map((w) => String(w).trim()).filter(Boolean);
+      if (bio || websites.length) {
+        const params: Record<string, string> = { access_token: token };
+        if (bio) { params.about = bio; params.description = bio; }
+        if (websites.length) params.website = websites.join(" ");
+        let r = await graphPost(`/${pageId}`, params);
+        steps.info = r;
+        if (!r.ok && websites.length > 1) {
+          // Website gabungan ditolak: coba satu tautan pertama saja,
+          // bio tetap ikut terkirim.
+          r = await graphPost(`/${pageId}`, { ...params, website: websites[0] });
+          steps.infoRetrySingleWebsite = r;
+        }
+      }
+      const stamp = Date.now();
+      if (payload.pictureBase64) {
+        try {
+          const url = await uploadPublicImage(
+            `page-profile/${pageId}-profile-${stamp}.jpg`,
+            String(payload.pictureBase64));
+          steps.picture = { publicUrl: url,
+            ...(await graphPost(`/${pageId}/picture`, { picture: url, access_token: token })) };
+        } catch (e) {
+          steps.picture = { ok: false, error: e instanceof Error ? e.message : String(e) };
+        }
+      }
+      if (payload.coverBase64) {
+        try {
+          const url = await uploadPublicImage(
+            `page-profile/${pageId}-cover-${stamp}.jpg`,
+            String(payload.coverBase64));
+          steps.cover = { publicUrl: url,
+            ...(await graphPost(`/${pageId}/cover`,
+              { url, no_feed_story: "true", access_token: token })) };
+        } catch (e) {
+          steps.cover = { ok: false, error: e instanceof Error ? e.message : String(e) };
+        }
+      }
+      return json(req, {
+        pageName: conn.selected_page_name, steps,
+        verification: await fetchPageProfile(pageId, token),
       });
     }
 
