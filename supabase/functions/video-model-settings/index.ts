@@ -113,6 +113,56 @@ async function encryptKey(
   return { ciphertext: b64encode(new Uint8Array(cipher)), iv: b64encode(iv) };
 }
 
+function b64decode(s: string): Uint8Array {
+  const bin = atob(s);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+async function decryptKey(ciphertext: string, iv: string): Promise<string> {
+  const key = await encryptionKey();
+  const plain = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: b64decode(iv) as BufferSource },
+    key,
+    b64decode(ciphertext) as BufferSource,
+  );
+  return new TextDecoder().decode(plain);
+}
+
+// --- AIport: tes koneksi + generate klip tes (key tetap server-side) --
+
+const AIPORT_BASE = "https://aiport.id";
+
+async function aiportKey(): Promise<string | null> {
+  const { data } = await svc().from("video_model_keys")
+    .select("api_key_ciphertext, api_key_iv")
+    .eq("provider", "aiport").maybeSingle();
+  if (!data?.api_key_ciphertext || !data?.api_key_iv) return null;
+  return await decryptKey(data.api_key_ciphertext, data.api_key_iv);
+}
+
+async function aiportCall(
+  apiKey: string,
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<{ status: number; data: Record<string, unknown> }> {
+  const res = await fetch(`${AIPORT_BASE}${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let data: Record<string, unknown> = {};
+  try {
+    data = await res.json();
+  } catch { /* respons bukan JSON */ }
+  return { status: res.status, data };
+}
+
 // --- Status publik (tanpa API key) ------------------------------------
 
 interface KeyRow {
@@ -175,6 +225,54 @@ Deno.serve(async (req: Request) => {
   try {
     if (action === "status") {
       return json(req, { status: await publicStatus() });
+    }
+
+    if (action === "test-connection" || action === "generate-test" || action === "job-status") {
+      const apiKey = await aiportKey();
+      if (!apiKey) {
+        return json(req, {
+          error: "API key AIport belum tersimpan. Tempel dulu di Pengaturan > Model AI.",
+        }, 400);
+      }
+      if (action === "test-connection") {
+        const bal = await aiportCall(apiKey, "GET", "/v1/balance");
+        const models = await aiportCall(apiKey, "GET", "/v1/models?modality=video");
+        const list = Array.isArray(models.data.data) ? models.data.data : [];
+        const videoModels = list.map((m: Record<string, unknown>) => ({
+          id: m.id,
+          name: m.display_name ?? m.id,
+          pricing: m.pricing ?? null,
+        }));
+        return json(req, {
+          ok: bal.status === 200,
+          balanceStatus: bal.status,
+          balance: bal.data.balance ?? null,
+          currency: bal.data.currency ?? "IDR",
+          balanceError: bal.status === 200 ? null : bal.data,
+          modelsStatus: models.status,
+          videoModels,
+        });
+      }
+      if (action === "generate-test") {
+        const prompt = String(payload.prompt ?? "").slice(0, 2000) ||
+          "Cute 3D animated vegetable garden in the morning, a cheerful broccoli character jumps out from behind plants and a lively carrot character runs toward it, both moving naturally with expressive faces, waving arms, colorful fantasy garden, cinematic camera, no dialogue, no speech, cheerful instrumental music and gentle nature sounds only.";
+        const gen = await aiportCall(apiKey, "POST", "/v1/video/generate", {
+          model: "minimax-h3-enhanced",
+          prompt,
+          resolution: "720p",
+          duration: 5,
+          ratio: "16:9",
+        });
+        return json(req, {
+          ok: gen.status === 200 || gen.status === 202,
+          httpStatus: gen.status,
+          job: gen.data,
+        });
+      }
+      const jobId = String(payload.jobId ?? "").trim();
+      if (!jobId) return json(req, { error: "jobId wajib diisi." }, 400);
+      const job = await aiportCall(apiKey, "GET", `/v1/jobs/${encodeURIComponent(jobId)}`);
+      return json(req, { ok: job.status === 200, httpStatus: job.status, job: job.data });
     }
 
     if (action === "save" || action === "delete") {
