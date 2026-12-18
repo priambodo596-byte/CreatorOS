@@ -379,14 +379,9 @@ async function sendTestEmail(
     await command(s, "rcpt", `RCPT TO:<${recipient}>`, [250, 251]);
     await command(s, "data", "DATA", [354]);
     const now = new Date();
-    const body = [
-      `From: "${row.from_name}" <${row.from_address}>`,
-      `To: <${recipient}>`,
-      "Subject: Tes email CreatorOS berhasil",
-      `Date: ${now.toUTCString()}`,
-      "MIME-Version: 1.0",
-      'Content-Type: text/plain; charset="utf-8"',
-      "",
+    const logoUrl = "https://creatoros.biz.id/logo-creatoros.png";
+    const boundary = `=_creatoros_${crypto.randomUUID().replace(/-/g, "")}`;
+    const textBody = [
       "Halo,",
       "",
       "Ini email tes dari CreatorOS (Pengaturan > Email).",
@@ -394,6 +389,38 @@ async function sendTestEmail(
       "Kalau email ini sampai, konfigurasi SMTP sudah bekerja.",
       "",
       "— CreatorOS",
+    ].join("\r\n");
+    const htmlBody =
+      `<div style="max-width:640px;margin:0 auto;padding:24px;font-family:Arial,Helvetica,sans-serif">` +
+      `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 20px 0"><tr>` +
+      `<td style="vertical-align:middle;padding-right:12px"><img src="${logoUrl}" alt="CreatorOS" width="44" height="44" style="display:block;border-radius:10px"></td>` +
+      `<td style="vertical-align:middle;font-size:20px;font-weight:bold;color:#134e4a">CreatorOS</td></tr></table>` +
+      `<p style="font-size:15px;line-height:1.6;color:#111827">Halo,<br><br>Ini email tes dari CreatorOS (Pengaturan &gt; Email).<br>` +
+      `Dikirim dari ${row.from_address} lewat ${row.host}:${row.port}.<br>` +
+      `Kalau email ini sampai, konfigurasi SMTP sudah bekerja.</p>` +
+      `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:24px;border-top:1px solid #e5e7eb;padding-top:16px"><tr>` +
+      `<td style="vertical-align:top;padding-right:12px"><img src="${logoUrl}" alt="CreatorOS" width="40" height="40" style="display:block;border-radius:9px"></td>` +
+      `<td style="vertical-align:top;font-size:13px;line-height:1.5;color:#374151">CreatorOS<br>` +
+      `<a href="https://creatoros.biz.id" style="color:#0f766e;text-decoration:none">creatoros.biz.id</a><br>` +
+      `<span style="color:#6b7280">${row.from_address}</span></td></tr></table></div>`;
+    const body = [
+      `From: "${row.from_name}" <${row.from_address}>`,
+      `To: <${recipient}>`,
+      "Subject: Tes email CreatorOS berhasil",
+      `Date: ${now.toUTCString()}`,
+      "MIME-Version: 1.0",
+      `Content-Type: multipart/alternative; boundary="${boundary}"`,
+      "",
+      `--${boundary}`,
+      'Content-Type: text/plain; charset="utf-8"',
+      "",
+      textBody,
+      `--${boundary}`,
+      'Content-Type: text/html; charset="utf-8"',
+      "",
+      htmlBody,
+      `--${boundary}--`,
+      "",
     ].join("\r\n").replace(/^\./gm, "..");
     await command(s, "data-body", body + "\r\n.", [250]);
     try {

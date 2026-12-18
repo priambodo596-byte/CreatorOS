@@ -4,7 +4,8 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Youtube, ChevronLeft, ChevronRight, Menu, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Menu, X } from 'lucide-react';
+import { AppLogoImage } from '@/components/landing/brand-mark';
 import { NAV_GROUPS, findActiveNav } from './nav-presentation';
 import { countPendingApprovals } from '@/lib/approval-inbox';
 import { cn } from '@/lib/utils';
@@ -16,9 +17,7 @@ function Brand({ collapsed = false }: { collapsed?: boolean }) {
       className="flex min-w-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       aria-label="CreatorOS — ke Dashboard"
     >
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-        <Youtube className="h-4 w-4" aria-hidden />
-      </span>
+      <AppLogoImage className="h-8 w-8 rounded-md" iconClassName="h-4 w-4" />
       {!collapsed && (
         <span className="min-w-0 leading-tight">
           <span className="block truncate text-[15px] font-semibold tracking-tight text-foreground">

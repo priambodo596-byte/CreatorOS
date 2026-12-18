@@ -1025,6 +1025,47 @@ function wrapBase64(bytes: Uint8Array): string {
   return b64.replace(/(.{76})/g, "$1\r\n").trimEnd();
 }
 
+
+// Logo email: logo unggahan Rio (landing_content.logoUrl) bila ada,
+// selain itu logo bawaan CreatorOS dari domain publik. PNG dipakai
+// karena klien email tidak mendukung SVG dengan andal.
+const DEFAULT_EMAIL_LOGO_URL = "https://creatoros.biz.id/logo-creatoros.png";
+
+async function fetchEmailLogoUrl(): Promise<string> {
+  try {
+    const { data } = await svc()
+      .from("landing_content")
+      .select("content")
+      .eq("id", 1)
+      .maybeSingle();
+    const url = (data?.content as { logoUrl?: unknown } | null)?.logoUrl;
+    if (typeof url === "string" && url.startsWith("https://")) return url;
+  } catch { /* pakai logo bawaan */ }
+  return DEFAULT_EMAIL_LOGO_URL;
+}
+
+function emailHeaderHtml(logoUrl: string): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 20px 0"><tr>` +
+    `<td style="vertical-align:middle;padding-right:12px"><img src="${logoUrl}" alt="CreatorOS" width="44" height="44" style="display:block;border-radius:10px"></td>` +
+    `<td style="vertical-align:middle;font-family:Arial,Helvetica,sans-serif;font-size:20px;font-weight:bold;color:#134e4a">CreatorOS</td>` +
+    `</tr></table>`;
+}
+
+function emailSignatureHtml(
+  logoUrl: string,
+  displayName: string,
+  address: string,
+  signature: string,
+): string {
+  const lines = signature
+    ? escapeHtml(signature).replace(/\n/g, "<br>")
+    : `${escapeHtml(displayName)}<br><a href="https://creatoros.biz.id" style="color:#0f766e;text-decoration:none">creatoros.biz.id</a>`;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:24px;border-top:1px solid #e5e7eb;padding-top:16px"><tr>` +
+    `<td style="vertical-align:top;padding-right:12px"><img src="${logoUrl}" alt="CreatorOS" width="40" height="40" style="display:block;border-radius:9px"></td>` +
+    `<td style="vertical-align:top;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#374151">${lines}<br><span style="color:#6b7280">${escapeHtml(address)}</span></td>` +
+    `</tr></table>`;
+}
+
 function buildMessage(opts: {
   account: AccountRow;
   to: string[];
@@ -1034,19 +1075,30 @@ function buildMessage(opts: {
   html: string | null;
   inReplyTo: string | null;
   references: string | null;
+  logoUrl: string;
 }): string {
   const { account } = opts;
   const signature = (account.signature ?? "").trim();
   let text = opts.text;
-  let html = opts.html;
-  if (signature) {
-    if (!text.includes(signature)) text = `${text}\n\n-- \n${signature}`;
-    if (html && !html.includes(signature)) {
-      html = `${html}<br><br>-- <br>${
-        escapeHtml(signature).replace(/\n/g, "<br>")
-      }`;
-    }
+  if (signature && !text.includes(signature)) {
+    text = `${text}\n\n-- \n${signature}`;
   }
+  // Versi HTML selalu ada: header berlogo + isi + tanda tangan
+  // berlogo, memakai logo yang sama dengan aplikasi.
+  const bodyHtml = opts.html ??
+    `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#111827">${
+      escapeHtml(opts.text).replace(/\n/g, "<br>")
+    }</div>`;
+  const html = `<div style="max-width:640px;margin:0 auto;padding:24px">` +
+    emailHeaderHtml(opts.logoUrl) +
+    bodyHtml +
+    emailSignatureHtml(
+      opts.logoUrl,
+      account.display_name || "CreatorOS",
+      account.address,
+      signature,
+    ) +
+    `</div>`;
   const displayName = cleanHeaderText(account.display_name, 80)
     .replace(/["<>]/g, "");
   const headers = [
@@ -1071,9 +1123,6 @@ function buildMessage(opts: {
     wrapBase64(new TextEncoder().encode(text)),
   ].join("\r\n");
 
-  if (!html) {
-    return [...headers, textPart].join("\r\n") + "\r\n";
-  }
   const boundary = `=_creatoros_${crypto.randomUUID().replace(/-/g, "")}`;
   const htmlPart = [
     'Content-Type: text/html; charset="utf-8"',
@@ -1417,6 +1466,7 @@ async function actionSend(
     html: htmlRaw,
     inReplyTo,
     references,
+    logoUrl: await fetchEmailLogoUrl(),
   });
 
   let ok = false;

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="CreatorOS">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d9488"/>
+      <stop offset="1" stop-color="#115e59"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bg)"/>
+  <!-- Huruf C: busur tebal terbuka ke kanan -->
+  <path d="M 369 196 A 128 128 0 1 0 369 316" fill="none" stroke="#ffffff" stroke-width="52" stroke-linecap="round"/>
+  <!-- Segitiga play di tengah C -->
+  <path d="M 228 196 L 330 256 L 228 316 Z" fill="#5eead4"/>
+</svg>

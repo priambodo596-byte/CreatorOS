@@ -23,6 +23,7 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: 'CreatorOS — YouTube Content Studio',
+  icons: { icon: '/logo-creatoros.png', apple: '/logo-creatoros-192.png' },
   description:
     'Studio konten YouTube pribadi: riset tren, antrean AI Studio, thumbnail, SEO, kalender konten, analitik hasil sync, dan publishing.',
   openGraph: {

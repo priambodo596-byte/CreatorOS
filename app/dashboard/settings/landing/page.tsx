@@ -11,6 +11,7 @@ import {
   Save,
   ShieldAlert,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -39,7 +40,11 @@ import { PageHeader } from '@/components/dashboard/shared';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth-context';
 import {
+  APP_LOGO_ACCEPT,
   DEFAULT_LANDING_CONTENT,
+  deleteAppLogoByUrl,
+  setAppLogoCache,
+  uploadAppLogo,
   LANDING_FEATURE_ICONS,
   fetchIsLandingEditor,
   fetchLandingContent,
@@ -168,6 +173,7 @@ export default function LandingEditorPage() {
   const [isEditor, setIsEditor] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [logoBusy, setLogoBusy] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -256,6 +262,50 @@ export default function LandingEditorPage() {
     );
   }
 
+
+  // Logo langsung tersimpan begitu diunggah/dihapus (tidak menunggu
+  // tombol Simpan perubahan) supaya pratinjau dan favicon langsung
+  // mengikuti. Penyimpanan memakai state konten saat ini, jadi
+  // perubahan teks yang belum disimpan ikut tersimpan sekalian.
+  const applyLogo = async (logoUrl: string | null) => {
+    const previous = content.logoUrl;
+    const next = { ...content, logoUrl };
+    setLogoBusy(true);
+    const { error } = await saveLandingContent(next, user?.email ?? null);
+    setLogoBusy(false);
+    if (error) {
+      toast.error('Gagal menyimpan logo', { description: error });
+      return;
+    }
+    setContent(next);
+    setDirty(false);
+    setAppLogoCache(logoUrl);
+    if (previous && previous !== logoUrl) {
+      void deleteAppLogoByUrl(previous);
+    }
+    toast.success(
+      logoUrl ? 'Logo aplikasi terpasang' : 'Logo kembali ke bawaan',
+      {
+        description:
+          'Logo tampil di halaman utama, sidebar dashboard, halaman masuk, dan favicon tab browser.',
+      },
+    );
+  };
+
+  const onLogoFile = async (file: File | undefined) => {
+    if (!file || !user?.id) return;
+    setLogoBusy(true);
+    const { url, error } = await uploadAppLogo(file, user.id);
+    setLogoBusy(false);
+    if (error || !url) {
+      toast.error('Gagal mengunggah logo', {
+        description: error ?? 'Coba lagi dengan file PNG, JPG, SVG, atau WebP maksimal 2 MB.',
+      });
+      return;
+    }
+    await applyLogo(url);
+  };
+
   const moveFeature = (index: number, direction: -1 | 1) => {
     const target = index + direction;
     if (target < 0 || target >= content.features.length) return;
@@ -298,6 +348,76 @@ export default function LandingEditorPage() {
 
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-6">
+          <Card className="space-y-5 p-5 sm:p-6">
+            <div>
+              <h2 className="font-semibold text-foreground">Logo aplikasi</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Logo ini tampil di halaman utama, sidebar dashboard,
+                halaman masuk, dan favicon tab browser. Format PNG, JPG,
+                SVG, atau WebP, maksimal 2 MB. Bentuk persegi dengan latar
+                transparan hasilnya paling rapi.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg border border-border bg-background p-2">
+                {content.logoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={content.logoUrl}
+                    alt="Pratinjau logo aplikasi"
+                    className="max-h-full max-w-full object-contain"
+                  />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src="/logo-creatoros.svg"
+                    alt="Pratinjau logo bawaan CreatorOS"
+                    className="max-h-full max-w-full object-contain"
+                  />
+                )}
+              </div>
+              <div className="flex min-w-0 flex-wrap gap-2">
+                <Button asChild variant="outline" className="min-h-11">
+                  <label className="cursor-pointer">
+                    {logoBusy ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
+                    )}
+                    {content.logoUrl ? 'Ganti logo' : 'Unggah logo'}
+                    <input
+                      type="file"
+                      accept={APP_LOGO_ACCEPT}
+                      className="sr-only"
+                      disabled={logoBusy}
+                      onChange={(event) => {
+                        void onLogoFile(event.target.files?.[0]);
+                        event.target.value = '';
+                      }}
+                    />
+                  </label>
+                </Button>
+                {content.logoUrl && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11 text-destructive hover:text-destructive"
+                    disabled={logoBusy}
+                    onClick={() => void applyLogo(null)}
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
+                    Hapus, kembali ke bawaan
+                  </Button>
+                )}
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {content.logoUrl
+                ? 'Logo unggahanmu sedang terpasang dan langsung tersimpan begitu diganti.'
+                : 'Belum ada logo unggahan, aplikasi memakai logo bawaan CreatorOS di atas.'}
+            </p>
+          </Card>
+
           <Card className="space-y-5 p-5 sm:p-6">
             <div>
               <h2 className="font-semibold text-foreground">Bagian atas</h2>
