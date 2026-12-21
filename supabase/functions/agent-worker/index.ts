@@ -29,8 +29,13 @@ import { getCorsHeaders } from "../_shared/cors.ts";
 //   SUPABASE_SERVICE_ROLE_KEY, atau service_role JWT klasik yang
 //   terbukti lolos uji kapabilitas PostgREST ke tabel deny-all
 //   (env EF bisa berformat key baru sb_secret_...).
-// - Aksi admin (status/saveTextKey/deleteTextKey) hanya admin
-//   allowlist landing_editors.
+// - Aturan Rio 2026-12-22: setiap member membeli saldo sendiri di
+//   vpsmurah.co.id dan memakai API key teks miliknya sendiri.
+//   text_model_keys per pengguna (user_id, provider); job teks hanya
+//   memakai kunci pemilik job. Tanpa kunci sendiri job ditolak jelas,
+//   tidak memakai kunci/saldo pemilik CreatorOS dan tidak fallback
+//   Muse. Aksi status/saveTextKey/deleteTextKey/testTextKey untuk
+//   setiap pengguna login, selalu ter-scope ke akunnya sendiri.
 // - API key tersimpan terenkripsi AES-GCM (secret
 //   EMAIL_SETTINGS_ENCRYPTION_KEY dipakai bersama) dan tidak pernah
 //   dikembalikan ke browser; hanya status tersimpan/tidak.
@@ -115,9 +120,11 @@ async function isServiceRole(req: Request): Promise<boolean> {
   }
 }
 
-async function requireAdmin(
+async function requireUser(
   req: Request,
-): Promise<{ email: string } | { error: string; status: number }> {
+): Promise<
+  { id: string; email: string; isAdmin: boolean } | { error: string; status: number }
+> {
   const token = bearerToken(req);
   if (!token) {
     return { error: "Sesi login tidak ada. Masuk lagi dulu.", status: 401 };
@@ -137,14 +144,7 @@ async function requireAdmin(
   const email = data.user.email.toLowerCase();
   const { data: admin } = await svc().from("landing_editors")
     .select("email").eq("email", email).maybeSingle();
-  if (!admin) {
-    return {
-      error:
-        "Akun ini bukan admin CreatorOS, jadi pengaturan worker agen tidak bisa dibuka.",
-      status: 403,
-    };
-  }
-  return { email };
+  return { id: data.user.id, email, isAdmin: Boolean(admin) };
 }
 
 // --- Enkripsi API key (AES-GCM, pola video-model-settings) ------------
@@ -208,12 +208,32 @@ async function decryptKey(ciphertext: string, iv: string): Promise<string> {
 async function storedKey(
   table: string,
   provider: string,
+  userId: string,
 ): Promise<string | null> {
   const { data } = await svc().from(table)
     .select("api_key_ciphertext, api_key_iv")
-    .eq("provider", provider).maybeSingle();
+    .eq("provider", provider).eq("user_id", userId).maybeSingle();
   if (!data?.api_key_ciphertext || !data?.api_key_iv) return null;
   return await decryptKey(data.api_key_ciphertext, data.api_key_iv);
+}
+
+const NO_OWN_KEY_MESSAGE =
+  "Job teks belum bisa jalan: akunmu belum punya API key teks sendiri. " +
+  "Setiap member CreatorOS membeli saldo sendiri di vpsmurah.co.id, " +
+  "lalu menempel API key miliknya di Pengaturan > Model AI. " +
+  "Saldo dan API key pemilik CreatorOS tidak dipakai untuk akun lain.";
+
+async function isAdminUser(userId: string): Promise<boolean> {
+  try {
+    const { data } = await svc().auth.admin.getUserById(userId);
+    const email = data.user?.email?.toLowerCase();
+    if (!email) return false;
+    const { data: admin } = await svc().from("landing_editors")
+      .select("email").eq("email", email).maybeSingle();
+    return Boolean(admin);
+  } catch {
+    return false;
+  }
 }
 
 // --- Routing + panggilan provider teks --------------------------------
@@ -499,7 +519,20 @@ async function processOneJob(
   let provider: { id: string; label: string; url: string; apiKey: string } | null =
     null;
   let models: string[] = [];
-  const vpsKey = await storedKey("text_model_keys", "vpsmurah");
+  const vpsKey = await storedKey("text_model_keys", "vpsmurah", job.user_id);
+  if (!vpsKey) {
+    await db.from("ai_studio_jobs")
+      .update({
+        status: "failed",
+        error_message: NO_OWN_KEY_MESSAGE,
+        params: { ...params, provider_error: NO_OWN_KEY_MESSAGE, blocked: "no_own_text_key" },
+        started_at: null,
+        completed_at: new Date().toISOString(),
+      })
+      .eq("id", job.id)
+      .eq("status", "in_progress");
+    return { job_id: job.id, ok: false, blocked: "no_own_text_key", message: NO_OWN_KEY_MESSAGE };
+  }
   if (vpsKey) {
     provider = { id: "vpsmurah", label: "VPS Murah", url: VPS_CHAT_URL, apiKey: vpsKey };
     models = chain;
@@ -526,14 +559,32 @@ async function processOneJob(
       model: chain[0] ?? "",
       status: null,
       error:
-        "API key teks VPS Murah belum ditempel di Pengaturan > Model AI, " +
-        "jadi agen server belum bisa memanggil DeepSeek/Gemini. AIport " +
-        "tidak dipakai untuk teks agar saldonya khusus video.",
+        NO_OWN_KEY_MESSAGE,
     });
   }
 
   if (!resultText || !provider || !usedModel) {
-    // Fallback jujur ke antrean Muse: job kembali pending, ditandai
+    const lastError = attempts.length
+      ? attempts[attempts.length - 1].error ?? "Provider tidak menjawab."
+      : "Provider tidak menjawab.";
+    if (!(await isAdminUser(job.user_id))) {
+      const message =
+        `Job teks gagal dengan API key/saldomu sendiri (${lastError}) ` +
+        "Periksa saldo dan API key VPS Murah milikmu di vpsmurah.co.id, " +
+        "lalu coba lagi. Saldo pemilik CreatorOS tidak dipakai.";
+      await db.from("ai_studio_jobs")
+        .update({
+          status: "failed",
+          error_message: message,
+          params: { ...params, provider_error: message, provider_attempts: attempts },
+          started_at: null,
+          completed_at: new Date().toISOString(),
+        })
+        .eq("id", job.id)
+        .eq("status", "in_progress");
+      return { job_id: job.id, ok: false, blocked: "own_key_provider_failed", attempts, message };
+    }
+    // Fallback jujur ke antrean Muse (khusus pemilik): job kembali pending, ditandai
     // agar Muse mengerjakannya sendiri; worker_retry_after mencegah
     // worker memutar provider tanpa henti (boleh coba lagi sesudahnya).
     const last = attempts.length
@@ -722,11 +773,11 @@ async function testTextKey(
 
 // --- Status admin (tanpa API key) -------------------------------------
 
-async function adminStatus() {
+async function userStatus(user: { id: string; email: string; isAdmin: boolean }) {
   const db = svc();
   const { data: textRow } = await db.from("text_model_keys")
     .select("api_key_ciphertext, api_key_iv, updated_at, updated_by")
-    .eq("provider", "vpsmurah").maybeSingle();
+    .eq("provider", "vpsmurah").eq("user_id", user.id).maybeSingle();
   const { data: worker } = await db.from("agent_worker_status")
     .select("last_seen_at, detail").eq("id", 1).maybeSingle();
   const { data: pending } = await db.from("ai_studio_jobs")
@@ -735,7 +786,7 @@ async function adminStatus() {
     .order("created_at", { ascending: true })
     .limit(200);
   const pendingTextJobs = ((pending ?? []) as JobRow[])
-    .filter((job) => isTextJob(job, Date.now())).length;
+    .filter((job) => job.user_id === user.id && isTextJob(job, Date.now())).length;
   return {
     textKeySaved: Boolean(textRow?.api_key_ciphertext && textRow?.api_key_iv),
     textKeyUpdatedAt: textRow?.updated_at ?? null,
@@ -745,6 +796,8 @@ async function adminStatus() {
     workerLastSeen: worker?.last_seen_at ?? null,
     workerDetail: worker?.detail ?? null,
     pendingTextJobs,
+    isAdmin: user.isAdmin,
+    ownKeyRequired: true,
   };
 }
 
@@ -779,17 +832,17 @@ Deno.serve(async (req: Request) => {
       action === "status" || action === "saveTextKey" ||
       action === "deleteTextKey" || action === "testTextKey"
     ) {
-      const admin = await requireAdmin(req);
-      if ("error" in admin) return json(req, { error: admin.error }, admin.status);
+      const user = await requireUser(req);
+      if ("error" in user) return json(req, { error: user.error }, user.status);
 
       let keyTest: { ok: boolean; message: string; models?: number } | null =
         null;
       if (action === "testTextKey") {
-        const stored = await storedKey("text_model_keys", "vpsmurah");
+        const stored = await storedKey("text_model_keys", "vpsmurah", user.id);
         if (!stored) {
           return json(req, {
             error:
-              "API key teks belum tersimpan di navtab ini. Key yang dulu ditempel ke Muse tidak terbaca worker server; tempel sekali di panel ini.",
+              NO_OWN_KEY_MESSAGE,
           }, 400);
         }
         keyTest = await testTextKey(stored);
@@ -808,28 +861,29 @@ Deno.serve(async (req: Request) => {
         // tidak disimpan, supaya status tidak pernah "tersimpan" padahal
         // tidak bisa dipakai agen.
         keyTest = await testTextKey(apiKey);
-        if (!keyTest.ok && /ditolak/.test(keyTest.message)) {
+        if (!keyTest.ok) {
           return json(req, { error: keyTest.message }, 400);
         }
         const enc = await encryptKey(apiKey);
         const { error } = await svc().from("text_model_keys").upsert(
           {
+            user_id: user.id,
             provider: "vpsmurah",
             api_key_ciphertext: enc.ciphertext,
             api_key_iv: enc.iv,
             updated_at: new Date().toISOString(),
-            updated_by: admin.email,
+            updated_by: user.email,
           },
-          { onConflict: "provider" },
+          { onConflict: "user_id,provider" },
         );
         if (error) throw new Error(`Gagal menyimpan: ${error.message}`);
       }
       if (action === "deleteTextKey") {
         const { error } = await svc().from("text_model_keys")
-          .delete().eq("provider", "vpsmurah");
+          .delete().eq("provider", "vpsmurah").eq("user_id", user.id);
         if (error) throw new Error(`Gagal menghapus: ${error.message}`);
       }
-      const status = await adminStatus();
+      const status = await userStatus(user);
       return json(req, { ok: true, ...status, status, keyTest });
     }
 

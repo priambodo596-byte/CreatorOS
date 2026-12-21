@@ -10,7 +10,11 @@ custom.vpsmurah-ai (key tersimpan aman di Muse, tidak pernah dicetak),
 mencoba model sesuai rantai routing utama→cadangan, lalu menulis
 hasil + model + usage token kembali ke job yang sama.
 
-Bila semua model gagal (mis. saldo habis), job TIDAK digagalkan:
+Aturan Rio 2026-12-22: script ini memakai key Muse milik pemilik,
+jadi hanya boleh untuk job pemilik CreatorOS (allowlist landing_editors).
+Job member lain ditolak di sini; member memakai key/saldonya sendiri
+lewat worker server. Bila semua model gagal (mis. saldo habis), job
+pemilik TIDAK digagalkan:
 job dikembalikan ke antrean dengan params.provider_fallback="muse"
 agar dikerjakan Muse sendiri pada run yang sama, dan worker keluar
 dengan exit code 3. Job riset ide: ide dari model disimpan worker ke
@@ -165,6 +169,26 @@ def main():
         print(json.dumps({"ok": False, "error": "job tidak ditemukan"}))
         return 1
     job = rows[0]
+    # Guard kunci per member: key Muse di script ini milik pemilik.
+    try:
+        _, key_rows = queue.api(
+            "GET",
+            f"https://{queue.HOST}/rest/v1/text_model_keys"
+            f"?select=updated_by&provider=eq.vpsmurah&user_id=eq.{job['user_id']}")
+        owner_email = (key_rows[0].get("updated_by") or "") if key_rows else ""
+        _, admin_rows = queue.api(
+            "GET",
+            f"https://{queue.HOST}/rest/v1/landing_editors"
+            f"?select=email&email=eq.{owner_email}") if owner_email else (None, [])
+    except SystemExit:
+        admin_rows = []
+    if not admin_rows:
+        print(json.dumps({"ok": False, "blocked": "no_own_text_key",
+                          "error": "Job bukan milik pemilik CreatorOS; member "
+                                   "memakai API key/saldo VPS Murah miliknya "
+                                   "sendiri lewat worker server."},
+                         ensure_ascii=False))
+        return 1
     params = job.get("params") or {}
     feature = params.get("feature") or ""
     if feature in NON_TEXT_FEATURES or params.get("storage_path"):

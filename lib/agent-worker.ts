@@ -24,6 +24,8 @@ export interface AgentWorkerStatus {
   workerLastSeen: string | null;
   workerDetail: Record<string, unknown> | null;
   pendingTextJobs: number;
+  isAdmin?: boolean;
+  ownKeyRequired?: boolean;
 }
 
 async function call(payload: Record<string, unknown>): Promise<AgentWorkerStatus> {

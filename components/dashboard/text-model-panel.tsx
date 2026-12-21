@@ -129,7 +129,7 @@ export function TextModelPanel() {
       toast({
         title: "API key teks VPS Murah dihapus",
         description:
-          "Agen server berhenti memanggil provider teks sampai key ditempel lagi. AIport tidak dipakai untuk teks, saldonya khusus video.",
+          "Job teks akunmu berhenti sampai API key milikmu ditempel lagi.",
       });
     } catch (e) {
       toast({
@@ -163,11 +163,10 @@ export function TextModelPanel() {
           ) : null}
         </div>
         <p className="text-sm text-muted-foreground">
-          Agen jalan di servermu begitu job masuk, jadi Video baru dan
-          pekerjaan teks lain tidak lagi menunggu antrean Muse. Muse hanya
-          cadangan/pemantau: bila provider teks gagal, job kembali ke antrean
-          Muse dengan alasan jujurnya, dan worker mencoba lagi paling cepat
-          10 menit kemudian.
+          Agen jalan di server begitu job masuk, memakai API key teks
+          milik akunmu sendiri. Setiap member membeli saldo sendiri di
+          vpsmurah.co.id; saldo dan API key pemilik CreatorOS tidak dipakai
+          untuk akun lain.
         </p>
         {status && (
           <ul className="space-y-1 text-sm">
@@ -179,7 +178,7 @@ export function TextModelPanel() {
               Job teks menunggu: <strong>{status.pendingTextJobs}</strong>
             </li>
             <li>
-              API key teks VPS Murah:{" "}
+              API key teks VPS Murah milikmu:{" "}
               <strong>{status.textKeySaved ? "tersimpan" : "belum ditempel"}</strong>
               {status.textKeySaved && status.textKeyUpdatedAt
                 ? ` (disimpan ${new Date(status.textKeyUpdatedAt).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" })} WIB)`
@@ -218,37 +217,37 @@ export function TextModelPanel() {
           )}
         </div>
         <p className="text-sm text-muted-foreground">
-          Routing teks semua agen, pipeline, dan AI Studio:{" "}
+          Routing teks agen, pipeline, dan AI Studio akunmu:{" "}
           <strong>DeepSeek (deepseek-v3) utama → Gemini (gemini-35) cadangan</strong>,
-          lewat VPS Murah. AIport tidak dipakai untuk teks lagi, saldonya
-          khusus video. Key tersimpan terenkripsi di server dan tidak pernah
+          lewat VPS Murah dengan saldo milikmu sendiri. Key tersimpan
+          terenkripsi di server, hanya untuk akunmu, dan tidak pernah
           ditampilkan lagi.
         </p>
         {status && !status.textKeySaved && (
           <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
             <p className="font-medium">
-              Belum bisa jalan sendiri: API key teks VPS Murah belum ditempel.
+              Job teks belum bisa jalan: akunmu belum punya API key sendiri.
             </p>
             <p>
-              Key yang dulu kamu tempel ke Muse tersimpan di brankas Muse
-              dan tidak bisa dibaca worker server, jadi panel ini memang
-              masih kosong. Selama belum ditempel di sini, job teks kembali
-              ke antrean Muse. Tempel sekali saja dari HP:
+              Setiap member CreatorOS membeli saldo sendiri dan memakai API
+              key miliknya sendiri. Saldo pemilik CreatorOS tidak dipakai
+              untuk akun lain, jadi job teks akunmu ditolak sampai key
+              milikmu ditempel di sini. Caranya dari HP:
             </p>
             <ol className="list-decimal space-y-1 pl-5">
               <li>
                 Buka{" "}
                 <a
                   className="font-medium underline"
-                  href="https://my.vpsmurah.co.id/"
+                  href="https://vpsmurah.co.id/"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  dashboard VPS Murah
+                  vpsmurah.co.id
                 </a>{" "}
-                dan masuk ke menu API Key AI.
+                beli saldo API Key AI, lalu masuk ke dashboard-nya.
               </li>
-              <li>Salin API key teks yang sama dengan yang sudah kamu buat.</li>
+              <li>Buat/salin API key teks milikmu sendiri.</li>
               <li>Tempel di kolom besar di bawah ini, lalu ketuk Simpan key teks.</li>
             </ol>
             <p>Jangan kirim key lewat chat.</p>
@@ -256,8 +255,9 @@ export function TextModelPanel() {
         )}
         {status?.textKeySaved && (
           <p className="text-sm text-muted-foreground">
-            Status: siap. Worker server memanggil DeepSeek lebih dulu;
-            Gemini hanya dipakai bila DeepSeek gagal.
+            Status: siap dengan key milikmu. Worker server memanggil
+            DeepSeek lebih dulu; Gemini hanya dipakai bila DeepSeek gagal.
+            Pastikan saldo VPS Murah milikmu tetap terisi.
           </p>
         )}
         {keyTest && (
