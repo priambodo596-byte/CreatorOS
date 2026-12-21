@@ -914,14 +914,16 @@ def draw_frame(verses, line_idx, t, line_dur, mouth, title):
             x = 440 + i * 100
             draw_animal(d, key, x, ground, t, (beat_phase + i * 0.2) % 1,
                         mouth if speaker == "semua" else 0.0, scale=0.5)
-    else:  # pembuka: nada musik melayang
-        f_note = ImageFont.truetype(FONT_BOLD, 64)
-        for i, glyph in enumerate(["♪", "♫", "♪", "♫"]):
+    else:  # pembuka: nada musik melayang (digambar vektor, bukan glyph)
+        for i in range(4):
             x = 470 + i * 115
             y = 330 + math.sin(t * 2.2 + i * 1.6) * 42
-            d.text((x, y), glyph, font=f_note,
-                   fill=[(236, 72, 153), (14, 165, 233), (245, 158, 11),
-                         (34, 197, 94)][i], anchor="mm")
+            col = [(236, 72, 153), (14, 165, 233), (245, 158, 11),
+                   (34, 197, 94)][i]
+            _ellipse(d, [x - 20, y - 14, x + 20, y + 16], fill=col)
+            d.line([x + 17, y, x + 17, y - 72], fill=col, width=9)
+            d.polygon([(x + 17, y - 72), (x + 52, y - 56),
+                       (x + 17, y - 38)], fill=col)
     nara_action = ("wave" if speaker == "nara"
                    else "clap" if speaker == "semua" else "idle")
     bimo_action = ("wave" if speaker == "bimo"
