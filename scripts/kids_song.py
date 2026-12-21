@@ -443,7 +443,26 @@ def _wheel(d, cx, cy, r, angle):
                fill=(75, 85, 99), width=6)
 
 
-def draw_animal(d, key, cx, ground, t, beat_phase, mouth, scale=1.0):
+COLOR_WORDS = {
+    "merah": (239, 68, 68), "kuning": (250, 204, 21),
+    "biru": (59, 130, 246), "hijau": (34, 197, 94),
+    "oranye": (249, 115, 22), "ungu": (168, 85, 247),
+    "pink": (236, 72, 153), "putih": (243, 244, 246),
+}
+
+
+def verse_color(verse):
+    """Warna kendaraan mengikuti kata warna di lirik bait agen,
+    supaya visual tidak berbeda dari yang dinyanyikan."""
+    text = " ".join(ln["text"].lower() for ln in verse["lines"])
+    for word, rgb in COLOR_WORDS.items():
+        if word in text:
+            return rgb
+    return None
+
+
+def draw_animal(d, key, cx, ground, t, beat_phase, mouth, scale=1.0,
+                color=None):
     """Hewan/kendaraan vektor lucu per bait, bergerak mengikuti irama."""
     bounce = abs(math.sin(math.pi * beat_phase)) * 14 * scale
     cy = ground - bounce
@@ -625,7 +644,8 @@ def draw_animal(d, key, cx, ground, t, beat_phase, mouth, scale=1.0):
             d.line([cx + side * 32 * s, cy - 38 * s, cx + side * 32 * s,
                     cy - 8 * s], fill=(245, 158, 11), width=int(8 * s))
     elif key in ("bus", "mobil"):
-        body = (250, 204, 21) if key == "bus" else (239, 68, 68)
+        body = color or ((250, 204, 21) if key == "bus"
+                         else (239, 68, 68))
         w2 = 190 * s if key == "bus" else 165 * s
         top = cy - (250 if key == "bus" else 205) * s
         d.rounded_rectangle([cx - w2, top, cx + w2, cy - 55 * s],
@@ -886,7 +906,8 @@ def draw_frame(verses, line_idx, t, line_dur, mouth, title):
     animal_mouth = mouth if speaker == verse["key"] else 0.0
     if verse["key"] in ALLOWED:
         draw_animal(d, verse["key"], 640, ground, t, beat_phase,
-                    animal_mouth, scale=1.02 * pop)
+                    animal_mouth, scale=1.02 * pop,
+                    color=verse_color(verse))
     elif verse["key"] == "recap":
         animals = [v["key"] for v in verses if v["key"] in ALLOWED]
         for i, key in enumerate(animals[:5]):
