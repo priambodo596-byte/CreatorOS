@@ -458,7 +458,11 @@ def render(scenes, tmp, out_mp4, title=""):
     silent=os.path.join(tmp,"silent.mp4")
     proc=subprocess.Popen(
         ["ffmpeg","-y","-f","image2pipe","-framerate",str(fps),"-i","-",
-         "-an","-c:v","libx264","-preset","veryfast","-crf","21",
+         "-an","-c:v","libx264","-preset","veryfast","-crf","24",
+         # Cap bitrate: video panjang 8-9 menit harus tetap di bawah
+         # batas upload storage 50 MB (render Kebun Sayur Ibu 21 Des
+         # 2026 gagal 413 Payload too large tanpa cap ini).
+         "-b:v","520k","-maxrate","560k","-bufsize","1120k",
          "-pix_fmt","yuv420p","-r",str(fps),silent],
         stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     import io
@@ -480,14 +484,42 @@ def render(scenes, tmp, out_mp4, title=""):
              "[v][m]amix=inputs=2:duration=first:dropout_transition=0,"
              "alimiter=limit=0.95[a]",
              "-map", "0:v", "-map", "[a]", "-c:v", "copy",
-             "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2",
+             "-c:a", "aac", "-b:a", "96k", "-ar", "44100", "-ac", "2",
              "-movflags", "+faststart", "-shortest", out_mp4])
     else:
         run(["ffmpeg", "-y", "-i", silent, "-i", music,
              "-map", "0:v", "-map", "1:a", "-c:v", "copy",
-             "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart",
+             "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart",
              "-shortest", out_mp4])
     return voice_source
+
+
+MAX_UPLOAD_BYTES = 45 * 1024 * 1024
+
+
+def compress_if_needed(local_path):
+    """Video panjang 8-9 menit bisa melewati batas unggah storage
+    (413 EntityTooLarge pada 61,6 MB). Kompres ulang di tempat sampai
+    di bawah batas aman, dimensi/durasi/audio dipertahankan."""
+    if os.path.getsize(local_path) <= MAX_UPLOAD_BYTES:
+        return local_path
+    tmp_out = local_path + ".compressed.mp4"
+    run(["ffmpeg", "-y", "-v", "error", "-i", local_path,
+         "-c:v", "libx264", "-preset", "medium", "-crf", "29",
+         "-pix_fmt", "yuv420p", "-r", "24",
+         "-c:a", "aac", "-b:a", "96k", "-ar", "44100", "-ac", "2",
+         "-movflags", "+faststart", tmp_out])
+    if os.path.getsize(tmp_out) > MAX_UPLOAD_BYTES:
+        # Masih terlalu besar: satu putaran lagi lebih agresif.
+        tmp_out2 = local_path + ".compressed2.mp4"
+        run(["ffmpeg", "-y", "-v", "error", "-i", tmp_out,
+             "-c:v", "libx264", "-preset", "medium", "-crf", "32",
+             "-pix_fmt", "yuv420p", "-r", "24",
+             "-c:a", "aac", "-b:a", "80k", "-ar", "44100", "-ac", "2",
+             "-movflags", "+faststart", tmp_out2])
+        os.replace(tmp_out2, tmp_out)
+    os.replace(tmp_out, local_path)
+    return local_path
 
 
 def upload_public(local_path, storage_path):
@@ -572,6 +604,7 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
         out_mp4 = os.path.join(out_dir, f"{slug(pipeline['idea'])}-{version}.mp4")
         with tempfile.TemporaryDirectory() as tmp:
             voice_source = render(scenes, tmp, out_mp4, pipeline["idea"])
+    compress_if_needed(out_mp4)
     duration, width, height, has_audio = probe(out_mp4)
     if kids_meta and not (120 <= duration <= 180 and (width, height) == (1280, 720)
                           and has_audio):
