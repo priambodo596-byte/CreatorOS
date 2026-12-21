@@ -319,9 +319,20 @@ Deno.serve(async (req: Request) => {
           const url = await uploadPublicImage(
             `page-profile/${pageId}-cover-${stamp}.jpg`,
             String(payload.coverBase64));
-          steps.cover = { publicUrl: url,
-            ...(await graphPost(`/${pageId}/cover`,
-              { url, no_feed_story: "true", access_token: token })) };
+          // Jalur /cover ditolak Meta (#3 capability) untuk app ini;
+          // unggah foto tak terbit dulu lalu jadikan cover lewat ID foto.
+          const photo = await graphPost(`/${pageId}/photos`,
+            { url, published: "false", access_token: token });
+          const photoId = (photo.body as { id?: string } | undefined)?.id;
+          if (photo.ok && photoId) {
+            steps.cover = { publicUrl: url, photoId,
+              ...(await graphPost(`/${pageId}`,
+                { cover: photoId, access_token: token })) };
+          } else {
+            steps.cover = { publicUrl: url, photo,
+              ...(await graphPost(`/${pageId}/cover`,
+                { url, no_feed_story: "true", access_token: token })) };
+          }
         } catch (e) {
           steps.cover = { ok: false, error: e instanceof Error ? e.message : String(e) };
         }
