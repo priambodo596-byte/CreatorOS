@@ -39,7 +39,8 @@ ProxyCommand `~/workspace/creatoros-server/proxy-connect.py`):
 ```bash
 # subset yang dibutuhkan worker
 rsync -a scripts/automation-worker.mjs scripts/pipeline-worker.py \
-  scripts/pipeline-render.py root@191.222.39.22:/opt/creatoros/worker/app/scripts/
+  scripts/pipeline-render.py scripts/kids_song.py \
+  root@191.222.39.22:/opt/creatoros/worker/app/scripts/
 rsync -a scripts/agent-worker/supabase_api.py scripts/agent-worker/loop.py \
   root@191.222.39.22:/opt/creatoros/worker/app/scripts/agent-worker/
 rsync -a lib/automation-engine.mjs lib/agent-orchestration.mjs \

@@ -539,10 +539,6 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
                           "video": existing}, ensure_ascii=False, indent=2))
         return existing
     script = next((s.get("result_text") for s in stages if s["stage_no"] == 3), "")
-    scenes = parse_scenes(script)
-    lines = [x["text"] for x in scenes]
-    if len(lines) < 3:
-        raise SystemExit("Naskah tahap 3 tidak punya baris narasi yang bisa dirender.")
     render_base = os.environ.get("CREATOROS_RENDER_DIR")
     out_dir = out_dir or (
         os.path.join(render_base, slug(pipeline["idea"])) if render_base
@@ -552,11 +548,37 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
     global W, H
     fmt = (pipeline.get("format") or "").lower()
     W, H = (1280, 720) if "horizontal" in fmt else (720, 1280)
-    version = "v3-animasi-berbicara" if H > W else "v3-animasi-berbicara-horizontal"
-    out_mp4 = os.path.join(out_dir, f"{slug(pipeline['idea'])}-{version}.mp4")
-    with tempfile.TemporaryDirectory() as tmp:
-        voice_source = render(scenes, tmp, out_mp4, pipeline["idea"])
+    kids_meta = None
+    if (pipeline.get("style") or "") == "lagu-anak-2d":
+        # Gaya Lagu Anak 2D: renderer khusus, karakter Nara/Bimo
+        # konsisten, lirik tahap 3 divalidasi ketat sebelum render;
+        # lirik ngawur gagal jujur di sini, tidak diteruskan.
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import kids_song
+        W, H = 1280, 720
+        version = "v1-lagu-anak-2d"
+        out_mp4 = os.path.join(out_dir, f"{slug(pipeline['idea'])}-{version}.mp4")
+        with tempfile.TemporaryDirectory() as tmp:
+            kids_meta = kids_song.render_kids_song(
+                script, tmp, out_mp4, pipeline["idea"])
+        lines = kids_meta["lyrics"]
+        voice_source = kids_meta["voice_source"]
+    else:
+        scenes = parse_scenes(script)
+        lines = [x["text"] for x in scenes]
+        if len(lines) < 3:
+            raise SystemExit("Naskah tahap 3 tidak punya baris narasi yang bisa dirender.")
+        version = "v3-animasi-berbicara" if H > W else "v3-animasi-berbicara-horizontal"
+        out_mp4 = os.path.join(out_dir, f"{slug(pipeline['idea'])}-{version}.mp4")
+        with tempfile.TemporaryDirectory() as tmp:
+            voice_source = render(scenes, tmp, out_mp4, pipeline["idea"])
     duration, width, height, has_audio = probe(out_mp4)
+    if kids_meta and not (120 <= duration <= 180 and (width, height) == (1280, 720)
+                          and has_audio):
+        raise SystemExit(
+            f"Hasil lagu anak tidak memenuhi standar: {duration:.1f} dtk "
+            f"{width}x{height} audio={has_audio}; wajib 120-180 dtk "
+            "1280x720 beraudio. Kembalikan ke Agen Produksi.")
     storage_path = f"{pipeline['user_id']}/pipeline/{pipeline_id}-{version}.mp4"
     public_url, size = upload_public(out_mp4, storage_path)
     video = {
@@ -567,10 +589,20 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
         "voice_source": voice_source,
         "visual_source": "animasi-vektor-2d-karakter-bergerak-lipsync",
         "animation": "karakter bergerak, mata berkedip, tangan/daun bergerak, mulut lip-sync amplitudo dialog",
-        "format": pipeline.get("format"), "characters": sorted({x["speaker"] for x in scenes}),
+        "format": pipeline.get("format"),
+        "characters": (kids_meta["characters"] if kids_meta
+                       else sorted({x["speaker"] for x in scenes})),
         "music_source": "musik-orisinal-generate-ffmpeg",
-        "rendered_by": "muse-pipeline-render",
+        "rendered_by": "creatoros-pipeline-render",
     }
+    if kids_meta:
+        video.update({
+            "visual_source": kids_meta["visual_source"],
+            "animation": kids_meta["animation"],
+            "music_source": kids_meta["music_source"],
+            "verses": kids_meta["verses"],
+            "lyrics": kids_meta["lyrics"],
+        })
     title = pipeline["idea"][:120]
     # Asset Library + pustaka bersama (idempotent per pipeline).
     _, assets = queue.api(

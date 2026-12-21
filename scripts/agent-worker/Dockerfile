@@ -8,7 +8,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       python3 python3-pip ffmpeg fonts-noto-core ca-certificates \
  && pip3 install --no-cache-dir --break-system-packages \
-      pillow gtts edge-tts \
+      pillow gtts edge-tts numpy \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
