@@ -90,7 +90,8 @@ def validate_output(stage_no, text):
     return json.loads(proc.stdout)
 
 
-def build_prompt(stage_no, pipeline, previous, revision_note=None):
+def build_prompt(stage_no, pipeline, previous, revision_note=None,
+                 video_evidence=""):
     ctx = {
         "idea": pipeline["idea"],
         "notes": pipeline.get("notes") or "",
@@ -100,6 +101,7 @@ def build_prompt(stage_no, pipeline, previous, revision_note=None):
         "platforms": pipeline.get("platforms") or [],
         "previous": previous,
         "revisionNote": revision_note or "",
+        "videoEvidence": video_evidence,
     }
     code = (
         "import { buildStagePrompt } from './lib/video-pipeline-engine.mjs';"
@@ -125,7 +127,21 @@ def enqueue_next(pipeline, stage_no, revision_note=None):
          "handoff": s.get("handoff") or {}}
         for s in stages if s["stage_no"] < stage_no and s.get("result_text")
     ]
-    prompt = build_prompt(stage_no, pipeline, previous, revision_note)
+    # Bukti file render tahap 5 untuk QC/optimasi (metadata terukur
+    # worker, bukan klaim teks): dimensi, durasi, audio, sumber
+    # visual/suara, karakter, bait, lirik.
+    video_evidence = ""
+    stage5 = next((s for s in stages if s["stage_no"] == 5), None)
+    video = ((stage5 or {}).get("provider") or {}).get("video")
+    if video and stage_no >= 6:
+        keep = {k: video.get(k) for k in (
+            "public_url", "duration_seconds", "width", "height",
+            "has_audio", "size_bytes", "scene_count", "voice_source",
+            "visual_source", "animation", "music_source", "characters",
+            "verses", "lyrics") if video.get(k) is not None}
+        video_evidence = json.dumps(keep, ensure_ascii=False)
+    prompt = build_prompt(stage_no, pipeline, previous, revision_note,
+                          video_evidence)
     tier = STAGE_TIER[stage_no]
     params = {
         "feature": "pipeline-video",

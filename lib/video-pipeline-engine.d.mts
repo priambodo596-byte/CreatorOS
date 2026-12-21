@@ -28,5 +28,6 @@ export function buildStagePrompt(
     }>;
     revisionNote?: string;
     analyticsContext?: string;
+    videoEvidence?: string;
   },
 ): string;

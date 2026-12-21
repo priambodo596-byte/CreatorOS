@@ -183,6 +183,9 @@ export async function enqueueStageJob(
   const previous = stages
     .filter((s) => s.stage_no < stageNo && s.result_text)
     .map((s) => ({ no: s.stage_no, title: s.title, result: s.result_text, handoff: s.handoff }));
+  const stage5Video = (stages.find((s) => s.stage_no === 5)?.provider as
+    | Record<string, unknown>
+    | undefined)?.video as Record<string, unknown> | undefined;
   const prompt = buildStagePrompt(stageNo, {
     idea: pipeline.idea,
     notes: pipeline.notes ?? undefined,
@@ -192,6 +195,8 @@ export async function enqueueStageJob(
     platforms: pipeline.platforms,
     previous,
     revisionNote,
+    videoEvidence:
+      stageNo >= 6 && stage5Video ? JSON.stringify(stage5Video) : undefined,
   });
   const params = withTextProviderParams('script', {
     feature: 'pipeline-video',
