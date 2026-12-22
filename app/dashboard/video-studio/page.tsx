@@ -64,7 +64,7 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase-client';
 import { useYouTubeSync } from '@/hooks/use-youtube-sync';
-import { enqueueAIStudioJob } from '@/lib/ai-studio-jobs';
+import { enqueueAIStudioJob, getAIStudioJob, type AIStudioJob } from '@/lib/ai-studio-jobs';
 import { JobQueue } from '@/components/ai-studio/job-queue';
 import {
   uploadVideoToLibrary,
@@ -127,6 +127,31 @@ interface TimelineEntry {
   label: string;
   start: number; // trim awal (detik di video sumber)
   end: number; // trim akhir (detik di video sumber)
+}
+
+interface AiEditSuggestion {
+  ringkasan?: string;
+  urutan?: number[];
+  trim_saran?: Array<{ klip?: number; awal?: number; akhir?: number; alasan?: string }>;
+  judul?: string[];
+  hook?: string;
+  caption?: string;
+  teks_thumbnail?: string;
+}
+
+function parseAiEditSuggestion(job: AIStudioJob | null): AiEditSuggestion | null {
+  if (!job || job.status !== 'done') return null;
+  const fromResult = job.result?.ai_edit_suggestion;
+  if (fromResult && typeof fromResult === 'object') return fromResult as AiEditSuggestion;
+  const text = job.result_text ?? '';
+  const m = text.match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try {
+    const parsed = JSON.parse(m[0]) as AiEditSuggestion;
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
 }
 
 // P1: tipe analisis/shorts karangan lama dihapus; analisis isi video belum tersedia.
@@ -249,6 +274,11 @@ export default function VideoStudioPage() {
   const [uploadRights, setUploadRights] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewNote, setPreviewNote] = useState<string | null>(null);
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const [previewRetry, setPreviewRetry] = useState(0);
+  const [aiSuggestJob, setAiSuggestJob] = useState<AIStudioJob | null>(null);
+  const [aiSuggestBusy, setAiSuggestBusy] = useState(false);
+  const [aiSuggestApplied, setAiSuggestApplied] = useState(false);
   // Undo/redo sederhana untuk operasi klip (tambah/hapus/urutan/trim playhead).
   const [past, setPast] = useState<TimelineEntry[][]>([]);
   const [future, setFuture] = useState<TimelineEntry[][]>([]);
@@ -421,13 +451,16 @@ export default function VideoStudioPage() {
       });
   }, [assets, dataLoading, selectFromAsset]);
 
-  // Preview nyata: file library di bucket privat butuh signed URL;
-  // file chunked tidak punya satu objek utuh, jadi preview dinyatakan
-  // tidak tersedia (export tetap bisa, worker menggabungkan potongannya).
+  // Preview nyata: file library di bucket privat butuh signed URL.
+  // File chunked (>40 MB) tidak punya satu objek utuh, jadi worker server
+  // membuat proxy MP4 ringan sekali (metadata.preview_path) dan halaman
+  // ini memutar proxy itu lewat signed URL. File asli tetap untuk export.
   useEffect(() => {
     let cancelled = false;
+    let pollTimer: ReturnType<typeof setTimeout> | null = null;
     setPreviewUrl(null);
     setPreviewNote(null);
+    setPreviewFailed(false);
     const row = selectedVideo?.importRow;
     if (!selectedVideo) return;
     if (selectedVideo.url) {
@@ -440,26 +473,94 @@ export default function VideoStudioPage() {
       }
       return;
     }
-    if (row.metadata?.chunked) {
-      setPreviewNote('Preview tidak tersedia untuk file chunked (>40 MB); klip tetap bisa ditambah ke timeline dan diekspor.');
-      return;
+
+    const signAndShow = async (bucket: string, path: string, note?: string) => {
+      const { data, error } = await supabase.storage
+        .from(bucket)
+        .createSignedUrl(path, 3600);
+      if (cancelled) return false;
+      if (error || !data?.signedUrl) {
+        setPreviewNote('Preview gagal dimuat (signed URL ditolak); klip tetap bisa diekspor dari timeline.');
+        setPreviewFailed(true);
+        return false;
+      }
+      setPreviewUrl(data.signedUrl);
+      setPreviewNote(note ?? null);
+      return true;
+    };
+
+    if (!row.metadata?.chunked) {
+      const bucket = (row.metadata?.storage_bucket as string | undefined) ?? 'videos';
+      void signAndShow(bucket, row.storage_path);
+      return () => { cancelled = true; };
     }
-    const bucket = (row.metadata?.storage_bucket as string | undefined) ?? 'videos';
-    supabase.storage
-      .from(bucket)
-      .createSignedUrl(row.storage_path, 3600)
-      .then(({ data, error }) => {
-        if (cancelled) return;
-        if (error || !data?.signedUrl) {
-          setPreviewNote('Preview gagal dimuat (signed URL ditolak); klip tetap bisa diekspor dari timeline.');
-        } else {
-          setPreviewUrl(data.signedUrl);
+
+    const previewPath = row.metadata?.preview_path as string | undefined;
+    if (previewPath) {
+      const bucket = (row.metadata?.preview_bucket as string | undefined) ?? 'videos';
+      void signAndShow(bucket, previewPath,
+        'Preview kualitas ringan untuk file besar; export tetap memakai file asli.');
+      return () => { cancelled = true; };
+    }
+
+    // Belum ada proxy: antrekan pembuatan sekali (cek job aktif dulu agar
+    // tidak dobel), lalu poll baris video_imports sampai preview siap.
+    setPreviewNote('Menyiapkan preview ringan untuk file besar ini… halaman akan memutarnya otomatis begitu siap, tanpa refresh.');
+    const ensureAndPoll = async (attempt: number) => {
+      if (cancelled) return;
+      const { data: fresh } = await supabase
+        .from('video_imports')
+        .select('metadata')
+        .eq('id', row.id)
+        .maybeSingle();
+      if (cancelled) return;
+      const freshPath = (fresh?.metadata as Record<string, unknown> | null)?.preview_path as string | undefined;
+      if (freshPath) {
+        const bucket = ((fresh?.metadata as Record<string, unknown>)?.preview_bucket as string | undefined) ?? 'videos';
+        await signAndShow(bucket, freshPath,
+          'Preview kualitas ringan untuk file besar; export tetap memakai file asli.');
+        return;
+      }
+      if (attempt === 0) {
+        const { data: activeJobs } = await supabase
+          .from('ai_studio_jobs')
+          .select('id,status')
+          .eq('params->>feature', 'video-preview-proxy')
+          .eq('params->>video_import_id', row.id)
+          .in('status', ['pending', 'in_progress'])
+          .limit(1);
+        if (!cancelled && (!activeJobs || activeJobs.length === 0)) {
+          try {
+            await enqueueAIStudioJob({
+              kind: 'chat',
+              prompt: `Buat preview ringan untuk video chunked "${row.name}" agar bisa diputar di Video Editor. Worker: scripts/preview-proxy-worker.py`,
+              params: { feature: 'video-preview-proxy', ...videoJobParams(row) },
+              silent: true,
+            });
+          } catch {
+            if (!cancelled) {
+              setPreviewNote('Gagal mengantrekan pembuatan preview. Klip tetap bisa ditambah ke timeline dan diekspor.');
+              setPreviewFailed(true);
+            }
+            return;
+          }
         }
-      });
+      }
+      if (attempt >= 72) { // ±6 menit
+        if (!cancelled) {
+          setPreviewNote('Preview belum siap setelah 6 menit. Klip tetap bisa ditambah ke timeline dan diekspor; coba lagi untuk memeriksa.');
+          setPreviewFailed(true);
+        }
+        return;
+      }
+      pollTimer = setTimeout(() => { void ensureAndPoll(attempt + 1); }, 5000);
+    };
+    void ensureAndPoll(0);
     return () => {
       cancelled = true;
+      if (pollTimer) clearTimeout(pollTimer);
     };
-  }, [selectedVideo]);
+  }, [selectedVideo, previewRetry]);
 
   // ─── Playback ────────────────────────────────────────────────────────────────
 
@@ -627,9 +728,124 @@ export default function VideoStudioPage() {
     return Math.max(5, Math.min(20, Math.round(10 * timelineZoom)));
   }, [timelineZoom]);
 
-  // ─── AI Suggestions ──────────────────────────────────────────────────────────
+  // ─── Saran AI edit (nyata, lewat antrean teks per pengguna) ────────────────
+  // Agen teks membaca metadata klip timeline (label, sumber, durasi, trim) —
+  // bukan menonton videonya — lalu menyarankan urutan, trim, judul/hook/caption.
+  // Hasil hanya diterapkan bila Rio mengetuk tombol Terapkan (bisa di-undo).
 
-  // No AI suggestions are generated locally (see honesty note above).
+  const aiSuggestion = useMemo(() => parseAiEditSuggestion(aiSuggestJob), [aiSuggestJob]);
+
+  useEffect(() => {
+    if (!aiSuggestJob || (aiSuggestJob.status !== 'pending' && aiSuggestJob.status !== 'in_progress')) return;
+    const timer = setInterval(() => {
+      void getAIStudioJob(aiSuggestJob.id)
+        .then((fresh) => { if (fresh) setAiSuggestJob(fresh); })
+        .catch(() => {});
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [aiSuggestJob]);
+
+  const requestAiSuggestion = useCallback(async () => {
+    if (clips.length === 0) {
+      toast({
+        title: 'Timeline masih kosong',
+        description: 'Tambah minimal satu klip ke timeline dulu, lalu minta saran AI.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    setAiSuggestBusy(true);
+    setAiSuggestApplied(false);
+    try {
+      const clipLines = clips.map((c, i) =>
+        `${i + 1}. Label: "${c.label}" | sumber: "${c.row.name}" | durasi sumber: ${c.row.duration_seconds ?? '?'} detik | trim sekarang: ${c.start.toFixed(1)}-${c.end.toFixed(1)} detik (${(c.end - c.start).toFixed(1)} detik)`,
+      ).join('\n');
+      const prompt = [
+        'Kamu Agen Editor/QC CreatorOS. Beri saran edit untuk timeline Video Editor berikut.',
+        'PENTING: kamu hanya membaca metadata di bawah, kamu TIDAK menonton videonya. Jangan mengklaim melihat isi adegan; dasarkan saran pada label, durasi, dan trim, dan katakan bila saran perlu dicek Rio saat menonton preview.',
+        `Aspek output terpilih: ${outputAspect}. Total durasi timeline sekarang: ${totalTimelineDuration.toFixed(1)} detik.`,
+        selectedVideo ? `Video yang sedang dipreview: "${selectedVideo.title}"${selectedVideo.description ? ` — ${selectedVideo.description.slice(0, 300)}` : ''}` : '',
+        'Klip timeline saat ini:',
+        clipLines,
+        'Tugasmu: sarankan urutan klip terbaik (hook kuat di awal), trim awal/akhir per klip agar padat (dalam batas durasi sumber), 3 pilihan judul, 1 hook pembuka 2 detik, 1 caption siap posting Bahasa Indonesia, dan teks thumbnail singkat.',
+        'Jawab ringkas Bahasa Indonesia, lalu akhiri dengan SATU blok JSON persis bentuk:',
+        '{"ringkasan":"...","urutan":[1,2],"trim_saran":[{"klip":1,"awal":0,"akhir":10,"alasan":"..."}],"judul":["...","...","..."],"hook":"...","caption":"...","teks_thumbnail":"..."}',
+        'Nomor klip di "urutan" dan "klip" memakai nomor daftar di atas. Sertakan semua klip tepat sekali di "urutan".',
+      ].filter(Boolean).join('\n');
+      const job = await enqueueAIStudioJob({
+        kind: 'chat',
+        prompt,
+        params: {
+          feature: 'video-editor-ai-suggest',
+          clip_count: clips.length,
+          output_aspect: outputAspect,
+        },
+        silent: true,
+      });
+      setAiSuggestJob(job);
+      toast({
+        title: 'Saran AI diminta',
+        description: 'Agen teks mengerjakan dari metadata klip timeline. Hasilnya tampil di panel Saran AI Edit di bawah timeline.',
+      });
+    } catch (err) {
+      toast({
+        title: 'Gagal meminta saran AI',
+        description: err instanceof Error ? err.message : 'Kesalahan tidak dikenal',
+        variant: 'destructive',
+      });
+    } finally {
+      setAiSuggestBusy(false);
+    }
+  }, [clips, outputAspect, selectedVideo, totalTimelineDuration, toast]);
+
+  const applyAiSuggestion = useCallback(() => {
+    if (!aiSuggestion || clips.length === 0) return;
+    const order = Array.isArray(aiSuggestion.urutan) ? aiSuggestion.urutan : [];
+    const seen = new Set<number>();
+    const ordered: TimelineEntry[] = [];
+    for (const n of order) {
+      const idx = Math.trunc(Number(n)) - 1;
+      if (idx >= 0 && idx < clips.length && !seen.has(idx)) {
+        seen.add(idx);
+        ordered.push(clips[idx]);
+      }
+    }
+    clips.forEach((c, i) => { if (!seen.has(i)) ordered.push(c); });
+    const trimByOriginalIndex = new Map<number, { awal: number; akhir: number }>();
+    for (const t of aiSuggestion.trim_saran ?? []) {
+      const idx = Math.trunc(Number(t.klip)) - 1;
+      if (idx >= 0 && idx < clips.length && Number.isFinite(Number(t.awal)) && Number.isFinite(Number(t.akhir))) {
+        trimByOriginalIndex.set(idx, { awal: Number(t.awal), akhir: Number(t.akhir) });
+      }
+    }
+    const next = ordered.map((c) => {
+      const originalIdx = clips.indexOf(c);
+      const trim = trimByOriginalIndex.get(originalIdx);
+      if (!trim) return c;
+      const known = c.row.duration_seconds ?? 0;
+      const start = Math.max(0, Math.round(trim.awal * 10) / 10);
+      let end = Math.round(trim.akhir * 10) / 10;
+      if (known > 0) end = Math.min(end, known);
+      if (!(end > start)) return c;
+      return { ...c, start, end };
+    });
+    mutateClips(next);
+    setSelectedClip(0);
+    setAiSuggestApplied(true);
+    toast({
+      title: 'Saran AI diterapkan',
+      description: 'Urutan dan trim timeline diubah sesuai saran. Tombol Undo di toolbar bawah bisa membatalkannya.',
+    });
+  }, [aiSuggestion, clips, mutateClips, toast]);
+
+  const copyAiText = useCallback(async (label: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast({ title: `${label} disalin`, description: text.slice(0, 120) });
+    } catch {
+      toast({ title: 'Gagal menyalin', description: 'Salin manual dari panel Saran AI Edit.', variant: 'destructive' });
+    }
+  }, [toast]);
 
   // ─── Asset Groups ────────────────────────────────────────────────────────────
 
@@ -989,6 +1205,8 @@ export default function VideoStudioPage() {
         rightPanelOpen={rightPanelOpen}
         onToggleLeft={() => setLeftPanelOpen((v) => !v)}
         onToggleRight={() => setRightPanelOpen((v) => !v)}
+        onAiSuggest={() => void requestAiSuggestion()}
+        aiSuggestDisabled={clips.length === 0 || aiSuggestBusy || aiSuggestJob?.status === 'pending' || aiSuggestJob?.status === 'in_progress'}
       />
 
       {/* Main editor area */}
@@ -1355,6 +1573,22 @@ export default function VideoStudioPage() {
             )}
           </div>
 
+          {selectedVideo && previewNote && (
+            <div className="flex flex-wrap items-center gap-2 border-t border-border/50 px-3 py-2 text-xs text-muted-foreground">
+              <span className="min-w-0 flex-1">{previewNote}</span>
+              {previewFailed && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 shrink-0 px-3"
+                  onClick={() => setPreviewRetry((n) => n + 1)}
+                >
+                  Coba lagi
+                </Button>
+              )}
+            </div>
+          )}
+
           {/* Playback Controls */}
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-y border-border/50 px-3 py-2">
             <div className="flex min-w-0 flex-wrap items-center gap-1">
@@ -1419,7 +1653,7 @@ export default function VideoStudioPage() {
             <div className="border-b border-border/50 bg-warning/5 px-3 py-2">
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <Sparkles className="h-4 w-4 shrink-0 text-warning" />
-                <span>Timeline di bawah nyata: tambah klip dari library, trim, urutkan, lalu ekspor jadi MP4 lewat antrean Muse (ffmpeg). Analisis isi video &amp; saran AI belum tersedia.</span>
+                <span>Timeline di bawah nyata: tambah klip dari library, trim, urutkan, lalu ekspor jadi MP4 (ffmpeg). Tombol Minta saran AI di panel Timeline memberi saran urutan, trim, judul/hook/caption dari metadata klip — diterapkan hanya bila kamu ketuk Terapkan.</span>
               </div>
             </div>
           )}
@@ -1575,7 +1809,7 @@ export default function VideoStudioPage() {
                           </div>
                           <p className="mt-1 truncate text-[11px] text-muted-foreground">
                             Sumber: {c.row.name}
-                            {c.row.metadata?.chunked ? ' · file chunked (preview tidak tersedia, export bisa)' : ''}
+                            {c.row.metadata?.chunked ? ' · file besar (preview ringan, export file asli)' : ''}
                           </p>
                           {invalid && (
                             <p className="mt-1 text-[11px] text-destructive">
@@ -1600,6 +1834,99 @@ export default function VideoStudioPage() {
                   </p>
                 </>
               )}
+
+              {/* ─── Panel Saran AI Edit ─── */}
+              <div className="mt-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="flex items-center gap-2 text-sm font-semibold">
+                    <Sparkles className="h-4 w-4 text-primary" /> Saran AI Edit
+                  </h4>
+                  <Button
+                    size="sm"
+                    className="min-h-11 sm:min-h-9"
+                    disabled={clips.length === 0 || aiSuggestBusy || aiSuggestJob?.status === 'pending' || aiSuggestJob?.status === 'in_progress'}
+                    onClick={() => void requestAiSuggestion()}
+                  >
+                    {(aiSuggestBusy || aiSuggestJob?.status === 'pending' || aiSuggestJob?.status === 'in_progress')
+                      ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                      : <Wand2 className="mr-1.5 h-3.5 w-3.5" />}
+                    {aiSuggestJob?.status === 'pending' || aiSuggestJob?.status === 'in_progress' ? 'Agen sedang menyusun saran…' : 'Minta saran AI'}
+                  </Button>
+                </div>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Agen teks membaca label, durasi, dan trim klip timeline (bukan menonton videonya), memakai
+                  API key teks akunmu sendiri, lalu menyarankan urutan klip, trim, judul, hook, dan caption.
+                  Timeline tidak berubah sebelum kamu mengetuk Terapkan.
+                </p>
+                {clips.length === 0 && (
+                  <p className="mt-2 text-xs text-muted-foreground">Tambah minimal satu klip ke timeline untuk mengaktifkan saran AI.</p>
+                )}
+                {aiSuggestJob?.status === 'failed' && (
+                  <p className="mt-2 break-words text-xs text-destructive">
+                    Saran AI gagal: {aiSuggestJob.error_message || 'provider teks tidak menjawab.'} Coba lagi, atau periksa saldo/API key teksmu di Pengaturan &gt; Model AI.
+                  </p>
+                )}
+                {aiSuggestJob?.status === 'done' && aiSuggestion && (
+                  <div className="mt-3 space-y-3 text-xs">
+                    {aiSuggestion.ringkasan && <p className="break-words">{aiSuggestion.ringkasan}</p>}
+                    {Array.isArray(aiSuggestion.urutan) && aiSuggestion.urutan.length > 0 && (
+                      <p><span className="font-semibold">Urutan saran:</span> {aiSuggestion.urutan.join(' → ')}</p>
+                    )}
+                    {Array.isArray(aiSuggestion.trim_saran) && aiSuggestion.trim_saran.length > 0 && (
+                      <ul className="list-disc space-y-1 pl-4">
+                        {aiSuggestion.trim_saran.map((t, i) => (
+                          <li key={i} className="break-words">
+                            Klip {t.klip}: trim {Number(t.awal ?? 0).toFixed(1)}–{Number(t.akhir ?? 0).toFixed(1)} detik
+                            {t.alasan ? ` — ${t.alasan}` : ''}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" className="min-h-11 sm:min-h-9" onClick={applyAiSuggestion} disabled={aiSuggestApplied}>
+                        {aiSuggestApplied ? 'Sudah diterapkan' : 'Terapkan urutan & trim saran'}
+                      </Button>
+                    </div>
+                    {Array.isArray(aiSuggestion.judul) && aiSuggestion.judul.length > 0 && (
+                      <div>
+                        <p className="font-semibold">Pilihan judul</p>
+                        <ul className="mt-1 space-y-1">
+                          {aiSuggestion.judul.map((j, i) => (
+                            <li key={i} className="flex items-start gap-2">
+                              <span className="min-w-0 flex-1 break-words">{j}</span>
+                              <Button variant="outline" size="sm" className="min-h-9 shrink-0" onClick={() => void copyAiText('Judul', j)}>Salin</Button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {aiSuggestion.hook && (
+                      <div className="flex items-start gap-2">
+                        <p className="min-w-0 flex-1 break-words"><span className="font-semibold">Hook:</span> {aiSuggestion.hook}</p>
+                        <Button variant="outline" size="sm" className="min-h-9 shrink-0" onClick={() => void copyAiText('Hook', aiSuggestion.hook ?? '')}>Salin</Button>
+                      </div>
+                    )}
+                    {aiSuggestion.teks_thumbnail && (
+                      <div className="flex items-start gap-2">
+                        <p className="min-w-0 flex-1 break-words"><span className="font-semibold">Teks thumbnail:</span> {aiSuggestion.teks_thumbnail}</p>
+                        <Button variant="outline" size="sm" className="min-h-9 shrink-0" onClick={() => void copyAiText('Teks thumbnail', aiSuggestion.teks_thumbnail ?? '')}>Salin</Button>
+                      </div>
+                    )}
+                    {aiSuggestion.caption && (
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-semibold">Caption</p>
+                          <Button variant="outline" size="sm" className="min-h-9 shrink-0" onClick={() => void copyAiText('Caption', aiSuggestion.caption ?? '')}>Salin caption</Button>
+                        </div>
+                        <p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">{aiSuggestion.caption}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {aiSuggestJob?.status === 'done' && !aiSuggestion && aiSuggestJob.result_text && (
+                  <p className="mt-3 whitespace-pre-wrap break-words text-xs">{aiSuggestJob.result_text}</p>
+                )}
+              </div>
             </div>
           </div>
 
@@ -1807,6 +2134,8 @@ function StudioHeader({
   rightPanelOpen,
   onToggleLeft,
   onToggleRight,
+  onAiSuggest,
+  aiSuggestDisabled,
 }: {
   channelTitle?: string;
   videoCount: number;
@@ -1818,6 +2147,8 @@ function StudioHeader({
   rightPanelOpen?: boolean;
   onToggleLeft?: () => void;
   onToggleRight?: () => void;
+  onAiSuggest?: () => void;
+  aiSuggestDisabled?: boolean;
 }) {
   return (
     <div className="flex items-center justify-between gap-2 border-b border-border/50 px-3 py-2.5 md:px-4">
@@ -1843,10 +2174,14 @@ function StudioHeader({
           {syncing ? <Loader2 className="h-3.5 w-3.5 animate-spin sm:mr-1.5" /> : <Youtube className="h-3.5 w-3.5 sm:mr-1.5" />}
           <span className="hidden sm:inline">Sinkronkan</span>
         </Button>
-        <Button variant="outline" size="sm" className="hidden xl:flex" disabled title="Saran AI belum tersedia di CreatorOS; minta via antrean AI Studio">
-          <Sparkles className="mr-1.5 h-3.5 w-3.5 text-primary" />
-          Saran AI (belum tersedia)
-        </Button>
+        {onAiSuggest && (
+          <Button variant="outline" size="sm" className="hidden min-h-9 xl:flex" disabled={aiSuggestDisabled}
+            title={aiSuggestDisabled ? 'Tambah klip ke timeline dulu untuk meminta saran AI' : 'Minta saran urutan, trim, judul/hook/caption dari agen teks'}
+            onClick={onAiSuggest}>
+            <Sparkles className="mr-1.5 h-3.5 w-3.5 text-primary" />
+            Saran AI
+          </Button>
+        )}
         {onExport && (
           <Button size="sm" className="h-10 min-w-10 px-2 sm:h-9 sm:min-w-9 sm:px-3" onClick={onExport} disabled={rendering} aria-label="Ekspor">
             {rendering ? <Loader2 className="h-3.5 w-3.5 animate-spin min-[480px]:mr-1.5" /> : <Download className="h-3.5 w-3.5 min-[480px]:mr-1.5" />}

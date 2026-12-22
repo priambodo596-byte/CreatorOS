@@ -63,6 +63,8 @@ export async function enqueueAIStudioJob(input: {
   kind: AIStudioJobKind;
   prompt: string;
   params?: Record<string, unknown>;
+  // Job latar (mis. preview proxy) tidak membuka modal proses global.
+  silent?: boolean;
 }): Promise<AIStudioJob> {
   const { data: userData, error: userError } = await supabase.auth.getUser();
   if (userError || !userData.user) {
@@ -91,7 +93,7 @@ export async function enqueueAIStudioJob(input: {
   }
   const job = data as AIStudioJob;
   // Open the global process modal so the user sees Muse working.
-  if (typeof window !== 'undefined') {
+  if (typeof window !== 'undefined' && !input.silent) {
     window.dispatchEvent(new CustomEvent('creatoros:job-process', { detail: job }));
   }
   return job;

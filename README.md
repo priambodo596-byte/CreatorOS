@@ -56,8 +56,10 @@
   menggabungnya jadi satu MP4 (kanvas seragam maks 1080 sisi panjang,
   30 fps, audio stereo), hasil tampil di halaman editor + masuk Asset
   Library > Exports dan library video bersama. Preview memakai signed
-  URL bucket privat (file chunked >40 MB tidak bisa dipreview, tetap
-  bisa diekspor). Video YouTube tanpa file di library tidak bisa masuk
+  URL bucket privat; file chunked >40 MB dipreview lewat proxy MP4
+  ringan (sisi panjang maks 854) yang dibuat worker server
+  `scripts/preview-proxy-worker.py` sekali dan disimpan privat,
+  export tetap memakai file asli. Video YouTube tanpa file di library tidak bisa masuk
   timeline. Belum ada: transisi/efek/crop/subtitle di timeline, analisis
   isi video & AI Suggest.
 - **AI Clipper** — Upload video milikmu (dengan pernyataan hak) ke bucket

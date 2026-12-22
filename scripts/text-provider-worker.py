@@ -52,7 +52,7 @@ TIER_MODELS = {
 TEXT_CHAIN = ["deepseek-v3", "gemini-35"]
 NON_TEXT_FEATURES = {
     "video-clipper", "youtube-download-own", "scene-detect", "scene-export",
-    "video-editor-export", "thumbnail-generate", "thumbnail", "subtitles",
+    "video-editor-export", "video-preview-proxy", "thumbnail-generate", "thumbnail", "subtitles",
     "transcription", "hook-analyzer", "video-analyzer",
 }
 MAX_PROMPT_CHARS = 24000
@@ -225,6 +225,12 @@ def main():
             '{"title":"...","description":"...","tags":["..."],"hashtags":["#..."]} '
             "berisi usulan judul, deskripsi, tag, dan hashtag yang sama dengan ringkasanmu."
         )
+    elif feature == "video-editor-ai-suggest":
+        system += (
+            " Akhiri jawaban dengan SATU blok JSON persis bentuk "
+            '{"ringkasan":"...","urutan":[1,2],"trim_saran":[{"klip":1,"awal":0,"akhir":10,"alasan":"..."}],"judul":["...","...","..."],"hook":"...","caption":"...","teks_thumbnail":"..."} '
+            "berisi saran edit yang sama dengan ringkasanmu. Kamu hanya membaca metadata klip, bukan menonton videonya."
+        )
     elif feature == "research-hook":
         system += (
             " Akhiri jawaban dengan SATU blok JSON persis bentuk "
@@ -283,6 +289,27 @@ def main():
             "description": str(parsed.get("description") or ""),
             "tags": [str(t) for t in parsed.get("tags", []) if str(t).strip()][:15] if isinstance(parsed.get("tags"), list) else [],
             "hashtags": [str(t) for t in parsed.get("hashtags", []) if str(t).strip()][:10] if isinstance(parsed.get("hashtags"), list) else [],
+        }
+    if feature == "video-editor-ai-suggest":
+        parsed = extract_json(result_text) or {}
+        def _num(v):
+            try:
+                return float(v)
+            except (TypeError, ValueError):
+                return None
+        trims = []
+        for t in (parsed.get("trim_saran") or [])[:20]:
+            if isinstance(t, dict) and None not in (_num(t.get("klip")), _num(t.get("awal")), _num(t.get("akhir"))):
+                trims.append({"klip": _num(t.get("klip")), "awal": _num(t.get("awal")),
+                              "akhir": _num(t.get("akhir")), "alasan": str(t.get("alasan") or "")})
+        result["ai_edit_suggestion"] = {
+            "ringkasan": str(parsed.get("ringkasan") or ""),
+            "urutan": [n for n in (_num(v) for v in (parsed.get("urutan") or [])[:20]) if n is not None],
+            "trim_saran": trims,
+            "judul": [str(t) for t in (parsed.get("judul") or []) if str(t).strip()][:3],
+            "hook": str(parsed.get("hook") or ""),
+            "caption": str(parsed.get("caption") or ""),
+            "teks_thumbnail": str(parsed.get("teks_thumbnail") or ""),
         }
     if feature in ("research-ideas", "research-hook"):
         parsed = extract_json(result_text) or {}

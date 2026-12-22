@@ -48,7 +48,7 @@ const TIER_MODELS: Record<string, string[]> = {
 };
 const NON_TEXT_FEATURES = new Set([
   "video-clipper", "youtube-download-own", "scene-detect", "scene-export",
-  "video-editor-export", "thumbnail-generate", "thumbnail", "subtitles",
+  "video-editor-export", "video-preview-proxy", "thumbnail-generate", "thumbnail", "subtitles",
   "transcription", "hook-analyzer", "video-analyzer",
 ]);
 const MAX_PROMPT_CHARS = 24000;
@@ -463,6 +463,11 @@ function systemForFeature(feature: string): string {
       " Akhiri jawaban dengan SATU blok JSON persis bentuk " +
       '{"title":"...","description":"...","tags":["..."],"hashtags":["#..."]} ' +
       "berisi usulan judul, deskripsi, tag, dan hashtag yang sama dengan ringkasanmu.";
+  } else if (feature === "video-editor-ai-suggest") {
+    system +=
+      " Akhiri jawaban dengan SATU blok JSON persis bentuk " +
+      '{"ringkasan":"...","urutan":[1,2],"trim_saran":[{"klip":1,"awal":0,"akhir":10,"alasan":"..."}],"judul":["...","...","..."],"hook":"...","caption":"...","teks_thumbnail":"..."} ' +
+      "berisi saran edit yang sama dengan ringkasanmu. Kamu hanya membaca metadata klip, bukan menonton videonya.";
   } else if (feature === "research-hook") {
     system +=
       " Akhiri jawaban dengan SATU blok JSON persis bentuk " +
@@ -635,6 +640,35 @@ async function processOneJob(
       hashtags: Array.isArray(parsed.hashtags)
         ? parsed.hashtags.map((t) => String(t)).filter((t) => t.trim()).slice(0, 10)
         : [],
+    };
+  }
+  if (feature === "video-editor-ai-suggest") {
+    const parsed = extractJson(resultText) ?? {};
+    const num = (v: unknown) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : null;
+    };
+    result.ai_edit_suggestion = {
+      ringkasan: String(parsed.ringkasan ?? ""),
+      urutan: Array.isArray(parsed.urutan)
+        ? parsed.urutan.map(num).filter((n): n is number => n !== null).slice(0, 20)
+        : [],
+      trim_saran: Array.isArray(parsed.trim_saran)
+        ? parsed.trim_saran.slice(0, 20).flatMap((t) => {
+          if (!t || typeof t !== "object") return [];
+          const rec = t as Record<string, unknown>;
+          const klip = num(rec.klip), awal = num(rec.awal), akhir = num(rec.akhir);
+          return klip === null || awal === null || akhir === null
+            ? []
+            : [{ klip, awal, akhir, alasan: String(rec.alasan ?? "") }];
+        })
+        : [],
+      judul: Array.isArray(parsed.judul)
+        ? parsed.judul.map((t) => String(t)).filter((t) => t.trim()).slice(0, 3)
+        : [],
+      hook: String(parsed.hook ?? ""),
+      caption: String(parsed.caption ?? ""),
+      teks_thumbnail: String(parsed.teks_thumbnail ?? ""),
     };
   }
   if (feature === "research-ideas" || feature === "research-hook") {

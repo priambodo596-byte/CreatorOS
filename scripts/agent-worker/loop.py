@@ -151,10 +151,19 @@ def step_pipeline():
     return _subprocess_summary(proc)
 
 
+def step_preview_proxy():
+    proc = subprocess.run(
+        [sys.executable,
+         os.path.join(ROOT, "scripts", "preview-proxy-worker.py")],
+        capture_output=True, text=True, cwd=ROOT, timeout=1500)
+    return _subprocess_summary(proc)
+
+
 STEPS = [
     ("agent-worker/processTextJobs", step_text_jobs),
     ("automation-worker", step_automation),
     ("pipeline-worker", step_pipeline),
+    ("preview-proxy-worker", step_preview_proxy),
     ("owner-users/processNotifications", step_owner_notify),
 ]
 

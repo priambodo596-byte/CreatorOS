@@ -90,10 +90,25 @@ def find_font():
     raise SystemExit("font bold tidak ditemukan di mesin ini (DejaVu/Liberation/Noto).")
 
 
+def clean_hook_text(text):
+    """Strip markdown/draft formatting so it never renders on a thumbnail."""
+    hook = (text or "").strip()
+    hook = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", hook)   # images
+    hook = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", hook)    # links
+    hook = re.sub(r"(?m)^\s{0,3}#{1,6}\s*", "", hook)       # headings
+    hook = re.sub(r"(?m)^\s*[-*+>]\s+", "", hook)           # bullets/quotes
+    hook = re.sub(r"(\*\*|__)(.*?)\1", r"\2", hook)         # bold
+    hook = re.sub(r"(\*|_)(.*?)\1", r"\2", hook)            # italic
+    hook = hook.replace("`", "").replace("#", "")
+    hook = re.sub(r"(?i)^\s*(judul|hook|teks hook)\s*:\s*", "", hook)
+    hook = re.sub(r"\s+", " ", hook).strip(" \t\r\n-*_\"'")
+    return hook
+
+
 def derive_hook(title, hook_text=None):
-    hook = (hook_text or "").strip()
+    hook = clean_hook_text(hook_text)
     if not hook:
-        words = re.findall(r"[^\s]+", title or "")
+        words = re.findall(r"[^\s]+", clean_hook_text(title))
         hook = " ".join(words[:6]) or "TONTON INI"
     return hook.upper()[:80]
 
