@@ -254,6 +254,8 @@ export async function createPipeline(input: {
   videoModel?: string;
   platforms: string[];
   parentPipelineId?: string;
+  /** Gambar referensi unggahan Rio (sudah di Asset Library). */
+  referenceImages?: { url: string; name: string; assetId?: string }[];
 }): Promise<VideoPipeline> {
   const style = videoStyleById(input.style);
   const userId = await currentUserId();
@@ -263,7 +265,18 @@ export async function createPipeline(input: {
     .insert({
       user_id: userId,
       idea: input.idea.trim(),
-      notes: input.notes?.trim() || null,
+      notes: [
+        input.notes?.trim(),
+        ...(input.referenceImages?.length
+          ? [
+              'GAMBAR REFERENSI Rio (wajib jadi dasar visual adegan, ' +
+                'jangan gambar ulang karakter generik):\n' +
+                input.referenceImages.map((r) => `- ${r.url}`).join('\n'),
+            ]
+          : []),
+      ]
+        .filter(Boolean)
+        .join('\n\n') || null,
       format: style.format ?? input.format,
       style: style.id,
       video_model: style.requiresVideoModel
@@ -287,6 +300,20 @@ export async function createPipeline(input: {
     })),
   );
   if (stagesError) throw new Error(`Pipeline dibuat tetapi tahap gagal: ${stagesError.message}`);
+  // Tautkan gambar referensi di Asset Library ke pipeline ini.
+  for (const ref of input.referenceImages ?? []) {
+    if (!ref.assetId) continue;
+    await supabase
+      .from('assets')
+      .update({
+        metadata: {
+          source: 'pipeline-reference-image',
+          pipeline_id: pipeline.id,
+          role: 'gambar-referensi',
+        },
+      })
+      .eq('id', ref.assetId);
+  }
   await enqueueStageJob(pipeline, 1);
   return pipeline;
 }

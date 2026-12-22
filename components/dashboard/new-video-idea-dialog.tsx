@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Clapperboard, Loader2, Play, X } from "lucide-react";
+import { Clapperboard, ImagePlus, Loader2, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { createPipeline } from "@/lib/video-pipeline";
+import { insertAsset, uploadAssetFile } from "@/lib/automation";
 import { PIPELINE_PLATFORMS } from "@/lib/video-pipeline-engine.mjs";
 import { VIDEO_FORMATS, VIDEO_STYLES } from "@/lib/video-standard.mjs";
 
@@ -36,17 +37,37 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
     "instagram",
   ]);
   const [busy, setBusy] = useState(false);
+  const [refFiles, setRefFiles] = useState<File[]>([]);
 
   async function start() {
     if (!idea.trim() || busy) return;
     setBusy(true);
     try {
+      // Gambar referensi Rio (mis. buatan GPT): unggah ke Asset Library
+      // dulu, lalu tautkan ke pipeline supaya agen/renderer memakainya
+      // sebagai dasar visual adegan.
+      const referenceImages = [];
+      for (const file of refFiles.slice(0, 6)) {
+        const uploaded = await uploadAssetFile(file, "reference-images");
+        const asset = await insertAsset({
+          name: file.name,
+          type: "image",
+          url: uploaded.url,
+          size_bytes: file.size,
+          category: "reference-images",
+          storage_path: uploaded.path,
+          thumbnail_url: uploaded.url,
+          metadata: { source: "pipeline-reference-image", role: "gambar-referensi" },
+        });
+        referenceImages.push({ url: uploaded.url, name: file.name, assetId: asset.id });
+      }
       const created = await createPipeline({
         idea: idea.trim(),
         notes: notes.trim() || undefined,
         format,
         style,
         platforms: platforms.length ? platforms : ["youtube"],
+        referenceImages,
       });
       toast({
         title: "Agen mulai bekerja",
@@ -119,6 +140,49 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
             placeholder="Sudut pandang, target penonton, hal yang harus dihindari…"
             className="text-base"
           />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="new-video-reference">Gambar referensi (opsional)</Label>
+          <p className="text-sm text-muted-foreground">
+            Unggah gambar buatanmu (mis. dari GPT) sebagai patokan karakter
+            dan latar. Agen memakai gambar itu sebagai dasar adegan dengan
+            gerak kamera halus, bukan menggambar ulang karakter generik.
+            Maksimal 6 gambar, tersimpan di Asset Library.
+          </p>
+          <label
+            htmlFor="new-video-reference"
+            className="flex min-h-12 cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border px-3 text-sm"
+          >
+            <ImagePlus className="h-5 w-5 shrink-0 text-teal-700" />
+            {refFiles.length
+              ? `${refFiles.length} gambar referensi dipilih`
+              : "Pilih gambar referensi"}
+          </label>
+          <input
+            id="new-video-reference"
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            disabled={busy}
+            onChange={(e) =>
+              setRefFiles(Array.from(e.target.files ?? []).slice(0, 6))
+            }
+          />
+          {refFiles.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {refFiles.map((f) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={f.name + f.size}
+                  src={URL.createObjectURL(f)}
+                  alt={f.name}
+                  className="h-16 w-16 rounded-lg object-cover"
+                />
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="space-y-2">

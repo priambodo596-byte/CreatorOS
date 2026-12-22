@@ -47,6 +47,7 @@ BASE = f"https://{HOST}"
 PIPELINES = f"{BASE}/rest/v1/video_pipelines"
 STAGES = f"{BASE}/rest/v1/video_pipeline_stages"
 W, H = 720, 1280
+REF_IMAGES = []  # gambar referensi Rio (PIL Image), wajib dipakai bila ada
 FONT_BOLD = "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf"
 FONT_REG = "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf"
 if not os.path.exists(FONT_BOLD):
@@ -454,6 +455,82 @@ def _background():
             d.rectangle([hx-20*scale,hy-58*scale,hx+20*scale,hy],fill=(110,72,40))
     _BG_CACHE[key]=img; return img
 
+def extract_reference_urls(pipeline):
+    """URL gambar referensi dari catatan pipeline (blok GAMBAR REFERENSI)."""
+    text = (pipeline.get("notes") or "") + "\n" + (pipeline.get("idea") or "")
+    urls = re.findall(r"https?://\S+?\.(?:jpg|jpeg|png|webp)(?:\?\S*)?", text, re.I)
+    seen = []
+    for u in urls:
+        u = u.rstrip(").,")
+        if u not in seen:
+            seen.append(u)
+    return seen[:6]
+
+
+def load_reference_images(urls):
+    import io
+    import urllib.request
+    from PIL import Image
+    imgs = []
+    for u in urls:
+        req = urllib.request.Request(u, headers={"User-Agent": "CreatorOS-Renderer"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            raw = r.read()
+        img = Image.open(io.BytesIO(raw)).convert("RGB")
+        imgs.append(img)
+    return imgs
+
+
+def draw_reference_frame(idx, total, scene, progress=0.0):
+    """Adegan dari gambar referensi Rio: crop/pan/zoom halus (Ken Burns),
+    balon dialog di zona atas tidak menutupi wajah, tanpa teks internal.
+    Gambar diam digerakkan kamera — bukan animasi karakter penuh."""
+    from PIL import Image, ImageDraw, ImageFont
+    src = REF_IMAGES[idx % len(REF_IMAGES)]
+    # Cover-crop ke kanvas dengan zoom 1.10 -> 1.22 dan pan bergantian arah.
+    zoom = 1.10 + 0.12 * max(0.0, min(1.0, progress))
+    scale = max(W / src.width, H / src.height) * zoom
+    nw, nh = int(src.width * scale), int(src.height * scale)
+    resized = src.resize((nw, nh), Image.LANCZOS)
+    max_x, max_y = max(0, nw - W), max(0, nh - H)
+    direction = 1 if idx % 2 == 0 else -1
+    frac = progress if direction > 0 else 1.0 - progress
+    x0 = int(max_x * (0.25 + 0.5 * frac))
+    y0 = int(max_y * (0.15 + 0.35 * progress))
+    img = resized.crop((x0, y0, x0 + W, y0 + H)).copy()
+    d = ImageDraw.Draw(img, "RGBA")
+    vertical = H > W
+    speaker = str(scene["speaker"]).title()
+    text = scene["text"]
+    for fsize, wrap_w in ((31, 27), (27, 31), (23, 36)):
+        f_sub = ImageFont.truetype(FONT_BOLD, fsize if vertical else fsize - 2)
+        wrapped = "\n".join(textwrap.wrap(text, width=wrap_w if vertical else wrap_w + 16))
+        bbox = d.multiline_textbbox((0, 0), wrapped, font=f_sub, spacing=6, align="center")
+        if bbox[3] - bbox[1] <= H * 0.20 or fsize == 23:
+            break
+    th = bbox[3] - bbox[1]
+    bw = min(W - 64, (bbox[2] - bbox[0]) + 52)
+    bx = (W - bw) // 2
+    by = int(H * 0.035) if vertical else 30
+    d.rounded_rectangle([bx, by, bx + bw, by + th + 40], 24,
+                        fill=(255, 255, 255, 245), outline=char_color(speaker), width=5)
+    d.multiline_text((W // 2, by + 19), wrapped, font=f_sub,
+                     fill=(15, 23, 42), anchor="ma", align="center", spacing=6)
+    # Label pembicara kecil di bawah, tidak menutupi wajah.
+    if speaker != "Narator":
+        f_name = ImageFont.truetype(FONT_BOLD, 24 if vertical else 22)
+        label = " ".join(speaker.upper().split())[:18]
+        tw = d.textlength(label, font=f_name)
+        ly = H - 108
+        d.rounded_rectangle([W // 2 - tw / 2 - 12, ly, W // 2 + tw / 2 + 12, ly + 38],
+                            12, fill=(15, 23, 42, 205))
+        d.text((W // 2, ly + 19), label, font=f_name, fill="white", anchor="mm")
+    d.rounded_rectangle([48, H - 34, W - 48, H - 24], 5, fill=(255, 255, 255, 90))
+    d.rounded_rectangle([48, H - 34, 48 + int((W - 96) * (idx + 1) / max(1, total)), H - 24],
+                        5, fill=(15, 118, 110, 255))
+    return img
+
+
 def draw_scene(path, idx, total, scene, characters, title, t=0.0, mouth=0.0):
     img=draw_frame(idx,total,scene,characters,title,t,mouth)
     img.save(path,quality=92)
@@ -722,7 +799,11 @@ def render(scenes, tmp, out_mp4, title="", min_seconds=0):
         frames=max(1,int(dur*fps))
         for f in range(frames):
             mouth=env[min(f,len(env)-1)] if env else 0.0
-            img=draw_frame(i,len(scenes),scene,characters,title,t=f/fps,mouth=mouth)
+            if REF_IMAGES:
+                img=draw_reference_frame(i,len(scenes),scene,
+                                         progress=f/max(1,frames-1))
+            else:
+                img=draw_frame(i,len(scenes),scene,characters,title,t=f/fps,mouth=mouth)
             buf=io.BytesIO(); img.save(buf,format="JPEG",quality=88)
             proc.stdin.write(buf.getvalue())
     proc.stdin.close(); proc.wait()
@@ -831,7 +912,8 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
         else os.path.expanduser(
             f"~/workspace/pipeline-video-{slug(pipeline['idea'])}"))
     os.makedirs(out_dir, exist_ok=True)
-    global W, H
+    global W, H, REF_IMAGES
+    REF_IMAGES = []
     fmt = (pipeline.get("format") or "").lower()
     W, H = (1280, 720) if "horizontal" in fmt else (720, 1280)
     kids_meta = None
@@ -858,7 +940,14 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
         _BG_CACHE.clear()
         if len(lines) < 3:
             raise SystemExit("Naskah tahap 3 tidak punya baris narasi yang bisa dirender.")
-        version = "v3-animasi-berbicara" if H > W else "v3-animasi-berbicara-horizontal"
+        ref_urls = extract_reference_urls(pipeline)
+        REF_IMAGES = load_reference_images(ref_urls) if ref_urls else []
+        if ref_urls and not REF_IMAGES:
+            raise SystemExit("Gambar referensi ada tetapi gagal dimuat; "
+                             "render dihentikan, tidak diganti karakter generik.")
+        version = ("v4-gambar-referensi" if REF_IMAGES else
+                   "v3-animasi-berbicara" if H > W else
+                   "v3-animasi-berbicara-horizontal")
         out_mp4 = os.path.join(out_dir, f"{slug(pipeline['idea'])}-{version}.mp4")
         with tempfile.TemporaryDirectory() as tmp:
             fmt_low = (pipeline.get("format") or "").lower()
@@ -882,14 +971,20 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
         "duration_seconds": round(duration, 2), "width": width, "height": height,
         "has_audio": has_audio, "scene_count": len(lines),
         "voice_source": voice_source,
-        "visual_source": "animasi-vektor-2d-ilustrasi-detail-karakter-bergerak-lipsync",
+        "visual_source": ("gambar-referensi-rio-gerak-kamera" if REF_IMAGES
+                          else "animasi-vektor-2d-ilustrasi-detail-karakter-bergerak-lipsync"),
+        "reference_image_count": len(REF_IMAGES),
+        "reference_images": extract_reference_urls(pipeline),
         "frame_title": clean_public_title(pipeline["idea"]),
         "internal_text_on_frame": False,
         "background": BG_KIND,
         "character_specs": {k: {kk: vv for kk, vv in v.items()
                                 if kk in ("desc", "ponytail", "female", "elder", "staff")}
                             for k, v in SPECS.items()},
-        "animation": "karakter bergerak, mata berkedip, tangan/daun bergerak, mulut lip-sync amplitudo dialog",
+        "animation": ("gambar referensi Rio digerakkan kamera (crop/pan/zoom halus), "
+                      "balon dialog per karakter; bukan animasi karakter penuh"
+                      if REF_IMAGES else
+                      "karakter bergerak, mata berkedip, tangan/daun bergerak, mulut lip-sync amplitudo dialog"),
         "format": pipeline.get("format"),
         "characters": (kids_meta["characters"] if kids_meta
                        else sorted({x["speaker"] for x in scenes})),
