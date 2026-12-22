@@ -139,6 +139,8 @@ def enqueue_next(pipeline, stage_no, revision_note=None):
             "has_audio", "size_bytes", "scene_count", "voice_source",
             "visual_source", "animation", "music_source", "characters",
             "frame_title", "internal_text_on_frame", "background",
+            "reference_image_count", "parallax_layers",
+            "parallax_amplitudes_px",
             "character_specs", "verses", "lyrics") if video.get(k) is not None}
         video_evidence = json.dumps(keep, ensure_ascii=False)
     prompt = build_prompt(stage_no, pipeline, previous, revision_note,
@@ -265,6 +267,14 @@ def qc_metadata_problems(pipeline):
     frame_title = str(video.get("frame_title") or "").lower()
     if any(m in frame_title for m in INTERNAL_FRAME_MARKERS):
         problems.append(f"Banner frame berisi teks internal: {video.get('frame_title')}")
+    if int(video.get("reference_image_count") or 0) > 0:
+        amp = video.get("parallax_amplitudes_px") or {}
+        if (int(video.get("parallax_layers") or 0) < 3
+                or int(amp.get("depan") or 0) <= int(amp.get("latar") or 0)):
+            problems.append(
+                "Gambar referensi belum dianimasikan 2.5D parallax "
+                "(metadata gerak lapis tidak ada/kurang); gerak kamera "
+                "datar tidak lolos, render ulang.")
     fmt = (pipeline.get("format") or "").lower()
     dur = float(video.get("duration_seconds") or 0)
     if "30-60" in fmt and dur and dur < 30:

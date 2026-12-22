@@ -481,23 +481,124 @@ def load_reference_images(urls):
     return imgs
 
 
-def draw_reference_frame(idx, total, scene, progress=0.0):
-    """Adegan dari gambar referensi Rio: crop/pan/zoom halus (Ken Burns),
-    balon dialog di zona atas tidak menutupi wajah, tanpa teks internal.
-    Gambar diam digerakkan kamera — bukan animasi karakter penuh."""
-    from PIL import Image, ImageDraw, ImageFont
-    src = REF_IMAGES[idx % len(REF_IMAGES)]
-    # Cover-crop ke kanvas dengan zoom 1.10 -> 1.22 dan pan bergantian arah.
-    zoom = 1.10 + 0.12 * max(0.0, min(1.0, progress))
-    scale = max(W / src.width, H / src.height) * zoom
-    nw, nh = int(src.width * scale), int(src.height * scale)
+REF_LAYER_CACHE = {}
+# Amplitudo gerak tiap lapis (px sepanjang satu adegan). QC memeriksa
+# metadata ini: lapis depan wajib bergerak lebih jauh dari latar,
+# kalau tidak itu gerak kamera datar, bukan 2.5D parallax.
+PARALLAX_AMPLITUDES = {"latar": 16, "subjek": 34, "depan": 64}
+
+
+def _cover_to(src, tw, th, zoom=1.0, focus_y=0.5):
+    from PIL import Image
+    scale = max(tw / src.width, th / src.height) * zoom
+    nw, nh = max(tw, int(src.width * scale)), max(th, int(src.height * scale))
     resized = src.resize((nw, nh), Image.LANCZOS)
-    max_x, max_y = max(0, nw - W), max(0, nh - H)
+    x0 = (nw - tw) // 2
+    y0 = int((nh - th) * max(0.0, min(1.0, focus_y)))
+    return resized.crop((x0, y0, x0 + tw, y0 + th))
+
+
+def _reference_layers(idx):
+    """Pecah gambar referensi jadi 3 lapis 2.5D (pilihan Rio cara 2,
+    gratis di server): latar blur/digelapkan, subjek tengah tajam
+    dengan tepi feather, elemen depan (tepi kiri/kanan/atas/bawah
+    gambar itu sendiri). Tiap lapis digeser beda kecepatan/arah
+    sehingga ada kedalaman, bukan satu gambar digeser datar."""
+    from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
+    key = (idx % len(REF_IMAGES), W, H)
+    if key in REF_LAYER_CACHE:
+        return REF_LAYER_CACHE[key]
+    src = REF_IMAGES[key[0]]
+    margin = 96
+    tw, th = W + margin * 2, H + margin * 2
+    # Lapis latar: lebih zoom, blur + sedikit gelap = kedalaman.
+    bg = _cover_to(src, tw, th, zoom=1.16, focus_y=0.42)
+    bg = bg.filter(ImageFilter.GaussianBlur(7))
+    bg = ImageEnhance.Brightness(bg).enhance(0.84)
+    bg = ImageEnhance.Color(bg).enhance(0.92)
+    # Lapis subjek: tajam, mask elips feather di tengah (wajah/tokoh).
+    subject = _cover_to(src, tw, th, zoom=1.04, focus_y=0.44).convert("RGBA")
+    mask = Image.new("L", (tw, th), 0)
+    md = ImageDraw.Draw(mask)
+    md.ellipse([tw * 0.02, th * 0.10, tw * 0.98, th * 0.99], fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(46))
+    subject.putalpha(mask)
+    # Lapis depan: strip tepi gambar (daun/pohon/tanah terdekat)
+    # dengan gradasi alpha, digeser paling cepat berlawanan arah.
+    fg_src = _cover_to(src, tw, th, zoom=1.10, focus_y=0.46).convert("RGBA")
+    fg_mask = Image.new("L", (tw, th), 0)
+    px = fg_mask.load()
+    side, top, bottom = int(tw * 0.13), int(th * 0.10), int(th * 0.80)
+    for y in range(th):
+        row = 0
+        if y < top:
+            row = int(255 * (1 - y / top))
+        elif y > bottom:
+            row = int(200 * min(1.0, (y - bottom) / (th * 0.08)))
+        for x in range(tw):
+            a = row
+            if x < side:
+                a = max(a, int(255 * (1 - x / side)))
+            elif x > tw - side:
+                a = max(a, int(255 * (1 - (tw - x) / side)))
+            if a:
+                px[x, y] = a
+    fg_mask = fg_mask.filter(ImageFilter.GaussianBlur(18))
+    fg_src.putalpha(fg_mask)
+    layers = {"margin": margin, "bg": bg, "subject": subject, "fg": fg_src}
+    REF_LAYER_CACHE[key] = layers
+    return layers
+
+
+def _reference_base(idx, progress=0.0, t=0.0):
+    """Komposit 2.5D satu frame: latar lambat searah, subjek
+    bernapas (skala halus) + bergoyang berlawanan, lapis depan
+    paling cepat. Partikel debu/daun kecil melayang di depan."""
+    from PIL import Image, ImageDraw
+    layers = _reference_layers(idx)
+    margin = layers["margin"]
+    p = max(0.0, min(1.0, progress))
     direction = 1 if idx % 2 == 0 else -1
-    frac = progress if direction > 0 else 1.0 - progress
-    x0 = int(max_x * (0.25 + 0.5 * frac))
-    y0 = int(max_y * (0.15 + 0.35 * progress))
-    img = resized.crop((x0, y0, x0 + W, y0 + H)).copy()
+    sweep = (p - 0.5) * direction
+    img = Image.new("RGB", (W, H))
+    # Latar: geser lambat searah sweep.
+    img.paste(layers["bg"], (-margin + int(sweep * PARALLAX_AMPLITUDES["latar"]),
+                             -margin + int((p - 0.5) * 10)))
+    # Subjek: napas (skala 1.000-1.014, periode ~4 dtk) + goyang.
+    breath = 1.0 + 0.007 + 0.007 * math.sin(t * 1.6)
+    subj = layers["subject"]
+    sw, sh = int(subj.width * breath), int(subj.height * breath)
+    subj_r = subj.resize((sw, sh), Image.BILINEAR)
+    sx = (W - sw) // 2 + int(-sweep * PARALLAX_AMPLITUDES["subjek"]
+                             + math.sin(t * 0.8) * 5)
+    sy = (H - sh) // 2 + int(math.sin(t * 1.6) * 4 - (p - 0.5) * 12)
+    img.paste(subj_r, (sx, sy), subj_r)
+    # Depan: geser tercepat berlawanan arah + ayun halus.
+    fg = layers["fg"]
+    img.paste(fg, (-margin + int(-sweep * PARALLAX_AMPLITUDES["depan"]),
+                   -margin + int(math.sin(t * 1.1) * 3)), fg)
+    # Partikel melayang (debu cahaya/daun kecil), sangat halus.
+    d = ImageDraw.Draw(img, "RGBA")
+    for i in range(26):
+        seed = (i * 137.5) % 1.0
+        x = (seed * W + t * (6 + i % 5 * 3)) % W
+        y = ((i * 89.3) % H + math.sin(t * 0.7 + i) * 14) % H
+        r = 1.5 + (i % 3)
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 244, 200, 52))
+    return img
+
+
+def draw_reference_frame(idx, total, scene, progress=0.0, t=0.0, blend=0.0):
+    """Adegan dari gambar referensi Rio: animasi 2.5D parallax
+    (latar/subjek/depan beda kecepatan, subjek bernapas-bergoyang),
+    transisi crossfade mulus antar gambar referensi, balon dialog
+    di zona atas tidak menutupi wajah, tanpa teks internal.
+    Jujur: mulut karakter di gambar tidak lip-sync persis dialog."""
+    from PIL import Image, ImageDraw, ImageFont
+    img = _reference_base(idx, progress, t)
+    if blend > 0 and idx > 0 and len(REF_IMAGES) > 1:
+        prev = _reference_base(idx - 1, 1.0, t)
+        img = Image.blend(prev, img, max(0.0, min(1.0, blend)))
     d = ImageDraw.Draw(img, "RGBA")
     vertical = H > W
     speaker = str(scene["speaker"]).title()
@@ -529,7 +630,6 @@ def draw_reference_frame(idx, total, scene, progress=0.0):
     d.rounded_rectangle([48, H - 34, 48 + int((W - 96) * (idx + 1) / max(1, total)), H - 24],
                         5, fill=(15, 118, 110, 255))
     return img
-
 
 def draw_scene(path, idx, total, scene, characters, title, t=0.0, mouth=0.0):
     img=draw_frame(idx,total,scene,characters,title,t,mouth)
@@ -795,17 +895,23 @@ def render(scenes, tmp, out_mp4, title="", min_seconds=0):
          "-pix_fmt","yuv420p","-r",str(fps),silent],
         stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     import io
+    elapsed=0.0
     for i,(scene,dur,env) in enumerate(zip(scenes,durations,envelopes)):
         frames=max(1,int(dur*fps))
         for f in range(frames):
             mouth=env[min(f,len(env)-1)] if env else 0.0
             if REF_IMAGES:
+                # Crossfade 0,45 dtk pertama bila gambar referensi berganti.
+                blend=(f/(0.45*fps)) if (i>0 and len(REF_IMAGES)>1
+                        and f<0.45*fps) else 0.0
                 img=draw_reference_frame(i,len(scenes),scene,
-                                         progress=f/max(1,frames-1))
+                                         progress=f/max(1,frames-1),
+                                         t=elapsed+f/fps, blend=blend)
             else:
                 img=draw_frame(i,len(scenes),scene,characters,title,t=f/fps,mouth=mouth)
             buf=io.BytesIO(); img.save(buf,format="JPEG",quality=88)
             proc.stdin.write(buf.getvalue())
+        elapsed+=dur
     proc.stdin.close(); proc.wait()
     if proc.returncode!=0:
         raise RuntimeError("ffmpeg render animasi gagal")
@@ -945,7 +1051,7 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
         if ref_urls and not REF_IMAGES:
             raise SystemExit("Gambar referensi ada tetapi gagal dimuat; "
                              "render dihentikan, tidak diganti karakter generik.")
-        version = ("v4-gambar-referensi" if REF_IMAGES else
+        version = ("v5-gambar-referensi-2p5d-parallax" if REF_IMAGES else
                    "v3-animasi-berbicara" if H > W else
                    "v3-animasi-berbicara-horizontal")
         out_mp4 = os.path.join(out_dir, f"{slug(pipeline['idea'])}-{version}.mp4")
@@ -971,7 +1077,7 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
         "duration_seconds": round(duration, 2), "width": width, "height": height,
         "has_audio": has_audio, "scene_count": len(lines),
         "voice_source": voice_source,
-        "visual_source": ("gambar-referensi-rio-gerak-kamera" if REF_IMAGES
+        "visual_source": ("gambar-referensi-rio-animasi-2p5d-parallax" if REF_IMAGES
                           else "animasi-vektor-2d-ilustrasi-detail-karakter-bergerak-lipsync"),
         "reference_image_count": len(REF_IMAGES),
         "reference_images": extract_reference_urls(pipeline),
@@ -981,8 +1087,12 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
         "character_specs": {k: {kk: vv for kk, vv in v.items()
                                 if kk in ("desc", "ponytail", "female", "elder", "staff")}
                             for k, v in SPECS.items()},
-        "animation": ("gambar referensi Rio digerakkan kamera (crop/pan/zoom halus), "
-                      "balon dialog per karakter; bukan animasi karakter penuh"
+        "parallax_layers": 3 if REF_IMAGES else 0,
+        "parallax_amplitudes_px": PARALLAX_AMPLITUDES if REF_IMAGES else {},
+        "animation": ("gambar referensi Rio dianimasikan 2.5D parallax gratis di server: "
+                      "latar blur lambat, subjek bernapas-bergoyang, elemen depan cepat, "
+                      "transisi crossfade antar gambar, balon dialog per karakter; "
+                      "mulut tidak lip-sync persis dialog"
                       if REF_IMAGES else
                       "karakter bergerak, mata berkedip, tangan/daun bergerak, mulut lip-sync amplitudo dialog"),
         "format": pipeline.get("format"),
