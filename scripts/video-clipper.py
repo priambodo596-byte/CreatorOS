@@ -3,8 +3,9 @@
 
 Worker model: CreatorOS enqueues an ai_studio_jobs row
 (params.feature="video-clipper", params.storage_bucket/storage_path pointing
-at a video the user uploaded and confirmed rights to). Muse, Rio's personal
-agent, runs this script to work the job: download the uploaded file from
+at a video the user uploaded and confirmed rights to). The always-on agent
+worker on Rio's VPS runs this script (no argument = sweep pending jobs);
+Muse is only monitor/backup. It downloads the uploaded file from
 Supabase Storage, analyse it with ffprobe/ffmpeg (scene cuts, per-second
 audio loudness), pick the strongest measured segments, cut up to 3 vertical
 9:16 clips, upload them to the public "clips" bucket, and write the result
@@ -16,20 +17,29 @@ energy), NOT viral/CTR/retention predictions.
 When CreatorOS launches, this worker can be swapped for a provider /
 Composio Platform integration; the enqueue/result shape stays the same.
 
-Auth: service-role surrogate from the registered custom.supabase-creatoros
-connection; apikey header uses the public anon key from .env.local.
-Neither value is printed. Fails honestly when ffmpeg/ffprobe are missing.
+Auth: on the VPS, SUPABASE_SERVICE_ROLE_KEY from the environment (module
+agent-worker/supabase_api.py); on Muse's machine, the registered
+custom.supabase-creatoros surrogate. Neither value is printed. Fails
+honestly when ffmpeg/ffprobe are missing.
 
-Usage: python3 scripts/video-clipper.py <job-id>
+Usage:
+  python3 scripts/video-clipper.py            # sweep pending jobs (maks 2)
+  python3 scripts/video-clipper.py <job-id>   # satu job
 """
-import json, os, re, shutil, subprocess, sys, tempfile, urllib.request, urllib.error
-from datetime import datetime, timezone
+import fcntl, json, os, re, shutil, subprocess, sys, tempfile, urllib.request, urllib.error
+from datetime import datetime, timedelta, timezone
 
-sys.path.insert(0, "/opt/muse/skills/custom-connector-setup/bin")
-from dynamic_credentials import add_surrogate_to_request, read_json_response
+ROOT = os.environ.get("CREATOROS_ROOT") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SERVER_MODE = bool(os.environ.get("SUPABASE_SERVICE_ROLE_KEY"))
+if SERVER_MODE:
+    sys.path.insert(0, os.path.join(ROOT, "scripts", "agent-worker"))
+    import supabase_api as _sb  # noqa: E402
+else:
+    sys.path.insert(0, "/opt/muse/skills/custom-connector-setup/bin")
+    from dynamic_credentials import add_surrogate_to_request  # noqa: E402
 
-HOST = "yjobfhnjitsfaaijwggv.supabase.co"
-BASE = f"https://{HOST}"
+HOST = _sb.HOST if SERVER_MODE else "yjobfhnjitsfaaijwggv.supabase.co"
+BASE = _sb.SUPABASE_URL if SERVER_MODE else f"https://{HOST}"
 ENV_LOCAL = os.path.expanduser("~/workspace/creatoros/.env.local")
 MAX_CLIPS = 3
 MAX_CLIP_SECONDS = 60
@@ -49,6 +59,10 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def request(method, url, payload=None, raw=None, content_type=None, prefer=None, upsert=False):
+    if SERVER_MODE:
+        data = raw if raw is not None else (json.dumps(payload).encode() if payload is not None else None)
+        return _sb.request_raw(method, url, raw=data, content_type=content_type,
+                               upsert=upsert, prefer=prefer, timeout=600)
     data = raw if raw is not None else (json.dumps(payload).encode() if payload is not None else None)
     req = urllib.request.Request(url, data=data, method=method)
     req.add_header("apikey", anon_key())
@@ -174,67 +188,132 @@ def cut_clip(src, seg, title, out_path):
          "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out_path])
 
 
-def main():
-    if len(sys.argv) != 2:
-        raise SystemExit("usage: video-clipper.py <job-id>")
-    for tool in ("ffmpeg", "ffprobe"):
-        if not shutil.which(tool):
-            raise SystemExit(f"{tool} tidak tersedia di mesin ini; worker clipper tidak bisa jalan.")
-    job_id = sys.argv[1]
+
+def _fail(job_id, message):
+    try:
+        api_json("PATCH", f"/rest/v1/ai_studio_jobs?id=eq.{job_id}",
+                 {"status": "failed", "error_message": message,
+                  "completed_at": now()}, prefer="return=minimal")
+    except Exception:
+        pass
+
+
+def _resolve_source(job, params):
+    """Sumber file dari baris database pemilik job, bukan percaya params.
+
+    Mengembalikan (bucket, storage_path, parts, size_bytes, file_name).
+    Job tanpa file tersimpan (mis. metadata YouTube saja) gagal jujur:
+    agen tidak mengunduh video orang lain.
+    """
+    user_id = job["user_id"]
+    import_id = params.get("video_import_id")
+    if import_id:
+        _, rows = api_json(
+            "GET", f"/rest/v1/video_imports?id=eq.{import_id}"
+                   "&select=id,user_id,name,size_bytes,storage_path,metadata")
+        if not rows:
+            raise RuntimeError("video library sumber tidak ditemukan")
+        row = rows[0]
+        if row["user_id"] != user_id:
+            raise RuntimeError("pemilik video sumber tidak sama dengan pemilik job")
+        if not row.get("storage_path"):
+            raise RuntimeError(
+                "video ini belum punya file tersimpan di library, jadi agen "
+                "tidak bisa memotongnya. Upload file-nya atau simpan dulu "
+                "video milikmu ke library.")
+        meta = row.get("metadata") or {}
+        return (meta.get("storage_bucket") or "videos", row["storage_path"],
+                meta.get("parts") or [], row.get("size_bytes"),
+                row.get("name") or params.get("file_name"))
+    asset_id = params.get("asset_id")
+    if asset_id:
+        _, rows = api_json(
+            "GET", f"/rest/v1/assets?id=eq.{asset_id}"
+                   "&select=id,user_id,name,size,storage_path,metadata")
+        if not rows:
+            raise RuntimeError("asset sumber tidak ditemukan")
+        row = rows[0]
+        if row["user_id"] != user_id:
+            raise RuntimeError("pemilik asset sumber tidak sama dengan pemilik job")
+        meta = row.get("metadata") or {}
+        storage_path = row.get("storage_path") or meta.get("storage_path")
+        if not storage_path:
+            raise RuntimeError("asset ini belum punya file tersimpan untuk dipotong")
+        return (meta.get("storage_bucket") or "assets", storage_path,
+                meta.get("parts") or [], row.get("size"),
+                row.get("name") or params.get("file_name"))
+    storage_path = params.get("storage_path") or params.get("asset_storage_path")
+    if not storage_path:
+        raise RuntimeError(
+            "job tidak membawa file tersimpan; hanya video milikmu di "
+            "library yang bisa dipotong agen. Link/metadata YouTube tidak "
+            "diunduh.")
+    if not str(storage_path).startswith(f"{user_id}/"):
+        raise RuntimeError("path file sumber bukan milik pemilik job")
+    bucket = (params.get("storage_bucket")
+              or params.get("asset_storage_bucket") or "videos")
+    return (bucket, storage_path, params.get("parts") or [],
+            params.get("size_bytes"), params.get("file_name"))
+
+
+def process_job(job_id):
     _, jobs = api_json("GET", f"/rest/v1/ai_studio_jobs?id=eq.{job_id}&select=*")
     if not jobs:
-        raise SystemExit(f"job {job_id} tidak ditemukan")
+        raise RuntimeError(f"job {job_id} tidak ditemukan")
     job = jobs[0]
+    if job["status"] == "pending":
+        _, claimed = api_json(
+            "PATCH", f"/rest/v1/ai_studio_jobs?id=eq.{job_id}&status=eq.pending",
+            {"status": "in_progress", "started_at": now()},
+            prefer="return=representation")
+        if not claimed:
+            return {"job": job_id, "status": "sudah diambil worker lain"}
+    elif job["status"] != "in_progress":
+        return {"job": job_id, "status": job["status"]}
     params = job.get("params") or {}
-    bucket = params.get("storage_bucket") or "videos"
-    storage_path = params.get("storage_path")
-    if not storage_path:
-        raise SystemExit("job tidak punya params.storage_path; hanya video upload yang bisa dipotong ffmpeg.")
     user_id = job["user_id"]
-
-    api_json("PATCH", f"/rest/v1/ai_studio_jobs?id=eq.{job_id}&status=eq.pending",
-             {"status": "in_progress", "started_at": now()}, prefer="return=representation")
-
     try:
+        if params.get("rights_confirmed") is not True:
+            raise RuntimeError(
+                "konfirmasi hak belum ada: centang pernyataan video ini "
+                "milikmu / kamu punya hak mengolahnya, lalu minta lagi.")
+        bucket, storage_path, parts, size_bytes, file_name = _resolve_source(job, params)
         with tempfile.TemporaryDirectory() as tmp:
             src = os.path.join(tmp, "source.mp4")
-            parts = params.get("parts") or []
-            if params.get("chunked") or parts:
-                # Upload terpotong (file >40 MB, batas satu file Supabase
-                # 50 MB): unduh tiap potongan sesuai manifest lalu gabungkan.
-                if not parts and params.get("manifest_path"):
-                    _, mbody = request("GET", f"{BASE}/storage/v1/object/{bucket}/{params['manifest_path']}")
-                    parts = (json.loads(mbody) or {}).get("parts") or []
-                if not parts:
-                    raise SystemExit("job chunked tapi manifest/potongan tidak ditemukan.")
+            if parts:
                 total = 0
                 with open(src, "wb") as f:
-                    for part in sorted(parts, key=lambda p: p.get("index", 0)):
-                        _, body = request("GET", f"{BASE}/storage/v1/object/{bucket}/{part['path']}")
+                    for part in sorted(parts, key=lambda x: x.get("index", 0)):
+                        _, body = request(
+                            "GET", f"{BASE}/storage/v1/object/{bucket}/{part['path']}")
                         expected = part.get("size_bytes")
                         if expected is not None and len(body) != expected:
-                            raise SystemExit(
+                            raise RuntimeError(
                                 f"potongan {part['path']} ukuran {len(body)} != manifest {expected}")
                         f.write(body)
                         total += len(body)
-                expected_total = params.get("size_bytes")
-                if expected_total is not None and total != expected_total:
-                    raise SystemExit(f"hasil gabungan {total} byte != ukuran asli {expected_total} byte")
-                print(json.dumps({"chunked": True, "parts": len(parts), "merged_bytes": total}))
+                        del body
+                if size_bytes is not None and total != size_bytes:
+                    raise RuntimeError(
+                        f"hasil gabungan {total} byte != ukuran asli {size_bytes} byte")
             else:
-                _, body = request("GET", f"{BASE}/storage/v1/object/{bucket}/{storage_path}")
+                _, body = request(
+                    "GET", f"{BASE}/storage/v1/object/{bucket}/{storage_path}")
                 with open(src, "wb") as f:
                     f.write(body)
+                del body
             duration, width, height, has_audio = probe(src)
             cuts = scene_cuts(src)
-            loudness = loudness_per_second(src, duration) if has_audio else [-60.0] * max(1, int(duration))
+            loudness = (loudness_per_second(src, duration) if has_audio
+                        else [-60.0] * max(1, int(duration)))
             segments = pick_segments(duration, cuts, loudness)
-            base_title = (params.get("file_name") or "Klip").rsplit(".", 1)[0]
+            base_title = (file_name or "Klip").rsplit(".", 1)[0]
             clips = []
             for i, seg in enumerate(segments, 1):
                 title = f"{base_title} - Klip {i}"
                 out_path = os.path.join(tmp, f"clip-{i}.mp4")
                 cut_clip(src, seg, title, out_path)
+                c_dur, c_w, c_h, c_audio = probe(out_path)
                 clip_path = f"{user_id}/{job_id}/clip-{i}.mp4"
                 with open(out_path, "rb") as f:
                     raw = f.read()
@@ -244,36 +323,90 @@ def main():
                 api_json("POST", "/rest/v1/video_clips", {
                     "user_id": user_id, "title": title, "platform": "shorts",
                     "start_time": seg["start"], "end_time": seg["end"],
-                    "duration_seconds": round(seg["end"] - seg["start"], 2),
+                    "duration_seconds": round(c_dur, 2),
                     "status": "generated", "output_url": public_url,
-                    "source_video_title": params.get("file_name"),
+                    "source_video_title": file_name,
+                }, prefer="return=minimal")
+                api_json("POST", "/rest/v1/assets", {
+                    "user_id": user_id, "name": f"{title}.mp4", "type": "video",
+                    "category": "clips", "url": public_url,
+                    "storage_path": clip_path, "duration": round(c_dur, 2),
+                    "size": len(raw),
+                    "metadata": {"job_id": job_id, "storage_bucket": "clips",
+                                 "storage_path": clip_path,
+                                 "source_file_name": file_name,
+                                 "start": seg["start"], "end": seg["end"],
+                                 "score": seg["score"]},
                 }, prefer="return=minimal")
                 clips.append({**seg, "title": title, "storage_bucket": "clips",
                               "storage_path": clip_path, "public_url": public_url,
-                              "size_bytes": len(raw)})
-        lines = [f"AI Clipper selesai: {len(clips)} klip vertikal 9:16 dari video upload "
-                 f"({duration:.1f} detik, {width}x{height}). Skor di bawah adalah skor sinyal terukur "
-                 f"(kepadatan scene cut + energi audio), bukan prediksi viral/CTR/retention.", ""]
+                              "size_bytes": len(raw), "width": c_w,
+                              "height": c_h, "duration_seconds": round(c_dur, 2),
+                              "has_audio": c_audio})
+        lines = [f"Agen Clipper selesai: {len(clips)} klip vertikal 9:16 dari "
+                 f"video milikmu ({duration:.1f} detik, {width}x{height}), "
+                 f"dikerjakan worker server CreatorOS. Skor adalah skor sinyal "
+                 f"terukur (kepadatan scene cut + energi audio), bukan "
+                 f"prediksi viral/CTR/retention. Belum dipublish.", ""]
         for i, c in enumerate(clips, 1):
             lines.append(
                 f"Klip {i}: {c['start']:.1f}–{c['end']:.1f} detik · skor sinyal {c['score']} · "
                 f"{c['scene_cuts']} scene cut · loudness rata-rata {c['avg_loudness_db']} dB, "
                 f"puncak {c['peak_loudness_db']} dB\n{c['public_url']}")
-        result = {"worker": "muse-ffmpeg", "duration_seconds": round(duration, 2),
-                  "width": width, "height": height, "scene_cuts": cuts, "clips": clips}
+        result = {"worker": "agen-server-ffmpeg" if SERVER_MODE else "muse-ffmpeg-cadangan",
+                  "feature": "video-clipper",
+                  "duration_seconds": round(duration, 2),
+                  "width": width, "height": height, "scene_cuts": cuts,
+                  "clips": clips}
         api_json("PATCH", f"/rest/v1/ai_studio_jobs?id=eq.{job_id}",
-                 {"status": "done", "result_text": "\n".join(lines), "result": result,
-                  "completed_at": now(), "error_message": None}, prefer="return=minimal")
-        print(json.dumps({"job": job_id, "status": "done", "clips": [
-            {"start": c["start"], "end": c["end"], "score": c["score"], "url": c["public_url"]}
-            for c in clips]}, indent=1))
-    except SystemExit:
-        raise
+                 {"status": "done", "result_text": "\n".join(lines),
+                  "result": result, "completed_at": now(),
+                  "error_message": None}, prefer="return=minimal")
+        return {"job": job_id, "status": "done", "clips": [
+            {"start": c["start"], "end": c["end"], "score": c["score"],
+             "width": c["width"], "height": c["height"],
+             "duration_seconds": c["duration_seconds"],
+             "has_audio": c["has_audio"], "url": c["public_url"]}
+            for c in clips]}
     except Exception as e:
-        api_json("PATCH", f"/rest/v1/ai_studio_jobs?id=eq.{job_id}",
-                 {"status": "failed", "error_message": f"Worker clipper gagal: {e}",
-                  "completed_at": now()}, prefer="return=minimal")
-        raise
+        message = f"Agen Clipper gagal: {e}"
+        _fail(job_id, message)
+        return {"job": job_id, "status": "failed", "error": message}
+
+
+def main():
+    for tool in ("ffmpeg", "ffprobe"):
+        if not shutil.which(tool):
+            raise SystemExit(f"{tool} tidak tersedia; worker clipper tidak bisa jalan.")
+    # Satu proses clipper dalam satu waktu (RAM VPS terbatas).
+    lock_path = os.path.join(tempfile.gettempdir(), "creatoros-clipper.lock")
+    lock_file = open(lock_path, "w")
+    try:
+        fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print(json.dumps({"ok": True, "skipped": "clipper lain sedang jalan"}))
+        return
+    if len(sys.argv) > 1:
+        print(json.dumps(process_job(sys.argv[1]), ensure_ascii=False))
+        return
+    # Job in_progress yang ditinggal restart container >20 menit
+    # dikembalikan ke pending supaya tidak macet selamanya.
+    stale_before = (datetime.now(timezone.utc) - timedelta(minutes=20)).isoformat().replace("+", "%2B")
+    _, stale = api_json(
+        "GET", "/rest/v1/ai_studio_jobs?status=eq.in_progress"
+               "&params-%3E%3Efeature=eq.video-clipper"
+               f"&started_at=lt.{stale_before}&select=id&limit=2")
+    for j in stale or []:
+        api_json("PATCH", f"/rest/v1/ai_studio_jobs?id=eq.{j['id']}",
+                 {"status": "pending", "started_at": None},
+                 prefer="return=minimal")
+    _, jobs = api_json(
+        "GET", "/rest/v1/ai_studio_jobs?status=eq.pending"
+               "&params-%3E%3Efeature=eq.video-clipper"
+               "&select=id&order=created_at.asc&limit=2")
+    results = [process_job(j["id"]) for j in (jobs or [])]
+    print(json.dumps({"ok": True, "processed": len(results),
+                      "results": results}, ensure_ascii=False))
 
 
 if __name__ == "__main__":

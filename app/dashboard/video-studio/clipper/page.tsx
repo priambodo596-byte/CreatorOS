@@ -177,6 +177,10 @@ export default function ClipperPage() {
       toast({ title: 'Pilih video dulu', description: 'Pilih video dari library atau tempel URL YouTube.', variant: 'destructive' });
       return;
     }
+    if ((selectedVideo || linkedAsset) && !rightsConfirmed) {
+      toast({ title: 'Konfirmasi hak dulu', description: 'Centang pernyataan bahwa video ini milikmu / kamu punya hak mengolahnya.', variant: 'destructive' });
+      return;
+    }
     setQueueing(true); setQueuedJobId(null);
     try {
       const sourceLabel = selectedVideo
@@ -193,11 +197,12 @@ export default function ClipperPage() {
           (requestNote.trim() ? `\nCatatan Rio: ${requestNote.trim()}` : ''),
         params: {
           feature: 'video-clipper',
+          rights_confirmed: Boolean(selectedVideo || linkedAsset),
           video_import_id: selectedVideo?.id ?? null,
           video_id: selectedVideo?.video_id ?? null,
           youtube_url: youtubeUrl.trim() || null,
           duration_seconds: selectedVideo?.duration_seconds ?? null,
-          storage_bucket: selectedVideo?.storage_path ? 'videos' : null,
+          storage_bucket: selectedVideo?.storage_path ? ((selectedVideo.metadata?.storage_bucket as string | undefined) ?? 'videos') : null,
           storage_path: selectedVideo?.storage_path ?? null,
           file_name: selectedVideo?.name ?? null,
           size_bytes: selectedVideo?.size_bytes ?? null,
@@ -212,11 +217,11 @@ export default function ClipperPage() {
         },
       });
       setQueuedJobId(job.id);
-      toast({ title: 'Masuk antrean Muse', description: 'Permintaan klip menunggu dikerjakan Muse di antrean AI Studio. Belum ada klip yang dihasilkan.' });
+      toast({ title: 'Agen Clipper mulai bekerja', description: 'Worker server CreatorOS mendeteksi momen dan memotong klipnya; hasil tampil di panel bawah.' });
     } catch (err) {
       toast({ title: 'Gagal masuk antrean', description: err instanceof Error ? err.message : 'Unknown error', variant: 'destructive' });
     } finally { setQueueing(false); }
-  }, [selectedVideo, youtubeUrl, requestNote, toast, linkedAsset, linkedAssetParams]);
+  }, [selectedVideo, youtubeUrl, requestNote, toast, linkedAsset, linkedAssetParams, rightsConfirmed]);
 
   // Upload jalur nyata: file milik user -> bucket privat "videos/<user-id>/"
   // dengan progress, baris video_imports, lalu job antrean video-clipper
@@ -313,7 +318,7 @@ export default function ClipperPage() {
         },
       });
       setQueuedJobId(job.id);
-      toast({ title: 'Upload selesai, masuk antrean Muse', description: 'Worker ffmpeg Muse akan memotong klipnya; hasil tampil di panel bawah.' });
+      toast({ title: 'Upload selesai, agen mulai bekerja', description: 'Worker server CreatorOS memotong klip vertikalnya; hasil tampil di panel bawah.' });
       setUploadFile(null); setRightsConfirmed(false);
       await loadData();
     } catch (err) {
@@ -329,7 +334,7 @@ export default function ClipperPage() {
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         title="AI Clipper"
-        description="Upload video milikmu, worker ffmpeg Muse memotong momen terbaiknya jadi klip vertikal 9:16 lewat antrean AI Studio. Link YouTube hanya untuk analisis metadata, tidak diunduh."
+        description="Upload video milikmu, agen server CreatorOS memotong momen terbaiknya jadi klip vertikal 9:16. Link YouTube hanya metadata, tidak diunduh."
       />
       <Card className="bg-card border shadow-xs border-warning/30 p-4">
         <div className="flex items-start gap-3">
@@ -337,7 +342,7 @@ export default function ClipperPage() {
           <div className="text-sm text-muted-foreground">
             <p className="font-medium text-foreground">Cara kerja Clipper ini</p>
             <p className="mt-1">
-              Upload file video milikmu di bawah; Muse menjalankan ffmpeg dari antrean: deteksi
+              Upload file video milikmu di bawah; agen server CreatorOS menjalankan ffmpeg: deteksi
               scene cut, loudness audio, lalu memotong 3 klip vertikal terbaik dengan skor sinyal
               terukur, bukan prediksi viral/CTR. Video dari link YouTube tidak diunduh, hanya
               dianalisis metadatanya.
@@ -424,17 +429,21 @@ export default function ClipperPage() {
               </div>
             </div>
             <div>
-              <Label className="mb-1.5 block">Catatan untuk Muse (opsional)</Label>
+              <Label className="mb-1.5 block">Catatan untuk agen (opsional)</Label>
               <Textarea value={requestNote} onChange={(e) => setRequestNote(e.target.value)} placeholder="Mis. fokus momen lucu, target TikTok 30-45 detik..." rows={2} />
             </div>
+            <label className="flex items-start gap-2 text-sm">
+              <Checkbox checked={rightsConfirmed} onCheckedChange={(v) => setRightsConfirmed(v === true)} className="mt-0.5" />
+              <span>Saya menyatakan video library/asset ini milik saya / saya punya hak untuk mengolah dan memotongnya.</span>
+            </label>
             <div className="flex flex-wrap gap-2">
               <Button onClick={handleQueueRequest} disabled={queueing || (!selectedVideo && !youtubeUrl.trim() && !linkedAsset)} className="h-auto min-h-10 w-full whitespace-normal bg-primary text-primary-foreground sm:w-auto">
-                {queueing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengirim ke antrean...</> : <><Send className="mr-2 h-4 w-4" /> Minta Klip via Antrean AI Studio</>}
+                {queueing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Mengirim ke antrean...</> : <><Send className="mr-2 h-4 w-4" /> Buat Klip Pendek</>}
               </Button>
             </div>
             {queuedJobId && (
               <p className="text-xs text-muted-foreground">
-                Status: menunggu dikerjakan Muse (job {queuedJobId.slice(0, 8)}…). Hasilnya muncul di bawah ini saat selesai; belum ada klip yang dibuat sekarang.
+                Status: agen server sedang mengerjakan (job {queuedJobId.slice(0, 8)}…). Hasil klip muncul di panel bawah saat selesai.
               </p>
             )}
           </Card>
@@ -473,7 +482,7 @@ export default function ClipperPage() {
           </div>
         </>
       )}
-      <JobQueue feature="video-clipper" title="Hasil AI Clipper dari Muse" />
+      <JobQueue feature="video-clipper" title="Hasil Agen Clipper" />
     </div>
   );
 }

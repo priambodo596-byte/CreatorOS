@@ -284,11 +284,11 @@ def main():
         return
     # Job in_progress yang ditinggal restart container >10 menit
     # dikembalikan ke pending supaya tidak macet selamanya.
-    stale_before = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()
+    stale_before = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat().replace("+", "%2B")
     _, stale = api_json(
         "GET",
         "/rest/v1/ai_studio_jobs?status=eq.in_progress"
-        f"&params->>feature=eq.{FEATURE}"
+        f"&params-%3E%3Efeature=eq.{FEATURE}"
         f"&started_at=lt.{stale_before}&select=id&limit=3")
     for j in stale or []:
         api_json("PATCH", f"/rest/v1/ai_studio_jobs?id=eq.{j['id']}",
@@ -297,7 +297,7 @@ def main():
     _, jobs = api_json(
         "GET",
         "/rest/v1/ai_studio_jobs?status=eq.pending"
-        f"&params->>feature=eq.{FEATURE}"
+        f"&params-%3E%3Efeature=eq.{FEATURE}"
         "&select=id&order=created_at.asc&limit=3")
     results = [process_one(j["id"]) for j in (jobs or [])]
     print(json.dumps({"ok": True, "processed": len(results),

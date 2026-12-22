@@ -154,7 +154,7 @@ function parseAiEditSuggestion(job: AIStudioJob | null): AiEditSuggestion | null
   }
 }
 
-// P1: tipe analisis/shorts karangan lama dihapus; analisis isi video belum tersedia.
+// P1: tipe analisis/shorts karangan lama dihapus; klip pendek kini dikerjakan Agen Clipper server.
 
 interface EditorVideo {
   id: string;
@@ -221,8 +221,8 @@ function getSourceBadge(source: string): { label: string; color: string } {
 // speaking / silence counts, hook & pacing scores, retention, viral
 // moments and emotion intensities (partly Math.random) from duration and
 // title alone, and "generated shorts" from those invented moments. All
-// removed. This page shows real metadata only; analysis/clip requests go
-// to the ai_studio_jobs queue for Muse.
+// removed. This page shows real metadata only; short clips are cut by the
+// server agent worker (video-clipper job), edit suggestions by the text agent.
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 
@@ -260,6 +260,8 @@ export default function VideoStudioPage() {
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [timelineZoom, setTimelineZoom] = useState(1);
   const [queueingShorts, setQueueingShorts] = useState(false);
+  const [shortsRights, setShortsRights] = useState(false);
+  const [shortsJob, setShortsJob] = useState<AIStudioJob | null>(null);
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [fetchingYoutube, setFetchingYoutube] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
@@ -331,6 +333,8 @@ export default function VideoStudioPage() {
     setSelectedVideo(video);
     setCurrentTime(0);
     setPlaying(false);
+    setShortsRights(false);
+    setShortsJob(null);
   }, []);
 
   // Convert various video sources to EditorVideo format
@@ -953,21 +957,43 @@ export default function VideoStudioPage() {
 
   const handleGenerateShorts = useCallback(async () => {
     if (!selectedVideo) return;
+    const importRow = selectedVideo.importRow ?? null;
+    const assetPath =
+      selectedVideo.asset?.storage_path ??
+      (selectedVideo.asset?.metadata?.storage_path as string | undefined) ??
+      null;
+    if (!importRow?.storage_path && !assetPath) {
+      toast({
+        title: 'Video ini belum punya file di library',
+        description:
+          'Agen hanya memotong video milikmu yang file-nya tersimpan di library. Upload/simpan dulu file-nya (mis. lewat AI Clipper), lalu pilih dari library. Metadata YouTube saja tidak diunduh.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    if (!shortsRights) {
+      toast({
+        title: 'Konfirmasi hak dulu',
+        description: 'Centang pernyataan bahwa video ini milikmu / kamu punya hak mengolahnya.',
+        variant: 'destructive',
+      });
+      return;
+    }
     setQueueingShorts(true);
     try {
       const job = await enqueueAIStudioJob({
         kind: 'chat',
         prompt:
-          `Permintaan klip pendek dari video "${selectedVideo.title}" (durasi ${formatTimecode(duration)}, sumber ${selectedVideo.source}). ` +
-          'Usulkan segmen terbaik + judul/caption. Jangan mengarang skor viral/engagement; kalau isi video tidak bisa dilihat, katakan terus terang.',
+          `Agen Clipper: deteksi momen terbaik dari video milik pengguna "${selectedVideo.title}" ` +
+          `(durasi ${formatTimecode(duration)}, sumber ${selectedVideo.source}) dan potong menjadi ` +
+          'klip vertikal 9:16. Skor dari sinyal terukur (scene cut + energi audio), bukan prediksi viral. ' +
+          'Hasil tidak dipublish otomatis.',
         params: {
-          feature: 'video-studio-shorts',
+          feature: 'video-clipper',
+          requested_from: 'video-editor-shorts',
+          rights_confirmed: true,
           duration_seconds: duration,
-          // File library: storage_bucket/storage_path/chunked parts.
-          ...videoJobParams(selectedVideo.importRow ?? null),
-          ...(selectedVideo.youtubeVideoId
-            ? { video_id: selectedVideo.youtubeVideoId }
-            : {}),
+          ...videoJobParams(importRow),
           ...(selectedVideo.asset
             ? {
                 asset_id: selectedVideo.asset.id,
@@ -975,22 +1001,44 @@ export default function VideoStudioPage() {
                 asset_type: selectedVideo.asset.type,
                 asset_category: selectedVideo.asset.category ?? null,
                 asset_url: selectedVideo.asset.url ?? null,
-                asset_storage_bucket: 'assets',
-                asset_storage_path:
-                  selectedVideo.asset.storage_path ??
-                  (selectedVideo.asset.metadata?.storage_path as string | undefined) ??
-                  null,
+                asset_storage_bucket:
+                  (selectedVideo.asset.metadata?.storage_bucket as string | undefined) ?? 'assets',
+                asset_storage_path: assetPath,
+                // Bila sumbernya asset (bukan baris library), file-nya di bucket asset.
+                ...(importRow?.storage_path
+                  ? {}
+                  : {
+                      storage_bucket:
+                        (selectedVideo.asset.metadata?.storage_bucket as string | undefined) ?? 'assets',
+                      storage_path: assetPath,
+                      file_name: selectedVideo.asset.name,
+                    }),
               }
             : {}),
         },
       });
-      toast({ title: 'Masuk antrean Muse', description: `Shorts belum dibuat; permintaan menunggu dikerjakan Muse (job ${job.id.slice(0, 8)}…).` });
+      setShortsJob(job);
+      toast({
+        title: 'Agen Clipper mulai bekerja',
+        description: 'Worker server CreatorOS mendeteksi momen dan memotong klip vertikalnya. Hasil tampil di tab Shorts ini.',
+      });
     } catch (err) {
-      toast({ title: 'Gagal masuk antrean', description: err instanceof Error ? err.message : 'Kesalahan tidak dikenal', variant: 'destructive' });
+      toast({ title: 'Gagal mengirim ke agen', description: err instanceof Error ? err.message : 'Kesalahan tidak dikenal', variant: 'destructive' });
     } finally {
       setQueueingShorts(false);
     }
-  }, [selectedVideo, duration, toast]);
+  }, [selectedVideo, duration, shortsRights, toast]);
+
+  // Poll status job klip pendek sampai selesai/gagal, hasil tampil di tab Shorts.
+  useEffect(() => {
+    if (!shortsJob || (shortsJob.status !== 'pending' && shortsJob.status !== 'in_progress')) return;
+    const t = setInterval(() => {
+      void getAIStudioJob(shortsJob.id).then((job) => {
+        if (job) setShortsJob(job);
+      }).catch(() => undefined);
+    }, 5000);
+    return () => clearInterval(t);
+  }, [shortsJob]);
 
   const handleExport = useCallback(async () => {
     if (clips.length === 0) {
@@ -1990,7 +2038,7 @@ export default function VideoStudioPage() {
                     <div className="space-y-4">
                       <div className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-xs text-muted-foreground">
                         <p className="font-medium text-foreground">Analisis belum tersedia</p>
-                        <p className="mt-1">Scene/hook/retention/emosi tidak dianalisis di sini (versi lama adalah simulasi). Minta analisis via antrean AI Studio (Muse). Di bawah ini hanya metadata nyata.</p>
+                        <p className="mt-1">Scene/hook/retention/emosi tidak dianalisis di tab ini. Untuk saran edit pakai panel Saran AI Edit di Timeline; untuk klip pendek pakai tab Shorts (Agen Clipper). Di bawah ini hanya metadata nyata.</p>
                       </div>
                       <AnalysisSection title="Metadata Video" icon={Video}>
                         <AnalysisRow label="Durasi" value={duration > 0 ? formatTimecode(duration) : 'tidak diketahui'} />
@@ -2082,32 +2130,107 @@ export default function VideoStudioPage() {
                   !selectedVideo ? (
                     <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
                       <Flame className="h-8 w-8 text-muted-foreground/50" />
-                      <p className="text-xs text-muted-foreground">Pilih video untuk meminta usulan klip pendek</p>
+                      <p className="text-xs text-muted-foreground">Pilih video untuk membuat klip pendek</p>
                     </div>
                   ) : (
                     <div className="space-y-4">
                       <div className="rounded-lg border border-border bg-muted/40 p-3">
                         <div className="mb-2 flex items-center gap-2">
                           <Wand2 className="h-4 w-4 text-primary" />
-                          <p className="text-sm font-medium">Minta Usulan Klip Pendek</p>
+                          <p className="text-sm font-medium">Buat Klip Pendek (Agen Clipper)</p>
                         </div>
                         <p className="mb-3 text-xs text-muted-foreground">
-                          Deteksi momen &amp; pembuatan shorts otomatis belum tersedia di CreatorOS.
-                          Permintaan dikirim ke antrean AI Studio untuk dikerjakan Muse; belum ada
-                          klip yang dihasilkan dari tombol ini.
+                          Agen server CreatorOS mendeteksi momen dari scene cut + energi audio,
+                          lalu memotong sampai 3 klip vertikal 9:16 MP4 dari video milikmu.
+                          Skornya sinyal terukur, bukan prediksi viral. Hasil tidak dipublish otomatis.
                         </p>
-                        <Button
-                          size="sm"
-                          className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
-                          onClick={handleGenerateShorts}
-                          disabled={queueingShorts}
-                        >
-                          {queueingShorts ? (
-                            <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Mengirim ke antrean...</>
-                          ) : (
-                            <><Sparkles className="mr-2 h-4 w-4" />Minta via Antrean AI Studio</>
-                          )}
-                        </Button>
+                        {selectedVideo.importRow?.storage_path ||
+                        selectedVideo.asset?.storage_path ||
+                        selectedVideo.asset?.metadata?.storage_path ? (
+                          <>
+                            <label className="mb-3 flex items-start gap-2 text-xs">
+                              <Checkbox
+                                checked={shortsRights}
+                                onCheckedChange={(v) => setShortsRights(v === true)}
+                                className="mt-0.5"
+                              />
+                              <span>Video ini milik saya / saya punya hak untuk mengolah dan memotongnya.</span>
+                            </label>
+                            <Button
+                              size="sm"
+                              className="min-h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90"
+                              onClick={handleGenerateShorts}
+                              disabled={
+                                queueingShorts ||
+                                shortsJob?.status === 'pending' ||
+                                shortsJob?.status === 'in_progress'
+                              }
+                            >
+                              {queueingShorts || shortsJob?.status === 'pending' || shortsJob?.status === 'in_progress' ? (
+                                <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Agen sedang memotong…</>
+                              ) : (
+                                <><Sparkles className="mr-2 h-4 w-4" />Buat Klip Pendek</>
+                              )}
+                            </Button>
+                          </>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">
+                            Video terpilih belum punya file tersimpan di library, jadi agen belum bisa
+                            memotongnya. Upload/simpan dulu file video milikmu lewat{' '}
+                            <a href="/dashboard/video-studio/clipper" className="font-medium text-primary underline">
+                              AI Clipper
+                            </a>
+                            , lalu pilih dari library. Metadata YouTube saja tidak diunduh.
+                          </p>
+                        )}
+                        {shortsJob && (
+                          <div className="mt-3 space-y-3">
+                            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                              {shortsJob.status === 'pending' && (
+                                <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Menunggu worker agen mengambil pekerjaan…</>
+                              )}
+                              {shortsJob.status === 'in_progress' && (
+                                <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Agen mendeteksi momen &amp; memotong klip…</>
+                              )}
+                              {shortsJob.status === 'done' && 'Selesai. Klip tersimpan di Asset Library (kategori clips), belum dipublish.'}
+                              {shortsJob.status === 'failed' && (
+                                <span className="text-destructive">
+                                  Gagal: {shortsJob.error_message ?? 'kesalahan tidak dikenal'}
+                                </span>
+                              )}
+                            </p>
+                            {shortsJob.status === 'done' &&
+                              Array.isArray(shortsJob.result?.clips) &&
+                              (shortsJob.result.clips as Array<Record<string, unknown>>).map((clip, i) => (
+                                <div key={i} className="overflow-hidden rounded-md border border-border/50 bg-background/50">
+                                  {typeof clip.public_url === 'string' && (
+                                    <video
+                                      src={clip.public_url}
+                                      controls
+                                      preload="metadata"
+                                      className="mx-auto w-full max-w-[240px] bg-black object-contain"
+                                      style={{ aspectRatio: '9 / 16', maxHeight: '60dvh' }}
+                                    />
+                                  )}
+                                  <div className="space-y-1 p-2 text-xs">
+                                    <p className="break-words font-medium">{String(clip.title ?? `Klip ${i + 1}`)}</p>
+                                    <p className="text-muted-foreground">
+                                      {Number(clip.start ?? 0).toFixed(1)}–{Number(clip.end ?? 0).toFixed(1)} detik
+                                      {clip.score != null && <> · skor sinyal {String(clip.score)}</>}
+                                      {clip.width != null && clip.height != null && (
+                                        <> · {String(clip.width)}×{String(clip.height)}</>
+                                      )}
+                                    </p>
+                                    {typeof clip.public_url === 'string' && (
+                                      <a href={clip.public_url} download className="font-medium text-primary underline">
+                                        Unduh klip
+                                      </a>
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+                          </div>
+                        )}
                       </div>
                     </div>
                   )
