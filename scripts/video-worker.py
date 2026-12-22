@@ -34,6 +34,9 @@ Commands:
                           video_clips + assets(category=exports) +
                           video_imports, mark done.
   frame-extract <job-id>  Extract thumbnail candidate frames.
+  (tanpa argumen)         Sweep job ekspor timeline pending (maks 2);
+                          inilah yang dijalankan loop agen VPS tiap siklus,
+                          Muse hanya monitor/cadangan.
   <job-id>                Dispatch on params.feature (scene-detect /
                           scene-export / video-editor-export /
                           frame-extract / prepare-hook).
@@ -46,8 +49,8 @@ Auth: service-role surrogate from custom.supabase-creatoros; apikey header
 uses the public anon key from .env.local. Neither value is printed.
 Only user-uploaded videos are processed; YouTube links are never downloaded.
 """
-import importlib.util, json, os, shutil, subprocess, sys, tempfile, urllib.parse
-from datetime import datetime, timezone
+import fcntl, importlib.util, json, os, shutil, subprocess, sys, tempfile, urllib.parse
+from datetime import datetime, timedelta, timezone
 
 # Reuse the clipper worker's storage/ffmpeg helpers.
 _spec = importlib.util.spec_from_file_location(
@@ -193,6 +196,21 @@ def fail(job_id, message):
     vc.api_json("PATCH", f"/rest/v1/ai_studio_jobs?id=eq.{job_id}",
                 {"status": "failed", "error_message": message, "completed_at": now()},
                 prefer="return=minimal")
+
+
+WORKER_LABEL = "agen-server-ffmpeg" if vc.SERVER_MODE else "muse-ffmpeg-cadangan"
+
+
+def set_progress(job, text):
+    """Status progres jujur di params.progress (dibaca modal proses UI)."""
+    try:
+        params = dict(job.get("params") or {})
+        params["progress"] = text
+        job["params"] = params
+        vc.api_json("PATCH", f"/rest/v1/ai_studio_jobs?id=eq.{job['id']}",
+                    {"params": params}, prefer="return=minimal")
+    except Exception:
+        pass  # progres tidak boleh menggagalkan ekspor
 
 
 def prepare_hook(job_id):
@@ -361,7 +379,7 @@ def scene_export(job_id):
         lines = [
             f"Ekspor adegan selesai: {len(seg_paths)} adegan digabung jadi MP4 "
             f"{export_duration:.1f} detik ({ew}x{eh}).", public_url]
-        result = {"worker": "muse-ffmpeg",
+        result = {"worker": WORKER_LABEL,
                   "export": {"public_url": public_url, "storage_bucket": "clips",
                              "storage_path": storage_path, "size_bytes": size,
                              "duration_seconds": round(export_duration, 2),
@@ -415,6 +433,13 @@ def video_editor_export(job_id):
         return
     params = job.get("params") or {}
     try:
+        if params.get("rights_confirmed") is not True and not all(
+                isinstance(c, dict) and c.get("rights_confirmed") is True
+                for c in (params.get("clips") or [{}])):
+            raise SystemExit(
+                "konfirmasi hak belum ada: centang pernyataan hak di panel "
+                "Timeline sebelum export, lalu ekspor lagi.")
+        set_progress(job, "Agen server mengambil ekspor timeline…")
         clips = params.get("clips") or []
         if not isinstance(clips, list) or not clips:
             raise SystemExit("Ekspor timeline tanpa klip: params.clips kosong.")
@@ -444,6 +469,14 @@ def video_editor_export(job_id):
                     raise SystemExit(f"Klip {i} punya trim start/end tidak valid.")
                 if start < 0 or end <= start:
                     raise SystemExit(f"Klip {i} trim tidak valid: start {start} harus < end {end}.")
+                # Sumber dari baris database pemilik job, bukan percaya
+                # params mentah (sama seperti Agen Clipper).
+                bucket, storage_path, parts, size_bytes, _name = vc._resolve_source(job, clip)
+                clip = {**clip, "storage_bucket": bucket,
+                        "storage_path": storage_path,
+                        "chunked": bool(parts), "parts": parts,
+                        "size_bytes": size_bytes}
+                set_progress(job, f"Agen server memotong klip {i} dari {len(clips)}…")
                 src = download_source(job, tmp, params=clip, dest_name=f"clip-{i}-source.mp4")
                 try:
                     src_duration, src_w, src_h, has_audio = vc.probe(src)
@@ -485,6 +518,7 @@ def video_editor_export(job_id):
             with open(list_path, "w") as f:
                 for seg in seg_paths:
                     f.write(f"file '{seg}'\n")
+            set_progress(job, "Agen server menggabungkan klip jadi satu MP4…")
             out = os.path.join(tmp, "export.mp4")
             vc.run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", list_path,
                     "-c", "copy", "-movflags", "+faststart", out])
@@ -495,6 +529,7 @@ def video_editor_export(job_id):
                     f"Hasil ekspor {size / 1024 / 1024:.1f} MB melebihi batas upload "
                     "50 MB per file, jadi tidak diupload. Persingkat timeline atau "
                     "pilih aspek 9:16/16:9 (kanvas lebih kecil) lalu ekspor lagi.")
+            set_progress(job, "Agen server mengupload hasil ekspor…")
             storage_path = f"{job['user_id']}/{job_id}/video-editor-export.mp4"
             public_url, size = upload_public(out, storage_path, "video/mp4")
 
@@ -540,12 +575,13 @@ def video_editor_export(job_id):
 
         lines = [
             f"Ekspor Video Editor selesai: {len(seg_paths)} klip timeline digabung "
-            f"jadi MP4 {export_duration:.1f} detik ({ew}x{eh}, aspek {aspect}).",
+            f"jadi MP4 {export_duration:.1f} detik ({ew}x{eh}, aspek {aspect}), "
+            "dikerjakan worker server CreatorOS.",
             public_url,
             "Hasil masuk Asset Library (Exports) dan library video bersama, "
             "jadi bisa dipakai lagi di menu lain.",
         ]
-        result = {"worker": "muse-ffmpeg",
+        result = {"worker": WORKER_LABEL,
                   "export": {"public_url": public_url, "storage_bucket": "clips",
                              "storage_path": storage_path, "size_bytes": size,
                              "duration_seconds": round(export_duration, 2),
@@ -612,13 +648,51 @@ def frame_extract(job_id):
         raise
 
 
+def sweep_exports():
+    """Sweep ekspor timeline pending untuk loop agen VPS (maks 2/siklus).
+
+    Job in_progress yang ditinggal restart container >20 menit
+    dikembalikan ke pending supaya tidak macet selamanya."""
+    lock_path = os.path.join(tempfile.gettempdir(), "creatoros-video-editor-export.lock")
+    lock_file = open(lock_path, "w")
+    try:
+        fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print(json.dumps({"ok": True, "skipped": "ekspor timeline lain sedang jalan"}))
+        return
+    stale_before = (datetime.now(timezone.utc) - timedelta(minutes=20)).isoformat().replace("+", "%2B")
+    _, stale = vc.api_json(
+        "GET", "/rest/v1/ai_studio_jobs?status=eq.in_progress"
+               "&params-%3E%3Efeature=eq.video-editor-export"
+               f"&started_at=lt.{stale_before}&select=id&limit=2")
+    for j in stale or []:
+        vc.api_json("PATCH", f"/rest/v1/ai_studio_jobs?id=eq.{j['id']}",
+                    {"status": "pending", "started_at": None},
+                    prefer="return=minimal")
+    _, jobs = vc.api_json(
+        "GET", "/rest/v1/ai_studio_jobs?status=eq.pending"
+               "&params-%3E%3Efeature=eq.video-editor-export"
+               "&select=id&order=created_at.asc&limit=2")
+    results = []
+    for j in jobs or []:
+        try:
+            video_editor_export(j["id"])
+            results.append({"job": j["id"], "status": "done"})
+        except BaseException as e:  # job sudah ditandai failed di handler
+            results.append({"job": j["id"], "status": "failed",
+                            "error": str(e)[:300]})
+    print(json.dumps({"ok": True, "processed": len(results),
+                      "results": results}, ensure_ascii=False))
+
+
 def main():
     for tool in ("ffmpeg", "ffprobe"):
         if not shutil.which(tool):
             raise SystemExit(f"{tool} tidak tersedia di mesin ini; worker video tidak bisa jalan.")
     args = sys.argv[1:]
     if not args:
-        raise SystemExit("usage: video-worker.py [prepare-hook|complete-hook|scene-detect|scene-export|video-editor-export|frame-extract] <job-id> [--file result.md]")
+        sweep_exports()
+        return
     cmd = args[0]
     if cmd in ("prepare-hook", "scene-detect", "scene-export",
                "video-editor-export", "frame-extract"):

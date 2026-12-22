@@ -1081,9 +1081,10 @@ export default function VideoStudioPage() {
           `Permintaan Video Editor: ekspor timeline ${clips.length} klip ` +
           `(${totalTimelineDuration.toFixed(1)} detik, aspek output ${outputAspect}) ` +
           'sesuai urutan dan trim pilihan menjadi satu MP4. ' +
-          'Worker: scripts/video-worker.py video-editor-export.',
+          'Dikerjakan agen server CreatorOS (worker ekspor timeline), bukan antrean Muse.',
         params: {
           feature: 'video-editor-export',
+          rights_confirmed: true,
           title: `Ekspor Video Editor ${new Date().toLocaleDateString('id-ID')}`,
           output: { aspect: outputAspect },
           clips: clips.map((c) => ({
@@ -1095,8 +1096,8 @@ export default function VideoStudioPage() {
         },
       });
       toast({
-        title: 'Ekspor masuk antrean Muse',
-        description: `Worker ffmpeg menggabung ${clips.length} klip timeline (job ${job.id.slice(0, 8)}…); MP4 hasilnya tampil di panel hasil dan masuk Asset Library > Exports.`,
+        title: 'Ekspor dikerjakan agen server',
+        description: `Agen server menggabung ${clips.length} klip timeline (job ${job.id.slice(0, 8)}…); MP4 hasilnya tampil di panel hasil dan masuk Asset Library > Exports.`,
       });
     } catch (err) {
       toast({ title: 'Gagal masuk antrean', description: err instanceof Error ? err.message : 'Kesalahan tidak dikenal', variant: 'destructive' });
@@ -1219,7 +1220,7 @@ export default function VideoStudioPage() {
           <EmptyState
             icon={Video}
             title="Belum ada video"
-            description="Impor video, sinkronkan channel YouTube, atau upload dari komputer. Setelah ada video di library, susun klipnya di timeline (trim/urutan) lalu ekspor jadi MP4 lewat antrean Muse."
+            description="Impor video, sinkronkan channel YouTube, atau upload dari komputer. Setelah ada video di library, susun klipnya di timeline (trim/urutan) lalu ekspor jadi MP4 dikerjakan agen server."
             action={
               <div className="flex flex-wrap justify-center gap-2">
                 <Button className="min-h-10 whitespace-normal" onClick={() => ytSync.triggerSync()} disabled={ytSync.syncing}>
@@ -2507,7 +2508,7 @@ function BottomToolbar({
           className="h-10 shrink-0 bg-primary text-primary-foreground hover:bg-primary/90 sm:h-9"
           onClick={onExport}
           disabled={!canExport || rendering}
-          title={canExport ? 'Ekspor timeline jadi MP4 lewat antrean Muse' : 'Tambah klip ke timeline dulu'}
+          title={canExport ? 'Ekspor timeline jadi MP4 (dikerjakan agen server)' : 'Tambah klip ke timeline dulu'}
         >
           {rendering ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1.5 h-3.5 w-3.5" />}
           {rendering ? 'Mengirim…' : 'Ekspor'}
@@ -2515,7 +2516,7 @@ function BottomToolbar({
       </div>
       <JobQueue
         feature={['video-studio-shorts', 'video-editor-export']}
-        title="Hasil Video Editor dari Muse (usulan Shorts + ekspor timeline)"
+        title="Hasil Video Editor dari agen server (klip pendek + ekspor timeline)"
       />
     </div>
   );

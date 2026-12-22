@@ -62,8 +62,8 @@ function elapsedLabel(job: AIStudioJob, now: number): string {
 
 const STEPS = [
   { key: 'pending', label: 'Menunggu antrean' },
-  { key: 'claimed', label: 'Muse mengambil pekerjaan' },
-  { key: 'working', label: 'Sedang dikerjakan Muse' },
+  { key: 'claimed', label: 'Worker mengambil pekerjaan' },
+  { key: 'working', label: 'Sedang dikerjakan worker' },
   { key: 'finished', label: 'Selesai' },
 ] as const;
 

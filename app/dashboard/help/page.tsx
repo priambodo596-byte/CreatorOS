@@ -119,7 +119,7 @@ const FAQ_ITEMS = [
   {
     question: 'AI Clipper dan Editor Video bisa memproses video apa saja?',
     answer:
-      'Video yang kamu upload sendiri dan kamu punya haknya — kamu diminta mencentang pernyataan hak sebelum memproses. Worker ffmpeg Muse mendeteksi pergantian adegan dan energi audio, lalu memotong klip vertikal 720×1280 (maksimal 60 detik per klip) yang bisa diunduh. Link YouTube di halaman Clipper hanya dipakai untuk analisis metadata; CreatorOS tidak mengunduh video orang lain untuk diupload ulang. Editor Video memakai pustaka upload yang sama: susun trim/urutan klip di timeline, lalu ekspor jadi MP4 lewat antrean Muse.',
+      'Video yang kamu upload sendiri dan kamu punya haknya — kamu diminta mencentang pernyataan hak sebelum memproses. Agen server CreatorOS mendeteksi pergantian adegan dan energi audio, lalu memotong klip vertikal 720×1280 (maksimal 60 detik per klip) yang bisa diunduh. Link YouTube di halaman Clipper hanya dipakai untuk analisis metadata; CreatorOS tidak mengunduh video orang lain untuk diupload ulang. Editor Video memakai pustaka upload yang sama: susun trim/urutan klip di timeline, lalu ekspor jadi MP4 dikerjakan agen server CreatorOS (hasil masuk Asset Library > Exports dan library bersama).',
   },
   {
     question: 'Subtitle dan voice over: mana yang sudah bisa dipakai?',

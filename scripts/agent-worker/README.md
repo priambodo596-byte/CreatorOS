@@ -16,6 +16,8 @@ sendiri dan error tidak mematikan loop):
    `python3 scripts/preview-proxy-worker.py` — preview ringan video chunked.
    `python3 scripts/video-clipper.py` — AI Clipper (deteksi momen scene-cut
    + energi audio, klip vertikal 9:16 MP4 dari video milik pengguna).
+   `python3 scripts/video-worker.py` (tanpa argumen) — ekspor timeline
+   Video Editor (trim + gabung klip jadi MP4, maks 2 job/siklus).
 5. `POST /functions/v1/owner-users {action:"processNotifications"}` —
    email pemberitahuan pendaftar baru.
 
@@ -44,6 +46,7 @@ ProxyCommand `~/workspace/creatoros-server/proxy-connect.py`):
 rsync -a scripts/automation-worker.mjs scripts/pipeline-worker.py \
   scripts/pipeline-render.py scripts/kids_song.py \
   scripts/preview-proxy-worker.py scripts/video-clipper.py \
+  scripts/video-worker.py \
   root@191.222.39.22:/opt/creatoros/worker/app/scripts/
 rsync -a scripts/agent-worker/supabase_api.py scripts/agent-worker/loop.py \
   root@191.222.39.22:/opt/creatoros/worker/app/scripts/agent-worker/
