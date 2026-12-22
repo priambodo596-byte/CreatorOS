@@ -11,13 +11,19 @@
 const contentSecurityPolicy = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
+  // Inline event handler (onclick=...) diblokir total; React memakai
+  // addEventListener, jadi ini aman dan menutup jalur injeksi handler.
+  "script-src-attr 'none'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: https:",
   "font-src 'self' data:",
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.googleapis.com",
   "worker-src 'self' blob:",
-  "frame-src 'self' blob: data:",
+  "child-src 'self' blob:",
+  // frame hanya srcDoc email (sandbox) + blob; data: tidak lagi diizinkan.
+  "frame-src 'self' blob:",
+  "manifest-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
