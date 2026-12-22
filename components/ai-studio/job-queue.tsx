@@ -95,7 +95,7 @@ export function JobQueue({
       )}
       {!loading && !error && jobs.length === 0 && (
         <p className="text-sm text-muted-foreground">
-          Belum ada permintaan. Kirim permintaan di atas, lalu antrean ini mengerjakannya (teks via VPS Murah, video/berat via worker Muse).
+          Belum ada permintaan. Kirim permintaan di atas, lalu agen server mengerjakannya (teks via VPS Murah dengan kunci pemilik job, video/render via worker server).
         </p>
       )}
 
@@ -112,6 +112,10 @@ const RESEARCH_FEATURE_LABEL: Record<string, string> = {
   'research-pattern': 'Analisis pola riset',
   'research-ideas': 'Ide konten dari riset',
   'research-hook': 'Hook orisinal dari riset',
+  'research-script': 'Naskah dari tren (agen)',
+  'research-thumbnail': 'Ide thumbnail dari tren (agen)',
+  'research-shorts': 'Rencana Shorts dari tren (agen)',
+  'thumbnail-generate': 'Render thumbnail (worker server)',
 };
 
 interface ResearchIdea {
@@ -269,7 +273,7 @@ function ResearchResultEntries({ job }: { job: AIStudioJob }) {
                 onClick={() => void saveIdea(entry, index)}
                 title={
                   alreadySavedByWorker
-                    ? 'Ide-ide ini sudah disimpan Muse ke Content (lihat saved_content_ids)'
+                    ? 'Ide-ide ini sudah disimpan agen server ke Content'
                     : undefined
                 }
               >
@@ -325,7 +329,7 @@ function ResearchResultEntries({ job }: { job: AIStudioJob }) {
             <p className="flex items-start gap-1.5 rounded-md border border-success/30 bg-success/5 p-2 text-xs text-success" role="status">
               <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
-                Sudah tersimpan ke Content oleh Muse ({savedContentIds.length} item),
+                Sudah tersimpan ke Content oleh agen server ({savedContentIds.length} item),
                 jadi tombol simpan per ide dimatikan agar tidak dobel.{' '}
                 <Link href="/dashboard/content" className="font-medium underline">
                   Buka Content
@@ -453,6 +457,26 @@ function JobCard({
             <div className="whitespace-pre-wrap rounded-md border border-border/50 bg-background/50 p-3 text-sm leading-relaxed">
               {job.result_text}
             </div>
+          )}
+          {typeof job.result?.approval_id === 'string' && (
+            <p className="flex items-start gap-1.5 rounded-md border border-success/30 bg-success/5 p-2 text-xs text-success" role="status">
+              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>
+                Draft agen sudah masuk menu Approval.{' '}
+                <Link href="/dashboard/approval" className="font-medium underline">
+                  Buka Approval
+                </Link>
+              </span>
+            </p>
+          )}
+          {typeof job.result?.thumbnail_job_id === 'string' && (
+            <p className="flex items-start gap-1.5 rounded-md border border-success/30 bg-success/5 p-2 text-xs text-success" role="status">
+              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>
+                Konsep terbaik sedang dirender worker server jadi thumbnail 1280x720;
+                hasilnya muncul di panel ini dan tersimpan di Saved Thumbnails + Asset Library.
+              </span>
+            </p>
           )}
           <ResearchResultEntries job={job} />
           {Array.isArray(job.result?.clips) && ((job.result?.clips as Array<Record<string, unknown>> | undefined)?.length ?? 0) > 0 ? (

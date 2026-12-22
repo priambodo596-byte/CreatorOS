@@ -14,7 +14,8 @@ Menggantikan ketergantungan "Video baru menunggu antrean Muse": tiap siklus
      (tahap Pipeline Video + render MP4),
      python3 scripts/video-clipper.py (AI Clipper: deteksi momen scene-cut
      + energi audio, klip vertikal MP4), scripts/video-worker.py tanpa
-     argumen (ekspor timeline Video Editor) dan preview-proxy-worker.py,
+     argumen (ekspor timeline Video Editor), preview-proxy-worker.py dan
+     thumbnail-worker.py (render thumbnail 1280x720),
   5. Edge Function owner-users {action: processNotifications}
      (email pemberitahuan pendaftar baru ke pemilik).
 
@@ -176,6 +177,13 @@ def step_video_editor_export():
     return _subprocess_summary(proc)
 
 
+def step_thumbnail():
+    proc = subprocess.run(
+        [sys.executable, os.path.join(ROOT, "scripts", "thumbnail-worker.py")],
+        capture_output=True, text=True, cwd=ROOT, timeout=1500)
+    return _subprocess_summary(proc)
+
+
 STEPS = [
     ("agent-worker/processTextJobs", step_text_jobs),
     ("automation-worker", step_automation),
@@ -183,6 +191,7 @@ STEPS = [
     ("preview-proxy-worker", step_preview_proxy),
     ("video-clipper", step_clipper),
     ("video-editor-export", step_video_editor_export),
+    ("thumbnail-worker", step_thumbnail),
     ("owner-users/processNotifications", step_owner_notify),
 ]
 

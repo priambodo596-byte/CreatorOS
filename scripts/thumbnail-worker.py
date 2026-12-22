@@ -57,7 +57,7 @@ vw = _load("video_worker", "video-worker.py")
 
 BASE = vc.BASE
 WIDTH, HEIGHT = 1280, 720
-SOURCE_LABEL = "render lokal Muse (PIL/ffmpeg) — bukan AI image generator"
+SOURCE_LABEL = "render lokal worker server CreatorOS (PIL/ffmpeg) — bukan AI image generator"
 
 FONT_CANDIDATES = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
@@ -349,7 +349,7 @@ def process_job(job_id):
         bg_note = ("frame dari video upload kamu" if info["background"] == "video-frame"
                    else "latar gradien (tidak ada video terlampir)")
         lines = [
-            f"Thumbnail selesai dirender lokal oleh Muse (PIL/ffmpeg, {bg_note}) "
+            f"Thumbnail selesai dirender lokal oleh worker server CreatorOS (PIL/ffmpeg, {bg_note}) "
             f"dan tersimpan otomatis ke Saved Thumbnails + Asset Library.",
             f"Teks hook: \"{info['hook_text']}\" · {WIDTH}x{HEIGHT} JPEG.",
             "Ini render lokal, bukan hasil AI image generator — belum ada "
@@ -357,7 +357,7 @@ def process_job(job_id):
             public_url,
         ]
         result = {
-            "worker": "muse-thumbnail-render-lokal",
+            "worker": "agen-server-thumbnail-render-lokal",
             "provider": provider,
             "thumbnail": {
                 "public_url": public_url, "url": public_url,
@@ -433,8 +433,40 @@ def main():
         list_pending()
         return
     if not args.job_id:
-        raise SystemExit("usage: thumbnail-worker.py <job-id> | --list-pending | "
-                         "--render-only --title ... --out file.jpg")
+        # Mode sapu untuk loop agen server VPS: kerjakan maks 2 job
+        # thumbnail pending tertua, pulihkan yang macet >20 menit.
+        _, rows = vc.api_json(
+            "GET", "/rest/v1/ai_studio_jobs?status=in.(pending,in_progress)"
+                   "&select=id,created_at,started_at,params,status"
+                   "&order=created_at.asc&limit=100")
+        from datetime import timedelta
+        cutoff = datetime.now(timezone.utc) - timedelta(minutes=20)
+        todo = []
+        for r in rows or []:
+            if (r.get("params") or {}).get("feature") not in ("thumbnail-generate", "thumbnail"):
+                continue
+            if r.get("status") == "in_progress":
+                started = r.get("started_at") or ""
+                try:
+                    started_dt = datetime.fromisoformat(started.replace("Z", "+00:00"))
+                except ValueError:
+                    continue
+                if started_dt > cutoff:
+                    continue
+                vc.api_json("PATCH", f"/rest/v1/ai_studio_jobs?id=eq.{r['id']}&status=eq.in_progress",
+                            {"status": "pending", "started_at": None},
+                            prefer="return=minimal")
+            todo.append(r["id"])
+        done, errors = [], []
+        for job_id in todo[:2]:
+            try:
+                process_job(job_id)
+                done.append(job_id)
+            except SystemExit as e:
+                errors.append({"job": job_id, "error": str(e)[:200]})
+        print(json.dumps({"ok": not errors, "processed": done,
+                          "pending_seen": len(todo), "errors": errors}))
+        return
     process_job(args.job_id)
 
 

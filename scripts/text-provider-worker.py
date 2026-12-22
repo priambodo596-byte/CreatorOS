@@ -158,6 +158,77 @@ def save_research_ideas(job, ideas):
     return saved
 
 
+APPROVALS_BASE = f"https://{queue.HOST}/rest/v1/agent_approvals"
+JOBS_BASE = queue.BASE
+
+
+def save_approval_draft(job, feature, result_text, provider_meta):
+    """Draft naskah/Shorts dari card Trending -> agent_approvals pending."""
+    try:
+        _, existing = queue.api(
+            "GET",
+            f"{APPROVALS_BASE}?select=id&user_id=eq.{job['user_id']}"
+            f"&provider->>job_id=eq.{job['id']}")
+        if existing:
+            return existing[0]["id"]
+    except SystemExit:
+        pass
+    title, suggested, body_lines = "", None, []
+    for line in result_text.strip().splitlines():
+        tm = re.match(r"^\s*JUDUL\s*:\s*(.+?)\s*$", line, re.I) if not title and not body_lines else None
+        if tm:
+            title = tm.group(1).strip(' "\u201c\u201d')
+            continue
+        um = re.match(r"^\s*USULAN[ _]JAM\s*:\s*(\d{1,2})[.:](\d{2})\s*(WIB)?\s*$", line, re.I) if not suggested and not body_lines else None
+        if um and int(um.group(1)) <= 23 and int(um.group(2)) <= 59:
+            from datetime import datetime, timedelta, timezone
+            wib = timezone(timedelta(hours=7))
+            now_wib = datetime.now(wib)
+            cand = now_wib.replace(hour=int(um.group(1)), minute=int(um.group(2)),
+                                   second=0, microsecond=0)
+            if cand <= now_wib:
+                cand += timedelta(days=1)
+            suggested = cand.astimezone(timezone.utc).isoformat()
+            continue
+        body_lines.append(line)
+    fallback = "Rencana Shorts dari tren" if feature == "research-shorts" else "Naskah dari tren"
+    row = {
+        "user_id": job["user_id"], "agent_id": None, "agent_run_id": None,
+        "preset_key": feature, "title": (title or fallback)[:300],
+        "body": "\n".join(body_lines).strip() or result_text.strip(),
+        "suggested_publish_at": suggested, "status": "pending",
+        "provider": {**provider_meta, "job_id": job["id"], "feature": feature,
+                     "source": "trending-card"},
+    }
+    try:
+        _, rows = queue.api("POST", APPROVALS_BASE, row, prefer="return=representation")
+        return rows[0]["id"] if rows else None
+    except SystemExit:
+        return None
+
+
+def enqueue_thumbnail_render(job, hook_text, title):
+    row = {
+        "user_id": job["user_id"], "kind": "chat",
+        "prompt": (f'Render thumbnail 1280x720 orisinal untuk video berjudul "{title}" '
+                   f'dengan teks hook besar "{hook_text}". Latar gradien + teks hook, '
+                   "simpan ke Saved Thumbnails + Asset Library. Ini render lokal "
+                   "worker server, bukan AI image generator; jangan mengarang skor CTR."),
+        "params": {"feature": "thumbnail-generate", "title": title,
+                   "hook_text": hook_text, "source": "trending-card",
+                   "parent_job_id": job["id"],
+                   "save_to": {"table": "assets", "type": "image",
+                               "category": "thumbnails", "storage_bucket": "assets",
+                               "metadata_source": "thumbnail-generate"}},
+        "status": "pending",
+    }
+    try:
+        _, rows = queue.api("POST", JOBS_BASE, row, prefer="return=representation")
+        return rows[0]["id"] if rows else None
+    except SystemExit:
+        return None
+
+
 def main():
     if len(sys.argv) != 2:
         print("Usage: text-provider-worker.py <job-id>", file=sys.stderr)
@@ -230,6 +301,13 @@ def main():
             " Akhiri jawaban dengan SATU blok JSON persis bentuk "
             '{"ringkasan":"...","urutan":[1,2],"trim_saran":[{"klip":1,"awal":0,"akhir":10,"alasan":"..."}],"judul":["...","...","..."],"hook":"...","caption":"...","teks_thumbnail":"..."} '
             "berisi saran edit yang sama dengan ringkasanmu. Kamu hanya membaca metadata klip, bukan menonton videonya."
+        )
+    elif feature == "research-thumbnail":
+        system += (
+            " Akhiri jawaban dengan SATU blok JSON persis bentuk "
+            '{"concepts":[{"hook_text":"...","visual":"...","warna":"...","alasan":"..."}],'
+            '"best_hook_text":"...","best_title":"..."} '
+            "berisi konsep thumbnail yang sama dengan ringkasanmu."
         )
     elif feature == "research-hook":
         system += (
@@ -311,6 +389,19 @@ def main():
             "caption": str(parsed.get("caption") or ""),
             "teks_thumbnail": str(parsed.get("teks_thumbnail") or ""),
         }
+    if feature in ("research-script", "research-shorts"):
+        result["approval_id"] = save_approval_draft(
+            job, feature, result_text, result["provider"])
+    if feature == "research-thumbnail":
+        parsed = extract_json(result_text) or {}
+        concepts = parsed.get("concepts") if isinstance(parsed.get("concepts"), list) else []
+        result["thumbnail_concepts"] = concepts
+        hook_text = str(parsed.get("best_hook_text") or "").strip() or (
+            str(concepts[0].get("hook_text") or "").strip()
+            if concepts and isinstance(concepts[0], dict) else "")
+        title = str(parsed.get("best_title") or "").strip() or "Video Pridev"
+        if hook_text:
+            result["thumbnail_job_id"] = enqueue_thumbnail_render(job, hook_text, title)
     if feature in ("research-ideas", "research-hook"):
         parsed = extract_json(result_text) or {}
         key = "ideas" if feature == "research-ideas" else "hooks"

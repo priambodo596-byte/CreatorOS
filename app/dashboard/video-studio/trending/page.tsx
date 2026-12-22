@@ -49,7 +49,9 @@ import { ResearchActions } from '@/components/research/research-actions';
 import { JobQueue } from '@/components/ai-studio/job-queue';
 import {
   RESEARCH_JOB_FEATURES,
+  enqueueResearchAction,
   formatResearchFetchedAt,
+  type ResearchAction,
   type ResearchItem,
 } from '@/lib/research-processing';
 
@@ -211,7 +213,7 @@ function formatDurationLabel(iso8601: string): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
-// Item riset untuk pengolahan Muse/bookmark. fetchedAt memakai cached_at
+// Item riset untuk pengolahan agen server/bookmark. fetchedAt memakai cached_at
 // baris cache (waktu data diambil dari YouTube), bukan waktu halaman dibuka.
 function toResearchItem(video: TrendingVideo): ResearchItem {
   return {
@@ -451,6 +453,28 @@ export default function TrendingVideosPage() {
     loadInitial();
   }, [loadInitial]);
 
+  // Favorit persisten: dibaca dari video_imports (favorite=true), bukan
+  // state lokal yang hilang saat halaman ditutup.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const { data: session } = await supabase.auth.getSession();
+      const userId = session?.session?.user?.id;
+      if (!userId) return;
+      const { data } = await supabase
+        .from('video_imports')
+        .select('video_id')
+        .eq('user_id', userId)
+        .eq('favorite', true)
+        .not('video_id', 'is', null)
+        .limit(500);
+      if (!cancelled && data) {
+        setFavorites(new Set(data.map((r) => String(r.video_id))));
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
   // ─── Refresh with filters ────────────────────────────────────────────────
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -678,17 +702,78 @@ export default function TrendingVideosPage() {
     }
   }, [toast, saveToVideoImports]);
 
-  const toggleFavorite = useCallback((videoId: string) => {
+  const toggleFavorite = useCallback(async (video: TrendingVideo) => {
+    const wasFavorite = favorites.has(video.video_id);
     setFavorites((prev) => {
       const next = new Set(prev);
-      if (next.has(videoId)) {
-        next.delete(videoId);
-      } else {
-        next.add(videoId);
-      }
+      if (wasFavorite) next.delete(video.video_id);
+      else next.add(video.video_id);
       return next;
     });
-  }, []);
+    try {
+      const { data: session } = await supabase.auth.getSession();
+      const userId = session?.session?.user?.id;
+      if (!userId) throw new Error('Login dulu untuk menyimpan favorit.');
+      if (wasFavorite) {
+        const { error } = await supabase
+          .from('video_imports')
+          .update({ favorite: false })
+          .eq('user_id', userId)
+          .eq('video_id', video.video_id);
+        if (error) throw error;
+        toast({ title: 'Favorit dilepas', description: video.title.slice(0, 60) });
+      } else {
+        await saveToVideoImports(video, true);
+        toast({ title: 'Tersimpan sebagai favorit di Pustaka', description: video.title.slice(0, 60) });
+      }
+    } catch (err) {
+      setFavorites((prev) => {
+        const next = new Set(prev);
+        if (wasFavorite) next.add(video.video_id);
+        else next.delete(video.video_id);
+        return next;
+      });
+      toast({
+        title: 'Favorit gagal disimpan',
+        description: err instanceof Error ? err.message : 'Unknown error',
+        variant: 'destructive',
+      });
+    }
+  }, [favorites, saveToVideoImports, toast]);
+
+  // Tombol Naskah/Thumb/Shorts: langsung ke agen server dengan konteks
+  // tren card ini, hasil di panel hasil bawah halaman (naskah & rencana
+  // Shorts masuk Approval, thumbnail dirender worker). Shorts adalah
+  // rencana produksi orisinal, BUKAN mengklip video pihak ketiga.
+  const handleAgentAction = useCallback(async (video: TrendingVideo, action: ResearchAction) => {
+    try {
+      await enqueueResearchAction(action, toResearchItem(video));
+      toast({
+        title: 'Dikerjakan agen server',
+        description:
+          action === 'thumbnail'
+            ? 'Konsep thumbnail dibuat agen, yang terbaik dirender 1280x720. Hasil di panel bawah halaman ini.'
+            : 'Draft agen masuk menu Approval untuk kamu setujui/revisi/tolak. Hasil juga tampil di panel bawah halaman ini.',
+      });
+    } catch (err) {
+      toast({
+        title: 'Gagal mengirim ke agen',
+        description: err instanceof Error ? err.message : 'Unknown error',
+        variant: 'destructive',
+      });
+    }
+  }, [toast]);
+
+  // Analisis: simpan metadata dulu ke library supaya Video Analyzer
+  // benar-benar menemukan videonya, baru pindah halaman.
+  const handleAnalyze = useCallback(async (video: TrendingVideo) => {
+    try {
+      await saveToVideoImports(video, false);
+    } catch {
+      // Analyzer tetap dibuka; ia bisa menerima URL manual bila simpan gagal.
+    }
+    window.open(`/dashboard/video-studio/analyzer?video=${video.video_id}`, '_self');
+  }, [saveToVideoImports]);
 
   // ─── Render ───────────────────────────────────────────────────────────────
   if (loading) {
@@ -1085,9 +1170,11 @@ export default function TrendingVideosPage() {
                   video={video}
                   index={idx}
                   isFavorite={favorites.has(video.video_id)}
-                  onToggleFavorite={() => toggleFavorite(video.video_id)}
+                  onToggleFavorite={() => void toggleFavorite(video)}
                   onImport={() => handleImportToProject(video)}
                   onSave={() => handleSaveToLibrary(video)}
+                  onAnalyze={() => void handleAnalyze(video)}
+                  onAgent={(action) => void handleAgentAction(video, action)}
                 />
               ))}
             </motion.div>
@@ -1099,9 +1186,11 @@ export default function TrendingVideosPage() {
                   video={video}
                   index={idx}
                   isFavorite={favorites.has(video.video_id)}
-                  onToggleFavorite={() => toggleFavorite(video.video_id)}
+                  onToggleFavorite={() => void toggleFavorite(video)}
                   onImport={() => handleImportToProject(video)}
                   onSave={() => handleSaveToLibrary(video)}
+                  onAnalyze={() => void handleAnalyze(video)}
+                  onAgent={(action) => void handleAgentAction(video, action)}
                 />
               ))}
             </motion.div>
@@ -1136,7 +1225,7 @@ export default function TrendingVideosPage() {
 
       <JobQueue
         feature={RESEARCH_JOB_FEATURES}
-        title="Hasil olah riset dari Muse"
+        title="Hasil olah riset dari agen server"
       />
     </div>
   );
@@ -1150,6 +1239,8 @@ function VideoCardGrid({
   onToggleFavorite,
   onImport,
   onSave,
+  onAnalyze,
+  onAgent,
 }: {
   video: TrendingVideo;
   index: number;
@@ -1157,6 +1248,8 @@ function VideoCardGrid({
   onToggleFavorite: () => void;
   onImport: () => void;
   onSave: () => void;
+  onAnalyze: () => void;
+  onAgent: (action: ResearchAction) => void;
 }) {
   return (
     <motion.div
@@ -1276,7 +1369,7 @@ function VideoCardGrid({
               variant="outline"
               size="sm"
               className="h-10 gap-1 px-2 text-xs sm:h-7"
-              onClick={() => window.open(`/dashboard/video-studio/analyzer?video=${video.video_id}`, '_self')}
+              onClick={onAnalyze}
             >
               <BarChart3 className="h-3 w-3" /> Analisis
             </Button>
@@ -1292,7 +1385,7 @@ function VideoCardGrid({
               variant="outline"
               size="sm"
               className="h-10 gap-1 px-2 text-xs sm:h-7"
-              onClick={() => window.open(`/dashboard/ai-studio?mode=script`, '_self')}
+              onClick={() => onAgent('script')}
             >
               <PenLine className="h-3 w-3" /> Naskah
             </Button>
@@ -1300,7 +1393,7 @@ function VideoCardGrid({
               variant="outline"
               size="sm"
               className="h-10 gap-1 px-2 text-xs sm:h-7"
-              onClick={() => window.open(`/dashboard/thumbnail-studio`, '_self')}
+              onClick={() => onAgent('thumbnail')}
             >
               <ImageIcon className="h-3 w-3" /> Thumb
             </Button>
@@ -1308,7 +1401,7 @@ function VideoCardGrid({
               variant="outline"
               size="sm"
               className="h-10 gap-1 px-2 text-xs sm:h-7"
-              onClick={() => window.open(`/dashboard/video-studio/clipper?video=${video.video_id}`, '_self')}
+              onClick={() => onAgent('shorts')}
             >
               <Scissors className="h-3 w-3" /> Shorts
             </Button>
@@ -1349,6 +1442,8 @@ function VideoCardList({
   onToggleFavorite,
   onImport,
   onSave,
+  onAnalyze,
+  onAgent,
 }: {
   video: TrendingVideo;
   index: number;
@@ -1356,6 +1451,8 @@ function VideoCardList({
   onToggleFavorite: () => void;
   onImport: () => void;
   onSave: () => void;
+  onAnalyze: () => void;
+  onAgent: (action: ResearchAction) => void;
 }) {
   return (
     <motion.div
@@ -1470,7 +1567,7 @@ function VideoCardList({
                 variant="outline"
                 size="sm"
                 className="h-10 gap-1 px-2 text-xs sm:h-7"
-                onClick={() => window.open(`/dashboard/video-studio/analyzer?video=${video.video_id}`, '_self')}
+                onClick={onAnalyze}
               >
                 <BarChart3 className="h-3 w-3" /> Analisis
               </Button>
@@ -1486,7 +1583,7 @@ function VideoCardList({
                 variant="outline"
                 size="sm"
                 className="h-10 gap-1 px-2 text-xs sm:h-7"
-                onClick={() => window.open(`/dashboard/ai-studio?mode=script`, '_self')}
+                onClick={() => onAgent('script')}
               >
                 <PenLine className="h-3 w-3" /> Naskah
               </Button>
@@ -1494,7 +1591,7 @@ function VideoCardList({
                 variant="outline"
                 size="sm"
                 className="h-10 gap-1 px-2 text-xs sm:h-7"
-                onClick={() => window.open(`/dashboard/thumbnail-studio`, '_self')}
+                onClick={() => onAgent('thumbnail')}
               >
                 <ImageIcon className="h-3 w-3" /> Thumb
               </Button>
@@ -1502,7 +1599,7 @@ function VideoCardList({
                 variant="outline"
                 size="sm"
                 className="h-10 gap-1 px-2 text-xs sm:h-7"
-                onClick={() => window.open(`/dashboard/video-studio/clipper?video=${video.video_id}`, '_self')}
+                onClick={() => onAgent('shorts')}
               >
                 <Scissors className="h-3 w-3" /> Shorts
               </Button>

@@ -613,7 +613,7 @@ export default function TrendingTopicsPage() {
 
       <JobQueue
         feature={RESEARCH_JOB_FEATURES}
-        title="Hasil olah riset dari Muse"
+        title="Hasil olah riset dari agen server"
       />
     </div>
   );

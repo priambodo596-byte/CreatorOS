@@ -7,7 +7,8 @@ import { createContent, type ContentItem } from './content';
 
 /**
  * Pengolahan hasil riset (Research / Trending / Viral Finder / Keyword /
- * Competitor) menjadi pekerjaan antrean Muse atau bookmark Content.
+ * Competitor) menjadi pekerjaan agen server CreatorOS (worker selalu-nyala di VPS,
+ * kunci teks per pengguna) atau bookmark Content.
  *
  * Data riset adalah metadata pihak ketiga dari YouTube. Ia hanya boleh
  * dipakai untuk menganalisis pola (format, sudut, struktur judul/hook),
@@ -37,12 +38,15 @@ export interface ResearchItem {
   scopeLabel: string;
 }
 
-export type ResearchAction = 'pattern' | 'ideas' | 'hook';
+export type ResearchAction = 'pattern' | 'ideas' | 'hook' | 'script' | 'thumbnail' | 'shorts';
 
 export const RESEARCH_ACTION_FEATURE: Record<ResearchAction, string> = {
   pattern: 'research-pattern',
   ideas: 'research-ideas',
   hook: 'research-hook',
+  script: 'research-script',
+  thumbnail: 'research-thumbnail',
+  shorts: 'research-shorts',
 };
 
 /** Feature tags panel hasil olah riset (JobQueue) di halaman-halaman riset. */
@@ -50,18 +54,29 @@ export const RESEARCH_JOB_FEATURES: string[] = [
   RESEARCH_ACTION_FEATURE.pattern,
   RESEARCH_ACTION_FEATURE.ideas,
   RESEARCH_ACTION_FEATURE.hook,
+  RESEARCH_ACTION_FEATURE.script,
+  RESEARCH_ACTION_FEATURE.thumbnail,
+  RESEARCH_ACTION_FEATURE.shorts,
+  // Job render thumbnail yang dibuat agen dari konsep thumbnail tren.
+  'thumbnail-generate',
 ];
 
 export const RESEARCH_ACTION_LABEL: Record<ResearchAction, string> = {
   pattern: 'Analisis pola',
   ideas: 'Buat ide konten',
   hook: 'Hook orisinal',
+  script: 'Buat naskah',
+  thumbnail: 'Ide thumbnail',
+  shorts: 'Rencana Shorts',
 };
 
 const RESEARCH_ACTION_KIND: Record<ResearchAction, AIStudioJobKind> = {
   pattern: 'chat',
   ideas: 'chat',
   hook: 'hook',
+  script: 'script',
+  thumbnail: 'chat',
+  shorts: 'chat',
 };
 
 const RESEARCH_SOURCE_LABEL: Record<ResearchSource, string> = {
@@ -157,6 +172,35 @@ export function buildResearchPrompt(action: ResearchAction, item: ResearchItem):
     ].join('\n');
   }
 
+  if (action === 'script') {
+    return [
+      ...header,
+      'Tugas — naskah video orisinal siap approval:',
+      'Buat SATU naskah video orisinal untuk Pridev yang terinspirasi pola item tren ini (bukan tiruan judul/isi aslinya), format Shorts/Reels vertikal 30-60 detik, karakter bergerak dan berbicara, hook 2 detik pertama, dialog per karakter, caption panjang, dan cliffhanger tanpa menjanjikan tanggal lanjutan.',
+      'Format keluaran WAJIB: baris pertama "JUDUL: <judul draft>", baris kedua "USULAN_JAM: <HH:MM> WIB", lalu isi naskah LENGKAP (hook, dialog per adegan, teks layar, caption, hashtag, disclosure AI). Draft ini masuk menu Approval Rio; tidak ada yang diterbitkan otomatis.',
+    ].join('\n');
+  }
+
+  if (action === 'shorts') {
+    return [
+      ...header,
+      'Tugas — rencana Shorts orisinal siap approval:',
+      'Buat SATU rencana Shorts orisinal untuk Pridev dari pola item tren ini. DILARANG mengklip/mengunduh/meniru video pihak ketiga itu; ini rencana produksi video Rio sendiri: konsep, hook 2 detik pertama, urutan adegan vertikal 9:16 per detik (total 30-60 detik), dialog/teks layar, caption, dan hashtag.',
+      'Format keluaran WAJIB: baris pertama "JUDUL: <judul draft>", baris kedua "USULAN_JAM: <HH:MM> WIB", lalu isi rencana LENGKAP. Draft ini masuk menu Approval Rio; tidak ada yang diterbitkan otomatis.',
+    ].join('\n');
+  }
+
+  if (action === 'thumbnail') {
+    return [
+      ...header,
+      'Tugas — konsep thumbnail orisinal:',
+      'Buat 3 konsep thumbnail orisinal untuk video Pridev yang terinspirasi pola item tren ini (jangan menyalin thumbnail/judul aslinya). Tiap konsep: teks hook besar maksimal 4 kata, komposisi visual, warna dominan, dan alasan singkat.',
+      'WAJIB akhiri dengan SATU blok JSON persis bentuk ini:',
+      '{"concepts":[{"hook_text":"...","visual":"...","warna":"...","alasan":"..."}],"best_hook_text":"<hook_text konsep terbaik>","best_title":"<judul video orisinal untuk thumbnail itu>"}',
+      'Konsep terbaik akan dirender worker server jadi gambar thumbnail 1280x720 dan tersimpan di Saved Thumbnails + Asset Library.',
+    ].join('\n');
+  }
+
   return [
     ...header,
     'Tugas — hook/judul orisinal:',
@@ -169,9 +213,10 @@ export function buildResearchPrompt(action: ResearchAction, item: ResearchItem):
 }
 
 /**
- * Masukkan pengolahan item riset ke antrean ai_studio_jobs. Modal proses
- * global dibuka oleh enqueueAIStudioJob; hasil muncul di panel JobQueue
- * ber-feature research-* di halaman asal.
+ * Masukkan pengolahan item riset ke antrean ai_studio_jobs untuk agen
+ * server CreatorOS. Modal proses global dibuka oleh enqueueAIStudioJob;
+ * hasil muncul di panel JobQueue ber-feature research-* di halaman asal,
+ * draft naskah/Shorts masuk menu Approval.
  */
 export async function enqueueResearchAction(
   action: ResearchAction,
@@ -184,6 +229,8 @@ export async function enqueueResearchAction(
   };
   if (action === 'ideas') params.save_to = 'content';
   if (action === 'hook') params.save_to = 'publishing_draft';
+  if (action === 'script' || action === 'shorts') params.save_to = 'approval';
+  if (action === 'thumbnail') params.save_to = 'thumbnail_render';
 
   return enqueueAIStudioJob({
     kind: RESEARCH_ACTION_KIND[action],

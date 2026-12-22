@@ -468,6 +468,11 @@ function systemForFeature(feature: string): string {
       " Akhiri jawaban dengan SATU blok JSON persis bentuk " +
       '{"ringkasan":"...","urutan":[1,2],"trim_saran":[{"klip":1,"awal":0,"akhir":10,"alasan":"..."}],"judul":["...","...","..."],"hook":"...","caption":"...","teks_thumbnail":"..."} ' +
       "berisi saran edit yang sama dengan ringkasanmu. Kamu hanya membaca metadata klip, bukan menonton videonya.";
+  } else if (feature === "research-thumbnail") {
+    system +=
+      " Akhiri jawaban dengan SATU blok JSON persis bentuk " +
+      '{"concepts":[{"hook_text":"...","visual":"...","warna":"...","alasan":"..."}],"best_hook_text":"...","best_title":"..."} ' +
+      "berisi konsep thumbnail yang sama dengan ringkasanmu.";
   } else if (feature === "research-hook") {
     system +=
       " Akhiri jawaban dengan SATU blok JSON persis bentuk " +
@@ -488,6 +493,92 @@ function isTextJob(job: JobRow, nowMs: number): boolean {
     : NaN;
   if (!Number.isNaN(retryAfter) && retryAfter > nowMs) return false;
   return true;
+}
+
+// Draft agen dari card Trending (naskah/rencana Shorts) masuk menu
+// Approval sebagai agent_approvals pending; dedupe per job lewat
+// provider->>job_id supaya retry tidak membuat draft dobel.
+async function saveApprovalDraft(
+  job: JobRow,
+  feature: string,
+  resultText: string,
+  providerMeta: Record<string, unknown>,
+): Promise<string | null> {
+  const db = svc();
+  const { data: existing } = await db.from("agent_approvals")
+    .select("id").eq("user_id", job.user_id)
+    .eq("provider->>job_id", job.id).maybeSingle();
+  if (existing?.id) return String(existing.id);
+  const lines = resultText.trim().split(/\r?\n/);
+  let title = "";
+  let suggested: string | null = null;
+  const bodyLines: string[] = [];
+  for (const line of lines) {
+    const tm = !title && bodyLines.length === 0
+      ? line.match(/^\s*JUDUL\s*:\s*(.+?)\s*$/i)
+      : null;
+    if (tm) { title = tm[1].replace(/^["\u201c]|["\u201d]$/g, "").trim(); continue; }
+    const um = !suggested && bodyLines.length === 0
+      ? line.match(/^\s*USULAN[ _]JAM\s*:\s*(\d{1,2})[.:](\d{2})\s*(WIB)?\s*$/i)
+      : null;
+    if (um && Number(um[1]) <= 23 && Number(um[2]) <= 59) {
+      const wibNow = new Date(Date.now() + 7 * 3600_000);
+      let cand = Date.UTC(wibNow.getUTCFullYear(), wibNow.getUTCMonth(),
+        wibNow.getUTCDate(), Number(um[1]), Number(um[2])) - 7 * 3600_000;
+      if (cand <= Date.now()) cand += 86_400_000;
+      suggested = new Date(cand).toISOString();
+      continue;
+    }
+    bodyLines.push(line);
+  }
+  const fallback = feature === "research-shorts"
+    ? "Rencana Shorts dari tren"
+    : "Naskah dari tren";
+  const { data, error } = await db.from("agent_approvals").insert({
+    user_id: job.user_id,
+    agent_id: null,
+    agent_run_id: null,
+    preset_key: feature,
+    title: (title || fallback).slice(0, 300),
+    body: bodyLines.join("\n").trim() || resultText.trim(),
+    suggested_publish_at: suggested,
+    status: "pending",
+    provider: { ...providerMeta, job_id: job.id, feature, source: "trending-card" },
+  }).select("id");
+  if (error || !data?.length) return null;
+  return String(data[0].id);
+}
+
+// Konsep thumbnail terbaik dari agen diteruskan ke job render
+// thumbnail-generate (worker server) supaya jadi gambar nyata.
+async function enqueueThumbnailRender(
+  job: JobRow,
+  hookText: string,
+  title: string,
+): Promise<string | null> {
+  const { data, error } = await svc().from("ai_studio_jobs").insert({
+    user_id: job.user_id,
+    kind: "chat",
+    prompt:
+      `Render thumbnail 1280x720 orisinal untuk video berjudul "${title}" ` +
+      `dengan teks hook besar "${hookText}". Latar gradien + teks hook, ` +
+      "simpan ke Saved Thumbnails + Asset Library. Ini render lokal " +
+      "worker server, bukan AI image generator; jangan mengarang skor CTR.",
+    params: {
+      feature: "thumbnail-generate",
+      title,
+      hook_text: hookText,
+      source: "trending-card",
+      parent_job_id: job.id,
+      save_to: {
+        table: "assets", type: "image", category: "thumbnails",
+        storage_bucket: "assets", metadata_source: "thumbnail-generate",
+      },
+    },
+    status: "pending",
+  }).select("id");
+  if (error || !data?.length) return null;
+  return String(data[0].id);
 }
 
 async function processOneJob(
@@ -670,6 +761,23 @@ async function processOneJob(
       caption: String(parsed.caption ?? ""),
       teks_thumbnail: String(parsed.teks_thumbnail ?? ""),
     };
+  }
+  if (feature === "research-script" || feature === "research-shorts") {
+    result.approval_id = await saveApprovalDraft(
+      job, feature, resultText,
+      result.provider as Record<string, unknown>,
+    );
+  }
+  if (feature === "research-thumbnail") {
+    const parsed = extractJson(resultText) ?? {};
+    const concepts = Array.isArray(parsed.concepts) ? parsed.concepts : [];
+    result.thumbnail_concepts = concepts;
+    const hookText = String(parsed.best_hook_text ?? "").trim() ||
+      String((concepts[0] as Record<string, unknown> | undefined)?.hook_text ?? "").trim();
+    const title = String(parsed.best_title ?? "").trim() || "Video Pridev";
+    if (hookText) {
+      result.thumbnail_job_id = await enqueueThumbnailRender(job, hookText, title);
+    }
   }
   if (feature === "research-ideas" || feature === "research-hook") {
     const parsed = extractJson(resultText) ?? {};

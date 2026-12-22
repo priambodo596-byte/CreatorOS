@@ -10,6 +10,9 @@ import {
   Loader2,
   PenLine,
   ScanSearch,
+  Clapperboard,
+  Image as ImageIcon,
+  Scissors,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -38,11 +41,15 @@ const ACTION_BUTTONS: { action: ResearchAction; icon: typeof ScanSearch }[] = [
   { action: 'pattern', icon: ScanSearch },
   { action: 'ideas', icon: Lightbulb },
   { action: 'hook', icon: PenLine },
+  { action: 'script', icon: Clapperboard },
+  { action: 'thumbnail', icon: ImageIcon },
+  { action: 'shorts', icon: Scissors },
 ];
 
 /**
  * Tombol mengolah satu item riset: analisis pola / ide konten / hook
- * orisinal lewat antrean Muse, atau simpan sebagai bookmark riset di
+ * orisinal lewat agen server CreatorOS (naskah/rencana Shorts masuk
+ * Approval, thumbnail dirender worker), atau simpan bookmark riset di
  * Content. Status yang ditampilkan jujur: "masuk antrean" bukan "selesai",
  * dan kegagalan ditampilkan apa adanya.
  */
@@ -64,14 +71,21 @@ export function ResearchActions({
     setStatus(null);
     try {
       await enqueueResearchAction(action, item);
+      const toApproval = action === 'script' || action === 'shorts';
       setStatus({
         kind: 'success',
-        message: `“${RESEARCH_ACTION_LABEL[action]}” masuk antrean Muse. Hasilnya muncul di panel Hasil olah riset di halaman ini setelah dikerjakan.`,
+        message: toApproval
+          ? `“${RESEARCH_ACTION_LABEL[action]}” dikerjakan agen server. Draftnya masuk menu Approval untuk kamu setujui/revisi/tolak; tidak publish otomatis.`
+          : action === 'thumbnail'
+            ? '“Ide thumbnail” dikerjakan agen server, konsep terbaik dirender jadi gambar 1280x720 di Saved Thumbnails + Asset Library. Hasilnya muncul di panel hasil di halaman ini.'
+            : `“${RESEARCH_ACTION_LABEL[action]}” dikerjakan agen server. Hasilnya muncul di panel hasil olah riset di halaman ini.`,
+        href: toApproval ? '/dashboard/approval' : undefined,
+        hrefLabel: toApproval ? 'Buka Approval' : undefined,
       });
     } catch (e) {
       setStatus({
         kind: 'error',
-        message: e instanceof Error ? e.message : 'Gagal memasukkan ke antrean Muse.',
+        message: e instanceof Error ? e.message : 'Gagal mengirim ke agen server.',
       });
     } finally {
       setBusy(null);
