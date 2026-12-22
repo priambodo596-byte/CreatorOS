@@ -4,6 +4,7 @@ import {
   type AgentApprovalRow,
 } from './agent-approvals';
 import type { PipelineStage, VideoPipeline } from './video-pipeline';
+import { cleanPublicTitle } from './video-standard.mjs';
 
 /**
  * Kotak masuk Approval terpadu (menu Approval tersendiri).
@@ -134,7 +135,7 @@ export async function fetchApprovalInbox(): Promise<ApprovalInboxItem[]> {
     items.push({
       key: `stage:${stageRow.id}`,
       kind: 'pipeline-gate',
-      title: pipeline.idea,
+      title: cleanPublicTitle(pipeline.idea) || 'Video pipeline',
       source: `Pipeline Video · Tahap ${stageRow.stage_no} ${stageRow.title}`,
       body: stageRow.result_text ?? '(hasil tahap belum ada teksnya)',
       provider: stageRow.provider ?? null,
@@ -152,7 +153,7 @@ export async function fetchApprovalInbox(): Promise<ApprovalInboxItem[]> {
     items.push({
       key: `publish:${pipeline.id}`,
       kind: 'publish',
-      title: pipeline.idea,
+      title: cleanPublicTitle(pipeline.idea) || 'Video pipeline',
       source: 'Pipeline Video · Siap publish',
       body:
         'Approval final sudah kamu setujui dan draft Content + Publishing sudah dibuat. ' +

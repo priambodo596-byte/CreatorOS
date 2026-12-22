@@ -138,7 +138,8 @@ def enqueue_next(pipeline, stage_no, revision_note=None):
             "public_url", "duration_seconds", "width", "height",
             "has_audio", "size_bytes", "scene_count", "voice_source",
             "visual_source", "animation", "music_source", "characters",
-            "verses", "lyrics") if video.get(k) is not None}
+            "frame_title", "internal_text_on_frame", "background",
+            "character_specs", "verses", "lyrics") if video.get(k) is not None}
         video_evidence = json.dumps(keep, ensure_ascii=False)
     prompt = build_prompt(stage_no, pipeline, previous, revision_note,
                           video_evidence)
@@ -240,6 +241,35 @@ def render_video(pipeline):
     finally:
         lock_fh.close()
 
+
+
+INTERNAL_FRAME_MARKERS = ("master production prompt", "production prompt",
+                          "role ai agent", "handoff", "catatan kerja")
+
+def qc_metadata_problems(pipeline):
+    """Gerbang QC deterministik dari metadata render tahap 5.
+
+    Kasus 22 Des 2026: banner MASTER PRODUCTION PROMPT lolos sampai
+    Approval karena QC teks hanya memberi verdict, worker tetap maju.
+    Sekarang metadata frame diperiksa mesin sebelum tahap 7.
+    """
+    _, stages = queue.api(
+        "GET", f"{STAGES}?select=provider&pipeline_id=eq.{pipeline['id']}"
+               "&stage_no=eq.5")
+    video = (((stages or [{}])[0].get("provider") or {}).get("video") or {})
+    problems = []
+    if not video:
+        return ["File video hasil render tahap 5 belum ada."]
+    if video.get("internal_text_on_frame") is True:
+        problems.append("Teks internal/prompt tampil di frame video.")
+    frame_title = str(video.get("frame_title") or "").lower()
+    if any(m in frame_title for m in INTERNAL_FRAME_MARKERS):
+        problems.append(f"Banner frame berisi teks internal: {video.get('frame_title')}")
+    fmt = (pipeline.get("format") or "").lower()
+    dur = float(video.get("duration_seconds") or 0)
+    if "30-60" in fmt and dur and dur < 30:
+        problems.append(f"Durasi {dur:.1f} detik di bawah rentang format 30-60 detik.")
+    return problems
 
 def sweep_missing_videos(actions):
     """Pipeline lama tahap 5 done tapi belum punya file video: render."""
@@ -359,6 +389,45 @@ def main():
                       prefer="return=representation")
             actions.append({"pipeline": pipeline["id"], "stage": 9, "action": "done"})
         elif stage["stage_no"] < 7:
+            if stage["stage_no"] == 6:
+                problems = qc_metadata_problems(pipeline)
+                if problems and (stage.get("return_count") or 0) < 1:
+                    # QC menolak: render ulang dengan renderer standar
+                    # baru, lalu QC memeriksa lagi. Tidak diteruskan
+                    # ke Approval final.
+                    queue.api("PATCH", f"{STAGES}?id=eq.{stage['id']}",
+                              {"return_count": (stage.get("return_count") or 0) + 1,
+                               "error_message": "QC menolak: " + "; ".join(problems)},
+                              prefer="return=representation")
+                    log_message(pipeline, 6, 5, "return",
+                                "Agen QC menolak hasil render: " + "; ".join(problems)
+                                + " Agen Produksi render ulang.",
+                                {"problems": problems}, status="returned")
+                    rendered = render_video(pipeline)
+                    job_id = enqueue_next(
+                        pipeline, 6,
+                        revision_note="Render ulang selesai setelah QC menolak: "
+                        + "; ".join(problems)
+                        + " Periksa metadata frame baru (frame_title, "
+                          "internal_text_on_frame, background, character_specs).")
+                    actions.append({**{"pipeline": pipeline["id"], "stage": 6,
+                                       "action": "qc_rejected_rerender",
+                                       "problems": problems,
+                                       "render_ok": rendered.get("ok")}})
+                    continue
+                if problems:
+                    queue.api("PATCH", f"{STAGES}?id=eq.{stage['id']}",
+                              {"status": "failed",
+                               "error_message": "QC menolak setelah render ulang: "
+                               + "; ".join(problems)},
+                              prefer="return=representation")
+                    queue.api("PATCH", f"{PIPELINES}?id=eq.{pipeline['id']}",
+                              {"status": "failed", "current_stage": 6},
+                              prefer="return=representation")
+                    actions.append({"pipeline": pipeline["id"], "stage": 6,
+                                    "action": "qc_rejected_final",
+                                    "problems": problems})
+                    continue
             if stage["stage_no"] == 5:
                 blocked = vegetable_world_blocked(pipeline)
                 if blocked:

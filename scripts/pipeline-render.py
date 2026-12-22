@@ -142,9 +142,107 @@ def parse_scenes(script_text):
         return scenes[:60]
     return [{'speaker':'Narator','text':t} for t in parse_narration(script_text)]
 
+
+# --- Standar frame bersih (22 Des 2026, kasus banner MASTER PRODUCTION
+# PROMPT): teks internal/prompt tidak pernah digambar di video.
+INTERNAL_PATTERNS = [re.compile(x, re.I) for x in (
+    r"master\s+production\s+prompt", r"production\s+prompt", r"\bprompt\b",
+    r"role\s+ai\s+agent", r"tahap\s+\d+\s*/\s*9", r"handoff",
+    r"standar\s+video\s+creatoros", r"catatan\s+kerja", r"paket\s+produksi")]
+
+def is_internal_text(text):
+    t = str(text or "").strip()
+    return bool(t) and any(rx.search(t) for rx in INTERNAL_PATTERNS)
+
+def clean_public_title(idea):
+    """Judul publik bersih dari ide/prompt Rio; '' bila tidak ada."""
+    raw = str(idea or "")
+    m = re.search(r'judul\s*:\s*"?([^"\n.]{3,80})"?', raw, re.I)
+    if m and not is_internal_text(m.group(1)):
+        return m.group(1).strip()
+    for line in raw.splitlines()[:8]:
+        t = re.sub(r"\*+", "", line.lstrip("# ").strip()).strip()
+        if 3 <= len(t) <= 70 and not is_internal_text(t) and not re.match(
+                r"(2d|3d|animated|animation|movie|film|video|shorts|reels)\b", t, re.I):
+            if len(raw.strip()) <= 120 or line.strip().startswith("#"):
+                return t
+    return raw.strip().splitlines()[0][:70] if 0 < len(raw.strip()) <= 120 else ""
+
+COLOR_WORDS = {
+    "merah muda": (244, 114, 182), "merah": (220, 38, 38),
+    "kuning": (234, 179, 8), "biru": (37, 99, 235), "hijau": (22, 163, 74),
+    "oranye": (249, 115, 22), "jingga": (249, 115, 22),
+    "ungu": (147, 51, 234), "cokelat": (146, 64, 14), "coklat": (146, 64, 14),
+    "putih": (248, 250, 252), "hitam": (30, 27, 25), "abu": (100, 116, 139),
+    "pink": (244, 114, 182), "toska": (20, 184, 166), "krem": (214, 196, 160),
+}
+def _color_after(text, keywords):
+    low = text.lower()
+    for kw in keywords:
+        i = low.find(kw)
+        if i >= 0:
+            seg = low[i:i + 60].split(",")[0].split(";")[0]
+            hits = [(seg.find(word), -len(word), word) for word in COLOR_WORDS
+                    if word in seg]
+            if hits:
+                return COLOR_WORDS[sorted(hits)[0][2]]
+    return None
+
+def parse_character_specs(text):
+    """Spek visual per tokoh dari brief/naskah: warna kaos/celana/tas,
+    rambut, aksesori. Dipakai renderer agar karakter konsisten sesuai
+    cerita, bukan warna hash nama."""
+    specs = {}
+    raw = str(text or "")
+    # Blok "NAMA:\n<deskripsi>" atau "NAMA — deskripsi"
+    for m in re.finditer(r"(?m)^\s*(?:[-*]\s*)?\*{0,2}([A-Z][A-Za-zÀ-ÿ ]{1,24}?)\*{0,2}\s*[:—-]\s*\n?([^\n]{10,220})", raw):
+        name = re.sub(r"\s+", " ", m.group(1)).strip().title()
+        desc = m.group(2).strip()
+        low = desc.lower()
+        if name.lower() in ("judul", "genre", "format", "durasi", "visual style",
+                            "bahasa dialog", "mood", "target penonton", "catatan"):
+            continue
+        if not any(k in low for k in ("kaos", "baju", "pakaian", "rambut", "celana", "anak", "kakek", "perempuan", "laki")):
+            continue
+        shirt = _color_after(desc, ("kaos", "baju", "pakaian", "seragam"))
+        pants = _color_after(desc, ("celana",))
+        if not shirt and not pants:
+            continue
+        specs[name] = {
+            "desc": desc[:160],
+            "shirt": shirt,
+            "pants": pants,
+            "bag": _color_after(desc, ("tas",)),
+            "hair": _color_after(desc, ("rambut",)),
+            "ponytail": any(k in low for k in ("kuncir", "dikuncir", "ponytail")),
+            "female": "perempuan" in low,
+            "elder": any(k in low for k in ("kakek", "nenek", "70 tahun", "tongkat")),
+            "staff": "tongkat" in low,
+            "chubby": "gemuk" in low,
+        }
+    return specs
+
+def detect_background(text):
+    low = str(text or "").lower()
+    if any(k in low for k in ("hutan", "lembah", "jalan setapak", "pohon beringin", "rimba")):
+        return "hutan-setapak"
+    if any(k in low for k in ("desa", "kampung", "halaman rumah")):
+        return "desa"
+    if any(k in low for k in ("dapur", "kulkas", "warung", "toko", "pasar")):
+        return "warung"
+    if any(k in low for k in ("kebun", "sawah", "ladang", "taman")):
+        return "kebun"
+    if any(k in low for k in ("sekolah", "kelas")):
+        return "sekolah"
+    return "luar-ruang"
+
+SPECS = {}
+BG_KIND = "luar-ruang"
+
 CHAR_COLORS=[(249,115,22),(34,197,94),(14,165,233),(236,72,153),(234,179,8),(168,85,247),(239,68,68),(20,184,166)]
 def char_color(name):
-    return CHAR_COLORS[sum(name.encode())%len(CHAR_COLORS)]
+    spec = SPECS.get(str(name).title()) or {}
+    return spec.get("shirt") or CHAR_COLORS[sum(name.encode())%len(CHAR_COLORS)]
 
 def draw_character(d, name, cx, cy, scale, expr, active, t=0.0, mouth=0.0, phase=0.0):
     """Karakter ilustrasi vektor orisinal, konsisten per nama tokoh."""
@@ -154,13 +252,15 @@ def draw_character(d, name, cx, cy, scale, expr, active, t=0.0, mouth=0.0, phase
     sway = math.sin(t*2.6+phase)*(10 if active else 5)*s
     cx = cx + sway; cy = cy - bounce
     # bayangan + kaki/lengan
-    d.ellipse([cx-70*s,cy+150*s,cx+70*s,cy+178*s],fill=(0,0,0,70))
+    d.ellipse([cx-66*s,cy+196*s,cx+66*s,cy+220*s],fill=(0,0,0,60))
     arm_y=cy+40*s
     wave=math.sin(t*9.0+phase)*(46 if active else 14)*s
-    d.line([cx-45*s,arm_y,cx-105*s,arm_y-30*s+wave],fill=(60,40,30),width=max(5,int(13*s)))
-    d.line([cx+45*s,arm_y,cx+105*s,arm_y-30*s-wave],fill=(60,40,30),width=max(5,int(13*s)))
-    for hx,hy in [(cx-105*s,arm_y-30*s+wave),(cx+105*s,arm_y-30*s-wave)]:
-        d.ellipse([hx-13*s,hy-13*s,hx+13*s,hy+13*s],fill=(255,205,160))
+    is_veg = any(k in low for k in ('wortel','bayam','timun','tomat','cabai','bawang','kentang','brokoli'))
+    if is_veg:
+        d.line([cx-45*s,arm_y,cx-105*s,arm_y-30*s+wave],fill=(60,40,30),width=max(5,int(13*s)))
+        d.line([cx+45*s,arm_y,cx+105*s,arm_y-30*s-wave],fill=(60,40,30),width=max(5,int(13*s)))
+        for hx,hy in [(cx-105*s,arm_y-30*s+wave),(cx+105*s,arm_y-30*s-wave)]:
+            d.ellipse([hx-13*s,hy-13*s,hx+13*s,hy+13*s],fill=(255,205,160))
     if 'wortel' in low:
         d.polygon([(cx-62*s,cy-95*s),(cx+62*s,cy-95*s),(cx,cy+165*s)],fill=(249,115,22),outline=(154,52,18))
         leaf=math.sin(t*6.0+phase)*16*s
@@ -180,11 +280,70 @@ def draw_character(d, name, cx, cy, scale, expr, active, t=0.0, mouth=0.0, phase
         d.ellipse([cx-82*s,cy-105*s,cx+82*s,cy+130*s],fill=col,outline=(0,0,0,90))
         d.polygon([(cx-35*s,cy-100*s),(cx,cy-165*s),(cx+38*s,cy-100*s)],fill=(34,197,94))
         face_y=cy-5*s
-    else:  # tokoh manusia generik
-        d.rounded_rectangle([cx-62*s,cy+25*s,cx+62*s,cy+165*s],int(30*s),fill=col,outline=(0,0,0,80))
-        d.ellipse([cx-58*s,cy-118*s,cx+58*s,cy+8*s],fill=(255,205,160),outline=(120,72,40))
-        d.pieslice([cx-60*s,cy-128*s,cx+60*s,cy-18*s],180,360,fill=(55,38,28))
-        face_y=cy-48*s
+    else:  # tokoh manusia ilustrasi detail sesuai spek cerita
+        spec = SPECS.get(str(name).title()) or {}
+        shirt = spec.get("shirt") or col
+        pants = spec.get("pants") or (120, 84, 50)
+        bag = spec.get("bag")
+        hair = spec.get("hair") or (38, 28, 22)
+        skin = (255, 205, 160)
+        wide = 1.18 if spec.get("chubby") else 1.0
+        walk = math.sin(t * 7.0 + phase) * (16 if active else 9) * s
+        # kaki berjalan bergantian + sepatu
+        for side, ph in ((-1, walk), (1, -walk)):
+            hip_x = cx + side * 26 * s * wide
+            foot_x = hip_x + ph
+            foot_y = cy + 205 * s - abs(ph) * 0.35
+            d.line([hip_x, cy + 118 * s, (hip_x + foot_x) / 2, cy + 165 * s],
+                   fill=skin, width=max(6, int(17 * s)))
+            d.line([(hip_x + foot_x) / 2, cy + 165 * s, foot_x, foot_y],
+                   fill=skin, width=max(6, int(15 * s)))
+            d.rounded_rectangle([foot_x - 17 * s, foot_y - 6 * s, foot_x + 22 * s, foot_y + 9 * s],
+                                max(1,int(5 * s)), fill=(70, 45, 30), outline=(40, 26, 18))
+        # celana pendek
+        d.rounded_rectangle([cx - 52 * s * wide, cy + 78 * s, cx + 52 * s * wide, cy + 128 * s],
+                            int(14 * s), fill=pants, outline=(0, 0, 0, 90))
+        d.line([cx, cy + 86 * s, cx, cy + 126 * s], fill=(0, 0, 0, 70), width=max(2, int(3 * s)))
+        # torso kaos dengan bayangan sisi + kerah
+        d.rounded_rectangle([cx - 58 * s * wide, cy - 8 * s, cx + 58 * s * wide, cy + 92 * s],
+                            int(24 * s), fill=shirt, outline=(0, 0, 0, 90))
+        d.rounded_rectangle([cx + 18 * s * wide, cy - 4 * s, cx + 56 * s * wide, cy + 88 * s],
+                            int(20 * s), fill=(0, 0, 0, 36))
+        d.pieslice([cx - 24 * s, cy - 24 * s, cx + 24 * s, cy + 16 * s], 0, 180, fill=skin)
+        # tali tas punggung
+        if bag:
+            for side in (-1, 1):
+                d.line([cx + side * 34 * s, cy + 2 * s, cx + side * 46 * s, cy + 84 * s],
+                       fill=bag, width=max(5, int(13 * s)))
+        # lengan baju + tangan (di atas torso)
+        for side, wy in ((-1, wave), (1, -wave)):
+            sx, sy = cx + side * 52 * s * wide, cy + 16 * s
+            hx, hy = cx + side * 88 * s, cy + 96 * s + wy * 0.45
+            d.line([sx, sy, (sx + hx) / 2, (sy + hy) / 2], fill=shirt, width=max(7, int(22 * s)))
+            d.line([(sx + hx) / 2, (sy + hy) / 2, hx, hy], fill=skin, width=max(6, int(15 * s)))
+            d.ellipse([hx - 12 * s, hy - 12 * s, hx + 12 * s, hy + 12 * s], fill=skin, outline=(160, 105, 70))
+        # tongkat kakek
+        if spec.get("staff"):
+            d.line([cx + 108 * s, cy - 30 * s, cx + 122 * s, cy + 205 * s],
+                   fill=(110, 72, 40), width=max(5, int(10 * s)))
+        # leher, telinga, kepala
+        d.rectangle([cx - 15 * s, cy - 34 * s, cx + 15 * s, cy - 2 * s], fill=(240, 188, 140))
+        for side in (-1, 1):
+            d.ellipse([cx + side * 56 * s - 11 * s, cy - 66 * s, cx + side * 56 * s + 11 * s, cy - 38 * s],
+                      fill=skin, outline=(160, 105, 70))
+        d.ellipse([cx - 58 * s, cy - 122 * s, cx + 58 * s, cy + 2 * s], fill=skin, outline=(120, 72, 40))
+        # rambut: kuncir / putih kakek / pendek berponi
+        if spec.get("ponytail") or spec.get("female"):
+            d.ellipse([cx + 44 * s, cy - 116 * s, cx + 86 * s, cy - 30 * s], fill=hair)
+            d.ellipse([cx + 40 * s, cy - 122 * s, cx + 66 * s, cy - 96 * s], fill=(220, 38, 38))
+        d.pieslice([cx - 60 * s, cy - 132 * s, cx + 60 * s, cy - 22 * s], 180, 360, fill=hair)
+        d.polygon([(cx - 58 * s, cy - 84 * s), (cx - 20 * s, cy - 104 * s),
+                   (cx + 14 * s, cy - 86 * s), (cx + 44 * s, cy - 102 * s),
+                   (cx + 58 * s, cy - 82 * s), (cx + 58 * s, cy - 66 * s),
+                   (cx - 58 * s, cy - 66 * s)], fill=hair)
+        if spec.get("elder"):
+            d.pieslice([cx - 46 * s, cy - 44 * s, cx + 46 * s, cy + 34 * s], 20, 160, fill=(235, 235, 230))
+        face_y = cy - 52 * s
     # wajah: mata, alis, mulut berubah per adegan
     eye_dx=27*s; eye_r=(11 if expr%3 else 8)*s
     blink = (t+phase) % 3.1 < 0.13
@@ -199,7 +358,7 @@ def draw_character(d, name, cx, cy, scale, expr, active, t=0.0, mouth=0.0, phase
     d.line([cx+14*s,face_y-34*s,cx+42*s,face_y-28*s+brow],fill=(40,30,25),width=max(3,int(6*s)))
     # Mulut membuka-menutup mengikuti amplitudo suara dialog (lip-sync).
     if active:
-        mh=(6+44*max(0.0,min(1.0,mouth)))*s; mw=(15+13*mouth)*s
+        mh=(5+26*max(0.0,min(1.0,mouth)))*s; mw=(12+8*mouth)*s
         d.ellipse([cx-mw,face_y+40*s-mh/2,cx+mw,face_y+40*s+mh/2],fill=(120,35,35))
         if mouth>0.25:
             d.ellipse([cx-mw*0.55,face_y+40*s+mh*0.08,cx+mw*0.55,face_y+40*s+mh*0.42],fill=(244,114,182))
@@ -207,25 +366,93 @@ def draw_character(d, name, cx, cy, scale, expr, active, t=0.0, mouth=0.0, phase
         d.arc([cx-26*s,face_y+14*s,cx+26*s,face_y+54*s],15,165,fill=(90,35,35),width=max(3,int(6*s)))
     for dx in (-48,48):
         d.ellipse([cx+(dx-13)*s,face_y+16*s,cx+(dx+13)*s,face_y+36*s],fill=(244,114,182,120))
-    if active:
-        d.ellipse([cx-118*s,cy-190*s,cx+118*s,cy+190*s],outline=(255,255,255,190),width=max(3,int(5*s)))
+    # Penanda pembicara: cukup ukuran/bounce + balon dialog, tanpa oval.
 
 _BG_CACHE={}
+def _leaf(d, x, y, size, angle, col):
+    import math as _m
+    pts=[]
+    for a, r in ((0,1.0),(0.7,0.45),(1.5,0.55),(2.4,0.4),(3.14,0.15),(3.9,0.4),(4.7,0.55),(5.6,0.45)):
+        pts.append((x+_m.cos(angle+a)*size*r, y+_m.sin(angle+a)*size*r*0.55))
+    d.polygon(pts, fill=col)
+    d.line([x, y, x+_m.cos(angle)*size, y+_m.sin(angle)*size*0.55],
+           fill=(0,0,0,60), width=max(2,int(size*0.04)))
+
 def _background():
-    if (W,H) in _BG_CACHE: return _BG_CACHE[(W,H)]
+    """Latar ilustrasi berlapis sesuai lokasi cerita (bukan rak generik):
+    hutan tropis + jalan setapak tanah untuk cerita hutan/lembah,
+    desa/kebun/luar-ruang untuk lokasi lain. Deterministik per ukuran."""
+    key=(W,H,BG_KIND)
+    if key in _BG_CACHE: return _BG_CACHE[key]
+    import random
     from PIL import Image, ImageDraw
+    rng=random.Random(20261222 + W + H)
     vertical=H>W
-    img=Image.new('RGB',(W,H),(186,230,253)); d=ImageDraw.Draw(img,'RGBA')
+    forest = BG_KIND in ("hutan-setapak", "kebun")
+    img=Image.new('RGB',(W,H),(214,232,200) if forest else (186,230,253))
+    d=ImageDraw.Draw(img,'RGBA')
+    top=(238,244,205) if forest else (186,230,253)
+    bot=(120,160,105) if forest else (150,205,235)
     for y in range(H):
-        t=y/H; d.line([(0,y),(W,y)],fill=(int(186-70*t),int(230-80*t),int(253-60*t)))
-    shelf_ys=[int(H*0.30),int(H*0.52),int(H*0.74)] if vertical else [int(H*0.42),int(H*0.72)]
-    for sy in shelf_ys:
-        d.rounded_rectangle([int(W*0.05),sy,int(W*0.95),sy+18],8,fill=(255,255,255,210),outline=(100,160,190))
-    for i in range(7):
-        x=int(W*(0.10+i*0.13)); sy=shelf_ys[i%len(shelf_ys)]
-        d.rounded_rectangle([x,sy-58,x+44,sy],10,fill=CHAR_COLORS[i%len(CHAR_COLORS)]+(190,))
-    d.rectangle([0,int(H*0.86),W,H],fill=(71,85,105,255))
-    _BG_CACHE[(W,H)]=img; return img
+        t=y/H; d.line([(0,y),(W,y)],fill=tuple(int(top[i]+(bot[i]-top[i])*t) for i in range(3)))
+    horizon=int(H*0.62)
+    # pohon jauh berlapis (siluet makin gelap ke depan)
+    for layer, (col, base, hmin, hmax) in enumerate([
+            ((150,185,145), horizon, 0.30, 0.52),
+            ((105,155,105), int(H*0.70), 0.36, 0.62),
+            ((70,125,75), int(H*0.78), 0.42, 0.72)]):
+        for i in range(9-layer):
+            x=int(W*(i+rng.uniform(0.05,0.9))/max(1,8-layer))
+            th=int(H*rng.uniform(hmin,hmax)); tw=max(10,int(W*rng.uniform(0.02,0.045)))
+            d.rectangle([x-tw//2,base-th,x+tw//2,base],fill=col+(255,))
+            for j in range(5):
+                _leaf(d,x+rng.uniform(-tw*2.2,tw*2.2),base-th+rng.uniform(-30,60),
+                      rng.uniform(46,96)*(W/720),rng.uniform(0,6.28),col+(235,))
+    # tanah + jalan setapak perspektif ke tengah
+    d.rectangle([0,horizon,W,H],fill=(96,140,78) if forest else (110,175,95))
+    path_top=int(W*0.5); pw_top=int(W*0.07); pw_bot=int(W*0.42)
+    d.polygon([(path_top-pw_top,horizon),(path_top+pw_top,horizon),
+               (path_top+pw_bot,H),(path_top-pw_bot,H)],fill=(216,190,145))
+    d.polygon([(path_top-pw_top,horizon),(path_top,H),(path_top-pw_bot,H)],fill=(198,170,125))
+    for i in range(46):  # batu & tekstur tanah di setapak
+        t=rng.random(); y=int(horizon+(H-horizon)*t)
+        half=int(pw_top+(pw_bot-pw_top)*t)
+        x=path_top+rng.randint(-half,half); r=max(3,int(16*t)+3)
+        d.ellipse([x-r,y-r//2,x+r,y+r//2],fill=(168,150,120,200))
+    for i in range(90):  # rumput
+        x=rng.randint(0,W); y=rng.randint(horizon,H)
+        if abs(x-path_top) < pw_top+(pw_bot-pw_top)*((y-horizon)/max(1,H-horizon)):
+            continue
+        g=rng.randint(12,34)
+        d.line([x,y,x+rng.randint(-6,6),y-g],fill=(52,120,58,220),width=3)
+    # batang pohon besar kiri-kanan (bingkai hutan seperti referensi)
+    for side in (-1,1):
+        for k in range(3):
+            bx=int(W*(0.5+side*(0.34+k*0.11)))
+            bw=int(W*(0.075-k*0.014))
+            lean=int(side*W*0.05)
+            d.polygon([(bx-bw,H),(bx-bw+lean,0),(bx+bw+lean,0),(bx+bw,H)],fill=(112,78,50))
+            d.polygon([(bx,H),(bx+lean,0),(bx+bw+lean,0),(bx+bw,H)],fill=(88,60,38))
+            for yy in range(0,H,max(46,H//16)):
+                xx=bx+int(lean*(1-yy/H))
+                d.arc([xx-bw,yy,xx+bw,yy+44],10,170,fill=(70,48,30,170),width=4)
+            for j in range(6):
+                _leaf(d,bx+lean+rng.uniform(-70,70),rng.uniform(0,H*0.30),
+                      rng.uniform(70,130)*(W/720),rng.uniform(0,6.28),
+                      (34,110,58,240) if j%2 else (52,140,70,240))
+    # semak & daun besar foreground bawah
+    for i in range(26):
+        x=int(W*rng.uniform(-0.05,1.05)); y=int(H*rng.uniform(0.80,1.02))
+        if abs(x-path_top)<pw_bot*0.72 and y<H*0.94: continue
+        _leaf(d,x,y,rng.uniform(70,150)*(W/720),rng.uniform(-2.6,-0.4),
+              (28,105,52,245) if i%2 else (66,150,76,245))
+    if BG_KIND=="desa":
+        for hx,scale in ((int(W*0.14),1.0),(int(W*0.84),0.85)):
+            hy=horizon
+            d.rectangle([hx-70*scale,hy-90*scale,hx+70*scale,hy],fill=(238,224,196))
+            d.polygon([(hx-88*scale,hy-88*scale),(hx,hy-150*scale),(hx+88*scale,hy-88*scale)],fill=(160,82,48))
+            d.rectangle([hx-20*scale,hy-58*scale,hx+20*scale,hy],fill=(110,72,40))
+    _BG_CACHE[key]=img; return img
 
 def draw_scene(path, idx, total, scene, characters, title, t=0.0, mouth=0.0):
     img=draw_frame(idx,total,scene,characters,title,t,mouth)
@@ -236,51 +463,67 @@ def draw_frame(idx, total, scene, characters, title, t=0.0, mouth=0.0):
     vertical = H > W
     img = _background().copy()
     d = ImageDraw.Draw(img, 'RGBA')
-    f_title=ImageFont.truetype(FONT_BOLD,30 if vertical else 28)
-    f_name=ImageFont.truetype(FONT_BOLD,27)
-    f_sub=ImageFont.truetype(FONT_BOLD,31 if vertical else 30)
-    d.rounded_rectangle([28,26,W-28,82],18,fill=(15,23,42,190))
-    # Judul bisa berisi teks riset panjang: ambil baris pertama saja dan
-    # potong sebelum diukur, supaya loop textlength tidak O(n^2) per frame.
-    tt=' '.join(str(title).splitlines()[0].strip(' #*').upper().split())[:70] if str(title).strip() else '';
-    while d.textlength(tt,font=f_title)>W-90 and len(tt)>10: tt=tt[:-1]
-    d.text((W//2,54),tt,font=f_title,fill='white',anchor='mm')
-    speaker=scene['speaker']
-    cast=[c for c in characters if c!='Narator'][:3] or [speaker]
-    if speaker!='Narator' and speaker not in cast:
-        cast=(cast+[speaker])[-3:]
-    base_y=int(H*(0.60 if vertical else 0.58))
-    if len(cast)==1:
-        positions=[(W//2,base_y,1.25 if vertical else 0.95)]
-    elif len(cast)==2:
-        positions=[(int(W*0.30),base_y,1.0),(int(W*0.70),base_y,1.0)]
+    f_name=ImageFont.truetype(FONT_BOLD,24 if vertical else 22)
+    speaker=str(scene['speaker']).title()
+    # Judul internal tidak pernah digambar. Judul publik bersih pun
+    # tidak jadi banner: frame bersih seperti referensi Rio.
+    _ = clean_public_title(title) if title else ""
+    cast=list(dict.fromkeys(str(c).title() for c in characters
+                            if str(c).title()!='Narator'))
+    # Tokoh berspek cerita (mis. 5 anak) tampil bersama berjalan;
+    # pembicara paling depan/besar, yang lain di belakangnya.
+    spec_cast=[n for n in SPECS if not SPECS[n].get("elder")]
+    if len(spec_cast)>=4:
+        cast=list(dict.fromkeys([speaker]+[c for c in cast if c!=speaker]
+                                +[n for n in spec_cast if n not in cast]))[:5]
     else:
-        positions=[(int(W*0.20),base_y+30,0.82),(int(W*0.50),base_y-10,1.12),(int(W*0.80),base_y+30,0.82)]
-    # Tokoh aktif di tengah/besar.
+        cast=cast[:3] or [speaker]
+        if speaker!='Narator' and speaker not in cast:
+            cast=(cast+[speaker])[-3:]
+    base_y=int(H*(0.66 if vertical else 0.62))
+    if len(cast)==1:
+        positions=[(W//2,base_y,1.18 if vertical else 0.92)]
+    elif len(cast)==2:
+        positions=[(int(W*0.32),base_y,0.98),(int(W*0.68),base_y,0.98)]
+    elif len(cast)==3:
+        positions=[(int(W*0.20),base_y+16,0.86),(int(W*0.50),base_y-6,1.08),(int(W*0.80),base_y+16,0.86)]
+    else:
+        xs=[0.16,0.34,0.50,0.67,0.84][:len(cast)]
+        positions=[(int(W*x),base_y+(26 if i%2 else -4),0.80 if i%2 else 0.94)
+                   for i,x in enumerate(xs)]
+    # Pembicara ke posisi tengah-depan, urutan lain dipertahankan.
     if speaker in cast and len(cast)>1:
-        cast.remove(speaker); cast.insert(1 if len(cast)>1 else 0,speaker)
+        mid=len(cast)//2
+        cast.remove(speaker); cast.insert(mid,speaker)
+    active_cx=W//2
     for ci,(name,(cx,cy,sc)) in enumerate(zip(cast,positions)):
         active=(name==speaker)
-        draw_character(d,name,cx,cy,sc*(1.12 if active else 0.92),idx+(0 if active else 1),active,
+        if active: active_cx=cx
+        draw_character(d,name,cx,cy,sc*(1.10 if active else 0.94),idx+(0 if active else 1),active,
                        t=t,mouth=mouth if active else 0.0,phase=ci*1.7)
         label=' '.join(str(name).upper().split())[:18]
         tw=d.textlength(label,font=f_name)
-        d.rounded_rectangle([cx-tw/2-14,cy+185*sc,cx+tw/2+14,cy+228*sc],14,fill=(15,23,42,215))
-        d.text((cx,cy+206*sc),label,font=f_name,fill='white',anchor='mm')
-    # Bubble dialog singkat di atas karakter aktif.
+        ly=min(H-64,cy+222*sc)
+        d.rounded_rectangle([cx-tw/2-12,ly,cx+tw/2+12,ly+38],12,fill=(15,23,42,205))
+        d.text((cx,ly+19),label,font=f_name,fill='white',anchor='mm')
+    # Balon dialog di zona atas, jauh dari wajah (kepala mulai ~0.50H).
     text=scene['text']
-    wrapped="\n".join(textwrap.wrap(text,width=30 if vertical else 46))
-    bbox=d.multiline_textbbox((0,0),wrapped,font=f_sub,spacing=7,align='center')
-    th=bbox[3]-bbox[1]; bw=min(W-72,(bbox[2]-bbox[0])+56)
-    bx=(W-bw)//2; by=int(H*0.10) if vertical else 96
-    d.rounded_rectangle([bx,by,bx+bw,by+th+42],24,fill=(255,255,255,242),outline=char_color(speaker),width=5)
-    d.polygon([(W//2-18,by+th+40),(W//2+18,by+th+40),(W//2,by+th+72)],fill=(255,255,255,242))
-    d.multiline_text((W//2,by+20),wrapped,font=f_sub,fill=(15,23,42),anchor='ma',align='center',spacing=7)
-    # Progress bar.
-    d.rounded_rectangle([48,H-42,W-48,H-30],6,fill=(255,255,255,90))
-    d.rounded_rectangle([48,H-42,48+int((W-96)*(idx+1)/total),H-30],6,fill=(15,118,110,255))
+    for fsize,wrap_w in ((31,27),(27,31),(23,36)):
+        f_sub=ImageFont.truetype(FONT_BOLD,fsize if vertical else fsize-2)
+        wrapped="\n".join(textwrap.wrap(text,width=wrap_w if vertical else wrap_w+16))
+        bbox=d.multiline_textbbox((0,0),wrapped,font=f_sub,spacing=6,align='center')
+        if bbox[3]-bbox[1] <= H*0.20 or fsize==23:
+            break
+    th=bbox[3]-bbox[1]; bw=min(W-64,(bbox[2]-bbox[0])+52)
+    bx=(W-bw)//2; by=int(H*0.035) if vertical else 30
+    d.rounded_rectangle([bx,by,bx+bw,by+th+40],24,fill=(255,255,255,245),outline=char_color(speaker),width=5)
+    tail_y=min(by+th+40+30,int(H*0.34))
+    d.polygon([(active_cx-16,by+th+38),(active_cx+16,by+th+38),(active_cx,tail_y)],fill=(255,255,255,245))
+    d.multiline_text((W//2,by+19),wrapped,font=f_sub,fill=(15,23,42),anchor='ma',align='center',spacing=6)
+    # Progress bar tipis di bawah.
+    d.rounded_rectangle([48,H-34,W-48,H-24],5,fill=(255,255,255,90))
+    d.rounded_rectangle([48,H-34,48+int((W-96)*(idx+1)/max(1,total)),H-24],5,fill=(15,118,110,255))
     return img
-
 
 # Suara berbeda per karakter: voice + pitch + rate khas tiap tokoh.
 VOICE_PROFILES=[
@@ -317,7 +560,7 @@ def amplitude_envelope(wav_path, fps=24):
     # Haluskan agar mulut tidak bergetar kasar.
     return [sum(env[max(0,i-1):i+2])/len(env[max(0,i-1):i+2]) for i in range(len(env))]
 
-def make_dialogue(scenes, characters, tmp):
+def make_dialogue(scenes, characters, tmp, pad=0.30):
     """TTS per dialog dengan suara khas tiap karakter.
 
     Kembalikan (voice_wav, [durasi], [envelope_per_adegan], sumber).
@@ -353,12 +596,13 @@ def make_dialogue(scenes, characters, tmp):
             return None,durs,[[0.5]*int(d*24) for d in durs],"tanpa-suara"
         padded=os.path.join(tmp,f"dlg-pad-{i}.wav")
         if not have_gtts:
-            af="apad=pad_dur=0.30"
+            af=f"apad=pad_dur={pad:.2f}"
         else:
             # Geser pitch gTTS per karakter agar suara tokoh berbeda.
-            cast=[c for c in characters if c!='Narator']; ci=cast.index(scene['speaker']) if scene['speaker'] in cast else 0; semis=[4,-2,-5,7,9,-7][ci%6]
+            cast=list(dict.fromkeys(str(c).title() for c in characters
+                            if str(c).title()!='Narator')); ci=cast.index(scene['speaker']) if scene['speaker'] in cast else 0; semis=[4,-2,-5,7,9,-7][ci%6]
             factor=2**(semis/12.0)
-            af=f"asetrate=44100*{factor:.3f},aresample=44100,atempo={1/factor:.3f},apad=pad_dur=0.30"
+            af=f"asetrate=44100*{factor:.3f},aresample=44100,atempo={1/factor:.3f},apad=pad_dur={pad:.2f}"
         run(["ffmpeg","-y","-i",raw,"-af",af,"-ar","44100","-ac","2",padded])
         dur,*_=probe(padded)
         durations.append(dur)
@@ -448,11 +692,19 @@ def make_music(tmp, duration):
     return out
 
 
-def render(scenes, tmp, out_mp4, title=""):
+def render(scenes, tmp, out_mp4, title="", min_seconds=0):
     characters=[]
     for x in scenes:
         if x["speaker"] not in characters: characters.append(x["speaker"])
-    voice, durations, envelopes, voice_source = make_dialogue(scenes, characters, tmp)
+    # Pacing: dialog pendek tidak boleh menghasilkan video di bawah
+    # rentang format (kasus 25,67 dtk untuk Shorts 30-60 dtk). Jeda
+    # napas antar dialog diperpanjang secukupnya, bukan teks diulang.
+    est = sum(max(1.2, len(x["text"]) / 18.0) + 0.30 for x in scenes)
+    pad = 0.30
+    if min_seconds and est < min_seconds and scenes:
+        pad = min(1.25, 0.30 + (min_seconds + 3.5 - est) / len(scenes))
+    voice, durations, envelopes, voice_source = make_dialogue(
+        scenes, characters, tmp, pad=pad)
     total = sum(durations)
     fps=24
     silent=os.path.join(tmp,"silent.mp4")
@@ -544,7 +796,9 @@ def upload_public(local_path, storage_path):
     # Verifikasi objek benar-benar ada di bucket clips dengan ukuran sama,
     # supaya path yang tercatat di draft/library tidak pernah menunjuk
     # file yang tidak ada (penyebab frame-extract 404).
-    _, body = request("GET", f"{BASE}/storage/v1/object/clips/{storage_path}")
+    import time as _time
+    _, body = request("GET", f"{BASE}/storage/v1/object/clips/{storage_path}"
+                             f"?verify={int(_time.time())}")
     if len(body) != len(raw):
         raise SystemExit(
             f"Verifikasi upload gagal: objek clips/{storage_path} "
@@ -592,18 +846,26 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
         out_mp4 = os.path.join(out_dir, f"{slug(pipeline['idea'])}-{version}.mp4")
         with tempfile.TemporaryDirectory() as tmp:
             kids_meta = kids_song.render_kids_song(
-                script, tmp, out_mp4, pipeline["idea"])
+                script, tmp, out_mp4, clean_public_title(pipeline["idea"]) or pipeline["idea"][:80])
         lines = kids_meta["lyrics"]
         voice_source = kids_meta["voice_source"]
     else:
         scenes = parse_scenes(script)
         lines = [x["text"] for x in scenes]
+        global SPECS, BG_KIND
+        SPECS = parse_character_specs(pipeline["idea"] + "\n" + (script or ""))
+        BG_KIND = detect_background(pipeline["idea"] + "\n" + (script or ""))
+        _BG_CACHE.clear()
         if len(lines) < 3:
             raise SystemExit("Naskah tahap 3 tidak punya baris narasi yang bisa dirender.")
         version = "v3-animasi-berbicara" if H > W else "v3-animasi-berbicara-horizontal"
         out_mp4 = os.path.join(out_dir, f"{slug(pipeline['idea'])}-{version}.mp4")
         with tempfile.TemporaryDirectory() as tmp:
-            voice_source = render(scenes, tmp, out_mp4, pipeline["idea"])
+            fmt_low = (pipeline.get("format") or "").lower()
+            min_seconds = 30 if "30-60" in fmt_low else 0
+            voice_source = render(scenes, tmp, out_mp4,
+                                  clean_public_title(pipeline["idea"]),
+                                  min_seconds=min_seconds)
     compress_if_needed(out_mp4)
     duration, width, height, has_audio = probe(out_mp4)
     if kids_meta and not (120 <= duration <= 180 and (width, height) == (1280, 720)
@@ -620,7 +882,13 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
         "duration_seconds": round(duration, 2), "width": width, "height": height,
         "has_audio": has_audio, "scene_count": len(lines),
         "voice_source": voice_source,
-        "visual_source": "animasi-vektor-2d-karakter-bergerak-lipsync",
+        "visual_source": "animasi-vektor-2d-ilustrasi-detail-karakter-bergerak-lipsync",
+        "frame_title": clean_public_title(pipeline["idea"]),
+        "internal_text_on_frame": False,
+        "background": BG_KIND,
+        "character_specs": {k: {kk: vv for kk, vv in v.items()
+                                if kk in ("desc", "ponytail", "female", "elder", "staff")}
+                            for k, v in SPECS.items()},
         "animation": "karakter bergerak, mata berkedip, tangan/daun bergerak, mulut lip-sync amplitudo dialog",
         "format": pipeline.get("format"),
         "characters": (kids_meta["characters"] if kids_meta
@@ -636,7 +904,7 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
             "verses": kids_meta["verses"],
             "lyrics": kids_meta["lyrics"],
         })
-    title = pipeline["idea"][:120]
+    title = clean_public_title(pipeline["idea"]) or slug(pipeline["idea"])[:80]
     # Asset Library + pustaka bersama (idempotent per pipeline).
     _, assets = queue.api(
         "GET", f"{BASE}/rest/v1/assets?select=id&user_id=eq.{pipeline['user_id']}"

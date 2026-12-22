@@ -15,6 +15,9 @@ export const VEGETABLE_WORLD_QC_STANDARD: string;
 export const KIDS_SONG_CHARACTERS: string;
 export const KIDS_SONG_STANDARD: string;
 export const KIDS_SONG_QC_STANDARD: string;
+export const INTERNAL_FRAME_TEXT_PATTERNS: RegExp[];
+export function isInternalFrameText(text?: unknown): boolean;
+export function cleanPublicTitle(idea?: unknown): string;
 export function styleStandard(styleId?: string | null): string;
 export function styleQcStandard(styleId?: string | null): string;
 export function renderedVideoMeetsStandard(

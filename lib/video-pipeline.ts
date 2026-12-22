@@ -1,5 +1,6 @@
 import { supabase } from './supabase-client';
 import {
+  cleanPublicTitle,
   renderedVideoMeetsStandard,
   videoStyleById,
 } from './video-standard.mjs';
@@ -365,7 +366,7 @@ export async function approveFinal(
       .from('content_items')
       .insert({
         user_id: pipeline.user_id,
-        title: pipeline.idea.slice(0, 200),
+        title: (cleanPublicTitle(pipeline.idea) || 'Video pipeline').slice(0, 200),
         description: [opt?.result_text ?? '', script?.result_text ? `\n\n--- Naskah ---\n${script.result_text}` : '']
           .join('')
           .slice(0, 20000),
