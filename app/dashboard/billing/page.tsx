@@ -27,7 +27,7 @@ import {
  * Dashboard pemilik untuk pembelian CreatorOS: paket & harga,
  * pesanan masuk, konfirmasi pembayaran manual (mengaktifkan
  * langganan pembeli), pengaturan pembayaran (manual/QRIS atau
- * gateway Midtrans/Xendit yang kredensialnya diisi pemilik di
+ * gateway Midtrans/Xendit/DANA Enterprise yang kredensialnya diisi pemilik di
  * sini dan tersimpan terenkripsi server-side), laporan penjualan.
  * Hanya pemilik; server menolak akun lain.
  */
@@ -63,13 +63,21 @@ export default function BillingOwnerPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [planForm, setPlanForm] = useState<PlanForm>(EMPTY_PLAN);
-  const [gateway, setGateway] = useState<'manual' | 'midtrans' | 'xendit'>('manual');
+  const [gateway, setGateway] = useState<'manual' | 'midtrans' | 'xendit' | 'dana'>('manual');
   const [manualInstructions, setManualInstructions] = useState('');
   const [qrisImageUrl, setQrisImageUrl] = useState('');
   const [midtransProduction, setMidtransProduction] = useState(false);
   const [midtransKey, setMidtransKey] = useState('');
   const [xenditKey, setXenditKey] = useState('');
   const [xenditCallback, setXenditCallback] = useState('');
+  const [danaProduction, setDanaProduction] = useState(false);
+  const [danaMerchantId, setDanaMerchantId] = useState('');
+  const [danaClientId, setDanaClientId] = useState('');
+  const [danaSubMerchantId, setDanaSubMerchantId] = useState('');
+  const [danaExternalStoreId, setDanaExternalStoreId] = useState('');
+  const [danaMcc, setDanaMcc] = useState('');
+  const [danaPrivateKey, setDanaPrivateKey] = useState('');
+  const [danaPublicKey, setDanaPublicKey] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -80,6 +88,12 @@ export default function BillingOwnerPage() {
       setManualInstructions(overview.settings.manualInstructions);
       setQrisImageUrl(overview.settings.qrisImageUrl);
       setMidtransProduction(overview.settings.midtransIsProduction);
+      setDanaProduction(overview.settings.danaIsProduction);
+      setDanaMerchantId(overview.settings.danaMerchantId);
+      setDanaClientId(overview.settings.danaClientId);
+      setDanaSubMerchantId(overview.settings.danaSubMerchantId);
+      setDanaExternalStoreId(overview.settings.danaExternalStoreId);
+      setDanaMcc(overview.settings.danaMcc);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal memuat data pembelian.');
     }
@@ -173,7 +187,8 @@ export default function BillingOwnerPage() {
                     </p>
                     <p className="text-sm text-muted-foreground">
                       {o.order_code} · {o.user_email} · {formatTanggal(o.created_at)} ·{' '}
-                      {o.payment_method === 'manual' ? 'Manual' : o.payment_method}
+                      {o.payment_method === 'manual' ? 'Manual'
+                        : o.payment_method === 'dana' ? 'DANA Enterprise' : o.payment_method}
                     </p>
                     {o.buyer_note && <p className="mt-1 text-sm">Catatan pembeli: {o.buyer_note}</p>}
                     {o.status === 'paid' && o.paid_at && (
@@ -345,6 +360,7 @@ export default function BillingOwnerPage() {
                 <option value="manual">Manual (transfer / QRIS, konfirmasi pemilik)</option>
                 <option value="midtrans">Midtrans (Snap, otomatis)</option>
                 <option value="xendit">Xendit (Invoice, otomatis)</option>
+                <option value="dana">DANA Enterprise (hosted checkout, otomatis)</option>
               </select>
             </div>
             <div className="space-y-2">
@@ -387,11 +403,79 @@ export default function BillingOwnerPage() {
                 value={xenditCallback} onChange={(e) => setXenditCallback(e.target.value)}
                 placeholder="Tempel Callback Token di sini" />
             </div>
+            <div className="space-y-2 sm:col-span-2">
+              <p className="pt-2 text-sm font-semibold">DANA Enterprise</p>
+              <p className="text-sm text-muted-foreground">
+                Dari Merchant Portal DANA (sandbox: dashboard.dana.id/sandbox):
+                Merchant ID, Client ID (X-PARTNER-ID), private key merchant
+                format PEM PKCS#8 (pasangan public key-nya diunggah ke DANA),
+                dan public key DANA untuk verifikasi webhook. External Store ID
+                wajib bila QRIS aktif di akun DANA-mu. Kunci tersimpan terenkripsi
+                di server dan tidak ditampilkan lagi; jangan kirim lewat chat.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="dana-merchant">Merchant ID DANA</Label>
+              <Input id="dana-merchant" className="min-h-11" autoComplete="off"
+                value={danaMerchantId} onChange={(e) => setDanaMerchantId(e.target.value)}
+                placeholder="Contoh: 216620000020928274717" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="dana-client">Client ID DANA (X-PARTNER-ID)</Label>
+              <Input id="dana-client" className="min-h-11" autoComplete="off"
+                value={danaClientId} onChange={(e) => setDanaClientId(e.target.value)}
+                placeholder="Client ID dari Merchant Portal" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="dana-store">External Store ID (wajib untuk QRIS)</Label>
+              <Input id="dana-store" className="min-h-11" autoComplete="off"
+                value={danaExternalStoreId} onChange={(e) => setDanaExternalStoreId(e.target.value)}
+                placeholder="Dari menu sub-merchant/store DANA" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="dana-sub">Sub Merchant ID (opsional, agregator)</Label>
+              <Input id="dana-sub" className="min-h-11" autoComplete="off"
+                value={danaSubMerchantId} onChange={(e) => setDanaSubMerchantId(e.target.value)}
+                placeholder="Kosongkan bila bukan agregator" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="dana-mcc">MCC (opsional)</Label>
+              <Input id="dana-mcc" className="min-h-11" autoComplete="off" inputMode="numeric"
+                value={danaMcc} onChange={(e) => setDanaMcc(e.target.value.replace(/[^0-9]/g, ''))}
+                placeholder="Kode kategori usaha dari DANA" />
+            </div>
+            <div className="flex items-center gap-3 pt-6">
+              <Switch id="dana-prod" checked={danaProduction}
+                onCheckedChange={setDanaProduction} />
+              <Label htmlFor="dana-prod">DANA produksi (mati = sandbox)</Label>
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="dana-private">
+                Private key merchant DANA (PEM PKCS#8){' '}
+                {data.settings.danaPrivateKeyConfigured ? '(sudah terisi)' : '(belum diisi)'}
+              </Label>
+              <Textarea id="dana-private" rows={4} autoComplete="off" className="font-mono text-xs"
+                value={danaPrivateKey} onChange={(e) => setDanaPrivateKey(e.target.value)}
+                placeholder="-----BEGIN PRIVATE KEY----- … tempel di sini, kosong = pertahankan" />
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="dana-public">
+                Public key DANA (PEM, untuk webhook){' '}
+                {data.settings.danaPublicKeyConfigured ? '(sudah terisi)' : '(belum diisi)'}
+              </Label>
+              <Textarea id="dana-public" rows={4} autoComplete="off" className="font-mono text-xs"
+                value={danaPublicKey} onChange={(e) => setDanaPublicKey(e.target.value)}
+                placeholder="-----BEGIN PUBLIC KEY----- … tempel di sini, kosong = pertahankan" />
+            </div>
           </div>
           <p className="mt-4 break-all text-sm text-muted-foreground">
             URL webhook untuk Midtrans (Payment Notification URL) dan Xendit
             (Invoices callback): <span className="font-mono">{webhookUrl}</span>.
-            Pembayaran lunas dari gateway mengaktifkan langganan pembeli otomatis.
+            Untuk DANA Enterprise, URL notifikasi Finish Notify-nya:{' '}
+            <span className="font-mono">https://creatoros.biz.id/v1.0/debit/notify</span>{' '}
+            (sudah otomatis dikirim saat checkout; daftarkan juga di Merchant
+            Portal DANA bila diminta). Pembayaran lunas dari gateway
+            mengaktifkan langganan pembeli otomatis.
           </p>
           <Button
             className="mt-4 min-h-11" disabled={busy !== null}
@@ -402,8 +486,14 @@ export default function BillingOwnerPage() {
                 midtransServerKey: midtransKey || undefined,
                 xenditSecretKey: xenditKey || undefined,
                 xenditCallbackToken: xenditCallback || undefined,
+                danaIsProduction: danaProduction,
+                danaMerchantId, danaClientId, danaSubMerchantId,
+                danaExternalStoreId, danaMcc,
+                danaPrivateKey: danaPrivateKey || undefined,
+                danaPublicKey: danaPublicKey || undefined,
               });
               setMidtransKey(''); setXenditKey(''); setXenditCallback('');
+              setDanaPrivateKey(''); setDanaPublicKey('');
             }, 'Pengaturan pembayaran tersimpan.')}
           >
             {busy === 'save-pay' && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}

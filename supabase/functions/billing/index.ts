@@ -1,13 +1,19 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/cors.ts";
+import {
+  createDanaOrder,
+  danaTimestamp,
+  importDanaPrivateKey,
+  importDanaPublicKey,
+} from "../_shared/dana.ts";
 
 // Pembelian paket CreatorOS.
 // - Pembeli wajib akun terdaftar (JWT). Checkout membuat pesanan
 //   tersimpan; harga diambil dari database, bukan dari browser.
 // - Pemilik (allowlist landing_editors) mengontrol paket, pesanan,
 //   konfirmasi pembayaran manual, dan pengaturan pembayaran.
-// - Kredensial gateway (Midtrans/Xendit) diisi pemilik lewat
+// - Kredensial gateway (Midtrans/Xendit/DANA Enterprise) diisi pemilik lewat
 //   dashboard, disimpan terenkripsi AES-GCM server-side, tidak
 //   pernah kembali ke browser (hanya status terisi/belum).
 // - Selama gateway belum diisi/diaktifkan, checkout berjalan
@@ -91,26 +97,47 @@ async function decryptSecret(enc: { ciphertext: string; iv: string }): Promise<s
 // --- Pengaturan pembayaran ---
 
 interface PaymentSettings {
-  gateway: "manual" | "midtrans" | "xendit";
+  gateway: "manual" | "midtrans" | "xendit" | "dana";
   manual_instructions: string;
   qris_image_url: string;
   midtrans_is_production: boolean;
   midtrans_server_key_enc?: { ciphertext: string; iv: string };
   xendit_secret_key_enc?: { ciphertext: string; iv: string };
   xendit_callback_token_enc?: { ciphertext: string; iv: string };
+  // DANA Enterprise: Merchant ID + Client ID (X-PARTNER-ID) adalah
+  // identifier, ditampilkan kembali ke pemilik; private key merchant
+  // dan public key DANA tersimpan terenkripsi, status saja yang tampil.
+  dana_is_production: boolean;
+  dana_merchant_id: string;
+  dana_client_id: string;
+  dana_sub_merchant_id: string;
+  dana_external_store_id: string;
+  dana_mcc: string;
+  dana_private_key_enc?: { ciphertext: string; iv: string };
+  dana_public_key_enc?: { ciphertext: string; iv: string };
 }
 
 async function loadSettings(): Promise<PaymentSettings> {
   const { data } = await svc().from("billing_settings").select("value").eq("key", "payment").maybeSingle();
   const v = (data?.value ?? {}) as Partial<PaymentSettings>;
   return {
-    gateway: v.gateway === "midtrans" || v.gateway === "xendit" ? v.gateway : "manual",
+    gateway: v.gateway === "midtrans" || v.gateway === "xendit" || v.gateway === "dana"
+      ? v.gateway
+      : "manual",
     manual_instructions: String(v.manual_instructions ?? ""),
     qris_image_url: String(v.qris_image_url ?? ""),
     midtrans_is_production: Boolean(v.midtrans_is_production),
     midtrans_server_key_enc: v.midtrans_server_key_enc,
     xendit_secret_key_enc: v.xendit_secret_key_enc,
     xendit_callback_token_enc: v.xendit_callback_token_enc,
+    dana_is_production: Boolean(v.dana_is_production),
+    dana_merchant_id: String(v.dana_merchant_id ?? ""),
+    dana_client_id: String(v.dana_client_id ?? ""),
+    dana_sub_merchant_id: String(v.dana_sub_merchant_id ?? ""),
+    dana_external_store_id: String(v.dana_external_store_id ?? ""),
+    dana_mcc: String(v.dana_mcc ?? ""),
+    dana_private_key_enc: v.dana_private_key_enc,
+    dana_public_key_enc: v.dana_public_key_enc,
   };
 }
 
@@ -123,6 +150,14 @@ function publicSettings(s: PaymentSettings) {
     midtransConfigured: Boolean(s.midtrans_server_key_enc),
     xenditConfigured: Boolean(s.xendit_secret_key_enc),
     xenditCallbackConfigured: Boolean(s.xendit_callback_token_enc),
+    danaIsProduction: s.dana_is_production,
+    danaMerchantId: s.dana_merchant_id,
+    danaClientId: s.dana_client_id,
+    danaSubMerchantId: s.dana_sub_merchant_id,
+    danaExternalStoreId: s.dana_external_store_id,
+    danaMcc: s.dana_mcc,
+    danaPrivateKeyConfigured: Boolean(s.dana_private_key_enc),
+    danaPublicKeyConfigured: Boolean(s.dana_public_key_enc),
   };
 }
 
@@ -168,7 +203,7 @@ async function activateSubscription(order: Record<string, unknown>, confirmedBy:
 async function createGatewayTransaction(
   settings: PaymentSettings,
   order: Record<string, unknown>,
-): Promise<{ paymentUrl: string; gatewayRef: string }> {
+): Promise<{ paymentUrl: string | null; paymentCode?: string | null; gatewayRef: string }> {
   if (settings.gateway === "midtrans") {
     if (!settings.midtrans_server_key_enc) throw new Error("Server Key Midtrans belum diisi pemilik.");
     const serverKey = await decryptSecret(settings.midtrans_server_key_enc);
@@ -217,6 +252,42 @@ async function createGatewayTransaction(
     }
     return { paymentUrl: body.invoice_url, gatewayRef: String(body.id ?? "") };
   }
+  if (settings.gateway === "dana") {
+    const missing = [
+      !settings.dana_merchant_id && "Merchant ID",
+      !settings.dana_client_id && "Client ID (X-PARTNER-ID)",
+      !settings.dana_private_key_enc && "private key merchant",
+      !settings.dana_public_key_enc && "public key DANA",
+    ].filter(Boolean);
+    if (missing.length) {
+      throw new Error(`Kredensial DANA Enterprise belum lengkap: ${missing.join(", ")} belum diisi pemilik.`);
+    }
+    const privateKeyPem = await decryptSecret(settings.dana_private_key_enc!);
+    const tx = await createDanaOrder({
+      isProduction: settings.dana_is_production,
+      clientId: settings.dana_client_id,
+      privateKeyPem,
+      origin: "https://creatoros.biz.id",
+      order: {
+        // QRIS membatasi partnerReferenceNo maks 25 karakter; order_code kita 19.
+        partnerReferenceNo: String(order.order_code),
+        merchantId: settings.dana_merchant_id,
+        subMerchantId: settings.dana_sub_merchant_id || undefined,
+        externalStoreId: settings.dana_external_store_id || undefined,
+        amountIdr: Number(order.amount_idr),
+        orderTitle: `CreatorOS ${order.plan_name}`,
+        payReturnUrl: "https://creatoros.biz.id/beli",
+        notificationUrl: "https://creatoros.biz.id/v1.0/debit/notify",
+        mcc: settings.dana_mcc || undefined,
+        // Sandbox DANA: validUpTo maks 30 menit dari request.
+        validUpTo: danaTimestamp(new Date(Date.now() + 30 * 60_000)),
+      },
+    });
+    if (!tx.paymentUrl && !tx.paymentCode) {
+      throw new Error("DANA tidak mengembalikan URL pembayaran atau kode QRIS.");
+    }
+    return { paymentUrl: tx.paymentUrl, paymentCode: tx.paymentCode, gatewayRef: tx.referenceNo };
+  }
   throw new Error("Gateway tidak aktif.");
 }
 
@@ -254,12 +325,18 @@ Deno.serve(async (req: Request) => {
       if (error) return json(req, { error: `Gagal membuat pesanan: ${error.message}` }, 500);
 
       let paymentUrl: string | null = null;
+      let paymentCode: string | null = null;
       let gatewayError: string | null = null;
       if (settings.gateway !== "manual") {
         try {
           const tx = await createGatewayTransaction(settings, order);
           paymentUrl = tx.paymentUrl;
-          await db.from("billing_orders").update({ payment_url: tx.paymentUrl, gateway_ref: tx.gatewayRef }).eq("id", order.id);
+          paymentCode = tx.paymentCode ?? null;
+          await db.from("billing_orders").update({
+            payment_url: tx.paymentUrl,
+            gateway_ref: tx.gatewayRef,
+            ...(paymentCode ? { instructions: `Kode pembayaran DANA/QRIS: ${paymentCode}` } : {}),
+          }).eq("id", order.id);
         } catch (e) {
           gatewayError = e instanceof Error ? e.message : "Gateway gagal.";
           await db.from("billing_orders").update({ payment_method: "manual", instructions: settings.manual_instructions }).eq("id", order.id);
@@ -269,6 +346,7 @@ Deno.serve(async (req: Request) => {
         order: { ...order, payment_url: paymentUrl },
         gateway: settings.gateway,
         paymentUrl,
+        paymentCode,
         gatewayError,
         manualInstructions: settings.manual_instructions,
         qrisImageUrl: settings.qris_image_url,
@@ -363,10 +441,16 @@ Deno.serve(async (req: Request) => {
       const current = await loadSettings();
       const next: PaymentSettings = {
         ...current,
-        gateway: ["manual", "midtrans", "xendit"].includes(payload.gateway) ? payload.gateway : "manual",
+        gateway: ["manual", "midtrans", "xendit", "dana"].includes(payload.gateway) ? payload.gateway : "manual",
         manual_instructions: String(payload.manualInstructions ?? "").slice(0, 4000),
         qris_image_url: String(payload.qrisImageUrl ?? "").trim().slice(0, 1000),
         midtrans_is_production: Boolean(payload.midtransIsProduction),
+        dana_is_production: Boolean(payload.danaIsProduction),
+        dana_merchant_id: String(payload.danaMerchantId ?? "").trim().slice(0, 64),
+        dana_client_id: String(payload.danaClientId ?? "").trim().slice(0, 128),
+        dana_sub_merchant_id: String(payload.danaSubMerchantId ?? "").trim().slice(0, 64),
+        dana_external_store_id: String(payload.danaExternalStoreId ?? "").trim().slice(0, 64),
+        dana_mcc: String(payload.danaMcc ?? "").trim().slice(0, 8),
       };
       // Kosong = pertahankan yang tersimpan; "-" = hapus.
       const applySecret = async (field: keyof PaymentSettings, value: unknown) => {
@@ -378,11 +462,31 @@ Deno.serve(async (req: Request) => {
       await applySecret("midtrans_server_key_enc", payload.midtransServerKey);
       await applySecret("xendit_secret_key_enc", payload.xenditSecretKey);
       await applySecret("xendit_callback_token_enc", payload.xenditCallbackToken);
+      // Kunci DANA divalidasi formatnya sebelum disimpan terenkripsi.
+      const danaPrivateKey = String(payload.danaPrivateKey ?? "").trim();
+      if (danaPrivateKey && danaPrivateKey !== "-") await importDanaPrivateKey(danaPrivateKey);
+      const danaPublicKey = String(payload.danaPublicKey ?? "").trim();
+      if (danaPublicKey && danaPublicKey !== "-") await importDanaPublicKey(danaPublicKey);
+      await applySecret("dana_private_key_enc", payload.danaPrivateKey);
+      await applySecret("dana_public_key_enc", payload.danaPublicKey);
       if (next.gateway === "midtrans" && !next.midtrans_server_key_enc) {
         return json(req, { error: "Isi Server Key Midtrans dulu sebelum mengaktifkan gateway Midtrans." }, 400);
       }
       if (next.gateway === "xendit" && !next.xendit_secret_key_enc) {
         return json(req, { error: "Isi Secret Key Xendit dulu sebelum mengaktifkan gateway Xendit." }, 400);
+      }
+      if (next.gateway === "dana") {
+        const missing = [
+          !next.dana_merchant_id && "Merchant ID",
+          !next.dana_client_id && "Client ID (X-PARTNER-ID)",
+          !next.dana_private_key_enc && "private key merchant",
+          !next.dana_public_key_enc && "public key DANA",
+        ].filter(Boolean);
+        if (missing.length) {
+          return json(req, {
+            error: `Lengkapi kredensial DANA Enterprise dulu sebelum mengaktifkannya: ${missing.join(", ")} belum diisi.`,
+          }, 400);
+        }
       }
       const { error } = await db.from("billing_settings").upsert({
         key: "payment", value: next, updated_at: new Date().toISOString(), updated_by: user.email,

@@ -152,6 +152,16 @@ export default function BeliPage() {
             </p>
             {result.paymentUrl ? (
               <p className="mt-2 text-sm">Kamu diarahkan ke halaman pembayaran gateway.</p>
+            ) : result.paymentCode ? (
+              <div className="mt-3 space-y-2 text-sm">
+                <p>
+                  Selesaikan pembayaran DANA/QRIS dengan kode pembayaran ini.
+                  Akses aktif otomatis setelah DANA mengonfirmasi lunas.
+                </p>
+                <pre className="whitespace-pre-wrap break-all rounded-md bg-muted p-3 font-mono text-xs">
+                  {result.paymentCode}
+                </pre>
+              </div>
             ) : (
               <div className="mt-3 space-y-3 text-sm">
                 <p>

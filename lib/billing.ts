@@ -27,7 +27,7 @@ export interface BillingOrder {
   duration_days: number;
   amount_idr: number;
   status: "pending_payment" | "paid" | "cancelled" | "expired" | "refunded";
-  payment_method: "manual" | "midtrans" | "xendit";
+  payment_method: "manual" | "midtrans" | "xendit" | "dana";
   payment_url: string | null;
   instructions: string;
   buyer_note: string;
@@ -48,13 +48,21 @@ export interface BillingSubscription {
 }
 
 export interface PaymentSettingsView {
-  gateway: "manual" | "midtrans" | "xendit";
+  gateway: "manual" | "midtrans" | "xendit" | "dana";
   manualInstructions: string;
   qrisImageUrl: string;
   midtransIsProduction: boolean;
   midtransConfigured: boolean;
   xenditConfigured: boolean;
   xenditCallbackConfigured: boolean;
+  danaIsProduction: boolean;
+  danaMerchantId: string;
+  danaClientId: string;
+  danaSubMerchantId: string;
+  danaExternalStoreId: string;
+  danaMcc: string;
+  danaPrivateKeyConfigured: boolean;
+  danaPublicKeyConfigured: boolean;
 }
 
 export interface OwnerBillingOverview {
@@ -108,8 +116,9 @@ async function call<T>(payload: Record<string, unknown>): Promise<T> {
 
 export interface CheckoutResult {
   order: BillingOrder;
-  gateway: "manual" | "midtrans" | "xendit";
+  gateway: "manual" | "midtrans" | "xendit" | "dana";
   paymentUrl: string | null;
+  paymentCode: string | null;
   gatewayError: string | null;
   manualInstructions: string;
   qrisImageUrl: string;
@@ -157,13 +166,21 @@ export function cancelOrder(orderId: string): Promise<{ ok: boolean }> {
 }
 
 export function savePaymentSettings(input: {
-  gateway: "manual" | "midtrans" | "xendit";
+  gateway: "manual" | "midtrans" | "xendit" | "dana";
   manualInstructions: string;
   qrisImageUrl: string;
   midtransIsProduction: boolean;
   midtransServerKey?: string;
   xenditSecretKey?: string;
   xenditCallbackToken?: string;
+  danaIsProduction: boolean;
+  danaMerchantId: string;
+  danaClientId: string;
+  danaSubMerchantId: string;
+  danaExternalStoreId: string;
+  danaMcc: string;
+  danaPrivateKey?: string;
+  danaPublicKey?: string;
 }): Promise<{ settings: PaymentSettingsView }> {
   return call({ action: "savePaymentSettings", ...input });
 }
