@@ -90,6 +90,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: 'Approval', icon: ClipboardCheck, href: '/dashboard/approval' },
       { label: 'Email Inbox', icon: Mail, href: '/dashboard/email' },
       { label: 'Users', icon: Users, href: '/dashboard/users' },
+      { label: 'Pembelian & Paket', icon: CreditCard, href: '/dashboard/billing' },
     ],
   },
   {

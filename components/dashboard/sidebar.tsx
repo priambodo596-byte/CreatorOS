@@ -114,7 +114,7 @@ function NavList({
               )}
               <ul className="space-y-0.5">
                 {sub.items
-                  .filter((item) => item.href !== '/dashboard/users' || isOwner)
+                  .filter((item) => (item.href !== '/dashboard/users' && item.href !== '/dashboard/billing') || isOwner)
                   .map((item) => {
                   const isActive = item.href === activeHref;
                   return (

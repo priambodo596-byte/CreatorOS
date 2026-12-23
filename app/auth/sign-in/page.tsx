@@ -16,6 +16,13 @@ import {
 } from '../_components/auth-shell';
 import { translateAuthError } from '../_components/auth-errors';
 
+
+function safeNext(): string {
+  if (typeof window === 'undefined') return '/dashboard';
+  const next = new URLSearchParams(window.location.search).get('next') ?? '';
+  return next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard';
+}
+
 export default function SignInPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -25,7 +32,7 @@ export default function SignInPage() {
   const router = useRouter();
 
   useEffect(() => {
-    if (user) router.push('/dashboard');
+    if (user) router.push(safeNext());
   }, [user, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -38,7 +45,7 @@ export default function SignInPage() {
       setError(translateAuthError(error));
     } else {
       toast.success('Selamat datang kembali!');
-      router.push('/dashboard');
+      router.push(safeNext());
     }
   };
 

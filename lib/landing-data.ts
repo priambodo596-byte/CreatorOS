@@ -8,6 +8,7 @@ export const NAV_LINKS = [
   { label: 'Fitur', href: '#fitur' },
   { label: 'Cara kerja', href: '#cara-kerja' },
   { label: 'Pertanyaan umum', href: '#faq' },
+  { label: 'Harga', href: '/beli' },
 ];
 
 export const FEATURES = [

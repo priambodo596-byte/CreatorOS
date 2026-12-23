@@ -16,6 +16,13 @@ import {
 } from '../_components/auth-shell';
 import { translateAuthError } from '../_components/auth-errors';
 
+
+function safeNext(): string {
+  if (typeof window === 'undefined') return '/dashboard';
+  const next = new URLSearchParams(window.location.search).get('next') ?? '';
+  return next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard';
+}
+
 export default function SignUpPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -25,7 +32,7 @@ export default function SignUpPage() {
   const router = useRouter();
 
   useEffect(() => {
-    if (user) router.push('/dashboard');
+    if (user) router.push(safeNext());
   }, [user, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -47,14 +54,14 @@ export default function SignUpPage() {
       router.push('/auth/sign-in');
     } else {
       toast.success('Akun dibuat. Selamat datang di CreatorOS!');
-      router.push('/dashboard');
+      router.push(safeNext());
     }
   };
 
   return (
     <AuthShell
       title="Buat akun"
-      description="Buat akun untuk masuk ke workspace CreatorOS. Ini workspace pribadi, bukan layanan berlangganan."
+      description="Buat akun untuk masuk ke workspace CreatorOS dan membeli paket."
     >
       <form onSubmit={handleSubmit} className="mt-6 space-y-4">
         <FormError message={error} />
