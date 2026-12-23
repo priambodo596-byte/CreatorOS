@@ -58,13 +58,13 @@ STAGE_TIER = {1: "kualitas", 2: "kualitas", 3: "kualitas", 4: "murah",
 
 
 def log_message(pipeline, from_stage, to_stage, kind, summary,
-                payload=None, status="accepted"):
+                payload=None, status="accepted", to_agent=None):
     try:
         queue.api("POST", MESSAGES, {
             "pipeline_id": pipeline["id"], "user_id": pipeline["user_id"],
             "from_stage": from_stage, "to_stage": to_stage,
             "from_agent": AGENT_NAMES.get(from_stage, f"Tahap {from_stage}"),
-            "to_agent": AGENT_NAMES.get(to_stage, f"Tahap {to_stage}"),
+            "to_agent": to_agent or AGENT_NAMES.get(to_stage, f"Tahap {to_stage}"),
             "kind": kind, "summary": summary,
             "payload": payload or {}, "status": status,
         }, prefer="return=representation")
@@ -358,6 +358,144 @@ def sweep_analytics(actions):
                         "action": "analytics_enqueued", "job_id": job_id})
         return
 
+AGENTS = f"https://{queue.HOST}/rest/v1/ai_agents"
+AGENT_RUNS = f"https://{queue.HOST}/rest/v1/agent_runs"
+PIPELINE_STAGE_DEFS = [
+    (1, "research", "AI Idea Research"), (2, "strategy", "AI Content Strategist"),
+    (3, "script", "AI Script & Storyboard"), (4, "assets", "AI Asset Generation"),
+    (5, "production", "AI Video Production"), (6, "qc", "AI Quality Control"),
+    (7, "optimization", "AI Social Media Optimization"),
+    (8, "publishing", "Auto Publishing"), (9, "analytics", "AI Performance Analytics"),
+]
+
+
+def parse_analytics_routes(text):
+    code = (
+        "import { parseAnalyticsRoutes } from './lib/analytics-routing.mjs';"
+        "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{"
+        "process.stdout.write(JSON.stringify(parseAnalyticsRoutes(d)));});"
+    )
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", code],
+        input=text or "", capture_output=True, text=True, cwd=ROOT, timeout=30,
+    )
+    if proc.returncode != 0:
+        return []
+    return json.loads(proc.stdout)
+
+
+def route_stage9_analytics(pipeline, result_text):
+    """Arahan tahap 9 diteruskan ke agen perbaikan yang sesuai.
+
+    Tugas agen preset menjadi agent_runs pending (automation-worker
+    menjalankannya, hasil masuk Approval Rio); tugas pipeline-video
+    menjadi pipeline baru dengan gerbang approval tahap 3/7. Dedupe
+    kunci tugas sama 7 hari per user. Tidak ada publish otomatis.
+    """
+    import datetime as _dt
+    records = []
+    routes = parse_analytics_routes(result_text)
+    if not routes:
+        return records
+    since = (_dt.datetime.now(_dt.timezone.utc)
+             - _dt.timedelta(days=7)).isoformat()
+    seen = set()
+    try:
+        _, runs = queue.api(
+            "GET", f"{AGENT_RUNS}?select=result&user_id=eq.{pipeline['user_id']}"
+                   f"&created_at=gte.{since}&order=created_at.desc&limit=200")
+        for r in runs or []:
+            k = ((r.get("result") or {}).get("analytics_task") or {}).get("dedupe_key")
+            if k:
+                seen.add(k)
+        _, pipes = queue.api(
+            "GET", f"{PIPELINES}?select=notes&user_id=eq.{pipeline['user_id']}"
+                   f"&created_at=gte.{since}&order=created_at.desc&limit=100")
+        for p in pipes or []:
+            notes = p.get("notes") or ""
+            if "[arahan-analitik:" in notes:
+                seen.add(notes.split("[arahan-analitik:", 1)[1].split("]", 1)[0])
+    except Exception:
+        pass
+    try:
+        _, agents = queue.api(
+            "GET", f"{AGENTS}?select=*&user_id=eq.{pipeline['user_id']}&limit=100")
+    except Exception:
+        agents = []
+    for route in routes:
+        dedupe_key = f"{pipeline['user_id']}:{route['target']}:{route['key']}"
+        base = {"target": route["target"], "target_name": route["targetName"],
+                "key": route["key"], "task": route["task"],
+                "evidence": route["evidence"], "priority": route["priority"]}
+        if dedupe_key in seen:
+            records.append({**base, "status": "skipped_duplicate"})
+            continue
+        try:
+            if route["target"] == "pipeline-video":
+                _, created = queue.api("POST", PIPELINES, {
+                    "user_id": pipeline["user_id"],
+                    "idea": route["task"][:300],
+                    "notes": (
+                        f"Arahan Agen Analitik tahap 9 pipeline: {route['task']}\n"
+                        f"Bukti angka: {route['evidence'] or '-'}\n"
+                        f"Prioritas: {route['priority']}\n"
+                        f"[arahan-analitik:{dedupe_key}]"),
+                    "format": pipeline.get("format") or "Shorts/Reels vertikal 30-60 detik",
+                    "style": pipeline.get("style") or "karakter-2d",
+                    "platforms": pipeline.get("platforms") or ["youtube", "facebook", "instagram"],
+                    "parent_pipeline_id": pipeline["id"],
+                    "status": "running", "current_stage": 1,
+                }, prefer="return=representation")
+                new_pipe = created[0]
+                for no, key, title in PIPELINE_STAGE_DEFS:
+                    queue.api("POST", STAGES, {
+                        "pipeline_id": new_pipe["id"],
+                        "user_id": pipeline["user_id"],
+                        "stage_no": no, "stage_key": key, "title": title,
+                        "status": "manual" if no == 8 else "waiting",
+                    }, prefer="return=representation")
+                enqueue_next(new_pipe, 1)
+                records.append({**base, "status": "created",
+                                "pipeline_id": new_pipe["id"]})
+            else:
+                target = next(
+                    (a for a in agents or []
+                     if (a.get("config") or {}).get("preset_key") == route["target"]),
+                    None)
+                if not target:
+                    records.append({**base, "status": "skipped_no_agent"})
+                    continue
+                _, created = queue.api("POST", AGENT_RUNS, {
+                    "user_id": pipeline["user_id"],
+                    "agent_id": target["id"],
+                    "status": "pending",
+                    "task": f"Arahan Agen Analitik: {route['task']}"[:200],
+                    "logs": [],
+                    "result": {
+                        "source": "analytics-route",
+                        "analytics_task": {
+                            **route, "dedupe_key": dedupe_key,
+                            "from": "pipeline-stage-9",
+                            "origin_pipeline_id": pipeline["id"],
+                        },
+                    },
+                    "progress": 0,
+                }, prefer="return=representation")
+                records.append({**base, "status": "created",
+                                "agent_run_id": created[0]["id"]})
+            seen.add(dedupe_key)
+            log_message(
+                pipeline, 9, 0, "dispatch",
+                f"Arahan Agen Analitik diteruskan ke {route['targetName']}: "
+                f"{route['task']} (bukti: {route['evidence'] or '-'}). "
+                "Hasilnya masuk Approval Rio.",
+                {"route": base}, status="accepted",
+                to_agent=route["targetName"])
+        except Exception as e:
+            records.append({**base, "status": "failed", "error": str(e)[:300]})
+    return records
+
+
 def main():
     _, stages = queue.api(
         "GET",
@@ -451,7 +589,9 @@ def main():
             queue.api("PATCH", f"{PIPELINES}?id=eq.{pipeline['id']}",
                       {"status": "done", "current_stage": 9},
                       prefer="return=representation")
-            actions.append({"pipeline": pipeline["id"], "stage": 9, "action": "done"})
+            routed = route_stage9_analytics(pipeline, job.get("result_text"))
+            actions.append({"pipeline": pipeline["id"], "stage": 9,
+                            "action": "done", "analytics_routes": routed})
         elif stage["stage_no"] < 7:
             if stage["stage_no"] == 6:
                 problems = qc_metadata_problems(pipeline)

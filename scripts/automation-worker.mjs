@@ -86,6 +86,12 @@ import {
   validateWebhookUrl,
   withTextProviderParams,
 } from '../lib/automation-engine.mjs';
+import {
+  parseAnalyticsRoutes,
+  analyticsRouteDedupeKey,
+  ANALYTICS_ROUTE_DEDUPE_DAYS,
+} from '../lib/analytics-routing.mjs';
+import { PIPELINE_STAGES, buildStagePrompt } from '../lib/video-pipeline-engine.mjs';
 
 async function envFileValue(name) {
   try {
@@ -307,7 +313,12 @@ async function backfillApprovals(limit = 50) {
         agent,
         run,
         resultText: run.result.result_text,
-        provider: run.result.provider ?? null,
+        provider: {
+          ...(run.result.provider ?? {}),
+          ...(run.result.analytics_task
+            ? { analytics_origin: run.result.analytics_task }
+            : {}),
+        },
       });
       if (approvalId) {
         created.push(approvalId);
@@ -318,6 +329,185 @@ async function backfillApprovals(limit = 50) {
     } catch (e) {
       console.error(`backfill approval run ${run.id} gagal: ${e.message}`);
     }
+  }
+  return created;
+}
+
+/**
+ * Arahan Agen Analitik -> agen perbaikan. Hasil analitik yang memuat
+ * blok ARAHAN_AGEN diteruskan sebagai tugas nyata: run agen preset
+ * tujuan (hasilnya masuk Approval Rio) atau pipeline video baru
+ * (gerbang approval tetap di tahap 3/7). Dedupe: kunci tugas yang sama
+ * tidak dibuat ulang dalam ANALYTICS_ROUTE_DEDUPE_DAYS hari per user.
+ * Tidak ada publish otomatis.
+ */
+async function recentAnalyticsRouteKeys(userId) {
+  const since = new Date(
+    Date.now() - ANALYTICS_ROUTE_DEDUPE_DAYS * 86_400_000,
+  ).toISOString();
+  const keys = new Set();
+  const runs = await select(
+    'agent_runs',
+    `user_id=eq.${encodeURIComponent(userId)}&created_at=gte.${encodeURIComponent(since)}` +
+      '&order=created_at.desc&limit=200&select=result',
+  ).catch(() => []);
+  for (const r of runs) {
+    const k = r.result?.analytics_task?.dedupe_key;
+    if (k) keys.add(k);
+  }
+  const pipes = await select(
+    'video_pipelines',
+    `user_id=eq.${encodeURIComponent(userId)}&created_at=gte.${encodeURIComponent(since)}` +
+      '&order=created_at.desc&limit=100&select=notes',
+  ).catch(() => []);
+  for (const p of pipes) {
+    const m = String(p.notes ?? '').match(/\[arahan-analitik:([^\]]+)\]/);
+    if (m) keys.add(m[1]);
+  }
+  return keys;
+}
+
+async function createRoutedPipeline(userId, route, origin) {
+  const pipeline = await insertRow('video_pipelines', {
+    user_id: userId,
+    idea: route.task.slice(0, 300),
+    notes:
+      `Arahan Agen Analitik (${origin.from === 'pipeline-stage-9' ? 'tahap 9 pipeline' : 'Analitik Channel'}): ` +
+      `${route.task}\nBukti angka: ${route.evidence || '-'}\nPrioritas: ${route.priority}\n` +
+      `[arahan-analitik:${analyticsRouteDedupeKey(userId, route)}]`,
+    format: 'Shorts/Reels vertikal 30-60 detik',
+    style: 'karakter-2d',
+    platforms: ['youtube', 'facebook', 'instagram'],
+    status: 'running',
+    current_stage: 1,
+  });
+  for (const s of PIPELINE_STAGES) {
+    await insertRow('video_pipeline_stages', {
+      pipeline_id: pipeline.id,
+      user_id: userId,
+      stage_no: s.no,
+      stage_key: s.key,
+      title: s.title,
+      status: s.no === 8 ? 'manual' : 'waiting',
+    });
+  }
+  const prompt = buildStagePrompt(1, {
+    idea: pipeline.idea,
+    notes: pipeline.notes,
+    format: pipeline.format,
+    style: pipeline.style,
+    platforms: pipeline.platforms,
+    previous: [],
+  });
+  const job = await enqueueAiJob({
+    userId,
+    kind: 'script',
+    prompt,
+    params: {
+      feature: 'pipeline-video',
+      pipeline_id: pipeline.id,
+      pipeline_stage: 1,
+      tier: 'kualitas',
+      analytics_route_key: route.key,
+    },
+  });
+  await patchRows(
+    'video_pipeline_stages',
+    `pipeline_id=eq.${encodeURIComponent(pipeline.id)}&stage_no=eq.1`,
+    { status: 'queued', job_id: job.id, error_message: null },
+  );
+  return pipeline.id;
+}
+
+async function routeAnalyticsTasks({ userId, resultText, origin }) {
+  const routes = parseAnalyticsRoutes(resultText);
+  const records = [];
+  if (!routes.length) return records;
+  const seenKeys = await recentAnalyticsRouteKeys(userId);
+  const agents = await select(
+    'ai_agents',
+    `user_id=eq.${encodeURIComponent(userId)}&select=*&limit=100`,
+  ).catch(() => []);
+  for (const route of routes) {
+    const dedupeKey = analyticsRouteDedupeKey(userId, route);
+    const base = {
+      target: route.target,
+      target_name: route.targetName,
+      key: route.key,
+      task: route.task,
+      evidence: route.evidence,
+      priority: route.priority,
+    };
+    if (seenKeys.has(dedupeKey)) {
+      records.push({ ...base, status: 'skipped_duplicate' });
+      continue;
+    }
+    try {
+      if (route.target === 'pipeline-video') {
+        const pipelineId = await createRoutedPipeline(userId, route, origin);
+        records.push({ ...base, status: 'created', pipeline_id: pipelineId });
+      } else {
+        const target = agents.find(
+          (a) => a.config?.preset_key === route.target,
+        );
+        if (!target) {
+          records.push({ ...base, status: 'skipped_no_agent' });
+          continue;
+        }
+        const run = await runAgent(target.id, {
+          source: 'analytics-route',
+          analyticsTask: {
+            ...route,
+            dedupe_key: dedupeKey,
+            from: origin.from,
+            origin_run_id: origin.run_id ?? null,
+            origin_pipeline_id: origin.pipeline_id ?? null,
+            routed_at: nowIso(),
+          },
+        });
+        records.push({ ...base, status: 'created', agent_run_id: run.id });
+      }
+      seenKeys.add(dedupeKey);
+    } catch (e) {
+      records.push({ ...base, status: 'failed', error: e.message ?? String(e) });
+    }
+  }
+  return records;
+}
+
+/**
+ * Jaring pengaman: run Agen Analitik yang selesai (mis. dari browser
+ * executor) tetapi arahannya belum diteruskan. Hanya 7 hari terakhir
+ * dan hanya yang memuat blok ARAHAN_AGEN, dedupe kunci tetap berlaku.
+ */
+async function backfillAnalyticsRoutes(limit = 20) {
+  const since = new Date(
+    Date.now() - ANALYTICS_ROUTE_DEDUPE_DAYS * 86_400_000,
+  ).toISOString();
+  const runs = await select(
+    'agent_runs',
+    `status=eq.completed&created_at=gte.${encodeURIComponent(since)}` +
+      `&order=created_at.desc&limit=${limit}&select=id,user_id,agent_id,result`,
+  ).catch(() => []);
+  const created = [];
+  for (const run of runs) {
+    const text = run.result?.result_text;
+    if (!text || !/ARAHAN_AGEN/.test(text)) continue;
+    if (Array.isArray(run.result?.analytics_routes)) continue;
+    const agent = await byId('ai_agents', run.agent_id).catch(() => null);
+    const isAnalytics =
+      agent?.type === 'analytics_analysis' ||
+      agent?.config?.preset_key === 'analitik-channel';
+    if (!isAnalytics) continue;
+    const records = await routeAnalyticsTasks({
+      userId: run.user_id,
+      resultText: text,
+      origin: { from: 'analitik-channel', run_id: run.id },
+    }).catch(() => []);
+    await patchById('agent_runs', run.id, {
+      result: { ...run.result, analytics_routes: records },
+    }).catch(() => undefined);
+    created.push(...records.filter((r) => r.status === 'created'));
   }
   return created;
 }
@@ -1038,7 +1228,12 @@ async function advanceAgentRun(runId) {
           agent,
           run,
           resultText,
-          provider: result.provider ?? null,
+          provider: {
+            ...(result.provider ?? {}),
+            ...(result.analytics_task
+              ? { analytics_origin: result.analytics_task }
+              : {}),
+          },
         });
         if (approvalId) {
           result.approval_id = approvalId;
@@ -1073,6 +1268,34 @@ async function advanceAgentRun(runId) {
       next_run_at: nextRunAt(agent.schedule, new Date(completedAt)),
       updated_at: completedAt,
     }).catch((e) => console.error(`agent status update failed: ${e.message}`));
+    // Agen Analitik selesai: arahannya diteruskan ke agen perbaikan
+    // yang sesuai (hasil agen tujuan tetap masuk Approval Rio).
+    const isAnalyticsAgent =
+      agent.type === 'analytics_analysis' ||
+      agent.config?.preset_key === 'analitik-channel';
+    if (status === 'completed' && resultText && isAnalyticsAgent) {
+      try {
+        const records = await routeAnalyticsTasks({
+          userId: run.user_id,
+          resultText,
+          origin: { from: 'analitik-channel', run_id: runId },
+        });
+        result.analytics_routes = records;
+        const created = records.filter((r) => r.status === 'created');
+        log(
+          'success',
+          created.length
+            ? `Arahan analitik diteruskan ke: ${created.map((r) => r.target_name).join(', ')}. Hasilnya masuk Approval.`
+            : 'Arahan analitik tidak membuat tugas baru (duplikat/tidak ada blok arahan).',
+        );
+        await patchById('agent_runs', runId, {
+          logs,
+          result: { ...result, result_text: capText(resultText) },
+        }).catch(() => undefined);
+      } catch (e) {
+        console.error(`route analytics tasks gagal: ${e.message}`);
+      }
+    }
     await activityLog({
       user_id: run.user_id,
       action: status === 'completed' ? 'agent.completed' : 'agent.failed',
@@ -1140,6 +1363,7 @@ async function advanceAgentRun(runId) {
       previousDraft: result.previous_draft ?? undefined,
       inputDraft: result.input_draft ?? undefined,
       inputNote: result.input_note ?? undefined,
+      analyticsTask: result.analytics_task ?? undefined,
     });
     if (!built.ok) {
       log('error', built.error);
@@ -1184,7 +1408,7 @@ async function advanceAgentRun(runId) {
   }
 }
 
-async function runAgent(agentId, { source = 'worker', scheduledJobId = null, revisionNote = null, previousDraft = null, revisionOfApprovalId = null, inputDraft = null, inputNote = null } = {}) {
+async function runAgent(agentId, { source = 'worker', scheduledJobId = null, revisionNote = null, previousDraft = null, revisionOfApprovalId = null, inputDraft = null, inputNote = null, analyticsTask = null } = {}) {
   const agent = await byId('ai_agents', agentId);
   if (!agent) throw new Error(`Agent ${agentId} tidak ditemukan.`);
   const run = await insertRow('agent_runs', {
@@ -1201,6 +1425,7 @@ async function runAgent(agentId, { source = 'worker', scheduledJobId = null, rev
       ...(revisionOfApprovalId ? { revision_of_approval_id: revisionOfApprovalId } : {}),
       ...(inputDraft ? { input_draft: String(inputDraft).slice(0, 16000) } : {}),
       ...(inputNote ? { input_note: String(inputNote).slice(0, 2000) } : {}),
+      ...(analyticsTask ? { analytics_task: analyticsTask } : {}),
     },
     progress: 0,
   });
@@ -1455,6 +1680,7 @@ if (command === 'list' || (command === 'run' && flags.dryRun)) {
     errors.push({ kind: 'email_automation', id: 'email-mailbox', error: e.message ?? String(e) });
   }
 
+  const analyticsRouted = await backfillAnalyticsRoutes().catch(() => []);
   const backfilled = await backfillApprovals();
   const approvalsCreated = [
     ...new Set([
@@ -1468,6 +1694,7 @@ if (command === 'list' || (command === 'run' && flags.dryRun)) {
         processed,
         errors,
         approvals_created: approvalsCreated,
+        analytics_tasks_created: analyticsRouted,
         pending_approvals: await pendingApprovalsSummary(),
         email_automation: emailAutomation,
       },

@@ -70,6 +70,11 @@ export function buildAgentAi(
     previousDraft?: string;
     inputDraft?: string;
     inputNote?: string;
+    analyticsTask?: {
+      task: string;
+      evidence?: string;
+      key?: string;
+    } | null;
   },
 ): AgentAiBuild;
 

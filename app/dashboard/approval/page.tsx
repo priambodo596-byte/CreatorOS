@@ -28,6 +28,7 @@ import {
   approveStage, approveFinal, reviseStage, rejectPipeline,
 } from '@/lib/video-pipeline';
 import { TEXT_TIER_LABEL, type TextTier } from '@/lib/text-provider';
+import { analyticsOriginLabel } from '@/lib/analytics-routing.mjs';
 
 /**
  * Menu Approval tersendiri: satu kotak masuk untuk semua keputusan Rio —
@@ -259,6 +260,15 @@ export default function ApprovalPage() {
                       </Badge>
                       {badge && (
                         <Badge variant="outline" className="text-[11px]">{badge}</Badge>
+                      )}
+                      {analyticsOriginLabel(
+                        (item.provider?.analytics_origin as Record<string, unknown>) ?? null,
+                      ) && (
+                        <Badge variant="outline" className="border-teal-700/40 text-[11px] text-teal-700">
+                          {analyticsOriginLabel(
+                            item.provider?.analytics_origin as Record<string, unknown>,
+                          )}
+                        </Badge>
                       )}
                     </div>
                     <h2 className="mt-1.5 font-display text-base font-semibold leading-snug [overflow-wrap:anywhere]">

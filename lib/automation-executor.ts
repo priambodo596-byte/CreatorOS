@@ -1222,10 +1222,14 @@ export async function advanceAgentRun(runId: string): Promise<AgentRunRow> {
         runId,
         userId: run.user_id,
         resultText,
-        provider:
-          result.provider && typeof result.provider === 'object'
+        provider: {
+          ...(result.provider && typeof result.provider === 'object'
             ? (result.provider as Row)
-            : null,
+            : {}),
+          ...(result.analytics_task
+            ? { analytics_origin: result.analytics_task }
+            : {}),
+        },
       });
       if (approvalRow) {
         const { data: approvalData, error: approvalError } = await supabase
@@ -1350,6 +1354,10 @@ export async function advanceAgentRun(runId: string): Promise<AgentRunRow> {
       previousDraft: typeof result.previous_draft === 'string' ? result.previous_draft : undefined,
       inputDraft: typeof result.input_draft === 'string' ? result.input_draft : undefined,
       inputNote: typeof result.input_note === 'string' ? result.input_note : undefined,
+      analyticsTask:
+        result.analytics_task && typeof result.analytics_task === 'object'
+          ? (result.analytics_task as { task: string; evidence?: string; key?: string })
+          : undefined,
     });
     if (!built.ok) {
       log('error', built.error);
