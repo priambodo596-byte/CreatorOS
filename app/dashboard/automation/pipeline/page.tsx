@@ -257,18 +257,22 @@ export default function PipelineVideoPage() {
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {selected.status === 'ready_to_publish' && (
+                  {!stages.some(
+                    (s) => s.stage_no === 9 && ['queued', 'running'].includes(s.status),
+                  ) && (
                     <Button
                       variant="outline"
                       disabled={busy}
                       onClick={() =>
                         void act(
                           () => runAnalyticsStage(selected),
-                          'Tahap 9 analitik masuk antrean',
+                          'Agen Analitik server memonitoring channel, hasil tampil di tahap 9',
                         )
                       }
                     >
-                      Jalankan analitik
+                      {stages.some((s) => s.stage_no === 9 && s.status === 'done')
+                        ? 'Perbarui analitik channel'
+                        : 'Jalankan Agen Analitik'}
                     </Button>
                   )}
                   {stages.some((s) => s.stage_no === 9 && s.status === 'done') && (

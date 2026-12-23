@@ -90,8 +90,32 @@ def validate_output(stage_no, text):
     return json.loads(proc.stdout)
 
 
+def channel_analytics_snapshot(user_id):
+    """Snapshot monitoring channel nyata dari Edge Function agent-worker.
+
+    Di VPS memakai service role (supabase_api.function_post); jalur
+    cadangan Muse memakai surrogate connector yang sama-sama service
+    role. Gagal = string kosong, agen menyatakan jujur tanpa angka.
+    """
+    try:
+        if hasattr(queue, "function_post"):
+            status, body = queue.function_post(
+                "agent-worker",
+                {"action": "channelAnalytics", "userId": user_id},
+                timeout=90)
+            if status == 200 and isinstance(body, dict):
+                return body.get("snapshot") or ""
+            return ""
+        _, body = queue.api(
+            "POST", f"https://{queue.HOST}/functions/v1/agent-worker",
+            {"action": "channelAnalytics", "userId": user_id})
+        return (body or {}).get("snapshot") or ""
+    except Exception:
+        return ""
+
+
 def build_prompt(stage_no, pipeline, previous, revision_note=None,
-                 video_evidence=""):
+                 video_evidence="", analytics_context=""):
     ctx = {
         "idea": pipeline["idea"],
         "notes": pipeline.get("notes") or "",
@@ -102,6 +126,7 @@ def build_prompt(stage_no, pipeline, previous, revision_note=None,
         "previous": previous,
         "revisionNote": revision_note or "",
         "videoEvidence": video_evidence,
+        "analyticsContext": analytics_context,
     }
     code = (
         "import { buildStagePrompt } from './lib/video-pipeline-engine.mjs';"
@@ -143,8 +168,11 @@ def enqueue_next(pipeline, stage_no, revision_note=None):
             "parallax_amplitudes_px",
             "character_specs", "verses", "lyrics") if video.get(k) is not None}
         video_evidence = json.dumps(keep, ensure_ascii=False)
+    analytics_context = (
+        channel_analytics_snapshot(pipeline["user_id"])
+        if stage_no == 9 else "")
     prompt = build_prompt(stage_no, pipeline, previous, revision_note,
-                          video_evidence)
+                          video_evidence, analytics_context)
     tier = STAGE_TIER[stage_no]
     params = {
         "feature": "pipeline-video",
@@ -154,6 +182,7 @@ def enqueue_next(pipeline, stage_no, revision_note=None):
         "tier": tier,
         "model_chain": TIER_MODELS[tier],
         "max_tokens": 2500 if tier == "kualitas" else 1500,
+        **({"analytics_snapshot": True} if analytics_context else {}),
     }
     _, jobs = queue.api(
         "POST", queue.BASE,
@@ -303,6 +332,31 @@ def sweep_missing_videos(actions):
                                 else "video_render_failed",
                                 "error": result.get("error")})
 
+
+
+def sweep_analytics(actions):
+    """Pipeline siap publish/sudah terbit: tahap 9 Agen Analitik
+    dikerjakan agen server otomatis (monitoring channel), tidak
+    menunggu Manual/Muse. Satu per run supaya hemat saldo teks."""
+    try:
+        _, stages = queue.api(
+            "GET",
+            f"{STAGES}?select=pipeline_id,status&stage_no=eq.9"
+            "&status=in.(waiting,manual)&order=created_at.asc&limit=20")
+    except Exception:
+        return
+    for st in stages or []:
+        _, pipes = queue.api(
+            "GET", f"{PIPELINES}?select=*&id=eq.{st['pipeline_id']}")
+        if not pipes:
+            continue
+        pipeline = pipes[0]
+        if pipeline["status"] not in ("ready_to_publish", "published"):
+            continue
+        job_id = enqueue_next(pipeline, 9)
+        actions.append({"pipeline": pipeline["id"], "stage": 9,
+                        "action": "analytics_enqueued", "job_id": job_id})
+        return
 
 def main():
     _, stages = queue.api(
@@ -484,6 +538,7 @@ def main():
                             "action": "advanced", "next_stage": stage["stage_no"] + 1,
                             "job_id": job_id})
     sweep_missing_videos(actions)
+    sweep_analytics(actions)
     print(json.dumps({"ok": True, "actions": actions}, ensure_ascii=False, indent=2))
     return 0
 

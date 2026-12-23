@@ -943,6 +943,307 @@ async function userStatus(user: { id: string; email: string; isAdmin: boolean })
   };
 }
 
+
+// --- Monitoring channel Agen Analitik (Rio, 2026-12-23) ----------------
+// Tahap 9 pipeline + Agen Analitik Channel terjadwal membaca angka
+// NYATA dari sini, bukan Manual/Muse dan bukan karangan model:
+// YouTube Data+Analytics API segar memakai token tersimpan pengguna
+// (refresh server-side), Facebook Page insights bila Page terhubung.
+// Instagram profil pribadi tidak punya koneksi API di CreatorOS, jadi
+// dinyatakan jujur tidak tersedia. Hasil berupa teks snapshot bertanggal
+// cek yang disuntikkan ke prompt agen teks (kunci per pengguna).
+
+function isoDaysAgo(days: number): string {
+  return new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+}
+
+function parseIsoDurationSeconds(d: string): number {
+  const m = String(d || "").match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+  if (!m) return 0;
+  return Number(m[1] || 0) * 3600 + Number(m[2] || 0) * 60 + Number(m[3] || 0);
+}
+
+async function youtubeAccessToken(userId: string): Promise<string | null> {
+  const db = svc();
+  const { data: conn } = await db.from("youtube_connections")
+    .select("access_token,refresh_token,token_expires_at")
+    .eq("user_id", userId).maybeSingle();
+  if (!conn?.refresh_token && !conn?.access_token) return null;
+  const expired = !conn.token_expires_at ||
+    new Date(conn.token_expires_at).getTime() < Date.now() + 60000;
+  if (!expired && conn.access_token) return conn.access_token as string;
+  if (!conn.refresh_token) return (conn.access_token as string) ?? null;
+  const clientId = Deno.env.get("YOUTUBE_CLIENT_ID") ??
+    Deno.env.get("GOOGLE_CLIENT_ID") ?? "";
+  const clientSecret = Deno.env.get("YOUTUBE_CLIENT_SECRET") ??
+    Deno.env.get("GOOGLE_CLIENT_SECRET") ?? "";
+  if (!clientId || !clientSecret) return null;
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: conn.refresh_token as string,
+      grant_type: "refresh_token",
+    }),
+  });
+  if (!res.ok) return null;
+  const tok = await res.json().catch(() => ({}));
+  if (!tok.access_token) return null;
+  await db.from("youtube_connections").update({
+    access_token: tok.access_token,
+    token_expires_at: new Date(Date.now() + (tok.expires_in ?? 3600) * 1000)
+      .toISOString(),
+    updated_at: new Date().toISOString(),
+  }).eq("user_id", userId);
+  return tok.access_token as string;
+}
+
+async function ytJson(url: string, token: string) {
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) return null;
+  return await res.json().catch(() => null);
+}
+
+async function channelAnalyticsSnapshot(userId: string) {
+  const checkedAt = new Date();
+  const wib = checkedAt.toLocaleString("id-ID", {
+    timeZone: "Asia/Jakarta",
+    dateStyle: "full",
+    timeStyle: "short",
+  });
+  const lines: string[] = [
+    `SNAPSHOT MONITORING CHANNEL — dicek agen server ${wib} WIB. ` +
+    "Angka di bawah ini data nyata dari API platform saat dicek; " +
+    "pakai angka ini apa adanya, jangan mengarang angka lain.",
+  ];
+  const db = svc();
+
+  // YouTube segar dari API.
+  let ytOk = false;
+  try {
+    const token = await youtubeAccessToken(userId);
+    if (token) {
+      const ch = await ytJson(
+        "https://www.googleapis.com/youtube/v3/channels" +
+          "?part=snippet,statistics,contentDetails&mine=true",
+        token,
+      );
+      const item = ch?.items?.[0];
+      if (item) {
+        ytOk = true;
+        const st = item.statistics ?? {};
+        lines.push(
+          "",
+          `YOUTUBE ${item.snippet?.title ?? ""} (${item.snippet?.customUrl ?? ""}): ` +
+            `${Number(st.subscriberCount ?? 0).toLocaleString("id-ID")} subscriber, ` +
+            `${Number(st.viewCount ?? 0).toLocaleString("id-ID")} total views, ` +
+            `${Number(st.videoCount ?? 0)} video.`,
+        );
+        // Analytics 28 hari terakhir vs 28 hari sebelumnya.
+        const metrics =
+          "views,estimatedMinutesWatched,averageViewDuration," +
+          "subscribersGained,subscribersLost,likes,comments,shares";
+        const periods: Array<[string, string, string]> = [
+          ["28 hari terakhir", isoDaysAgo(28), isoDaysAgo(1)],
+          ["28 hari sebelumnya", isoDaysAgo(56), isoDaysAgo(29)],
+        ];
+        for (const [label, start, end] of periods) {
+          const rep = await ytJson(
+            "https://youtubeanalytics.googleapis.com/v2/reports" +
+              `?ids=channel==MINE&startDate=${start}&endDate=${end}` +
+              `&metrics=${metrics}`,
+            token,
+          );
+          const row = rep?.rows?.[0];
+          if (row) {
+            const h = (rep.columnHeaders ?? []).map(
+              (c: { name: string }) => c.name,
+            );
+            const v = (n: string) => Number(row[h.indexOf(n)] ?? 0);
+            lines.push(
+              `- ${label} (${start} s.d. ${end}): ${v("views")} views, ` +
+                `${Math.round(v("estimatedMinutesWatched"))} menit ditonton ` +
+                `(${(v("estimatedMinutesWatched") / 60).toFixed(1)} jam), ` +
+                `rata-rata durasi tonton ${Math.round(v("averageViewDuration"))} detik, ` +
+                `subscriber +${v("subscribersGained")}/-${v("subscribersLost")}, ` +
+                `${v("likes")} likes, ${v("comments")} komentar, ${v("shares")} shares.`,
+            );
+          }
+        }
+        // Video terbaru: Shorts vs panjang.
+        const uploads =
+          item.contentDetails?.relatedPlaylists?.uploads as string | undefined;
+        if (uploads) {
+          const pl = await ytJson(
+            "https://www.googleapis.com/youtube/v3/playlistItems" +
+              `?part=contentDetails&playlistId=${uploads}&maxResults=50`,
+            token,
+          );
+          const ids = (pl?.items ?? [])
+            .map((i: { contentDetails?: { videoId?: string } }) =>
+              i.contentDetails?.videoId
+            )
+            .filter(Boolean);
+          if (ids.length) {
+            const vids = await ytJson(
+              "https://www.googleapis.com/youtube/v3/videos" +
+                `?part=snippet,statistics,contentDetails&id=${ids.join(",")}`,
+              token,
+            );
+            type V = {
+              title: string;
+              views: number;
+              likes: number;
+              secs: number;
+              published: string;
+            };
+            const list: V[] = (vids?.items ?? []).map(
+              (v: Record<string, any>) => ({
+                title: String(v.snippet?.title ?? ""),
+                views: Number(v.statistics?.viewCount ?? 0),
+                likes: Number(v.statistics?.likeCount ?? 0),
+                secs: parseIsoDurationSeconds(
+                  v.contentDetails?.duration ?? "",
+                ),
+                published: String(v.snippet?.publishedAt ?? "").slice(0, 10),
+              }),
+            );
+            const shorts = list.filter((v) => v.secs > 0 && v.secs <= 60);
+            const longs = list.filter((v) => v.secs > 60);
+            const sum = (a: V[]) => a.reduce((s, v) => s + v.views, 0);
+            const median = (a: V[]) => {
+              if (!a.length) return 0;
+              const s = [...a].sort((x, y) => x.views - y.views);
+              return s[Math.floor(s.length / 2)].views;
+            };
+            lines.push(
+              `- Dari ${list.length} upload terakhir: Shorts (≤60 dtk) ` +
+                `${shorts.length} video, total ${sum(shorts)} views, median ${median(shorts)}; ` +
+                `video panjang ${longs.length} video, total ${sum(longs)} views, median ${median(longs)}.`,
+            );
+            const top = [...list].sort((a, b) => b.views - a.views).slice(0, 5);
+            lines.push("- Video teratas (views):");
+            for (const v of top) {
+              lines.push(
+                `  * "${v.title.slice(0, 90)}" — ${v.views} views, ${v.likes} likes, ` +
+                  `${v.secs} dtk, tayang ${v.published}`,
+              );
+            }
+            const recent = list.slice(0, 5);
+            lines.push("- Upload paling baru:");
+            for (const v of recent) {
+              lines.push(
+                `  * "${v.title.slice(0, 90)}" — ${v.views} views, ${v.secs} dtk, tayang ${v.published}`,
+              );
+            }
+          }
+        }
+        lines.push(
+          "Catatan: YouTube Analytics biasanya tertunda 2-3 hari; angka 28 hari bisa berubah.",
+        );
+      }
+    }
+  } catch (_e) {
+    // jatuh ke data sinkronisasi di bawah
+  }
+  if (!ytOk) {
+    const { data: chRow } = await db.from("youtube_channels")
+      .select("title,subscriber_count,view_count,video_count,synced_at,updated_at")
+      .eq("user_id", userId).maybeSingle();
+    if (chRow) {
+      lines.push(
+        "",
+        `YOUTUBE ${chRow.title}: ${chRow.subscriber_count} subscriber, ` +
+          `${chRow.view_count} total views, ${chRow.video_count} video ` +
+          `(dari sinkronisasi terakhir ${chRow.synced_at ?? chRow.updated_at ?? "-"}; ` +
+          "API segar tidak terjangkau saat cek ini).",
+      );
+    } else {
+      lines.push("", "YOUTUBE: belum terhubung di CreatorOS, tidak ada angka.");
+    }
+  }
+
+  // Facebook Page insights bila Page terhubung (profil pribadi tidak
+  // punya API insights di CreatorOS).
+  try {
+    const { data: fb } = await db.from("facebook_connections")
+      .select("selected_page_id,selected_page_name,page_access_tokens,status")
+      .eq("user_id", userId).maybeSingle();
+    const pageId = fb?.selected_page_id as string | undefined;
+    const tokens = (fb?.page_access_tokens ?? {}) as Record<string, string>;
+    const pageToken = pageId ? tokens[pageId] : undefined;
+    if (pageId && pageToken) {
+      const res = await fetch(
+        `https://graph.facebook.com/v21.0/${pageId}/insights` +
+          "?metric=page_post_engagements,page_views_total,page_daily_follows_unique" +
+          `&period=days_28&access_token=${encodeURIComponent(pageToken)}`,
+      );
+      const body = await res.json().catch(() => null);
+      const pageRes = await fetch(
+        `https://graph.facebook.com/v21.0/${pageId}` +
+          `?fields=name,fan_count,followers_count&access_token=${encodeURIComponent(pageToken)}`,
+      );
+      const pageBody = await pageRes.json().catch(() => null);
+      if (res.ok && Array.isArray(body?.data)) {
+        lines.push("", `FACEBOOK PAGE ${fb.selected_page_name ?? pageId}:`);
+        if (pageRes.ok && pageBody) {
+          lines.push(
+            `- ${pageBody.fan_count ?? "-"} fans, ${pageBody.followers_count ?? "-"} followers.`,
+          );
+        }
+        if (body.data.length) {
+          for (const m of body.data) {
+            const vals = (m.values ?? []).map(
+              (v: { value?: unknown }) => Number(v.value ?? 0),
+            );
+            lines.push(
+              `- ${m.name} (28 hari): total ${vals.reduce((a: number, b: number) => a + b, 0)}`,
+            );
+          }
+        } else {
+          lines.push(
+            "- Insights 28 hari kosong (Page backup ini belum ada postingan/aktivitas terukur).",
+          );
+        }
+        lines.push(
+          "Profil pribadi Antonius Prio tidak punya API insights di CreatorOS.",
+        );
+      } else {
+        lines.push(
+          "",
+          `FACEBOOK: Page ${fb.selected_page_name ?? pageId} terhubung, ` +
+            "tetapi insights tidak terbaca saat cek ini (izin/token). " +
+            "Profil pribadi Antonius Prio tidak punya API insights di CreatorOS.",
+        );
+      }
+    } else {
+      lines.push(
+        "",
+        "FACEBOOK: belum ada Page terhubung untuk insights; profil pribadi " +
+          "Antonius Prio tidak punya API insights di CreatorOS, jadi tidak ada angka Facebook.",
+      );
+    }
+  } catch (_e) {
+    lines.push("", "FACEBOOK: insights tidak terbaca saat cek ini.");
+  }
+
+  lines.push(
+    "",
+    "INSTAGRAM @pfri14: tidak ada koneksi API Instagram di CreatorOS, " +
+      "jadi tidak ada angka Instagram pada snapshot ini. Jangan mengarangnya.",
+  );
+  return {
+    ok: true,
+    checkedAt: checkedAt.toISOString(),
+    snapshot: lines.join("\n"),
+  };
+}
+
+
 // --- Handler ----------------------------------------------------------
 
 Deno.serve(async (req: Request) => {
@@ -961,6 +1262,21 @@ Deno.serve(async (req: Request) => {
   const action = String(payload.action ?? "status");
 
   try {
+    if (action === "channelAnalytics") {
+      // Worker server (service role) menyebut userId pemilik; pengguna
+      // login hanya boleh snapshot akunnya sendiri.
+      let userId = "";
+      if (await isServiceRole(req)) {
+        userId = String(payload.userId ?? "");
+      } else {
+        const user = await requireUser(req);
+        if ("error" in user) return json(req, { error: user.error }, user.status);
+        userId = user.id;
+      }
+      if (!userId) return json(req, { error: "userId wajib." }, 400);
+      return json(req, await channelAnalyticsSnapshot(userId));
+    }
+
     if (action === "processTextJobs") {
       if (!(await isServiceRole(req))) {
         return json(req, {

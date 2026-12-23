@@ -106,7 +106,7 @@ export const STAGE_STATUS_LABEL: Record<StageStatus, string> = {
   waiting_approval: 'Menunggu approval kamu',
   approved: 'Disetujui',
   rejected: 'Ditolak',
-  manual: 'Manual / Muse',
+  manual: 'Menunggu keputusan Rio',
 };
 
 async function currentUserId(): Promise<string> {
@@ -187,7 +187,17 @@ export async function enqueueStageJob(
   const stage5Video = (stages.find((s) => s.stage_no === 5)?.provider as
     | Record<string, unknown>
     | undefined)?.video as Record<string, unknown> | undefined;
+  // Tahap 9 Agen Analitik: snapshot monitoring channel nyata dari
+  // agen server (Edge Function agent-worker) disuntikkan ke prompt.
+  let analyticsContext: string | undefined;
+  if (stageNo === 9) {
+    const { data } = await supabase.functions.invoke('agent-worker', {
+      body: { action: 'channelAnalytics' },
+    });
+    if (typeof data?.snapshot === 'string') analyticsContext = data.snapshot;
+  }
   const prompt = buildStagePrompt(stageNo, {
+    analyticsContext,
     idea: pipeline.idea,
     notes: pipeline.notes ?? undefined,
     format: pipeline.format,
@@ -466,6 +476,10 @@ export async function approveFinal(
     summary: 'Rio menyetujui final tahap 7; draft Content + Publishing dibuat, publish tetap menunggu keputusan Rio.',
     payload: { content_item_id: item.id, publishing_draft_id: draftId, publish_at: publishAt },
   });
+  // Tahap 9 Agen Analitik langsung dikerjakan agen server untuk
+  // memonitoring perkembangan channel; kegagalan antre tidak
+  // menggagalkan approval final (worker menyapu ready_to_publish).
+  await enqueueStageJob(pipeline, 9).catch(() => undefined);
   return { contentItemId: item.id, publishingDraftId: draftId };
 }
 

@@ -32,6 +32,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { YouTubeConnect } from '@/components/youtube/youtube-connect';
+import { AgentMonitoringCard } from '@/components/analytics/agent-monitoring-card';
 import { useYouTubeSync } from '@/hooks/use-youtube-sync';
 import { useYouTubeData } from '@/hooks/use-youtube-data';
 import {
@@ -249,6 +250,8 @@ export default function AnalyticsPage() {
       </motion.div>
 
       <YouTubeConnect />
+
+      <AgentMonitoringCard />
 
       {sync.syncing && (
         <Card className="p-5">

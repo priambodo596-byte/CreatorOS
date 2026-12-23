@@ -65,6 +65,7 @@ export function buildAgentAi(
     config?: Record<string, unknown> | null;
   },
   options?: {
+    analyticsContext?: string;
     revisionNote?: string;
     previousDraft?: string;
     inputDraft?: string;

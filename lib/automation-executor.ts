@@ -1331,7 +1331,21 @@ export async function advanceAgentRun(runId: string): Promise<AgentRunRow> {
       return await finalize('completed', null, job.result_text);
     }
 
+    const isAnalyticsAgent =
+      agent.type === 'analytics_analysis' ||
+      agent.config?.preset_key === 'analitik-channel';
+    let analyticsContext: string | undefined;
+    if (isAnalyticsAgent) {
+      const { data } = await supabase.functions.invoke('agent-worker', {
+        body: { action: 'channelAnalytics' },
+      });
+      if (typeof data?.snapshot === 'string') analyticsContext = data.snapshot;
+      log('info', analyticsContext
+        ? 'Snapshot monitoring channel nyata diambil agen server dan disuntikkan ke prompt Agen Analitik.'
+        : 'Snapshot monitoring channel tidak terjangkau; Agen Analitik menyatakan jujur tanpa angka.');
+    }
     const built = buildAgentAi(agent, {
+      analyticsContext,
       revisionNote: typeof result.revision_note === 'string' ? result.revision_note : undefined,
       previousDraft: typeof result.previous_draft === 'string' ? result.previous_draft : undefined,
       inputDraft: typeof result.input_draft === 'string' ? result.input_draft : undefined,

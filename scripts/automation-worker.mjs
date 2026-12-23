@@ -994,6 +994,24 @@ async function runWorkflow(workflowId, { source = 'worker', scheduledJobId = nul
 
 // ─── Agent runs ──────────────────────────────────────────────────────────────
 
+
+// Snapshot monitoring channel nyata dari Edge Function agent-worker
+// (YouTube/Facebook API segar) untuk Agen Analitik; gagal = string
+// kosong dan agen menyatakan jujur, bukan mengarang angka.
+async function channelAnalyticsSnapshot(userId) {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/agent-worker`, {
+      method: 'POST',
+      headers: HEADERS,
+      body: JSON.stringify({ action: 'channelAnalytics', userId }),
+    });
+    const body = await res.json().catch(() => null);
+    return res.ok && typeof body?.snapshot === 'string' ? body.snapshot : '';
+  } catch {
+    return '';
+  }
+}
+
 async function advanceAgentRun(runId) {
   const existing = await byId('agent_runs', runId);
   if (!existing) throw new Error(`Agent run ${runId} tidak ditemukan.`);
@@ -1105,7 +1123,19 @@ async function advanceAgentRun(runId) {
       return await finalize('completed', null, job.result_text);
     }
 
+    const isAnalyticsAgent =
+      agent.type === 'analytics_analysis' ||
+      agent.config?.preset_key === 'analitik-channel';
+    const analyticsContext = isAnalyticsAgent
+      ? await channelAnalyticsSnapshot(run.user_id)
+      : '';
+    if (isAnalyticsAgent) {
+      log('info', analyticsContext
+        ? 'Snapshot monitoring channel nyata diambil agen server (YouTube/Facebook API) dan disuntikkan ke prompt Agen Analitik.'
+        : 'Snapshot monitoring channel tidak terjangkau; Agen Analitik menyatakan jujur tanpa angka.');
+    }
     const built = buildAgentAi(agent, {
+      analyticsContext: analyticsContext || undefined,
       revisionNote: result.revision_note ?? undefined,
       previousDraft: result.previous_draft ?? undefined,
       inputDraft: result.input_draft ?? undefined,
@@ -1128,7 +1158,7 @@ async function advanceAgentRun(runId) {
     result.ai_job_kind = job.kind;
     log(
       'info',
-      `Tugas masuk antrean ai_studio_jobs (${job.id}); dikerjakan Muse pada cron antrean (±2 menit). Run tetap running sampai hasilnya masuk.`,
+      `Tugas masuk antrean ai_studio_jobs (${job.id}); dikerjakan agen server CreatorOS. Run tetap running sampai hasilnya masuk.`,
     );
     await patchById('ai_agents', agent.id, {
       status: 'running',
