@@ -207,7 +207,8 @@ export function TikTokPanel() {
                   <span className="mt-1 block break-all rounded bg-muted px-2 py-1 font-mono text-xs text-foreground">{redirectUri}</span>
                 </li>
                 <li>Minta scope <span className="font-medium text-foreground">user.info.basic</span>, <span className="font-medium text-foreground">video.upload</span> (draft), dan <span className="font-medium text-foreground">video.publish</span> (direct post), lalu submit app untuk review TikTok.</li>
-                <li>Salin <span className="font-medium text-foreground">Client key</span> dan <span className="font-medium text-foreground">Client secret</span> dari halaman app, tempel di bawah. Jangan kirim lewat chat.</li>
+                <li>Sebelum review lulus, buat <span className="font-medium text-foreground">Sandbox</span> di app itu: produk, scope, dan Redirect URI yang sama, tambahkan akun TikTok-mu sebagai <span className="font-medium text-foreground">Target user</span>, lalu Apply changes.</li>
+                <li>Salin pasangan <span className="font-medium text-foreground">Client key + Client secret Sandbox</span> (client key sandbox diawali <span className="font-medium text-foreground">sb</span>), tempel di bawah. Key production app utama baru dipakai setelah review lulus; memakainya sebelum itu ditolak TikTok dengan error client_key. Jangan kirim lewat chat.</li>
               </ol>
             </div>
           )}
@@ -223,6 +224,13 @@ export function TikTokPanel() {
                   ? "Secret tersimpan terenkripsi dan tidak ditampilkan. Untuk mengganti, tempel pasangan baru lalu simpan."
                   : "Keduanya disimpan terenkripsi di server CreatorOS. Secret tidak pernah ditampilkan lagi setelah disimpan."}
               </p>
+              {configured && status?.clientKey && !status.clientKey.startsWith("sb") && (
+                <p className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-amber-700 dark:text-amber-300">
+                  Client key tersimpan bukan key Sandbox (key Sandbox diawali sb). Sebelum app lulus review
+                  TikTok, key production ditolak saat login dengan error client_key. Ganti dengan pasangan
+                  Client key + secret dari tab Sandbox app TikTok-mu, dan pastikan akunmu sudah jadi Target user.
+                </p>
+              )}
               <div className="mt-3 space-y-3">
                 <div>
                   <label htmlFor="tiktok-client-key" className="block font-medium">Client key</label>
@@ -240,6 +248,12 @@ export function TikTokPanel() {
                   <Button type="button" variant="outline" className="mt-2 min-h-11" onClick={() => pasteInto(setClientKey, "client key")}>
                     <ClipboardPaste className="mr-2 h-4 w-4" /> Tempel client key
                   </Button>
+                  {clientKey.trim() && !clientKey.trim().startsWith("sb") && (
+                    <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">
+                      Key ini tidak diawali sb, jadi ini key production. Itu hanya bisa login setelah app
+                      lulus review TikTok; sebelum itu pakai pasangan key Sandbox.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label htmlFor="tiktok-client-secret" className="block font-medium">Client secret</label>
