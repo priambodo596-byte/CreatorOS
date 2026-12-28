@@ -25,6 +25,7 @@ import {
   startTikTokOAuth,
   tiktokStatus,
   tiktokUploadStatus,
+  type TikTokAppMode,
   type TikTokStatus,
 } from "@/lib/tiktok";
 
@@ -46,6 +47,7 @@ export function TikTokPanel() {
   const [clientSecret, setClientSecret] = useState("");
   const [showSecret, setShowSecret] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [appMode, setAppMode] = useState<TikTokAppMode>("sandbox");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -54,6 +56,7 @@ export function TikTokPanel() {
       const s = await tiktokStatus();
       setStatus(s);
       if (s.clientKey) setClientKey(s.clientKey);
+      if (s.mode) setAppMode(s.mode);
     } catch (e: any) {
       setError(e?.message ?? "Status TikTok gagal dibaca.");
     } finally {
@@ -131,10 +134,15 @@ export function TikTokPanel() {
     }
     setSaving(true);
     try {
-      await saveTikTokCredentials(clientKey.trim(), clientSecret.trim());
+      const r = await saveTikTokCredentials(clientKey.trim(), clientSecret.trim(), appMode);
       setClientSecret("");
       setShowSecret(false);
-      toast({ title: "Client key/secret TikTok tersimpan", description: "Tombol Hubungkan TikTok sekarang aktif. Secret tidak ditampilkan lagi." });
+      toast({
+        title: `Client key/secret TikTok ${appMode === "production" ? "Production" : "Sandbox"} tersimpan`,
+        description: r.connectionReset
+          ? "Key/mode berubah, koneksi TikTok lama diputus. Ketuk Hubungkan TikTok untuk menghubungkan ulang dengan pasangan baru."
+          : "Tombol Hubungkan TikTok sekarang aktif. Secret tidak ditampilkan lagi.",
+      });
       await refresh();
     } catch (e: any) {
       toast({ title: "Gagal menyimpan kredensial TikTok", description: e?.message, variant: "destructive" });
@@ -163,6 +171,12 @@ export function TikTokPanel() {
             <Badge variant="secondary">Siap dihubungkan</Badge>
           ) : (
             <Badge variant="secondary" className="bg-warning/15 text-warning">Belum terhubung</Badge>
+          )}
+          {!loading && configured && status?.mode === "production" && (
+            <Badge variant="secondary" className="bg-success/10 text-success">Production disetujui</Badge>
+          )}
+          {!loading && configured && status?.mode === "sandbox" && (
+            <Badge variant="secondary">Sandbox</Badge>
           )}
         </div>
 
@@ -224,14 +238,47 @@ export function TikTokPanel() {
                   ? "Secret tersimpan terenkripsi dan tidak ditampilkan. Untuk mengganti, tempel pasangan baru lalu simpan."
                   : "Keduanya disimpan terenkripsi di server CreatorOS. Secret tidak pernah ditampilkan lagi setelah disimpan."}
               </p>
-              {configured && status?.clientKey && !status.clientKey.startsWith("sb") && (
+              {configured && status?.clientKey && status.mode === "sandbox" && !status.clientKey.startsWith("sb") && (
                 <p className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-amber-700 dark:text-amber-300">
-                  Client key tersimpan bukan key Sandbox (key Sandbox diawali sb). Sebelum app lulus review
-                  TikTok, key production ditolak saat login dengan error client_key. Ganti dengan pasangan
-                  Client key + secret dari tab Sandbox app TikTok-mu, dan pastikan akunmu sudah jadi Target user.
+                  Mode Sandbox, tapi client key tersimpan key Production (diawali aw). Pakai pasangan
+                  Client key + secret dari tab Sandbox, atau ganti mode ke Production bila app sudah lulus review.
+                </p>
+              )}
+              {configured && status?.clientKey && status.mode === "production" && status.clientKey.startsWith("sb") && (
+                <p className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-amber-700 dark:text-amber-300">
+                  Mode Production, tapi client key tersimpan key Sandbox (diawali sb). Pakai pasangan
+                  Client key + secret Production, atau ganti mode ke Sandbox.
                 </p>
               )}
               <div className="mt-3 space-y-3">
+                <div>
+                  <p className="font-medium">Mode app TikTok</p>
+                  <div className="mt-2 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Mode app TikTok">
+                    {([
+                      ["sandbox", "Sandbox", "Sebelum app lulus review, key diawali sb"],
+                      ["production", "Production", "App sudah lulus review, key diawali aw"],
+                    ] as const).map(([value, label, hint]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={appMode === value}
+                        onClick={() => setAppMode(value)}
+                        className={`min-h-14 rounded-lg border px-3 py-2 text-left ${
+                          appMode === value
+                            ? "border-primary bg-primary/10 text-foreground"
+                            : "border-border bg-background text-muted-foreground"
+                        }`}
+                      >
+                        <span className="block font-medium">{label}</span>
+                        <span className="block text-xs">{hint}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Mengganti mode atau client key memutus koneksi TikTok lama; hubungkan ulang setelah menyimpan.
+                  </p>
+                </div>
                 <div>
                   <label htmlFor="tiktok-client-key" className="block font-medium">Client key</label>
                   <input
@@ -248,10 +295,16 @@ export function TikTokPanel() {
                   <Button type="button" variant="outline" className="mt-2 min-h-11" onClick={() => pasteInto(setClientKey, "client key")}>
                     <ClipboardPaste className="mr-2 h-4 w-4" /> Tempel client key
                   </Button>
-                  {clientKey.trim() && !clientKey.trim().startsWith("sb") && (
+                  {clientKey.trim() && appMode === "sandbox" && clientKey.trim().startsWith("aw") && (
                     <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">
-                      Key ini tidak diawali sb, jadi ini key production. Itu hanya bisa login setelah app
-                      lulus review TikTok; sebelum itu pakai pasangan key Sandbox.
+                      Mode Sandbox dipilih, tapi key ini key Production (diawali aw). Pakai key Sandbox
+                      diawali sb, atau ganti mode ke Production bila app sudah lulus review.
+                    </p>
+                  )}
+                  {clientKey.trim() && appMode === "production" && clientKey.trim().startsWith("sb") && (
+                    <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">
+                      Mode Production dipilih, tapi key ini key Sandbox (diawali sb). Pakai key Production
+                      diawali aw, atau ganti mode ke Sandbox.
                     </p>
                   )}
                 </div>

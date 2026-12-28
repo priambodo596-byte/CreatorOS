@@ -15,9 +15,12 @@ export interface TikTokUploadRow {
   updated_at: string;
 }
 
+export type TikTokAppMode = "sandbox" | "production";
+
 export interface TikTokStatus {
   configured: boolean;
   clientKey: string | null;
+  mode: TikTokAppMode;
   canManageCredentials: boolean;
   redirectUri: string;
   scopesDraft: string[];
@@ -27,6 +30,7 @@ export interface TikTokStatus {
     display_name: string | null;
     avatar_url: string | null;
     scopes: string | null;
+    app_mode: TikTokAppMode | null;
     status: string;
     connected_at: string;
   } | null;
@@ -54,8 +58,12 @@ async function call(payload: Record<string, unknown>) {
 export const tiktokStatus = (): Promise<TikTokStatus> =>
   call({ action: "status" });
 
-export const saveTikTokCredentials = (clientKey: string, clientSecret: string) =>
-  call({ action: "save-credentials", clientKey, clientSecret });
+export const saveTikTokCredentials = (
+  clientKey: string,
+  clientSecret: string,
+  mode: TikTokAppMode,
+): Promise<{ saved: boolean; mode: TikTokAppMode; connectionReset: boolean }> =>
+  call({ action: "save-credentials", clientKey, clientSecret, mode });
 
 export const deleteTikTokCredentials = () =>
   call({ action: "delete-credentials" });

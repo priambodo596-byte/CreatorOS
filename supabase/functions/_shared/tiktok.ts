@@ -94,3 +94,28 @@ export function tiktokStatusLabel(status: string | null | undefined): string {
       return status ? String(status) : "Belum diketahui";
   }
 }
+
+// Mode app TikTok: key Sandbox diawali "sb", key Production diawali
+// "aw". Setelah app lulus review, mode Production + key "aw" adalah
+// normal; peringatan hanya untuk pasangan mode/key yang tidak cocok.
+export type TikTokAppMode = "sandbox" | "production";
+
+export function tiktokModeForKey(
+  clientKey: string | null | undefined,
+): TikTokAppMode | null {
+  const k = String(clientKey || "").trim();
+  if (k.startsWith("sb")) return "sandbox";
+  if (k.startsWith("aw")) return "production";
+  return null;
+}
+
+export function tiktokModeMismatch(
+  mode: TikTokAppMode,
+  clientKey: string | null | undefined,
+): string | null {
+  const keyMode = tiktokModeForKey(clientKey);
+  if (!keyMode || keyMode === mode) return null;
+  return mode === "sandbox"
+    ? "Mode Sandbox dipilih, tapi client key ini key Production (diawali aw). Pakai pasangan Client key + secret dari tab Sandbox app TikTok-mu, atau ganti mode ke Production bila app sudah lulus review."
+    : "Mode Production dipilih, tapi client key ini key Sandbox (diawali sb). Pakai pasangan Client key + secret Production app TikTok-mu, atau ganti mode ke Sandbox.";
+}

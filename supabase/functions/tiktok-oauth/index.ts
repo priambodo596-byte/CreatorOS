@@ -11,6 +11,9 @@ import {
   tiktokCaption,
   tiktokChunkPlan,
   tiktokChunkRange,
+  tiktokModeForKey,
+  tiktokModeMismatch,
+  type TikTokAppMode,
 } from "../_shared/tiktok.ts";
 
 // Integrasi TikTok CreatorOS (Login Kit + Content Posting API),
@@ -138,14 +141,18 @@ async function decryptSecret(enc: {
 }
 
 async function appCreds(): Promise<
-  { clientKey: string; clientSecret: string } | null
+  { clientKey: string; clientSecret: string; mode: TikTokAppMode } | null
 > {
   const { data } = await svc().from("tiktok_app_credentials")
-    .select("client_key,client_secret_enc").eq("id", 1).maybeSingle();
+    .select("client_key,client_secret_enc,mode").eq("id", 1).maybeSingle();
   if (!data?.client_key || !data?.client_secret_enc) return null;
+  const clientKey = String(data.client_key);
   return {
-    clientKey: String(data.client_key),
+    clientKey,
     clientSecret: await decryptSecret(data.client_secret_enc),
+    mode: data.mode === "production" || data.mode === "sandbox"
+      ? data.mode
+      : (tiktokModeForKey(clientKey) ?? "sandbox"),
   };
 }
 
@@ -204,7 +211,7 @@ async function tokenRequest(params: Record<string, string>) {
   return data;
 }
 
-async function saveConnection(userId: string, token: any, profile: any) {
+async function saveConnection(userId: string, token: any, profile: any, appMode?: TikTokAppMode) {
   const now = Date.now();
   const { error } = await svc().from("tiktok_connections").upsert({
     user_id: userId,
@@ -212,6 +219,7 @@ async function saveConnection(userId: string, token: any, profile: any) {
     display_name: profile?.display_name ?? null,
     avatar_url: profile?.avatar_url ?? null,
     scopes: token.scope ?? null,
+    app_mode: appMode ?? null,
     status: "connected",
     access_token_enc: await encryptSecret(String(token.access_token)),
     refresh_token_enc: token.refresh_token
@@ -264,7 +272,7 @@ async function freshAccessToken(userId: string): Promise<{
     open_id: conn.open_id,
     display_name: conn.display_name,
     avatar_url: conn.avatar_url,
-  });
+  }, creds.mode);
   return { accessToken: String(token.access_token), connection: conn };
 }
 
@@ -284,9 +292,9 @@ Deno.serve(async (req: Request) => {
 
     if (action === "status") {
       const { data: credRow } = await svc().from("tiktok_app_credentials")
-        .select("client_key,updated_at").eq("id", 1).maybeSingle();
+        .select("client_key,mode,updated_at").eq("id", 1).maybeSingle();
       const { data: conn } = await svc().from("tiktok_connections")
-        .select("open_id,display_name,avatar_url,scopes,status,token_expires_at,connected_at")
+        .select("open_id,display_name,avatar_url,scopes,app_mode,status,token_expires_at,connected_at")
         .eq("user_id", user.id).maybeSingle();
       const { data: uploads } = await svc().from("tiktok_uploads")
         .select("id,publish_id,mode,title,privacy_level,status,error_message,created_at,updated_at")
@@ -294,6 +302,9 @@ Deno.serve(async (req: Request) => {
       return json(req, {
         configured: Boolean(credRow?.client_key),
         clientKey: credRow?.client_key ?? null,
+        mode: credRow?.mode === "production" || credRow?.mode === "sandbox"
+          ? credRow.mode
+          : (tiktokModeForKey(credRow?.client_key) ?? "sandbox"),
         canManageCredentials: owner,
         redirectUri: redirectUri(req),
         scopesDraft: TIKTOK_SCOPES_DRAFT,
@@ -313,7 +324,9 @@ Deno.serve(async (req: Request) => {
         const { error } = await svc().from("tiktok_app_credentials")
           .delete().eq("id", 1);
         if (error) throw new Error(error.message);
-        return json(req, { deleted: true, configured: false });
+        // Token lama tidak berlaku tanpa kredensial app-nya.
+        await svc().from("tiktok_connections").delete().neq("user_id", "00000000-0000-0000-0000-000000000000");
+        return json(req, { deleted: true, configured: false, connectionReset: true });
       }
       const clientKey = String(payload.clientKey || "").trim();
       const clientSecret = String(payload.clientSecret || "").trim();
@@ -327,16 +340,40 @@ Deno.serve(async (req: Request) => {
           error: "Client secret tidak valid. Salin persis dari TikTok for Developers > Manage apps > app kamu, tanpa spasi.",
         }, 400);
       }
+      const mode: TikTokAppMode = payload.mode === "production"
+        ? "production"
+        : payload.mode === "sandbox"
+        ? "sandbox"
+        : (tiktokModeForKey(clientKey) ?? "sandbox");
+      const mismatch = tiktokModeMismatch(mode, clientKey);
+      if (mismatch) return json(req, { error: mismatch }, 400);
+      const { data: prev } = await svc().from("tiktok_app_credentials")
+        .select("client_key,mode").eq("id", 1).maybeSingle();
+      const prevMode = prev?.mode === "production" || prev?.mode === "sandbox"
+        ? prev.mode
+        : tiktokModeForKey(prev?.client_key);
+      const changed = Boolean(prev?.client_key) &&
+        (prev.client_key !== clientKey || prevMode !== mode);
       const { error } = await svc().from("tiktok_app_credentials").upsert({
         id: 1,
         client_key: clientKey,
         client_secret_enc: await encryptSecret(clientSecret),
+        mode,
         updated_at: new Date().toISOString(),
         updated_by: user.email,
       }, { onConflict: "id" });
       if (error) throw new Error(error.message);
+      // Ganti key/mode: token koneksi lama diterbitkan app lain,
+      // putuskan supaya Rio hubungkan ulang dengan pasangan baru.
+      let connectionReset = false;
+      if (changed) {
+        const { data: reset } = await svc().from("tiktok_connections")
+          .delete().neq("user_id", "00000000-0000-0000-0000-000000000000")
+          .select("user_id");
+        connectionReset = (reset?.length ?? 0) > 0;
+      }
       // Secret tidak pernah dikembalikan; hanya status + client key.
-      return json(req, { saved: true, configured: true, clientKey });
+      return json(req, { saved: true, configured: true, clientKey, mode, connectionReset });
     }
 
     if (action === "disconnect") {
@@ -387,7 +424,7 @@ Deno.serve(async (req: Request) => {
         );
         profile = info?.user ?? null;
       } catch { /* profil opsional; koneksi tetap disimpan */ }
-      await saveConnection(user.id, token, profile);
+      await saveConnection(user.id, token, profile, creds.mode);
       return json(req, {
         connected: true,
         displayName: profile?.display_name ?? null,

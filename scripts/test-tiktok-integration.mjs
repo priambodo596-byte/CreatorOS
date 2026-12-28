@@ -12,6 +12,8 @@ import {
   tiktokChunkPlan,
   tiktokChunkRange,
   tiktokStatusLabel,
+  tiktokModeForKey,
+  tiktokModeMismatch,
 } from '../supabase/functions/_shared/tiktok.ts';
 
 const redirect = 'https://creatoros.biz.id/dashboard/automation/integrations';
@@ -47,5 +49,15 @@ assert.equal(tiktokCaption('Halo', false), 'Halo');
 assert.ok(tiktokCaption('x'.repeat(3000), true).length <= 2200);
 assert.equal(tiktokStatusLabel('PUBLISH_COMPLETE'), 'Selesai terbit');
 assert.equal(tiktokStatusLabel('SEND_TO_USER_INBOX'), 'Terkirim ke inbox TikTok (draft)');
+
+
+// Mode Sandbox/Production: pasangan cocok tidak diperingatkan.
+assert.equal(tiktokModeForKey('sbaw123'), 'sandbox');
+assert.equal(tiktokModeForKey('awx123'), 'production');
+assert.equal(tiktokModeForKey('lainnya'), null);
+assert.equal(tiktokModeMismatch('sandbox', 'sbaw123'), null);
+assert.equal(tiktokModeMismatch('production', 'awx123'), null);
+assert.match(tiktokModeMismatch('sandbox', 'awx123'), /Mode Sandbox/);
+assert.match(tiktokModeMismatch('production', 'sbaw123'), /Mode Production/);
 
 console.log('test-tiktok-integration: lulus');
