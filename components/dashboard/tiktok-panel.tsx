@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   ClipboardPaste,
+  Copy,
   Eye,
   EyeOff,
   KeyRound,
@@ -469,7 +470,24 @@ export function TikTokPanel() {
                         {new Date(u.created_at).toLocaleString("id-ID")} · {STATUS_LABEL[u.status] ?? u.status}
                         {u.error_message ? ` · ${u.error_message}` : ""}
                       </p>
+                      {(u.caption || u.title) && (
+                        <p className="mt-1 line-clamp-2 break-words text-xs text-muted-foreground">
+                          Caption tersimpan: {u.caption || u.title}
+                        </p>
+                      )}
                     </div>
+                    {(u.caption || u.title) && (
+                      <Button variant="outline" size="sm" className="min-h-11" onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText((u.caption || u.title) as string);
+                          toast({ title: "Caption tersalin", description: "Tempel di aplikasi TikTok saat menyelesaikan draft-nya." });
+                        } catch {
+                          toast({ title: "Salin otomatis tidak diizinkan browser", description: "Buka Pusat Upload lalu salin caption dari sana.", variant: "destructive" });
+                        }
+                      }}>
+                        <Copy className="mr-2 h-4 w-4" /> Salin caption
+                      </Button>
+                    )}
                     {u.publish_id && u.status !== "PUBLISH_COMPLETE" && u.status !== "FAILED" && (
                       <Button variant="outline" size="sm" className="min-h-11" disabled={busy} onClick={async () => {
                         setBusy(true);

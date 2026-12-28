@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Loader2, Music2 } from "lucide-react";
+import { Copy, Loader2, Music2, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -72,6 +72,15 @@ export function TikTokPublishPanel({ draft }: {
   const conn = status?.connection ?? null;
   const ready = Boolean(conn && draft.video_url);
 
+  const copyCaption = async () => {
+    try {
+      await navigator.clipboard.writeText(caption);
+      toast({ title: "Caption tersalin", description: "Tempel di aplikasi TikTok saat menyelesaikan draft-nya." });
+    } catch {
+      toast({ title: "Salin otomatis tidak diizinkan browser", description: "Tekan lama teks caption lalu pilih Salin.", variant: "destructive" });
+    }
+  };
+
   return (
     <div className="mt-4 rounded-xl border border-border bg-muted/20 p-4 text-left">
       <div className="flex flex-wrap items-center gap-2">
@@ -136,15 +145,36 @@ export function TikTokPublishPanel({ draft }: {
               </p>
             </div>
           )}
+          {mode === "draft" && (
+            <div className="flex gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs">
+              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+              <p>
+                Draft inbox TikTok hanya menerima file video. Judul dan
+                deskripsi <span className="font-medium">tidak bisa ikut terkirim</span> (batas
+                API TikTok), jadi salin caption di bawah ini lalu tempel manual
+                di aplikasi TikTok sebelum posting. Caption tetap tersimpan di
+                riwayat upload CreatorOS.
+              </p>
+            </div>
+          )}
           <div>
             <p className="text-xs text-muted-foreground">
-              Caption TikTok{mode === "draft" ? " (catatan di CreatorOS; caption final ditulis di aplikasi TikTok)" : ""}
+              Caption TikTok{mode === "draft" ? " (salin, lalu tempel di aplikasi TikTok)" : ""}
             </p>
             <Textarea
               className="mt-1 min-h-24"
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
             />
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-2 min-h-11 w-full"
+              disabled={!caption.trim()}
+              onClick={copyCaption}
+            >
+              <Copy className="mr-2 h-4 w-4" /> Salin caption
+            </Button>
           </div>
           <label className="flex min-h-11 items-center gap-2 text-sm">
             <input
@@ -165,7 +195,10 @@ export function TikTokPublishPanel({ draft }: {
               const target = mode === "draft"
                 ? "draft inbox TikTok"
                 : `direct post TikTok (${privacy})`;
-              if (!window.confirm(`Kirim video ini ke ${target} akun "${conn.display_name ?? "TikTok"}"?`)) return;
+              const confirmText = mode === "draft"
+                ? `Kirim video ini ke ${target} akun "${conn.display_name ?? "TikTok"}"? Judul/deskripsi tidak ikut terkirim; caption perlu disalin dari CreatorOS dan ditempel manual di aplikasi TikTok.`
+                : `Kirim video ini ke ${target} akun "${conn.display_name ?? "TikTok"}"?`;
+              if (!window.confirm(confirmText)) return;
               setBusy(true);
               setResult(null);
               try {
@@ -190,6 +223,11 @@ export function TikTokPublishPanel({ draft }: {
             {mode === "draft" ? "Kirim draft ke TikTok" : "Direct post ke TikTok"}
           </Button>
           {result && <p className="break-words text-xs">{result}</p>}
+          {result && mode === "draft" && (
+            <Button type="button" className="min-h-11 w-full" disabled={!caption.trim()} onClick={copyCaption}>
+              <Copy className="mr-2 h-4 w-4" /> Salin caption untuk ditempel di TikTok
+            </Button>
+          )}
           {publishId && (
             <Button
               variant="outline"

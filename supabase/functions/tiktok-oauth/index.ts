@@ -299,7 +299,7 @@ Deno.serve(async (req: Request) => {
         .select("open_id,display_name,avatar_url,scopes,app_mode,status,token_expires_at,connected_at")
         .eq("user_id", user.id).maybeSingle();
       const { data: uploads } = await svc().from("tiktok_uploads")
-        .select("id,publish_id,mode,title,privacy_level,status,error_message,created_at,updated_at")
+        .select("id,publish_id,mode,title,caption,privacy_level,status,error_message,created_at,updated_at")
         .eq("user_id", user.id).order("created_at", { ascending: false }).limit(10);
       return json(req, {
         configured: Boolean(credRow?.client_key),
@@ -524,6 +524,9 @@ Deno.serve(async (req: Request) => {
           source_info: sourceInfo,
         });
       } else {
+        // Batas resmi TikTok: inbox draft hanya menerima source_info,
+        // tidak ada post_info, jadi judul/deskripsi tidak bisa ikut.
+        // Caption disimpan penuh di tiktok_uploads untuk disalin Rio.
         init = await tiktokApi("/post/publish/inbox/video/init/", accessToken, {
           source_info: sourceInfo,
         });
@@ -538,6 +541,7 @@ Deno.serve(async (req: Request) => {
           publish_id: null,
           mode,
           title: caption.slice(0, 500) || null,
+          caption: caption || null,
           privacy_level: mode === "direct" ? privacy : null,
           status: "FAILED",
           error_message: msg,
@@ -556,6 +560,7 @@ Deno.serve(async (req: Request) => {
         publish_id: publishId,
         mode,
         title: caption.slice(0, 500) || null,
+        caption: caption || null,
         privacy_level: mode === "direct" ? privacy : null,
         status: "PROCESSING_UPLOAD",
         video_url: videoUrl,
@@ -605,8 +610,9 @@ Deno.serve(async (req: Request) => {
         mode,
         publishId,
         status,
+        caption,
         note: mode === "draft"
-          ? "Video masuk inbox/draft TikTok. Buka aplikasi TikTok untuk menyelesaikan caption dan posting."
+          ? "Video masuk inbox/draft TikTok. API draft TikTok tidak membawa judul/deskripsi, jadi salin caption dari CreatorOS lalu tempel di aplikasi TikTok sebelum posting."
           : "Direct post diterima TikTok dan sedang diproses. App yang belum lulus audit TikTok: postingan dibatasi privat (SELF_ONLY).",
       });
     }

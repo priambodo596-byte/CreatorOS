@@ -8,6 +8,7 @@ export interface TikTokUploadRow {
   publish_id: string | null;
   mode: "draft" | "direct";
   title: string | null;
+  caption: string | null;
   privacy_level: string | null;
   status: string;
   error_message: string | null;
@@ -88,6 +89,7 @@ export interface TikTokUploadResult {
   mode: "draft" | "direct";
   publishId: string;
   status: string;
+  caption?: string;
   note: string;
 }
 
