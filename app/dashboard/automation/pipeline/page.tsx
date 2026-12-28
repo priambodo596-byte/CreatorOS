@@ -11,14 +11,14 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { PageHeader, EmptyState, ErrorState, LoadingState } from '@/components/dashboard/shared';
 import { cn } from '@/lib/utils';
-import { PIPELINE_STAGES, PIPELINE_PLATFORMS } from '@/lib/video-pipeline-engine.mjs';
+import { PIPELINE_STAGES } from '@/lib/video-pipeline-engine.mjs';
+import { PipelinePlatformPicker } from '@/components/dashboard/pipeline-platform-picker';
 import {
   listPipelines, listStages, listAgentMessages, createPipeline, approveStage,
   approveFinal, reviseStage, rejectPipeline, runAnalyticsStage, nextCycle,
@@ -196,23 +196,7 @@ export default function PipelineVideoPage() {
             rows={2}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-4">
-          {PIPELINE_PLATFORMS.map((p) => (
-            <label key={p.key} className="flex min-h-11 items-center gap-2 text-sm">
-              <Checkbox
-                checked={platforms.includes(p.key)}
-                disabled={!p.connected}
-                onCheckedChange={(checked) =>
-                  setPlatforms((prev) =>
-                    checked ? [...prev, p.key] : prev.filter((k) => k !== p.key),
-                  )
-                }
-              />
-              {p.label}
-              {!p.connected && <Badge variant="outline">belum terhubung</Badge>}
-            </label>
-          ))}
-        </div>
+        <PipelinePlatformPicker platforms={platforms} onChange={setPlatforms} disabled={busy} />
         <Button
           disabled={busy || !idea.trim()}
           onClick={() =>

@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { Clapperboard, ImagePlus, Loader2, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -15,7 +14,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { createPipeline } from "@/lib/video-pipeline";
 import { insertAsset, uploadAssetFile } from "@/lib/automation";
-import { PIPELINE_PLATFORMS } from "@/lib/video-pipeline-engine.mjs";
+import { PipelinePlatformPicker } from "@/components/dashboard/pipeline-platform-picker";
 import { VIDEO_FORMATS, VIDEO_STYLES } from "@/lib/video-standard.mjs";
 
 const FORMATS = VIDEO_FORMATS;
@@ -286,25 +285,7 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
 
         <div className="space-y-2">
           <Label>Platform tujuan</Label>
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
-            {PIPELINE_PLATFORMS.map((p) => (
-              <label key={p.key} className="flex min-h-11 items-center gap-2 text-sm">
-                <Checkbox
-                  checked={platforms.includes(p.key)}
-                  disabled={!p.connected || busy}
-                  onCheckedChange={(checked) =>
-                    setPlatforms((prev) =>
-                      checked ? [...prev, p.key] : prev.filter((k) => k !== p.key),
-                    )
-                  }
-                />
-                {p.label}
-                {!p.connected && (
-                  <span className="text-xs text-muted-foreground">belum terhubung</span>
-                )}
-              </label>
-            ))}
-          </div>
+          <PipelinePlatformPicker platforms={platforms} onChange={setPlatforms} disabled={busy} />
         </div>
 
         <p className="rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">

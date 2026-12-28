@@ -9,6 +9,7 @@ import { withTextProviderParams } from './text-provider';
 import { PIPELINE_STAGES, buildStagePrompt, stageByNo } from './video-pipeline-engine.mjs';
 import { agentRoleByStage } from './agent-orchestration.mjs';
 import { sendContentToPublishing, type ContentItem } from './content';
+import { extractTikTokCaption } from './tiktok-caption.mjs';
 
 /**
  * Pipeline Video 9 tahap (alur Rio 17 Des 2026).
@@ -460,7 +461,7 @@ export async function approveFinal(
     ?? (opt?.provider as Record<string, any> | undefined)?.video) as
     | { storage_bucket?: string; storage_path?: string; public_url?: string; size_bytes?: number }
     | undefined;
-  if (video?.storage_path) {
+  if (video?.storage_path || pipeline.platforms.includes('tiktok')) {
     const { data: draftRow } = await supabase
       .from('publishing_drafts')
       .select('metadata')
@@ -469,15 +470,21 @@ export async function approveFinal(
     await supabase
       .from('publishing_drafts')
       .update({
-        video_storage_path: video.storage_path,
-        video_url: video.public_url ?? null,
-        storage_size: video.size_bytes ?? null,
+        video_storage_path: video?.storage_path ?? null,
+        video_url: video?.public_url ?? null,
+        storage_size: video?.size_bytes ?? null,
         storage_mime: 'video/mp4',
         metadata: {
           ...((draftRow?.metadata as Record<string, unknown>) || {}),
-          storage_bucket: video.storage_bucket || 'clips',
+          storage_bucket: video?.storage_bucket || 'clips',
           source: 'video-pipeline',
           pipeline_id: pipeline.id,
+          platforms: pipeline.platforms,
+          // Caption TikTok dari Agen Optimasi tahap 7, siap di panel
+          // TikTok Pusat Upload (kirim tetap tekan + konfirmasi Rio).
+          ...(pipeline.platforms.includes('tiktok')
+            ? { tiktok_caption: extractTikTokCaption(opt?.result_text) }
+            : {}),
         },
       })
       .eq('id', draftId)

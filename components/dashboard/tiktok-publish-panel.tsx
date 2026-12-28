@@ -34,6 +34,7 @@ export function TikTokPublishPanel({ draft }: {
     description: string;
     hashtags: string[];
     video_url: string | null;
+    metadata?: Record<string, any> | null;
   };
 }) {
   const { toast } = useToast();
@@ -58,7 +59,12 @@ export function TikTokPublishPanel({ draft }: {
     const tags = draft.hashtags?.length
       ? "\n\n" + draft.hashtags.map((h) => (h.startsWith("#") ? h : `#${h}`)).join(" ")
       : "";
-    setCaption([draft.title, draft.description].filter(Boolean).join("\n\n") + tags);
+    const prepared = draft.metadata?.tiktok_caption;
+    setCaption(
+      typeof prepared === "string" && prepared.trim()
+        ? prepared
+        : [draft.title, draft.description].filter(Boolean).join("\n\n") + tags,
+    );
     // Caption awal dari draft; sesudah itu milik Rio untuk diubah.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft.title]);
@@ -71,6 +77,10 @@ export function TikTokPublishPanel({ draft }: {
       <div className="flex flex-wrap items-center gap-2">
         <Music2 className="h-4 w-4 shrink-0 text-primary" />
         <p className="text-sm font-medium">Tujuan tambahan: TikTok</p>
+        {Array.isArray(draft.metadata?.platforms) &&
+          draft.metadata.platforms.includes("tiktok") && (
+            <Badge variant="secondary">Dipilih di Video baru</Badge>
+          )}
         {loading ? (
           <Badge variant="secondary">Memeriksa…</Badge>
         ) : conn ? (
