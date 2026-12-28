@@ -165,10 +165,24 @@ async function tiktokApi(
   const data = await res.json().catch(() => ({}));
   const err = data?.error;
   if (!res.ok || (err && err.code && err.code !== "ok")) {
+    const code = String(err?.code || res.status);
+    // Penjelasan Bahasa Indonesia untuk kode error TikTok yang umum,
+    // supaya Rio tahu langkah berikutnya, bukan hanya pesan Inggris.
+    const hint: Record<string, string> = {
+      unaudited_client_can_only_post_to_private_accounts:
+        "App TikTok belum lulus audit: direct post hanya boleh ke akun privat dengan privasi SELF_ONLY. Pakai mode Draft ke inbox, atau ubah akun TikTok jadi privat + pilih Privat (hanya saya).",
+      scope_not_authorized:
+        "Scope belum diizinkan untuk app ini. Di TikTok for Developers pastikan produk Content Posting API aktif dan scope video.upload/video.publish ditambahkan, lalu hubungkan ulang TikTok di Pusat Integrasi.",
+      access_token_invalid:
+        "Sesi TikTok tidak berlaku. Hubungkan ulang TikTok di Pusat Integrasi > TikTok.",
+      spam_risk_too_many_posts:
+        "TikTok membatasi jumlah postingan akun ini untuk sementara. Tunggu beberapa jam lalu coba lagi.",
+      rate_limit_exceeded:
+        "Batas permintaan TikTok tercapai. Tunggu beberapa menit lalu coba lagi.",
+    };
     throw new Error(
-      err?.message
-        ? `TikTok: ${err.message} (${err.code})`
-        : `TikTok API gagal (${res.status}).`,
+      `TikTok menolak: ${err?.message || "API gagal"} (${code}).` +
+        (hint[code] ? ` ${hint[code]}` : ""),
     );
   }
   return data?.data ?? {};
@@ -438,6 +452,7 @@ Deno.serve(async (req: Request) => {
       };
 
       let init: any;
+      try {
       if (mode === "direct") {
         // Wajib menurut TikTok: baca pengaturan kreator sebelum post,
         // privacy_level harus salah satu privacy_level_options.
@@ -467,6 +482,23 @@ Deno.serve(async (req: Request) => {
         init = await tiktokApi("/post/publish/inbox/video/init/", accessToken, {
           source_info: sourceInfo,
         });
+      }
+      } catch (e) {
+        // Catat kegagalan sebelum TikTok memberi publish_id supaya
+        // riwayat upload tidak kosong dan penyebabnya terlihat.
+        const msg = e instanceof Error ? e.message : "Upload TikTok gagal.";
+        console.error("tiktok upload init failed:", msg);
+        await svc().from("tiktok_uploads").insert({
+          user_id: user.id,
+          publish_id: null,
+          mode,
+          title: caption.slice(0, 500) || null,
+          privacy_level: mode === "direct" ? privacy : null,
+          status: "FAILED",
+          error_message: msg,
+          video_url: videoUrl,
+        });
+        return json(req, { error: msg }, 502);
       }
       const publishId = String(init.publish_id || "");
       const uploadUrl = String(init.upload_url || "");
