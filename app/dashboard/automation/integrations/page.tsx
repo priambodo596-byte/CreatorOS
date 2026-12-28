@@ -39,6 +39,7 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabase-client";
 import { ConnectionsPanel } from "@/components/dashboard/connections-panel";
 import { FacebookPanel } from "@/components/dashboard/facebook-panel";
+import { TikTokPanel } from "@/components/dashboard/tiktok-panel";
 import { IntegrationStatusGrid } from "@/components/dashboard/integration-status-grid";
 import { VideoModelsPanel } from "@/components/dashboard/video-models-panel";
 import { TextModelPanel } from "@/components/dashboard/text-model-panel";
@@ -64,6 +65,7 @@ import {
 type IntegrationTab =
   | "youtube"
   | "facebook"
+  | "tiktok"
   | "google"
   | "ai"
   | "storage"
@@ -148,13 +150,15 @@ export default function IntegrationsCenterPage() {
     const params = new URLSearchParams(window.location.search);
     const wanted = params.get("tab");
     const tabs: IntegrationTab[] = [
-      "youtube", "facebook", "google", "ai", "storage",
+      "youtube", "facebook", "tiktok", "google", "ai", "storage",
       "social", "automation", "notifications", "developer", "webhooks",
     ];
     if (wanted && tabs.includes(wanted as IntegrationTab)) {
       setTab(wanted as IntegrationTab);
     } else if (params.get("state")?.startsWith("fb_")) {
       setTab("facebook");
+    } else if (params.get("state")?.startsWith("tt_")) {
+      setTab("tiktok");
     }
   }, []);
 
@@ -244,7 +248,7 @@ export default function IntegrationsCenterPage() {
       window.history.replaceState({}, "", url.toString());
     };
 
-    if (oauthError) {
+    if (oauthError && !state?.startsWith("fb_") && !state?.startsWith("tt_")) {
       toast({
         title: "YouTube connect cancelled",
         description: oauthError,
@@ -254,7 +258,7 @@ export default function IntegrationsCenterPage() {
       return;
     }
 
-    if (!code || state?.startsWith("fb_")) return; // callback Facebook ditangani FacebookPanel
+    if (!code || state?.startsWith("fb_") || state?.startsWith("tt_")) return; // callback Facebook/TikTok ditangani panel masing-masing
 
     const storedState = sessionStorage.getItem("youtube_oauth_state");
     if (storedState && state && storedState !== state) {
@@ -412,7 +416,7 @@ export default function IntegrationsCenterPage() {
         <h2 className="mb-1 font-display text-lg font-semibold">Status semua integrasi</h2>
         <p className="mb-4 text-sm text-muted-foreground">
           Ringkasan ini sumbernya sama persis dengan Pengaturan &gt; Integrasi:
-          YouTube, Facebook, model AI, email, dan logo dibaca dari data yang
+          YouTube, Facebook, TikTok, model AI, email, dan logo dibaca dari data yang
           sama, jadi statusnya tidak pernah berbeda antarmenu.
         </p>
         <IntegrationStatusGrid />
@@ -422,6 +426,7 @@ export default function IntegrationsCenterPage() {
         <TabsList className="bg-muted border border-border flex flex-wrap gap-2 h-auto p-2">
           <TabsTrigger value="youtube" className="min-h-11 px-4">YouTube</TabsTrigger>
           <TabsTrigger value="facebook" className="min-h-11 px-4">Facebook</TabsTrigger>
+          <TabsTrigger value="tiktok" className="min-h-11 px-4">TikTok</TabsTrigger>
           <TabsTrigger value="google">Akun Google</TabsTrigger>
           <TabsTrigger value="ai">Provider AI</TabsTrigger>
           <TabsTrigger value="storage">Penyimpanan</TabsTrigger>
@@ -889,6 +894,8 @@ export default function IntegrationsCenterPage() {
         )}
 
         {tab === "facebook" && <FacebookPanel />}
+
+        {tab === "tiktok" && <TikTokPanel />}
 
         {/* Google */}
         {tab === "google" && (

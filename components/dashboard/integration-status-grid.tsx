@@ -2,7 +2,7 @@
 
 /**
  * Satu sumber status integrasi untuk Pusat Integrasi DAN Pengaturan.
- * Kedua halaman merender komponen ini, jadi status YouTube, Facebook,
+ * Kedua halaman merender komponen ini, jadi status YouTube, Facebook, TikTok,
  * model AI, email, dan logo tidak pernah berbeda antarmenu: semuanya
  * dibaca dari tabel/Edge Function yang sama yang dipakai halaman
  * pengelola masing-masing, dan tombolnya menaut ke pengelola itu.
@@ -16,12 +16,14 @@ import {
   Image as ImageIcon,
   Loader2,
   Mail,
+  Music2,
   Youtube,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase-client';
 import { facebookStatus } from '@/lib/facebook';
+import { tiktokStatus } from '@/lib/tiktok';
 import { fetchVideoModelStatus } from '@/lib/video-model-settings';
 import { emailSettingsStatus } from '@/lib/email-settings';
 import { fetchAppLogoUrl } from '@/lib/landing-content';
@@ -59,7 +61,7 @@ export function IntegrationStatusGrid() {
       const { data: userData } = await supabase.auth.getUser();
       const userId = userData.user?.id;
 
-      const [yt, fb, video, email, logo] = await Promise.allSettled([
+      const [yt, fb, tt, video, email, logo] = await Promise.allSettled([
         userId
           ? supabase
               .from('youtube_connections')
@@ -72,6 +74,7 @@ export function IntegrationStatusGrid() {
               })
           : Promise.resolve(null),
         withTimeout(facebookStatus()),
+        withTimeout(tiktokStatus()),
         withTimeout(fetchVideoModelStatus()),
         withTimeout(emailSettingsStatus()),
         withTimeout(fetchAppLogoUrl()),
@@ -107,6 +110,23 @@ export function IntegrationStatusGrid() {
                   : 'Belum dikonfigurasi. Profil pribadi tetap publish lewat Muse.'
               : 'Status gagal dibaca. Buka Pusat Integrasi untuk memeriksa.',
           href: '/dashboard/automation/integrations?tab=facebook',
+          action: 'Kelola di Pusat Integrasi',
+        },
+        {
+          key: 'tiktok',
+          name: 'TikTok',
+          icon: Music2,
+          connected:
+            tt.status === 'fulfilled' ? Boolean(tt.value.connection) : null,
+          detail:
+            tt.status === 'fulfilled'
+              ? tt.value.connection
+                ? `Akun ${tt.value.connection.display_name ?? 'TikTok'} terhubung. Upload draft/direct post dari Pusat Upload setelah approval-mu.`
+                : tt.value.configured
+                  ? 'Client key/secret tersimpan, akun TikTok belum terhubung.'
+                  : 'Belum terhubung. Buat app TikTok for Developers lalu tempel client key/secret di Pusat Integrasi > TikTok.'
+              : 'Status gagal dibaca. Buka Pusat Integrasi untuk memeriksa.',
+          href: '/dashboard/automation/integrations?tab=tiktok',
           action: 'Kelola di Pusat Integrasi',
         },
         {
