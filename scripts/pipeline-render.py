@@ -961,6 +961,22 @@ def render(scenes, tmp, out_mp4, title="", min_seconds=0):
     voice, durations, envelopes, voice_source = make_dialogue(
         scenes, characters, tmp, pad=pad)
     total = sum(durations)
+    if min_seconds and durations and total < min_seconds + 0.6:
+        # Estimasi teks bisa meleset dari durasi TTS nyata (kasus iklan
+        # sepatu 28 Des 2026: hasil 29,9x dtk ditolak QC format 30-60).
+        # Tahan adegan terakhir (CTA) lebih lama + pad audio suaranya
+        # sampai total aman di atas batas bawah format.
+        extra = (min_seconds + 0.6) - total
+        durations[-1] += extra
+        if envelopes:
+            envelopes[-1] = list(envelopes[-1]) + [0.0] * int(extra * 24)
+        if voice:
+            padded_voice = os.path.join(tmp, "voice-min-duration.wav")
+            run(["ffmpeg", "-y", "-i", voice, "-af",
+                 f"apad=pad_dur={extra:.2f}", "-ar", "44100", "-ac", "2",
+                 padded_voice])
+            voice = padded_voice
+        total = sum(durations)
     fps=24
     silent=os.path.join(tmp,"silent.mp4")
     proc=subprocess.Popen(
