@@ -11,8 +11,12 @@ import { resolveRedirectUri } from "../_shared/redirect.ts";
 // ke browser). Token Page hanya tersimpan server-side.
 
 const GRAPH = "https://graph.facebook.com/v21.0";
+// read_insights: Page insights untuk Agen Analitik (Page backup).
+// Izin sebenarnya ditentukan configuration Facebook Login for
+// Business di app Meta; daftar ini yang harus dicentang di sana,
+// lalu hubungkan ulang Facebook supaya token Page memuatnya.
 const SCOPES =
-  "pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata";
+  "pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata,read_insights";
 export const REDIRECT_URI =
   "https://creatoros-rio-baru.netlify.app/dashboard/automation/integrations";
 

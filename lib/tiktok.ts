@@ -25,6 +25,8 @@ export interface TikTokStatus {
   redirectUri: string;
   scopesDraft: string[];
   scopesDirect: string[];
+  scopesAnalytics: string[];
+  analyticsReady: boolean;
   connection: {
     open_id: string | null;
     display_name: string | null;
@@ -68,7 +70,9 @@ export const saveTikTokCredentials = (
 export const deleteTikTokCredentials = () =>
   call({ action: "delete-credentials" });
 
-export async function startTikTokOAuth(mode: "draft" | "direct" = "direct") {
+export async function startTikTokOAuth(
+  mode: "draft" | "direct" | "analytics" = "direct",
+) {
   const { authUrl, state } = await call({ action: "auth-url", mode });
   sessionStorage.setItem("tiktok_oauth_state", state);
   window.location.href = authUrl;

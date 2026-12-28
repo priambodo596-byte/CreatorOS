@@ -323,7 +323,7 @@ export function FacebookPanel() {
                   lalu ketuk Create configuration.
                 </li>
                 <li>Nama bebas, misalnya CreatorOS Page. Login variation General, access token User access token.</li>
-                <li>Asset type pilih Pages. Permissions centang pages_show_list, pages_read_engagement, pages_manage_posts.</li>
+                <li>Asset type pilih Pages. Permissions centang pages_show_list, pages_read_engagement, pages_manage_posts, pages_manage_metadata, dan read_insights (read_insights untuk analitik Page di Agen Analitik; setelah menambah izin, hubungkan ulang Facebook).</li>
                 <li>Simpan, salin angka Configuration ID-nya, tempel di kolom bawah.</li>
               </ol>
               {status?.canManageSecret ? (

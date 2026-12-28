@@ -1189,7 +1189,7 @@ async function channelAnalyticsSnapshot(userId: string) {
       );
       const pageBody = await pageRes.json().catch(() => null);
       if (res.ok && Array.isArray(body?.data)) {
-        lines.push("", `FACEBOOK PAGE ${fb.selected_page_name ?? pageId}:`);
+        lines.push("", `FACEBOOK PAGE BACKUP ${fb.selected_page_name ?? pageId} (bukan profil utama Antonius Prio):`);
         if (pageRes.ok && pageBody) {
           lines.push(
             `- ${pageBody.fan_count ?? "-"} fans, ${pageBody.followers_count ?? "-"} followers.`,
@@ -1213,10 +1213,14 @@ async function channelAnalyticsSnapshot(userId: string) {
           "Profil pribadi Antonius Prio tidak punya API insights di CreatorOS.",
         );
       } else {
+        const gErr = body?.error ?? pageBody?.error;
         lines.push(
           "",
-          `FACEBOOK: Page ${fb.selected_page_name ?? pageId} terhubung, ` +
-            "tetapi insights tidak terbaca saat cek ini (izin/token). " +
+          `FACEBOOK: Page backup ${fb.selected_page_name ?? pageId} terhubung, ` +
+            "tetapi insights tidak terbaca saat cek ini" +
+            (gErr ? ` (Graph API: ${gErr.message ?? gErr.code ?? "error"})` : "") +
+            ". Page insights butuh izin read_insights + pages_read_engagement " +
+            "yang disetujui di app Meta CreatorOS Rio lalu hubungkan ulang Facebook. " +
             "Profil pribadi Antonius Prio tidak punya API insights di CreatorOS.",
         );
       }
@@ -1229,6 +1233,147 @@ async function channelAnalyticsSnapshot(userId: string) {
     }
   } catch (_e) {
     lines.push("", "FACEBOOK: insights tidak terbaca saat cek ini.");
+  }
+
+
+  // TikTok (Rio, 2026-12-28): scope posting (user.info.basic,
+  // video.upload, video.publish) tidak memberi angka analitik.
+  // Follower/likes/video count butuh user.info.stats dan daftar
+  // video + views per video butuh video.list (produk Display API,
+  // harus ditambah + lulus review di app TikTok lalu hubungkan
+  // ulang tombol "Hubungkan + Analitik"). Tanpa scope itu snapshot
+  // jujur menyatakan belum terkonfigurasi; angka tidak dikarang.
+  // Riwayat upload CreatorOS sendiri selalu bisa dilaporkan.
+  try {
+    const { data: tt } = await db.from("tiktok_connections")
+      .select("display_name,scopes,app_mode,status,access_token_enc,refresh_token_enc,token_expires_at")
+      .eq("user_id", userId).maybeSingle();
+    const { data: ttUploads } = await db.from("tiktok_uploads")
+      .select("mode,status,created_at")
+      .eq("user_id", userId).order("created_at", { ascending: false }).limit(20);
+    const upLine = (ttUploads?.length)
+      ? `- Riwayat kirim dari CreatorOS: ${ttUploads.length} upload terakhir ` +
+        `(${ttUploads.filter((u: any) => u.mode === "draft").length} draft inbox, ` +
+        `${ttUploads.filter((u: any) => u.mode === "direct").length} direct post, ` +
+        `${ttUploads.filter((u: any) => u.status === "FAILED").length} gagal; ` +
+        `terbaru ${String(ttUploads[0].created_at).slice(0, 10)} status ${ttUploads[0].status}).`
+      : "- Belum ada riwayat kirim TikTok dari CreatorOS.";
+    if (!tt) {
+      lines.push("", "TIKTOK: belum terhubung di CreatorOS, tidak ada angka.", upLine);
+    } else {
+      const scopes = String(tt.scopes || "");
+      const hasStats = scopes.includes("user.info.stats");
+      const hasList = scopes.includes("video.list");
+      lines.push(
+        "",
+        `TIKTOK ${tt.display_name ?? ""} (mode ${tt.app_mode ?? "-"}, izin: ${scopes || "-"}):`,
+        upLine,
+      );
+      if (!hasStats && !hasList) {
+        lines.push(
+          "- Analitik TikTok BELUM terkonfigurasi: izin sekarang hanya posting, " +
+            "tidak ada angka follower/views dari API. Tambahkan produk Display API + " +
+            "scope user.info.stats dan video.list di app TikTok for Developers, " +
+            "submit review, lalu hubungkan ulang lewat tombol Hubungkan + Analitik " +
+            "di Pusat Integrasi > TikTok. Jangan mengarang angka TikTok.",
+        );
+      } else {
+        // Token segar (refresh server-side bila kedaluwarsa).
+        let accessToken: string | null = null;
+        const exp = tt.token_expires_at ? new Date(tt.token_expires_at).getTime() : 0;
+        if (tt.access_token_enc && exp > Date.now() + 60000) {
+          accessToken = await decryptKey(tt.access_token_enc.ciphertext, tt.access_token_enc.iv);
+        } else if (tt.refresh_token_enc) {
+          const { data: cred } = await db.from("tiktok_app_credentials")
+            .select("client_key,client_secret_enc").eq("id", 1).maybeSingle();
+          if (cred?.client_key && cred?.client_secret_enc) {
+            const secret = await decryptKey(cred.client_secret_enc.ciphertext, cred.client_secret_enc.iv);
+            const refresh = await decryptKey(tt.refresh_token_enc.ciphertext, tt.refresh_token_enc.iv);
+            const res = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              body: new URLSearchParams({
+                client_key: cred.client_key, client_secret: secret,
+                grant_type: "refresh_token", refresh_token: refresh,
+              }),
+            });
+            const tok = await res.json().catch(() => ({}));
+            if (tok?.access_token) {
+              accessToken = String(tok.access_token);
+              await db.from("tiktok_connections").update({
+                access_token_enc: await encryptKey(accessToken),
+                refresh_token_enc: tok.refresh_token
+                  ? await encryptKey(String(tok.refresh_token)) : tt.refresh_token_enc,
+                scopes: tok.scope ?? tt.scopes,
+                token_expires_at: tok.expires_in
+                  ? new Date(Date.now() + Number(tok.expires_in) * 1000).toISOString() : null,
+                updated_at: new Date().toISOString(),
+              }).eq("user_id", userId);
+            }
+          }
+        }
+        if (!accessToken) {
+          lines.push("- Token TikTok tidak bisa diperbarui saat cek ini; hubungkan ulang di Pusat Integrasi > TikTok.");
+        } else {
+          const ttApi = async (path: string, body?: unknown) => {
+            const res = await fetch(`https://open.tiktokapis.com/v2${path}`, {
+              method: body ? "POST" : "GET",
+              headers: {
+                Authorization: `Bearer ${accessToken}`,
+                "Content-Type": "application/json; charset=UTF-8",
+              },
+              body: body ? JSON.stringify(body) : undefined,
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || (data?.error?.code && data.error.code !== "ok")) return null;
+            return data?.data ?? null;
+          };
+          if (hasStats) {
+            const info = await ttApi(
+              "/user/info/?fields=open_id,display_name,follower_count,following_count,likes_count,video_count",
+            );
+            const u = info?.user;
+            lines.push(u
+              ? `- ${Number(u.follower_count ?? 0).toLocaleString("id-ID")} follower, ` +
+                `${Number(u.following_count ?? 0).toLocaleString("id-ID")} following, ` +
+                `${Number(u.likes_count ?? 0).toLocaleString("id-ID")} total likes, ` +
+                `${Number(u.video_count ?? 0)} video publik.`
+              : "- Statistik akun TikTok tidak terbaca saat cek ini (user.info.stats).");
+          }
+          if (hasList) {
+            const list = await ttApi(
+              "/video/list/?fields=id,title,view_count,like_count,comment_count,share_count,duration,create_time",
+              { max_count: 20 },
+            );
+            const vids: any[] = list?.videos ?? [];
+            if (vids.length) {
+              const sum = (k: string) => vids.reduce((a, v) => a + Number(v[k] ?? 0), 0);
+              lines.push(
+                `- ${vids.length} video publik terakhir: total ${sum("view_count").toLocaleString("id-ID")} views, ` +
+                  `${sum("like_count").toLocaleString("id-ID")} likes, ${sum("comment_count")} komentar, ${sum("share_count")} share.`,
+                "- Video TikTok teratas (views):",
+              );
+              for (const v of [...vids].sort((a, b) => Number(b.view_count ?? 0) - Number(a.view_count ?? 0)).slice(0, 5)) {
+                lines.push(
+                  `  * "${String(v.title ?? "").slice(0, 90)}" — ${Number(v.view_count ?? 0).toLocaleString("id-ID")} views, ` +
+                    `${Number(v.like_count ?? 0)} likes, ${Number(v.comment_count ?? 0)} komentar, ${Number(v.share_count ?? 0)} share, ` +
+                    `${Number(v.duration ?? 0)} dtk, tayang ${v.create_time ? new Date(Number(v.create_time) * 1000).toISOString().slice(0, 10) : "-"}`,
+                );
+              }
+            } else {
+              lines.push("- Daftar video TikTok kosong/tidak terbaca saat cek ini (video.list).");
+            }
+          }
+          if (!hasStats || !hasList) {
+            lines.push(
+              `- Scope analitik belum lengkap (user.info.stats: ${hasStats ? "ada" : "belum"}, video.list: ${hasList ? "ada" : "belum"}).`,
+            );
+          }
+        }
+      }
+    }
+  } catch (_e) {
+    lines.push("", "TIKTOK: analitik tidak terbaca saat cek ini.");
   }
 
   lines.push(

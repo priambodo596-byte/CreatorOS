@@ -220,7 +220,7 @@ export function TikTokPanel() {
                   Di Login Kit, daftarkan Redirect URI persis ini:
                   <span className="mt-1 block break-all rounded bg-muted px-2 py-1 font-mono text-xs text-foreground">{redirectUri}</span>
                 </li>
-                <li>Minta scope <span className="font-medium text-foreground">user.info.basic</span>, <span className="font-medium text-foreground">video.upload</span> (draft), dan <span className="font-medium text-foreground">video.publish</span> (direct post), lalu submit app untuk review TikTok.</li>
+                <li>Minta scope <span className="font-medium text-foreground">user.info.basic</span>, <span className="font-medium text-foreground">video.upload</span> (draft), dan <span className="font-medium text-foreground">video.publish</span> (direct post), lalu submit app untuk review TikTok. Untuk analitik (follower, views per video) tambahkan juga produk <span className="font-medium text-foreground">Display API</span> + scope <span className="font-medium text-foreground">user.info.stats</span> dan <span className="font-medium text-foreground">video.list</span>, submit review lagi, lalu hubungkan ulang dengan tombol Hubungkan + Analitik.</li>
                 <li>Sebelum review lulus, buat <span className="font-medium text-foreground">Sandbox</span> di app itu: produk, scope, dan Redirect URI yang sama, tambahkan akun TikTok-mu sebagai <span className="font-medium text-foreground">Target user</span>, lalu Apply changes.</li>
                 <li>Salin pasangan <span className="font-medium text-foreground">Client key + Client secret Sandbox</span> (client key sandbox diawali <span className="font-medium text-foreground">sb</span>), tempel di bawah. Key production app utama baru dipakai setelah review lulus; memakainya sebelum itu ditolak TikTok dengan error client_key. Jangan kirim lewat chat.</li>
               </ol>
@@ -380,6 +380,13 @@ export function TikTokPanel() {
                 </Button>
                 <Button variant="outline" className="min-h-11" disabled={busy} onClick={async () => {
                   setBusy(true);
+                  try { await startTikTokOAuth("analytics"); }
+                  catch (e: any) { toast({ title: "Gagal memulai login TikTok", description: e?.message, variant: "destructive" }); setBusy(false); }
+                }}>
+                  Hubungkan + Analitik
+                </Button>
+                <Button variant="outline" className="min-h-11" disabled={busy} onClick={async () => {
+                  setBusy(true);
                   try { await startTikTokOAuth("draft"); }
                   catch (e: any) { toast({ title: "Gagal memulai login TikTok", description: e?.message, variant: "destructive" }); setBusy(false); }
                 }}>
@@ -389,6 +396,10 @@ export function TikTokPanel() {
               <p className="text-xs text-muted-foreground">
                 Tombol pertama meminta izin video.upload + video.publish; pakai
                 draft saja bila scope video.publish belum disetujui TikTok untuk app-mu.
+                Hubungkan + Analitik juga meminta user.info.stats + video.list
+                (Display API) supaya Agen Analitik bisa membaca follower dan
+                views per video; scope itu harus sudah ditambah + lulus review
+                di app TikTok, kalau belum login akan ditolak TikTok.
               </p>
             </div>
           )}
@@ -401,6 +412,20 @@ export function TikTokPanel() {
                 {conn.scopes ? <> · izin: {conn.scopes}</> : null}. Upload video dari
                 Pusat Upload, panel TikTok, setelah kamu menekan tombolnya.
               </p>
+              {status?.analyticsReady ? (
+                <p className="rounded-lg border border-teal-700/30 bg-teal-700/5 px-3 py-2 text-sm">
+                  Analitik TikTok terkonfigurasi (user.info.stats + video.list):
+                  Agen Analitik dan menu Analitik membaca follower, likes, dan
+                  views per video dari API TikTok.
+                </p>
+              ) : (
+                <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
+                  Analitik TikTok belum terkonfigurasi: izin sekarang hanya posting,
+                  belum ada angka follower/views. Di TikTok for Developers tambahkan
+                  produk Display API + scope user.info.stats dan video.list, submit
+                  review, lalu ketuk Hubungkan + Analitik di bawah.
+                </p>
+              )}
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" className="min-h-11" disabled={busy} onClick={async () => {
                   setBusy(true);
@@ -408,6 +433,13 @@ export function TikTokPanel() {
                   catch (e: any) { toast({ title: "Gagal memulai login TikTok", description: e?.message, variant: "destructive" }); setBusy(false); }
                 }}>
                   Hubungkan ulang (izin baru)
+                </Button>
+                <Button variant="outline" className="min-h-11" disabled={busy} onClick={async () => {
+                  setBusy(true);
+                  try { await startTikTokOAuth("analytics"); }
+                  catch (e: any) { toast({ title: "Gagal memulai login TikTok", description: e?.message, variant: "destructive" }); setBusy(false); }
+                }}>
+                  Hubungkan + Analitik
                 </Button>
                 <Button variant="ghost" className="min-h-11" disabled={busy} onClick={async () => {
                   if (!window.confirm("Putuskan koneksi TikTok dari CreatorOS?")) return;

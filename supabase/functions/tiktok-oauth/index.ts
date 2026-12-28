@@ -5,8 +5,10 @@ import { resolveRedirectUri } from "../_shared/redirect.ts";
 import {
   TIKTOK_API,
   TIKTOK_PRIVACY_LEVELS,
+  TIKTOK_SCOPES_ANALYTICS,
   TIKTOK_SCOPES_DIRECT,
   TIKTOK_SCOPES_DRAFT,
+  tiktokHasAnalyticsScopes,
   tiktokAuthUrl,
   tiktokCaption,
   tiktokChunkPlan,
@@ -309,6 +311,8 @@ Deno.serve(async (req: Request) => {
         redirectUri: redirectUri(req),
         scopesDraft: TIKTOK_SCOPES_DRAFT,
         scopesDirect: TIKTOK_SCOPES_DIRECT,
+        scopesAnalytics: TIKTOK_SCOPES_ANALYTICS,
+        analyticsReady: tiktokHasAnalyticsScopes(conn?.scopes),
         connection: conn ?? null,
         uploads: uploads ?? [],
       });
@@ -392,7 +396,11 @@ Deno.serve(async (req: Request) => {
           redirectUri: redirectUri(req),
         }, 400);
       }
-      const mode = payload.mode === "draft" ? "draft" : "direct";
+      const mode = payload.mode === "draft"
+        ? "draft"
+        : payload.mode === "analytics"
+        ? "analytics"
+        : "direct";
       const state = `tt_${crypto.randomUUID()}`;
       return json(req, {
         authUrl: tiktokAuthUrl(creds.clientKey, redirectUri(req), state, mode),

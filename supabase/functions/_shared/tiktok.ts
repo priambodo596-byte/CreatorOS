@@ -16,13 +16,35 @@ export const TIKTOK_SCOPES_DIRECT = [
   "video.publish",
 ];
 
+// Analitik TikTok (Display API): follower/likes/video count butuh
+// user.info.stats, daftar video publik + views/likes/komentar/share
+// per video butuh video.list. Keduanya scope terpisah yang harus
+// ditambahkan (produk Display API) + disetujui review di app TikTok;
+// scope posting saja tidak memberi angka analitik apa pun.
+export const TIKTOK_SCOPES_ANALYTICS = [
+  ...TIKTOK_SCOPES_DIRECT,
+  "user.info.stats",
+  "video.list",
+];
+
+export function tiktokHasAnalyticsScopes(
+  scopes: string | null | undefined,
+): boolean {
+  const s = String(scopes || "");
+  return s.includes("user.info.stats") && s.includes("video.list");
+}
+
 export function tiktokAuthUrl(
   clientKey: string,
   redirectUri: string,
   state: string,
-  mode: "draft" | "direct",
+  mode: "draft" | "direct" | "analytics",
 ): string {
-  const scopes = mode === "direct" ? TIKTOK_SCOPES_DIRECT : TIKTOK_SCOPES_DRAFT;
+  const scopes = mode === "analytics"
+    ? TIKTOK_SCOPES_ANALYTICS
+    : mode === "direct"
+    ? TIKTOK_SCOPES_DIRECT
+    : TIKTOK_SCOPES_DRAFT;
   const params = new URLSearchParams({
     client_key: clientKey,
     scope: scopes.join(","),

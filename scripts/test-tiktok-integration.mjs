@@ -5,8 +5,10 @@
  */
 import assert from 'node:assert';
 import {
+  TIKTOK_SCOPES_ANALYTICS,
   TIKTOK_SCOPES_DIRECT,
   TIKTOK_SCOPES_DRAFT,
+  tiktokHasAnalyticsScopes,
   tiktokAuthUrl,
   tiktokCaption,
   tiktokChunkPlan,
@@ -29,6 +31,16 @@ const draft = new URL(tiktokAuthUrl('key123', redirect, 'tt_state', 'draft'));
 assert.equal(draft.searchParams.get('scope'), 'user.info.basic,video.upload');
 assert.ok(TIKTOK_SCOPES_DRAFT.includes('video.upload'));
 assert.ok(TIKTOK_SCOPES_DIRECT.includes('video.publish'));
+const analytics = new URL(tiktokAuthUrl('key123', redirect, 'tt_state', 'analytics'));
+assert.equal(
+  analytics.searchParams.get('scope'),
+  'user.info.basic,video.upload,video.publish,user.info.stats,video.list',
+);
+assert.ok(TIKTOK_SCOPES_ANALYTICS.includes('user.info.stats'));
+assert.ok(TIKTOK_SCOPES_ANALYTICS.includes('video.list'));
+assert.equal(tiktokHasAnalyticsScopes('user.info.basic,video.upload,video.publish'), false);
+assert.equal(tiktokHasAnalyticsScopes('user.info.basic,user.info.stats,video.list'), true);
+assert.equal(tiktokHasAnalyticsScopes(null), false);
 
 // Chunk: kecil satu chunk; besar 10MB, sisa di chunk terakhir.
 assert.deepEqual(tiktokChunkPlan(5_000_000), { chunkSize: 5_000_000, totalChunkCount: 1 });
