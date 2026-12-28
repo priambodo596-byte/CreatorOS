@@ -87,6 +87,7 @@ export default function PipelineVideoPage() {
   const [format, setFormat] = useState(FORMATS[0]);
   const [platforms, setPlatforms] = useState<string[]>(['youtube', 'facebook', 'instagram']);
   const [publishAt, setPublishAt] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
 
   const refresh = useCallback(async (keepId?: string) => {
     try {
@@ -197,19 +198,37 @@ export default function PipelineVideoPage() {
           />
         </div>
         <PipelinePlatformPicker platforms={platforms} onChange={setPlatforms} disabled={busy} />
+        {formError ? (
+          <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium text-destructive">
+            {formError}
+          </p>
+        ) : !idea.trim() || !platforms.length ? (
+          <p className="text-sm text-muted-foreground">
+            Untuk mulai, isi dulu: {[!idea.trim() && 'ide video', !platforms.length && 'platform tujuan (pilih minimal satu)'].filter(Boolean).join(', ')}.
+          </p>
+        ) : null}
         <Button
-          disabled={busy || !idea.trim()}
-          onClick={() =>
+          disabled={busy}
+          onClick={() => {
+            // Klik selalu bereaksi: pesan jelas bila belum lengkap,
+            // bukan tombol mati diam-diam.
+            if (!idea.trim() || !platforms.length) {
+              setFormError(
+                `Belum bisa mulai: isi dulu ${[!idea.trim() && 'ide video', !platforms.length && 'platform tujuan (pilih minimal satu)'].filter(Boolean).join(', ')}.`,
+              );
+              return;
+            }
+            setFormError(null);
             void act(async () => {
               const created = await createPipeline({ idea, notes, format, platforms });
               setIdea('');
               setNotes('');
               await refresh(created.id);
-            }, 'Pipeline dimulai, tahap 1 riset masuk antrean')
-          }
+            }, 'Pipeline dimulai, tahap 1 riset masuk antrean');
+          }}
         >
           {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Play className="mr-2 h-4 w-4" />}
-          Mulai pipeline
+          {busy ? 'Memulai…' : 'Mulai pipeline'}
         </Button>
       </Card>
 

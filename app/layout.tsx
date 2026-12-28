@@ -2,6 +2,7 @@ import './globals.css';
 import type { Metadata } from 'next';
 import { Inter, Space_Grotesk } from 'next/font/google';
 import { Toaster } from '@/components/ui/sonner';
+import { Toaster as RadixToaster } from '@/components/ui/toaster';
 import { AuthProvider } from '@/lib/auth-context';
 
 const inter = Inter({
@@ -54,6 +55,10 @@ export default function RootLayout({
         <AuthProvider>
           {children}
           <Toaster position="top-center" />
+          {/* useToast (Radix) dipakai mayoritas dashboard; tanpa viewport
+              ini semua toast sukses/gagal tidak pernah tampil (bug
+              "klik Mulai tidak ada reaksi", 28 Des 2026). */}
+          <RadixToaster />
         </AuthProvider>
       </body>
     </html>

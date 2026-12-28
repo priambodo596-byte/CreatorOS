@@ -37,6 +37,7 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
     "instagram",
   ]);
   const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [refFiles, setRefFiles] = useState<File[]>([]);
   // Formulir preset Iklan Produk.
   const [adName, setAdName] = useState("");
@@ -46,12 +47,29 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
   const [adCta, setAdCta] = useState("");
   const isProductAd = style === "iklan-produk";
   const adBenefitsList = adBenefits.split("\n").map((b) => b.trim()).filter(Boolean).slice(0, 5);
-  const canStart = isProductAd
-    ? Boolean(adName.trim() && adBenefitsList.length && adCta.trim())
-    : Boolean(idea.trim());
+  // Yang masih kurang, ditampilkan di dekat tombol Mulai. Tombol tidak
+  // lagi dimatikan diam-diam: klik selalu memberi reaksi (pesan jelas
+  // atau pipeline jalan), tidak pernah "tidak ada reaksi apa pun".
+  const missing: string[] = [
+    ...(isProductAd
+      ? [
+          ...(!adName.trim() ? ["nama produk"] : []),
+          ...(!adBenefitsList.length ? ["keunggulan produk"] : []),
+          ...(!adCta.trim() ? ["CTA"] : []),
+        ]
+      : !idea.trim()
+        ? ["ide video"]
+        : []),
+    ...(!platforms.length ? ["platform tujuan (pilih minimal satu)"] : []),
+  ];
 
   async function start() {
-    if (!canStart || busy) return;
+    if (busy) return;
+    if (missing.length) {
+      setFormError(`Belum bisa mulai: isi dulu ${missing.join(", ")}.`);
+      return;
+    }
+    setFormError(null);
     setBusy(true);
     try {
       // Gambar referensi Rio (mis. buatan GPT): unggah ke Asset Library
@@ -86,7 +104,7 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
         notes: notes.trim() || undefined,
         format,
         style,
-        platforms: platforms.length ? platforms : ["youtube"],
+        platforms,
         referenceImages,
       });
       toast({
@@ -97,9 +115,12 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
       onClose();
       router.push(`/dashboard/automation/pipeline?id=${created.id}`);
     } catch (e) {
+      const message = e instanceof Error ? e.message : "Terjadi kesalahan.";
+      // Error tampil inline di dialog (terlihat di HP), bukan hanya toast.
+      setFormError(`Gagal memulai: ${message}`);
       toast({
         title: "Gagal memulai",
-        description: e instanceof Error ? e.message : "Terjadi kesalahan.",
+        description: message,
         variant: "destructive",
       });
       setBusy(false);
@@ -294,17 +315,30 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
           yang diterbitkan tanpa persetujuanmu.
         </p>
 
+        {formError ? (
+          <p
+            role="alert"
+            className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium text-destructive"
+          >
+            {formError}
+          </p>
+        ) : missing.length > 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Untuk mulai, isi dulu: {missing.join(", ")}.
+          </p>
+        ) : null}
+
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="outline" className="h-12" onClick={onClose} disabled={busy}>
             Batal
           </Button>
-          <Button className="h-12" onClick={() => void start()} disabled={busy || !canStart}>
+          <Button className="h-12" onClick={() => void start()} disabled={busy}>
             {busy ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (
               <Play className="mr-2 h-4 w-4" />
             )}
-            Mulai, agen yang kerjakan
+            {busy ? "Memulai…" : "Mulai, agen yang kerjakan"}
           </Button>
         </div>
       </Card>
