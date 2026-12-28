@@ -39,6 +39,18 @@ export default function LandingFooter() {
           >
             Buat akun
           </Link>
+          <Link
+            href="/terms"
+            className="flex min-h-11 items-center rounded-md text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
+          >
+            Terms of Service
+          </Link>
+          <Link
+            href="/privacy"
+            className="flex min-h-11 items-center rounded-md text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
+          >
+            Privacy Policy
+          </Link>
         </nav>
       </div>
     </footer>
