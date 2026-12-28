@@ -200,7 +200,7 @@ export function TikTokPanel() {
                   </a>
                   , login dengan akun TikTok-mu, lalu Manage apps &gt; Connect an app / Create app.
                 </li>
-                <li>Isi nama app (mis. CreatorOS Rio), kategori, deskripsi, dan URL Terms of Service + Privacy Policy (pakai https://creatoros.biz.id bila belum ada halaman khusus).</li>
+                <li>Isi nama app (mis. CreatorOS Rio), kategori, deskripsi, Terms of Service URL <span className="font-medium text-foreground">https://creatoros.biz.id/terms</span> dan Privacy Policy URL <span className="font-medium text-foreground">https://creatoros.biz.id/privacy</span>. Web/Desktop URL isi domain saja: <span className="font-medium text-foreground">https://creatoros.biz.id</span></li>
                 <li>Tambahkan produk <span className="font-medium text-foreground">Login Kit</span> dan <span className="font-medium text-foreground">Content Posting API</span>. Di Content Posting API nyalakan <span className="font-medium text-foreground">Direct Post</span>.</li>
                 <li>
                   Di Login Kit, daftarkan Redirect URI persis ini:
