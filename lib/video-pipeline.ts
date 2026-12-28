@@ -3,6 +3,7 @@ import {
   cleanPublicTitle,
   renderedVideoMeetsStandard,
   videoStyleById,
+  voiceChoiceById,
 } from './video-standard.mjs';
 import { DEFAULT_VIDEO_MODEL_ID } from './video-models.mjs';
 import { withTextProviderParams } from './text-provider';
@@ -265,6 +266,8 @@ export interface ProductAdInput {
   benefits: string[];
   targetAudience?: string;
   cta: string;
+  /** Suara presenter manusia dewasa natural. */
+  presenterVoice?: 'pria' | 'wanita';
 }
 
 export async function createPipeline(input: {
@@ -279,6 +282,8 @@ export async function createPipeline(input: {
   referenceImages?: { url: string; name: string; assetId?: string }[];
   /** Formulir preset Iklan Produk (wajib bila style iklan-produk). */
   productAd?: ProductAdInput;
+  /** Pilihan suara manusia dewasa natural untuk semua gaya. */
+  voiceChoice?: string;
 }): Promise<VideoPipeline> {
   const style = videoStyleById(input.style);
   const userId = await currentUserId();
@@ -289,6 +294,10 @@ export async function createPipeline(input: {
       throw new Error('Keunggulan produk wajib diisi minimal satu poin.');
     if (!ad.cta.trim()) throw new Error('CTA wajib diisi untuk Iklan Produk.');
   }
+  const voiceChoice = voiceChoiceById(
+    input.voiceChoice ??
+      (style.id === 'iklan-produk' ? ad?.presenterVoice ?? 'pria' : 'campuran'),
+  );
   const idea = input.idea.trim() ||
     (style.id === 'iklan-produk' && ad ? `Iklan produk: ${ad.name.trim()}` : '');
   if (!idea) throw new Error('Ide video wajib diisi.');
@@ -298,6 +307,7 @@ export async function createPipeline(input: {
       user_id: userId,
       idea,
       notes: [
+        `PILIHAN SUARA: ${voiceChoice.id} — ${voiceChoice.label} (suara manusia dewasa natural, tanpa geser pitch kartun)`,
         ...(style.id === 'iklan-produk' && ad
           ? [[
               'DATA IKLAN PRODUK (dari formulir Rio, jangan diubah):',
@@ -306,6 +316,7 @@ export async function createPipeline(input: {
               `- Keunggulan: ${ad.benefits.map((b) => b.trim()).filter(Boolean).slice(0, 5).join('; ')}`,
               `- Target penonton: ${ad.targetAudience?.trim() || '(tidak diisi)'}`,
               `- CTA: ${ad.cta.trim()}`,
+              `- Suara presenter: ${ad.presenterVoice === 'wanita' ? 'Wanita dewasa natural (id-ID-GadisNeural)' : 'Pria dewasa natural (id-ID-ArdiNeural)'}`,
               ...(ad.sourceUrl?.trim() ? [`- Link produk: ${ad.sourceUrl.trim()}`] : []),
               `- Foto produk: ${input.referenceImages?.length ? `${input.referenceImages.length} gambar referensi terlampir, wajib jadi dasar visual konsisten` : 'tidak ada, pakai karakter 2D bergerak'}`,
             ].join('\n')]

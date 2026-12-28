@@ -26,3 +26,6 @@ export function renderedVideoMeetsStandard(
   video: Record<string, unknown> | null | undefined,
   styleId?: string | null,
 ): boolean;
+export interface VoiceChoice { id: string; label: string }
+export const VOICE_CHOICES: VoiceChoice[];
+export function voiceChoiceById(id?: string | null): VoiceChoice;

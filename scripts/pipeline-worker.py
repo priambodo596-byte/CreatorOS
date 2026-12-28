@@ -291,6 +291,8 @@ def qc_metadata_problems(pipeline):
     problems = []
     if not video:
         return ["File video hasil render tahap 5 belum ada."]
+    if "pitch-per-karakter" in str(video.get("voice_source") or ""):
+        problems.append("Suara pitch-shift terdengar kartun; render ulang suara manusia dewasa natural.")
     if video.get("internal_text_on_frame") is True:
         problems.append("Teks internal/prompt tampil di frame video.")
     frame_title = str(video.get("frame_title") or "").lower()

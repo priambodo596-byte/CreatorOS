@@ -49,6 +49,7 @@ STAGES = f"{BASE}/rest/v1/video_pipeline_stages"
 W, H = 720, 1280
 REF_IMAGES = []  # gambar referensi Rio (PIL Image), wajib dipakai bila ada
 PRODUCT_AD = {}  # data formulir Iklan Produk (nama/harga/CTA) untuk overlay+QC
+VOICE_CHOICE = "campuran"  # pilihan suara manusia dewasa Rio
 FONT_BOLD = "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf"
 FONT_REG = "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf"
 if not os.path.exists(FONT_BOLD):
@@ -649,6 +650,8 @@ def parse_product_ad(pipeline):
         "benefits": benefits[:5],
         "target_audience": field("Target penonton"),
         "cta": field("CTA"),
+        "presenter_voice": ("wanita" if "wanita" in field("Suara presenter").lower()
+                            else "pria"),
     }
 
 
@@ -778,19 +781,35 @@ def draw_frame(idx, total, scene, characters, title, t=0.0, mouth=0.0):
     d.rounded_rectangle([48,H-34,48+int((W-96)*(idx+1)/max(1,total)),H-24],5,fill=(15,118,110,255))
     return img
 
-# Suara berbeda per karakter: voice + pitch + rate khas tiap tokoh.
-VOICE_PROFILES=[
-    ("id-ID-ArdiNeural","+18Hz","+6%"),
-    ("id-ID-GadisNeural","-12Hz","-2%"),
-    ("id-ID-ArdiNeural","-28Hz","-6%"),
-    ("id-ID-GadisNeural","+30Hz","+10%"),
-    ("id-ID-ArdiNeural","+42Hz","+12%"),
-    ("id-ID-GadisNeural","-30Hz","-8%"),
-]
+# Suara manusia dewasa natural Bahasa Indonesia. Rio 28 Des 2026:
+# suara iklan terdengar karakter/anime/binatang karena gTTS digeser
+# pitch-nya per karakter. Sekarang edge-tts Ardi (pria) / Gadis
+# (wanita) TANPA geser pitch; gTTS hanya cadangan tanpa pitch-shift.
+PRESENTER_VOICES = {"pria": "id-ID-ArdiNeural", "wanita": "id-ID-GadisNeural"}
+VOICE_VARIANTS = {
+    "pria": ("id-ID-ArdiNeural", "+0%"),
+    "wanita": ("id-ID-GadisNeural", "+0%"),
+    "pria-santai": ("id-ID-ArdiNeural", "-8%"),
+    "wanita-ceria": ("id-ID-GadisNeural", "+8%"),
+    "pria-semangat": ("id-ID-ArdiNeural", "+8%"),
+}
 def voice_profile(name, characters):
+    """(voice, pitch, rate) manusia dewasa natural sesuai pilihan Rio;
+    pitch selalu +0Hz agar tidak terdengar kartun/anime."""
+    if VOICE_CHOICE in VOICE_VARIANTS:
+        voice, rate = VOICE_VARIANTS[VOICE_CHOICE]
+        return (voice, "+0Hz", rate)
     cast=[c for c in characters if c!="Narator"]
     idx=cast.index(name) if name in cast else 0
-    return VOICE_PROFILES[idx % len(VOICE_PROFILES)]
+    voice=PRESENTER_VOICES["pria" if idx % 2 == 0 else "wanita"]
+    return (voice, "+0Hz", "+0%")
+
+def presenter_profile():
+    if VOICE_CHOICE in VOICE_VARIANTS:
+        voice, rate = VOICE_VARIANTS[VOICE_CHOICE]
+        return (voice, "+0Hz", rate)
+    gender=(PRODUCT_AD.get("presenter_voice") or "pria").lower()
+    return (PRESENTER_VOICES.get(gender, PRESENTER_VOICES["pria"]), "+0Hz", "+0%")
 
 async def tts_character(text, out, profile):
     import edge_tts
@@ -833,29 +852,28 @@ def make_dialogue(scenes, characters, tmp, pad=0.30):
     if not have_edge and not have_gtts:
         durs=[max(3.2,len(x["text"])/14.0) for x in scenes]
         return None,durs,[[0.5]*int(d*24) for d in durs],"tanpa-suara"
-    source="gtts-pitch-per-karakter" if have_gtts else "edge-tts-per-karakter"
+    presenter = bool(PRODUCT_AD)
+    if presenter:
+        prof = presenter_profile()
+        source = f"edge-tts-presenter-natural-{VOICE_CHOICE}-{prof[0]}" if have_edge else "gtts-natural-tanpa-pitch"
+    else:
+        source = f"edge-tts-natural-{VOICE_CHOICE}-per-karakter" if have_edge else "gtts-natural-tanpa-pitch"
     parts,durations,envelopes=[],[],[]
     for i,scene in enumerate(scenes):
-        profile=voice_profile(scene["speaker"],characters)
+        profile=presenter_profile() if presenter else voice_profile(scene["speaker"],characters)
         raw=os.path.join(tmp,f"dlg-{i}.mp3")
         try:
-            if have_gtts:
+            if have_edge:
+                asyncio.run(tts_character(scene["text"],raw,profile))
+            else:
                 from gtts import gTTS
                 gTTS(scene["text"],lang="id").save(raw)
-            else:
-                asyncio.run(tts_character(scene["text"],raw,profile))
         except Exception:
             durs=[max(3.2,len(x["text"])/14.0) for x in scenes]
             return None,durs,[[0.5]*int(d*24) for d in durs],"tanpa-suara"
         padded=os.path.join(tmp,f"dlg-pad-{i}.wav")
-        if not have_gtts:
-            af=f"apad=pad_dur={pad:.2f}"
-        else:
-            # Geser pitch gTTS per karakter agar suara tokoh berbeda.
-            cast=list(dict.fromkeys(str(c).title() for c in characters
-                            if str(c).title()!='Narator')); ci=cast.index(scene['speaker']) if scene['speaker'] in cast else 0; semis=[4,-2,-5,7,9,-7][ci%6]
-            factor=2**(semis/12.0)
-            af=f"asetrate=44100*{factor:.3f},aresample=44100,atempo={1/factor:.3f},apad=pad_dur={pad:.2f}"
+        # Tanpa geser pitch: pitch-shift membuat suara terdengar kartun.
+        af=f"apad=pad_dur={pad:.2f}"
         run(["ffmpeg","-y","-i",raw,"-af",af,"-ar","44100","-ac","2",padded])
         dur,*_=probe(padded)
         durations.append(dur)
@@ -870,31 +888,31 @@ def make_dialogue(scenes, characters, tmp, pad=0.30):
 
 async def tts_one(text, out):
     import edge_tts
-    comm = edge_tts.Communicate(text, "id-ID-ArdiNeural", rate="-4%")
+    comm = edge_tts.Communicate(text, "id-ID-ArdiNeural", rate="+0%", pitch="+0Hz")
     await comm.save(out)
 
 
 def make_narration(lines, tmp):
     """Kembalikan (path_audio_gabungan, [durasi_per_baris], sumber).
 
-    Urutan: gTTS Bahasa Indonesia, lalu edge-tts, lalu tanpa narasi
+    Urutan: edge-tts natural, lalu gTTS, lalu tanpa narasi
     (teks besar + musik, dilabeli jujur di metadata video).
     """
     source = None
     try:
-        from gtts import gTTS
-        source = "gtts-id"
+        import edge_tts  # noqa: F401
+        source = "edge-tts-natural id-ID-ArdiNeural"
     except ImportError:
         try:
-            import edge_tts  # noqa: F401
-            source = "edge-tts id-ID-ArdiNeural"
+            from gtts import gTTS  # noqa: F401
+            source = "gtts-natural-tanpa-pitch"
         except ImportError:
             return None, [max(3.2, len(t) / 14.0) for t in lines], "tanpa-narasi"
     parts, durations = [], []
     for i, text in enumerate(lines):
         p = os.path.join(tmp, f"voice-{i}.mp3")
         try:
-            if source == "gtts-id":
+            if source.startswith("gtts"):
                 from gtts import gTTS
                 gTTS(text, lang="id").save(p)
             else:
@@ -1113,9 +1131,13 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
         else os.path.expanduser(
             f"~/workspace/pipeline-video-{slug(pipeline['idea'])}"))
     os.makedirs(out_dir, exist_ok=True)
-    global W, H, REF_IMAGES, PRODUCT_AD
+    global W, H, REF_IMAGES, PRODUCT_AD, VOICE_CHOICE
     REF_IMAGES = []
     PRODUCT_AD = parse_product_ad(pipeline)
+    _vm = re.search(r"PILIHAN SUARA:\s*([a-z-]+)", pipeline.get("notes") or "")
+    VOICE_CHOICE = (_vm.group(1) if _vm else
+                    (PRODUCT_AD.get("presenter_voice") or "pria") if PRODUCT_AD
+                    else "campuran")
     fmt = (pipeline.get("format") or "").lower()
     W, H = (1280, 720) if "horizontal" in fmt else (720, 1280)
     kids_meta = None
@@ -1149,11 +1171,11 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
         if ref_urls and not REF_IMAGES:
             raise SystemExit("Gambar referensi ada tetapi gagal dimuat; "
                              "render dihentikan, tidak diganti karakter generik.")
-        version = ("v1-iklan-produk-2p5d-parallax" if PRODUCT_AD and REF_IMAGES else
-                   "v1-iklan-produk-2d" if PRODUCT_AD else
+        version = ("v2-iklan-produk-2p5d-parallax-suara-manusia-natural" if PRODUCT_AD and REF_IMAGES else
+                   "v2-iklan-produk-2d-suara-manusia-natural" if PRODUCT_AD else
                    "v5-gambar-referensi-2p5d-parallax" if REF_IMAGES else
-                   "v3-animasi-berbicara" if H > W else
-                   "v3-animasi-berbicara-horizontal")
+                   "v4-animasi-berbicara-suara-manusia-natural" if H > W else
+                   "v4-animasi-berbicara-horizontal-suara-manusia-natural")
         out_mp4 = os.path.join(out_dir, f"{slug(pipeline['idea'])}-{version}.mp4")
         with tempfile.TemporaryDirectory() as tmp:
             fmt_low = (pipeline.get("format") or "").lower()

@@ -16,7 +16,7 @@ import { createPipeline } from "@/lib/video-pipeline";
 import { insertAsset, uploadAssetFile } from "@/lib/automation";
 import { PipelinePlatformPicker } from "@/components/dashboard/pipeline-platform-picker";
 import { fetchProductFromLink, importProductImages } from "@/lib/product-link";
-import { VIDEO_FORMATS, VIDEO_STYLES } from "@/lib/video-standard.mjs";
+import { VIDEO_FORMATS, VIDEO_STYLES, VOICE_CHOICES } from "@/lib/video-standard.mjs";
 
 const FORMATS = VIDEO_FORMATS;
 
@@ -46,6 +46,7 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
   const [adBenefits, setAdBenefits] = useState("");
   const [adTarget, setAdTarget] = useState("");
   const [adCta, setAdCta] = useState("");
+  const [voiceChoice, setVoiceChoice] = useState("campuran");
   // Ambil data langsung dari link produk marketplace.
   const [adLink, setAdLink] = useState("");
   const [fetchingLink, setFetchingLink] = useState(false);
@@ -154,6 +155,7 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
               benefits: adBenefitsList,
               targetAudience: adTarget.trim() || undefined,
               cta: adCta.trim(),
+              presenterVoice: voiceChoice === "wanita" || voiceChoice === "wanita-ceria" ? "wanita" : "pria",
               sourceUrl: adLink.trim() || undefined,
             }
           : undefined,
@@ -161,6 +163,7 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
         format,
         style,
         platforms,
+        voiceChoice,
         referenceImages,
       });
       toast({
@@ -216,7 +219,7 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
 
         <div className="space-y-2">
           <Label>Gaya video</Label>
-          <Select value={style} onValueChange={setStyle}>
+          <Select value={style} onValueChange={(v) => { setStyle(v); setVoiceChoice(v === "iklan-produk" ? "pria" : "campuran"); }}>
             <SelectTrigger className="h-12 text-base">
               <SelectValue />
             </SelectTrigger>
@@ -368,6 +371,22 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
               ))}
             </div>
           )}
+        </div>
+
+        <div className="space-y-2">
+          <Label>Suara manusia (dewasa natural)</Label>
+          <Select value={voiceChoice} onValueChange={setVoiceChoice}>
+            <SelectTrigger className="h-12 text-base"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {VOICE_CHOICES.map((v) => (
+                <SelectItem key={v.id} value={v.id}>{v.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-sm text-muted-foreground">
+            Berlaku untuk iklan dan film: suara manusia dewasa, bukan suara
+            karakter kartun/anime. Campuran membagi pria/wanita per karakter.
+          </p>
         </div>
 
         <div className="space-y-2">

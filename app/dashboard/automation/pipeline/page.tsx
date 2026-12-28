@@ -26,7 +26,7 @@ import {
   type VideoPipeline, type PipelineStage, type AgentMessage,
 } from '@/lib/video-pipeline';
 import { agentRoleByStage } from '@/lib/agent-orchestration.mjs';
-import { videoStyleById } from '@/lib/video-standard.mjs';
+import { videoStyleById, VOICE_CHOICES } from '@/lib/video-standard.mjs';
 
 const FORMATS = [
   'Shorts/Reels vertikal 30-60 detik',
@@ -85,6 +85,7 @@ export default function PipelineVideoPage() {
   const [idea, setIdea] = useState('');
   const [notes, setNotes] = useState('');
   const [format, setFormat] = useState(FORMATS[0]);
+  const [voiceChoice, setVoiceChoice] = useState('campuran');
   const [platforms, setPlatforms] = useState<string[]>(['youtube', 'facebook', 'instagram']);
   const [publishAt, setPublishAt] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
@@ -197,6 +198,17 @@ export default function PipelineVideoPage() {
             rows={2}
           />
         </div>
+        <div className="space-y-2">
+          <Label>Suara manusia (dewasa natural)</Label>
+          <Select value={voiceChoice} onValueChange={setVoiceChoice}>
+            <SelectTrigger className="h-12 text-base"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {VOICE_CHOICES.map((v) => (
+                <SelectItem key={v.id} value={v.id}>{v.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <PipelinePlatformPicker platforms={platforms} onChange={setPlatforms} disabled={busy} />
         {formError ? (
           <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium text-destructive">
@@ -220,7 +232,7 @@ export default function PipelineVideoPage() {
             }
             setFormError(null);
             void act(async () => {
-              const created = await createPipeline({ idea, notes, format, platforms });
+              const created = await createPipeline({ idea, notes, format, platforms, voiceChoice });
               setIdea('');
               setNotes('');
               await refresh(created.id);
@@ -341,7 +353,7 @@ export default function PipelineVideoPage() {
                       {' · '}
                       {video.visual_source?.includes('video-ai')
                         ? 'hasil model video AI terpilih, tanpa dialog/dubbing (musik + efek suara).'
-                        : `animasi vektor 2D: karakter bergerak dengan mulut lip-sync dialog, suara berbeda per karakter (bukan animasi AI fotorealistik), suara ${video.voice_source === 'tanpa-suara' || video.voice_source === 'tanpa-narasi' ? 'belum ada (teks di layar)' : 'TTS Bahasa Indonesia'}, subtitle terbakar, musik orisinal.`}
+                        : `animasi vektor 2D: karakter bergerak dengan mulut lip-sync dialog, suara berbeda per karakter (bukan animasi AI fotorealistik), suara ${video.voice_source === 'tanpa-suara' || video.voice_source === 'tanpa-narasi' ? 'belum ada (teks di layar)' : `suara manusia natural (${video.voice_source})`}, subtitle terbakar, musik orisinal.`}
                       {' '}Berhenti di approval kamu, belum diterbitkan.
                     </p>
                     <video

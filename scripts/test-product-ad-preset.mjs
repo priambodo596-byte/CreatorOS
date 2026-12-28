@@ -39,7 +39,7 @@ assert.match(buildStagePrompt(3, { idea: 'x', notes, style: 'iklan-produk' }),
 
 const goodPhoto = {
   visual_source: 'iklan-produk-gambar-referensi-rio-animasi-2p5d-parallax',
-  voice_source: 'edge-tts-per-karakter',
+  voice_source: 'edge-tts-presenter-natural-id-ID-ArdiNeural',
   reference_image_count: 1, parallax_layers: 3,
   parallax_amplitudes_px: { latar: 16, subjek: 34, depan: 64 },
   product_ad: { name: 'Kopi Uji 200g', price_promo: 'Rp49.000', cta: 'Klik link di bio',
@@ -59,4 +59,7 @@ const good2d = {
     price_on_frame: false, cta_on_frame: true, photo_count: 0 },
 };
 assert.equal(renderedVideoMeetsStandard(good2d, 'iklan-produk'), true);
+assert.equal(renderedVideoMeetsStandard(
+  { ...goodPhoto, voice_source: 'gtts-pitch-per-karakter' },
+  'iklan-produk'), false, 'suara pitch kartun harus ditolak');
 console.log('test-product-ad-preset: OK');
