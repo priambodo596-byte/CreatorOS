@@ -812,9 +812,23 @@ def presenter_profile():
     return (PRESENTER_VOICES.get(gender, PRESENTER_VOICES["pria"]), "+0Hz", "+0%")
 
 async def tts_character(text, out, profile):
+    # Edge-tts kadang menutup koneksi sebelum audio (1006) dari IP VPS:
+    # coba ulang 3x dengan batas waktu, jangan menggantung render.
     import edge_tts
     voice,pitch,rate=profile
-    await edge_tts.Communicate(text,voice,rate=rate,pitch=pitch).save(out)
+    last=None
+    for attempt in range(3):
+        try:
+            await asyncio.wait_for(
+                edge_tts.Communicate(text,voice,rate=rate,pitch=pitch).save(out),
+                timeout=45)
+            if os.path.getsize(out) > 1000:
+                return
+            raise RuntimeError("audio edge-tts kosong")
+        except Exception as e:
+            last=e
+            await asyncio.sleep(2 * (attempt + 1))
+    raise last
 
 def amplitude_envelope(wav_path, fps=24):
     """RMS per frame dari wav mono 16k untuk lip-sync mulut."""
@@ -869,8 +883,14 @@ def make_dialogue(scenes, characters, tmp, pad=0.30):
                 from gtts import gTTS
                 gTTS(scene["text"],lang="id").save(raw)
         except Exception:
-            durs=[max(3.2,len(x["text"])/14.0) for x in scenes]
-            return None,durs,[[0.5]*int(d*24) for d in durs],"tanpa-suara"
+            if have_gtts:
+                # Cadangan tetap suara manusia natural, tanpa geser pitch.
+                from gtts import gTTS
+                gTTS(scene["text"],lang="id").save(raw)
+                source="gtts-natural-tanpa-pitch"
+            else:
+                durs=[max(3.2,len(x["text"])/14.0) for x in scenes]
+                return None,durs,[[0.5]*int(d*24) for d in durs],"tanpa-suara"
         padded=os.path.join(tmp,f"dlg-pad-{i}.wav")
         # Tanpa geser pitch: pitch-shift membuat suara terdengar kartun.
         af=f"apad=pad_dur={pad:.2f}"
