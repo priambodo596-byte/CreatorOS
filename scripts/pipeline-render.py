@@ -48,6 +48,7 @@ PIPELINES = f"{BASE}/rest/v1/video_pipelines"
 STAGES = f"{BASE}/rest/v1/video_pipeline_stages"
 W, H = 720, 1280
 REF_IMAGES = []  # gambar referensi Rio (PIL Image), wajib dipakai bila ada
+PRODUCT_AD = {}  # data formulir Iklan Produk (nama/harga/CTA) untuk overlay+QC
 FONT_BOLD = "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf"
 FONT_REG = "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf"
 if not os.path.exists(FONT_BOLD):
@@ -618,7 +619,7 @@ def draw_reference_frame(idx, total, scene, progress=0.0, t=0.0, blend=0.0):
     d.multiline_text((W // 2, by + 19), wrapped, font=f_sub,
                      fill=(15, 23, 42), anchor="ma", align="center", spacing=6)
     # Label pembicara kecil di bawah, tidak menutupi wajah.
-    if speaker != "Narator":
+    if speaker != "Narator" and not PRODUCT_AD:
         f_name = ImageFont.truetype(FONT_BOLD, 24 if vertical else 22)
         label = " ".join(speaker.upper().split())[:18]
         tw = d.textlength(label, font=f_name)
@@ -630,6 +631,81 @@ def draw_reference_frame(idx, total, scene, progress=0.0, t=0.0, blend=0.0):
     d.rounded_rectangle([48, H - 34, 48 + int((W - 96) * (idx + 1) / max(1, total)), H - 24],
                         5, fill=(15, 118, 110, 255))
     return img
+
+def parse_product_ad(pipeline):
+    """Data formulir Iklan Produk dari catatan pipeline (blok DATA
+    IKLAN PRODUK). {} bila bukan gaya iklan-produk."""
+    if (pipeline.get("style") or "") != "iklan-produk":
+        return {}
+    text = pipeline.get("notes") or ""
+    def field(label):
+        m = re.search(rf"-\s*{re.escape(label)}:\s*(.+)", text)
+        v = m.group(1).strip() if m else ""
+        return "" if v.startswith("(tidak diisi)") else v
+    benefits = [b.strip() for b in field("Keunggulan").split(";") if b.strip()]
+    return {
+        "name": field("Nama produk"),
+        "price_promo": field("Harga/promo"),
+        "benefits": benefits[:5],
+        "target_audience": field("Target penonton"),
+        "cta": field("CTA"),
+    }
+
+
+def draw_product_ad_overlay(img, idx, total):
+    """Overlay iklan terbaca: kartu bawah nama produk + harga/promo
+    di semua adegan, kartu CTA besar di adegan terakhir. Teks hanya
+    dari formulir Rio, bukan teks internal."""
+    if not PRODUCT_AD.get("name"):
+        return img
+    from PIL import ImageDraw, ImageFont
+    d = ImageDraw.Draw(img, "RGBA")
+    vertical = H > W
+    margin = 36 if vertical else 44
+    card_h = 140 if vertical else 108
+    y1 = H - 52
+    y0 = y1 - card_h
+    d.rounded_rectangle([margin, y0, W - margin, y1], 22,
+                        fill=(15, 23, 42, 232))
+    # Label iklan kecil.
+    f_tag = ImageFont.truetype(FONT_BOLD, 19)
+    d.rounded_rectangle([margin + 18, y0 + 14, margin + 92, y0 + 44], 9,
+                        fill=(217, 119, 6, 255))
+    d.text((margin + 55, y0 + 29), "IKLAN", font=f_tag, fill="white", anchor="mm")
+    # Nama produk (maks 2 baris).
+    f_name = ImageFont.truetype(FONT_BOLD, 28 if vertical else 26)
+    name = PRODUCT_AD["name"]
+    lines = textwrap.wrap(name, width=24 if vertical else 34)[:2]
+    d.multiline_text((margin + 18, y0 + 52), "\n".join(lines), font=f_name,
+                     fill="white", spacing=2)
+    # Harga/promo sebagai pil kanan, terbaca besar.
+    price = PRODUCT_AD.get("price_promo") or ""
+    if price:
+        f_price = ImageFont.truetype(FONT_BOLD, 27 if vertical else 25)
+        plines = textwrap.wrap(price, width=16 if vertical else 22)[:2]
+        pw = max(d.textlength(x, font=f_price) for x in plines) + 36
+        ph = 34 * len(plines) + 18
+        px1, py0 = W - margin - 16, y0 + (card_h - ph) // 2
+        d.rounded_rectangle([px1 - pw, py0, px1, py0 + ph], 16,
+                            fill=(15, 118, 110, 255))
+        d.multiline_text((px1 - pw / 2, py0 + ph / 2), "\n".join(plines),
+                         font=f_price, fill="white", anchor="mm",
+                         align="center", spacing=2)
+    # CTA besar di adegan terakhir.
+    if idx == total - 1 and PRODUCT_AD.get("cta"):
+        f_cta = ImageFont.truetype(FONT_BOLD, 34 if vertical else 30)
+        clines = textwrap.wrap(PRODUCT_AD["cta"], width=26 if vertical else 40)[:3]
+        bbox = d.multiline_textbbox((0, 0), "\n".join(clines), font=f_cta, spacing=5)
+        ch = (bbox[3] - bbox[1]) + 44
+        cy1 = y0 - 22
+        cy0 = cy1 - ch
+        d.rounded_rectangle([margin, cy0, W - margin, cy1], 22,
+                            fill=(217, 119, 6, 245))
+        d.multiline_text((W // 2, cy0 + ch / 2), "\n".join(clines),
+                         font=f_cta, fill="white", anchor="mm",
+                         align="center", spacing=5)
+    return img
+
 
 def draw_scene(path, idx, total, scene, characters, title, t=0.0, mouth=0.0):
     img=draw_frame(idx,total,scene,characters,title,t,mouth)
@@ -878,6 +954,8 @@ def render(scenes, tmp, out_mp4, title="", min_seconds=0):
     # napas antar dialog diperpanjang secukupnya, bukan teks diulang.
     est = sum(max(1.2, len(x["text"]) / 18.0) + 0.30 for x in scenes)
     pad = 0.30
+    if PRODUCT_AD and est > 52:
+        pad = 0.12  # iklan 30-60 dtk: jeda rapat agar tidak lewat format
     if min_seconds and est < min_seconds and scenes:
         pad = min(1.25, 0.30 + (min_seconds + 3.5 - est) / len(scenes))
     voice, durations, envelopes, voice_source = make_dialogue(
@@ -909,6 +987,7 @@ def render(scenes, tmp, out_mp4, title="", min_seconds=0):
                                          t=elapsed+f/fps, blend=blend)
             else:
                 img=draw_frame(i,len(scenes),scene,characters,title,t=f/fps,mouth=mouth)
+            img=draw_product_ad_overlay(img,i,len(scenes))
             buf=io.BytesIO(); img.save(buf,format="JPEG",quality=88)
             proc.stdin.write(buf.getvalue())
         elapsed+=dur
@@ -1018,8 +1097,9 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
         else os.path.expanduser(
             f"~/workspace/pipeline-video-{slug(pipeline['idea'])}"))
     os.makedirs(out_dir, exist_ok=True)
-    global W, H, REF_IMAGES
+    global W, H, REF_IMAGES, PRODUCT_AD
     REF_IMAGES = []
+    PRODUCT_AD = parse_product_ad(pipeline)
     fmt = (pipeline.get("format") or "").lower()
     W, H = (1280, 720) if "horizontal" in fmt else (720, 1280)
     kids_meta = None
@@ -1039,6 +1119,8 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
         voice_source = kids_meta["voice_source"]
     else:
         scenes = parse_scenes(script)
+        if PRODUCT_AD:
+            scenes = scenes[:9]  # iklan ringkas: hook..CTA
         lines = [x["text"] for x in scenes]
         global SPECS, BG_KIND
         SPECS = parse_character_specs(pipeline["idea"] + "\n" + (script or ""))
@@ -1051,7 +1133,9 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
         if ref_urls and not REF_IMAGES:
             raise SystemExit("Gambar referensi ada tetapi gagal dimuat; "
                              "render dihentikan, tidak diganti karakter generik.")
-        version = ("v5-gambar-referensi-2p5d-parallax" if REF_IMAGES else
+        version = ("v1-iklan-produk-2p5d-parallax" if PRODUCT_AD and REF_IMAGES else
+                   "v1-iklan-produk-2d" if PRODUCT_AD else
+                   "v5-gambar-referensi-2p5d-parallax" if REF_IMAGES else
                    "v3-animasi-berbicara" if H > W else
                    "v3-animasi-berbicara-horizontal")
         out_mp4 = os.path.join(out_dir, f"{slug(pipeline['idea'])}-{version}.mp4")
@@ -1069,6 +1153,10 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
             f"Hasil lagu anak tidak memenuhi standar: {duration:.1f} dtk "
             f"{width}x{height} audio={has_audio}; wajib 120-180 dtk "
             "1280x720 beraudio. Kembalikan ke Agen Produksi.")
+    if PRODUCT_AD and "30-60" in (pipeline.get("format") or "") and not (28 <= duration <= 68):
+        raise SystemExit(
+            f"Hasil iklan produk {duration:.1f} dtk di luar format 30-60 detik; "
+            "kembalikan ke Agen Script untuk memadatkan dialog.")
     storage_path = f"{pipeline['user_id']}/pipeline/{pipeline_id}-{version}.mp4"
     public_url, size = upload_public(out_mp4, storage_path)
     video = {
@@ -1077,8 +1165,16 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
         "duration_seconds": round(duration, 2), "width": width, "height": height,
         "has_audio": has_audio, "scene_count": len(lines),
         "voice_source": voice_source,
-        "visual_source": ("gambar-referensi-rio-animasi-2p5d-parallax" if REF_IMAGES
-                          else "animasi-vektor-2d-ilustrasi-detail-karakter-bergerak-lipsync"),
+        "visual_source": (
+            ("iklan-produk-gambar-referensi-rio-animasi-2p5d-parallax" if REF_IMAGES
+             else "iklan-produk-animasi-vektor-2d-karakter-bergerak-lipsync")
+            if PRODUCT_AD else
+            ("gambar-referensi-rio-animasi-2p5d-parallax" if REF_IMAGES
+             else "animasi-vektor-2d-ilustrasi-detail-karakter-bergerak-lipsync")),
+        "product_ad": ({**PRODUCT_AD,
+                        "price_on_frame": bool(PRODUCT_AD.get("price_promo")),
+                        "cta_on_frame": bool(PRODUCT_AD.get("cta")),
+                        "photo_count": len(REF_IMAGES)} if PRODUCT_AD else None),
         "reference_image_count": len(REF_IMAGES),
         "reference_images": extract_reference_urls(pipeline),
         "frame_title": clean_public_title(pipeline["idea"]),
@@ -1089,7 +1185,12 @@ def render_pipeline(pipeline_id, force=False, out_dir=None):
                             for k, v in SPECS.items()},
         "parallax_layers": 3 if REF_IMAGES else 0,
         "parallax_amplitudes_px": PARALLAX_AMPLITUDES if REF_IMAGES else {},
-        "animation": ("gambar referensi Rio dianimasikan 2.5D parallax gratis di server: "
+        "animation": (("iklan produk: foto produk Rio dianimasikan 2.5D parallax gratis, "
+                       "overlay nama/harga/CTA dari formulir; mulut di foto tidak lip-sync"
+                       if REF_IMAGES else
+                       "iklan produk: karakter 2D bergerak lip-sync, overlay nama/harga/CTA dari formulir")
+                      if PRODUCT_AD else
+                      "gambar referensi Rio dianimasikan 2.5D parallax gratis di server: "
                       "latar blur lambat, subjek bernapas-bergoyang, elemen depan cepat, "
                       "transisi crossfade antar gambar, balon dialog per karakter; "
                       "mulut tidak lip-sync persis dialog"

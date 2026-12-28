@@ -256,6 +256,14 @@ export async function enqueueStageJob(
   });
 }
 
+export interface ProductAdInput {
+  name: string;
+  pricePromo?: string;
+  benefits: string[];
+  targetAudience?: string;
+  cta: string;
+}
+
 export async function createPipeline(input: {
   idea: string;
   notes?: string;
@@ -266,20 +274,42 @@ export async function createPipeline(input: {
   parentPipelineId?: string;
   /** Gambar referensi unggahan Rio (sudah di Asset Library). */
   referenceImages?: { url: string; name: string; assetId?: string }[];
+  /** Formulir preset Iklan Produk (wajib bila style iklan-produk). */
+  productAd?: ProductAdInput;
 }): Promise<VideoPipeline> {
   const style = videoStyleById(input.style);
   const userId = await currentUserId();
-  if (!input.idea.trim()) throw new Error('Ide video wajib diisi.');
+  const ad = input.productAd;
+  if (style.id === 'iklan-produk') {
+    if (!ad?.name.trim()) throw new Error('Nama produk wajib diisi untuk Iklan Produk.');
+    if (!ad.benefits.map((b) => b.trim()).filter(Boolean).length)
+      throw new Error('Keunggulan produk wajib diisi minimal satu poin.');
+    if (!ad.cta.trim()) throw new Error('CTA wajib diisi untuk Iklan Produk.');
+  }
+  const idea = input.idea.trim() ||
+    (style.id === 'iklan-produk' && ad ? `Iklan produk: ${ad.name.trim()}` : '');
+  if (!idea) throw new Error('Ide video wajib diisi.');
   const { data, error } = await supabase
     .from('video_pipelines')
     .insert({
       user_id: userId,
-      idea: input.idea.trim(),
+      idea,
       notes: [
+        ...(style.id === 'iklan-produk' && ad
+          ? [[
+              'DATA IKLAN PRODUK (dari formulir Rio, jangan diubah):',
+              `- Nama produk: ${ad.name.trim()}`,
+              `- Harga/promo: ${ad.pricePromo?.trim() || '(tidak diisi)'}`,
+              `- Keunggulan: ${ad.benefits.map((b) => b.trim()).filter(Boolean).slice(0, 5).join('; ')}`,
+              `- Target penonton: ${ad.targetAudience?.trim() || '(tidak diisi)'}`,
+              `- CTA: ${ad.cta.trim()}`,
+              `- Foto produk: ${input.referenceImages?.length ? `${input.referenceImages.length} gambar referensi terlampir, wajib jadi dasar visual konsisten` : 'tidak ada, pakai karakter 2D bergerak'}`,
+            ].join('\n')]
+          : []),
         input.notes?.trim(),
         ...(input.referenceImages?.length
           ? [
-              'GAMBAR REFERENSI Rio (wajib jadi dasar visual adegan, ' +
+              (style.id === 'iklan-produk' ? 'FOTO PRODUK Rio (gambar referensi, wajib jadi dasar visual adegan dan produk konsisten, ' : 'GAMBAR REFERENSI Rio (wajib jadi dasar visual adegan, ') +
                 'jangan gambar ulang karakter generik):\n' +
                 input.referenceImages.map((r) => `- ${r.url}`).join('\n'),
             ]
@@ -319,7 +349,7 @@ export async function createPipeline(input: {
         metadata: {
           source: 'pipeline-reference-image',
           pipeline_id: pipeline.id,
-          role: 'gambar-referensi',
+          role: style.id === 'iklan-produk' ? 'foto-produk' : 'gambar-referensi',
         },
       })
       .eq('id', ref.assetId);
@@ -371,7 +401,9 @@ export async function approveFinal(
   }
   if (!renderedVideoMeetsStandard(renderedVideo, pipeline.style)) {
     throw new Error(
-      videoStyleById(pipeline.style).id === 'vegetable-world'
+      videoStyleById(pipeline.style).id === 'iklan-produk'
+        ? 'Video iklan belum memenuhi standar Iklan Produk (nama/harga/CTA harus tampil terbaca, foto produk konsisten 2.5D bila ada, tanpa teks internal). Minta Agen Produksi render ulang sebelum approval final.'
+        : videoStyleById(pipeline.style).id === 'vegetable-world'
         ? 'Video belum memenuhi standar Vegetable World (harus hasil model video AI terpilih, karakter konsisten bergerak alami, tanpa dialog/dubbing). Sambungkan model video di Pengaturan > Model AI dan minta Agen Produksi render ulang sebelum approval final.'
         : 'Video hasil render belum memenuhi standar karakter bergerak + lip-sync + suara per karakter (masih gaya lama: gambar diam/narator tunggal). Minta Agen Produksi render ulang sebelum approval final.',
     );

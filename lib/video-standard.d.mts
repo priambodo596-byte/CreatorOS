@@ -12,6 +12,8 @@ export const DEFAULT_VIDEO_STYLE_ID: string;
 export function videoStyleById(id?: string | null): VideoStyle;
 export const VEGETABLE_WORLD_STANDARD: string;
 export const VEGETABLE_WORLD_QC_STANDARD: string;
+export const PRODUCT_AD_STANDARD: string;
+export const PRODUCT_AD_QC_STANDARD: string;
 export const KIDS_SONG_CHARACTERS: string;
 export const KIDS_SONG_STANDARD: string;
 export const KIDS_SONG_QC_STANDARD: string;

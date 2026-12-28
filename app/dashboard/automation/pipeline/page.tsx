@@ -26,6 +26,7 @@ import {
   type VideoPipeline, type PipelineStage, type AgentMessage,
 } from '@/lib/video-pipeline';
 import { agentRoleByStage } from '@/lib/agent-orchestration.mjs';
+import { videoStyleById } from '@/lib/video-standard.mjs';
 
 const FORMATS = [
   'Shorts/Reels vertikal 30-60 detik',
@@ -158,6 +159,11 @@ export default function PipelineVideoPage() {
         <h2 className="flex items-center gap-2 font-semibold">
           <Clapperboard className="h-5 w-5 text-teal-700" /> Ide video baru
         </h2>
+        <p className="text-sm text-muted-foreground">
+          Untuk iklan produk, pakai tombol <strong>Video baru</strong> di header
+          lalu pilih gaya <strong>Iklan Produk</strong>: ada formulir nama
+          produk, harga/promo, keunggulan, target, CTA, dan foto produk.
+        </p>
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="idea">Ide video</Label>
@@ -252,7 +258,7 @@ export default function PipelineVideoPage() {
                 <div className="min-w-0">
                   <h2 className="break-words font-semibold">{selected.idea}</h2>
                   <p className="text-sm text-muted-foreground">
-                    {selected.format} · {selected.platforms.join(', ')} ·{' '}
+                    {selected.format} · {videoStyleById(selected.style).label} · {selected.platforms.join(', ')} ·{' '}
                     {PIPELINE_STATUS_LABEL[selected.status]} · tahap {selected.current_stage}/9
                   </p>
                 </div>

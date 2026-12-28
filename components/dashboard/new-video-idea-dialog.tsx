@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -38,9 +39,20 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
   ]);
   const [busy, setBusy] = useState(false);
   const [refFiles, setRefFiles] = useState<File[]>([]);
+  // Formulir preset Iklan Produk.
+  const [adName, setAdName] = useState("");
+  const [adPrice, setAdPrice] = useState("");
+  const [adBenefits, setAdBenefits] = useState("");
+  const [adTarget, setAdTarget] = useState("");
+  const [adCta, setAdCta] = useState("");
+  const isProductAd = style === "iklan-produk";
+  const adBenefitsList = adBenefits.split("\n").map((b) => b.trim()).filter(Boolean).slice(0, 5);
+  const canStart = isProductAd
+    ? Boolean(adName.trim() && adBenefitsList.length && adCta.trim())
+    : Boolean(idea.trim());
 
   async function start() {
-    if (!idea.trim() || busy) return;
+    if (!canStart || busy) return;
     setBusy(true);
     try {
       // Gambar referensi Rio (mis. buatan GPT): unggah ke Asset Library
@@ -57,12 +69,21 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
           category: "reference-images",
           storage_path: uploaded.path,
           thumbnail_url: uploaded.url,
-          metadata: { source: "pipeline-reference-image", role: "gambar-referensi" },
+          metadata: { source: "pipeline-reference-image", role: isProductAd ? "foto-produk" : "gambar-referensi" },
         });
         referenceImages.push({ url: uploaded.url, name: file.name, assetId: asset.id });
       }
       const created = await createPipeline({
         idea: idea.trim(),
+        productAd: isProductAd
+          ? {
+              name: adName.trim(),
+              pricePromo: adPrice.trim() || undefined,
+              benefits: adBenefitsList,
+              targetAudience: adTarget.trim() || undefined,
+              cta: adCta.trim(),
+            }
+          : undefined,
         notes: notes.trim() || undefined,
         format,
         style,
@@ -118,14 +139,47 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="new-video-idea">Ide video</Label>
+          <Label>Gaya video</Label>
+          <Select value={style} onValueChange={setStyle}>
+            <SelectTrigger className="h-12 text-base">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {VIDEO_STYLES.map((st) => (
+                <SelectItem key={st.id} value={st.id}>
+                  {st.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {style === "vegetable-world" && (
+            <p className="text-sm text-muted-foreground">
+              Gaya ini memakai model video AI dari Pengaturan &gt; Model AI,
+              formatnya otomatis horizontal 16:9. Pilot 30 detik (5 adegan x
+              6 detik) sudah disiapkan lewat AIport QRIS dengan batas biaya
+              dan persetujuanmu sebelum generate berbayar. Bila modelnya
+              belum terhubung, agen berhenti jujur di tahap produksi;
+              produksi harian tetap animasi 2D bergerak bawaan.
+            </p>
+          )}
+          {isProductAd && (
+            <p className="text-sm text-muted-foreground">
+              Preset iklan gratis 2D/2.5D: hook 2–3 detik, harga/promo tampil
+              di layar, CTA di akhir. Isi data produk di bawah; agen tidak
+              boleh mengubah nama, harga, atau CTA-mu.
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="new-video-idea">{isProductAd ? "Konsep iklan (opsional)" : "Ide video"}</Label>
           <Textarea
             id="new-video-idea"
             autoFocus
             rows={3}
             value={idea}
             onChange={(e) => setIdea(e.target.value)}
-            placeholder="Contoh: Teknologi AI yang akan mengubah dunia pendidikan"
+            placeholder={isProductAd ? "Contoh: presenter menunjukkan produk di dapur, nada ceria" : "Contoh: Teknologi AI yang akan mengubah dunia pendidikan"}
             className="text-base"
           />
         </div>
@@ -142,13 +196,42 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
           />
         </div>
 
+        {isProductAd && (
+          <div className="space-y-3 rounded-lg border border-border p-3">
+            <p className="text-sm font-medium">Data produk</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="ad-name">Nama produk *</Label>
+                <Input id="ad-name" value={adName} onChange={(e) => setAdName(e.target.value)} placeholder="Contoh: Kopi Robusta Lampung 200g" className="h-12 text-base" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ad-price">Harga / promo</Label>
+                <Input id="ad-price" value={adPrice} onChange={(e) => setAdPrice(e.target.value)} placeholder="Contoh: Rp49.000, gratis ongkir" className="h-12 text-base" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="ad-benefits">Keunggulan * (satu poin per baris, maks 5)</Label>
+              <Textarea id="ad-benefits" rows={3} value={adBenefits} onChange={(e) => setAdBenefits(e.target.value)} placeholder={"Biji pilihan sangrai segar\nKemasan zip rapat\nSiap seduh tubruk/espresso"} className="text-base" />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="ad-target">Target penonton</Label>
+                <Input id="ad-target" value={adTarget} onChange={(e) => setAdTarget(e.target.value)} placeholder="Contoh: pekerja yang ngopi di rumah" className="h-12 text-base" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ad-cta">CTA *</Label>
+                <Input id="ad-cta" value={adCta} onChange={(e) => setAdCta(e.target.value)} placeholder="Contoh: Klik link di bio untuk pesan" className="h-12 text-base" />
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="space-y-2">
-          <Label htmlFor="new-video-reference">Gambar referensi (opsional)</Label>
+          <Label htmlFor="new-video-reference">{isProductAd ? "Foto produk (wajib bila ada)" : "Gambar referensi (opsional)"}</Label>
           <p className="text-sm text-muted-foreground">
-            Unggah gambar buatanmu (mis. dari GPT) sebagai patokan karakter
-            dan latar. Agen memakai gambar itu sebagai dasar adegan dengan
-            gerak kamera halus, bukan menggambar ulang karakter generik.
-            Maksimal 6 gambar, tersimpan di Asset Library.
+            {isProductAd
+              ? "Unggah foto produk aslimu (maksimal 6) agar visual iklan memakai produk yang sama di semua adegan dengan gerak 2.5D parallax gratis. Tanpa foto, agen memakai karakter 2D bergerak. Tersimpan di Asset Library."
+              : "Unggah gambar buatanmu (mis. dari GPT) sebagai patokan karakter dan latar. Agen memakai gambar itu sebagai dasar adegan dengan gerak 2.5D parallax, bukan menggambar ulang karakter generik. Maksimal 6 gambar, tersimpan di Asset Library."}
           </p>
           <label
             htmlFor="new-video-reference"
@@ -156,8 +239,8 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
           >
             <ImagePlus className="h-5 w-5 shrink-0 text-teal-700" />
             {refFiles.length
-              ? `${refFiles.length} gambar referensi dipilih`
-              : "Pilih gambar referensi"}
+              ? `${refFiles.length} ${isProductAd ? "foto produk" : "gambar referensi"} dipilih`
+              : isProductAd ? "Pilih foto produk" : "Pilih gambar referensi"}
           </label>
           <input
             id="new-video-reference"
@@ -202,32 +285,6 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="space-y-2">
-          <Label>Gaya video</Label>
-          <Select value={style} onValueChange={setStyle}>
-            <SelectTrigger className="h-12 text-base">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {VIDEO_STYLES.map((st) => (
-                <SelectItem key={st.id} value={st.id}>
-                  {st.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {style === "vegetable-world" && (
-            <p className="text-sm text-muted-foreground">
-              Gaya ini memakai model video AI dari Pengaturan &gt; Model AI,
-              formatnya otomatis horizontal 16:9. Pilot 30 detik (5 adegan x
-              6 detik) sudah disiapkan lewat AIport QRIS dengan batas biaya
-              dan persetujuanmu sebelum generate berbayar. Bila modelnya
-              belum terhubung, agen berhenti jujur di tahap produksi;
-              produksi harian tetap animasi 2D bergerak bawaan.
-            </p>
-          )}
-        </div>
-
-        <div className="space-y-2">
           <Label>Platform tujuan</Label>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             {PIPELINE_PLATFORMS.map((p) => (
@@ -260,7 +317,7 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
           <Button variant="outline" className="h-12" onClick={onClose} disabled={busy}>
             Batal
           </Button>
-          <Button className="h-12" onClick={() => void start()} disabled={busy || !idea.trim()}>
+          <Button className="h-12" onClick={() => void start()} disabled={busy || !canStart}>
             {busy ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (

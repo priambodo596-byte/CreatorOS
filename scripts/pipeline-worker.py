@@ -166,7 +166,7 @@ def enqueue_next(pipeline, stage_no, revision_note=None):
             "frame_title", "internal_text_on_frame", "background",
             "reference_image_count", "parallax_layers",
             "parallax_amplitudes_px",
-            "character_specs", "verses", "lyrics") if video.get(k) is not None}
+            "character_specs", "verses", "lyrics", "product_ad") if video.get(k) is not None}
         video_evidence = json.dumps(keep, ensure_ascii=False)
     analytics_context = (
         channel_analytics_snapshot(pipeline["user_id"])
@@ -308,6 +308,20 @@ def qc_metadata_problems(pipeline):
     dur = float(video.get("duration_seconds") or 0)
     if "30-60" in fmt and dur and dur < 30:
         problems.append(f"Durasi {dur:.1f} detik di bawah rentang format 30-60 detik.")
+    if (pipeline.get("style") or "") == "iklan-produk":
+        ad = video.get("product_ad") or {}
+        if "iklan-produk" not in str(video.get("visual_source") or ""):
+            problems.append("Render iklan produk tidak berlabel visual iklan-produk.")
+        if not ad.get("name") or not ad.get("cta"):
+            problems.append("Metadata iklan produk tidak memuat nama produk/CTA formulir.")
+        if ad.get("price_promo") and ad.get("price_on_frame") is not True:
+            problems.append("Harga/promo formulir tidak tampil terbaca di frame iklan.")
+        if ad.get("cta") and ad.get("cta_on_frame") is not True:
+            problems.append("CTA formulir tidak tampil di adegan terakhir iklan.")
+        if int(ad.get("photo_count") or 0) != int(video.get("reference_image_count") or 0):
+            problems.append("Foto produk formulir tidak konsisten dengan gambar referensi render.")
+        if "30-60" in fmt and dur > 68:
+            problems.append(f"Durasi iklan {dur:.1f} detik di atas format 30-60 detik.")
     return problems
 
 def sweep_missing_videos(actions):
