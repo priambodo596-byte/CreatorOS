@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Clapperboard, ImagePlus, Loader2, Play, X } from "lucide-react";
+import { Clapperboard, ImagePlus, Link2, Loader2, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -15,6 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { createPipeline } from "@/lib/video-pipeline";
 import { insertAsset, uploadAssetFile } from "@/lib/automation";
 import { PipelinePlatformPicker } from "@/components/dashboard/pipeline-platform-picker";
+import { fetchProductFromLink, importProductImages } from "@/lib/product-link";
 import { VIDEO_FORMATS, VIDEO_STYLES } from "@/lib/video-standard.mjs";
 
 const FORMATS = VIDEO_FORMATS;
@@ -45,6 +46,11 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
   const [adBenefits, setAdBenefits] = useState("");
   const [adTarget, setAdTarget] = useState("");
   const [adCta, setAdCta] = useState("");
+  // Ambil data langsung dari link produk marketplace.
+  const [adLink, setAdLink] = useState("");
+  const [fetchingLink, setFetchingLink] = useState(false);
+  const [linkImages, setLinkImages] = useState<string[]>([]);
+  const [linkMessage, setLinkMessage] = useState<string | null>(null);
   const isProductAd = style === "iklan-produk";
   const adBenefitsList = adBenefits.split("\n").map((b) => b.trim()).filter(Boolean).slice(0, 5);
   // Yang masih kurang, ditampilkan di dekat tombol Mulai. Tombol tidak
@@ -62,6 +68,35 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
         : []),
     ...(!platforms.length ? ["platform tujuan (pilih minimal satu)"] : []),
   ];
+
+  async function fetchFromLink() {
+    if (fetchingLink || busy) return;
+    if (!adLink.trim()) {
+      setLinkMessage("Tempel dulu link produknya (Tokopedia/Shopee/Lazada/Blibli/Bukalapak/TikTok Shop).");
+      return;
+    }
+    setFetchingLink(true);
+    setLinkMessage(null);
+    try {
+      const product = await fetchProductFromLink(adLink);
+      if (product.name) setAdName(product.name);
+      if (product.pricePromo) setAdPrice(product.pricePromo);
+      if (product.benefits.length) setAdBenefits(product.benefits.join("\n"));
+      if (!adCta.trim()) setAdCta("Klik link produk untuk pesan sekarang");
+      setLinkImages(product.imageUrls);
+      const found = [
+        product.name ? "nama" : null,
+        product.pricePromo ? `harga ${product.pricePromo}` : "harga tidak tampil di link (isi manual bila mau)",
+        product.benefits.length ? `${product.benefits.length} keunggulan` : null,
+        product.imageUrls.length ? `${product.imageUrls.length} foto produk` : "foto tidak ketemu",
+      ].filter(Boolean).join(", ");
+      setLinkMessage(`Data terambil: ${found}. Periksa dan edit dulu sebelum Mulai.`);
+    } catch (e) {
+      setLinkMessage(e instanceof Error ? e.message : "Gagal mengambil data dari link.");
+    } finally {
+      setFetchingLink(false);
+    }
+  }
 
   async function start() {
     if (busy) return;
@@ -90,6 +125,26 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
         });
         referenceImages.push({ url: uploaded.url, name: file.name, assetId: asset.id });
       }
+      // Foto dari link produk: impor ke bucket sendiri supaya tidak
+      // bergantung URL CDN marketplace, lalu tautkan seperti foto manual.
+      if (isProductAd && linkImages.length && referenceImages.length < 6) {
+        const imported = await importProductImages(
+          linkImages.slice(0, 6 - referenceImages.length),
+        );
+        for (const img of imported) {
+          const asset = await insertAsset({
+            name: img.name,
+            type: "image",
+            url: img.url,
+            size_bytes: img.size,
+            category: "reference-images",
+            storage_path: img.path,
+            thumbnail_url: img.url,
+            metadata: { source: "product-link", role: "foto-produk", product_url: adLink.trim() },
+          });
+          referenceImages.push({ url: img.url, name: img.name, assetId: asset.id });
+        }
+      }
       const created = await createPipeline({
         idea: idea.trim(),
         productAd: isProductAd
@@ -99,6 +154,7 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
               benefits: adBenefitsList,
               targetAudience: adTarget.trim() || undefined,
               cta: adCta.trim(),
+              sourceUrl: adLink.trim() || undefined,
             }
           : undefined,
         notes: notes.trim() || undefined,
@@ -219,6 +275,32 @@ export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
         {isProductAd && (
           <div className="space-y-3 rounded-lg border border-border p-3">
             <p className="text-sm font-medium">Data produk</p>
+            <div className="space-y-2">
+              <Label htmlFor="ad-link">Link produk (opsional, data diambil otomatis)</Label>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  id="ad-link"
+                  value={adLink}
+                  onChange={(e) => setAdLink(e.target.value)}
+                  placeholder="Tempel link Tokopedia/Shopee/dll"
+                  inputMode="url"
+                  className="h-12 flex-1 text-base"
+                />
+                <Button type="button" variant="outline" className="h-12 shrink-0" onClick={() => void fetchFromLink()} disabled={fetchingLink || busy}>
+                  {fetchingLink ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Link2 className="mr-2 h-4 w-4" />}
+                  {fetchingLink ? "Mengambil…" : "Ambil data"}
+                </Button>
+              </div>
+              {linkMessage && <p className="text-sm text-muted-foreground">{linkMessage}</p>}
+              {linkImages.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {linkImages.map((url) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={url} src={url} alt="Foto produk dari link" className="h-16 w-16 rounded-lg object-cover" />
+                  ))}
+                </div>
+              )}
+            </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="ad-name">Nama produk *</Label>

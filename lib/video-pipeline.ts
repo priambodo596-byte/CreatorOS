@@ -259,6 +259,8 @@ export async function enqueueStageJob(
 
 export interface ProductAdInput {
   name: string;
+  /** Link produk sumber data (bila diisi dari link marketplace). */
+  sourceUrl?: string;
   pricePromo?: string;
   benefits: string[];
   targetAudience?: string;
@@ -304,6 +306,7 @@ export async function createPipeline(input: {
               `- Keunggulan: ${ad.benefits.map((b) => b.trim()).filter(Boolean).slice(0, 5).join('; ')}`,
               `- Target penonton: ${ad.targetAudience?.trim() || '(tidak diisi)'}`,
               `- CTA: ${ad.cta.trim()}`,
+              ...(ad.sourceUrl?.trim() ? [`- Link produk: ${ad.sourceUrl.trim()}`] : []),
               `- Foto produk: ${input.referenceImages?.length ? `${input.referenceImages.length} gambar referensi terlampir, wajib jadi dasar visual konsisten` : 'tidak ada, pakai karakter 2D bergerak'}`,
             ].join('\n')]
           : []),
