@@ -45,7 +45,7 @@ ROOT = os.environ.get("CREATOROS_ROOT") or os.path.dirname(
 INTERVAL = float(os.environ.get("WORKER_INTERVAL_SECONDS") or 15)
 WIB = timezone(timedelta(hours=7))
 
-_state = {"step": "mulai", "cycle": 0, "last": {}}
+_state = {"step": "mulai", "cycle": 0, "last": {}, "restricted": False}
 _stop = threading.Event()
 
 
@@ -80,6 +80,9 @@ def heartbeat():
         )
         return True
     except Exception as e:  # tabel belum dibuat dsb: jangan crash
+        # Supabase 402 exceed_egress_quota: berhenti memukul API (hemat
+        # egress, tidak memperparah kuota) sampai siklus cek berikutnya.
+        _state["restricted"] = "402" in str(e) or "exceed_egress" in str(e)
         log(f"heartbeat gagal (lanjut): {_short(e)}")
         return False
 
@@ -217,6 +220,11 @@ def main():
         _state["cycle"] += 1
         cycle_start = time.monotonic()
         heartbeat()
+        if _state.get("restricted"):
+            log("Supabase restricted (egress quota): worker istirahat 1 jam, "
+                "tidak memanggil API.")
+            _stop.wait(3600)
+            continue
         for name, fn in STEPS:
             if _stop.is_set():
                 break

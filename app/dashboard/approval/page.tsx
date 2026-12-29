@@ -301,7 +301,7 @@ export default function ApprovalPage() {
                       <video
                         controls
                         playsInline
-                        preload="metadata"
+                        preload="none"
                         src={item.video.public_url}
                         style={{
                           aspectRatio:

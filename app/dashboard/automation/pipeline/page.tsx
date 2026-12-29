@@ -359,7 +359,7 @@ export default function PipelineVideoPage() {
                     <video
                       controls
                       playsInline
-                      preload="metadata"
+                      preload="none"
                       src={video.public_url}
                       style={{
                         aspectRatio:

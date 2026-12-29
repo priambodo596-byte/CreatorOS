@@ -2208,7 +2208,7 @@ export default function VideoStudioPage() {
                                     <video
                                       src={clip.public_url}
                                       controls
-                                      preload="metadata"
+                                      preload="none"
                                       className="mx-auto w-full max-w-[240px] bg-black object-contain"
                                       style={{ aspectRatio: '9 / 16', maxHeight: '60dvh' }}
                                     />

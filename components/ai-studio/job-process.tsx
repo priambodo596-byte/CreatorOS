@@ -213,7 +213,7 @@ function JobProcessModal({
                         <video
                           src={clip.public_url}
                           controls
-                          preload="metadata"
+                          preload="none"
                           className="w-full bg-black object-contain"
                           style={{
                             aspectRatio: `${

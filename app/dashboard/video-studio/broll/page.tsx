@@ -528,7 +528,7 @@ export default function BRollPage() {
                   <video
                     src={asset.url}
                     className="h-full w-full object-cover"
-                    preload="metadata"
+                    preload="none"
                     muted
                     loop
                     playsInline
