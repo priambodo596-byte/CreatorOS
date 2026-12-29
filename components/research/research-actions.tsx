@@ -18,6 +18,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { RecommendationToVideo } from '@/components/dashboard/recommendation-to-video';
 import {
   RESEARCH_ACTION_LABEL,
   enqueueResearchAction,
@@ -167,6 +168,19 @@ export function ResearchActions({
           {savedContentId ? 'Tersimpan di riset' : 'Simpan ke riset'}
         </Button>
       </div>
+      <RecommendationToVideo
+        input={{
+          sourceKey: `riset:${item.source}:${item.url ?? item.title}`,
+          title: item.title,
+          body: [
+            item.description ?? '',
+            item.channelTitle ? `Channel sumber pola: ${item.channelTitle}` : '',
+            item.url ? `URL sumber pola (hanya analisis pola, jangan tiru persis): ${item.url}` : '',
+            `Cakupan riset: ${item.scopeLabel}`,
+          ].filter(Boolean).join('\n'),
+          originLabel: 'Riset Tren',
+        }}
+      />
       {status && (
         <p
           className={cn(

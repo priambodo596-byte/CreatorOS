@@ -13,6 +13,7 @@ import {
 import { copyToClipboard } from '@/lib/ai-studio';
 import { providerMetaOf, providerBadgeText } from '@/lib/text-provider';
 import { createContent, sendContentToPublishing } from '@/lib/content';
+import { RecommendationToVideo } from '@/components/dashboard/recommendation-to-video';
 import { openJobProcess } from '@/components/ai-studio/job-process';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -309,6 +310,15 @@ function ResearchResultEntries({ job }: { job: AIStudioJob }) {
             </Button>
           )}
         </div>
+        <RecommendationToVideo
+          className="pt-1"
+          input={{
+            sourceKey: `riset-job:${job.id}:${kind}:${index}`,
+            title: entry.title,
+            body: [entry.description, entry.tags.length ? `Tag: ${entry.tags.join(', ')}` : ''].filter(Boolean).join('\n'),
+            originLabel: kind === 'idea' ? 'Ide konten hasil riset' : 'Hook hasil riset',
+          }}
+        />
         {errors[key] && (
           <p className="flex items-start gap-1.5 text-xs text-destructive" role="status">
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {errors[key]}

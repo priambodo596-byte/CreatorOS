@@ -25,18 +25,27 @@ const FORMATS = VIDEO_FORMATS;
  * Agen pipeline mengerjakan tahap demi tahap; Rio hanya mereview
  * script dan hasil akhir (dengan file MP4) di menu Approval.
  */
-export function NewVideoIdeaDialog({ onClose }: { onClose: () => void }) {
+export function NewVideoIdeaDialog({
+  onClose,
+  initial,
+}: {
+  onClose: () => void;
+  /** Isian awal dari rekomendasi riset/analitik (Rio edit dulu). */
+  initial?: { idea: string; notes: string; format: string; platforms: string[] };
+}) {
   const router = useRouter();
   const { toast } = useToast();
-  const [idea, setIdea] = useState("");
-  const [notes, setNotes] = useState("");
-  const [format, setFormat] = useState(FORMATS[0]);
+  const [idea, setIdea] = useState(initial?.idea ?? "");
+  const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [format, setFormat] = useState(
+    initial && FORMATS.includes(initial.format) ? initial.format : FORMATS[0],
+  );
   const [style, setStyle] = useState(VIDEO_STYLES[0].id);
-  const [platforms, setPlatforms] = useState<string[]>([
-    "youtube",
-    "facebook",
-    "instagram",
-  ]);
+  const [platforms, setPlatforms] = useState<string[]>(
+    initial?.platforms?.length
+      ? initial.platforms
+      : ["youtube", "facebook", "instagram"],
+  );
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [refFiles, setRefFiles] = useState<File[]>([]);

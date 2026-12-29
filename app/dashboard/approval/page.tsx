@@ -28,6 +28,7 @@ import {
   approveStage, approveFinal, reviseStage, rejectPipeline,
 } from '@/lib/video-pipeline';
 import { TEXT_TIER_LABEL, type TextTier } from '@/lib/text-provider';
+import { RecommendationToVideo } from '@/components/dashboard/recommendation-to-video';
 import { analyticsOriginLabel } from '@/lib/analytics-routing.mjs';
 
 /**
@@ -360,6 +361,17 @@ export default function ApprovalPage() {
                     <><ChevronDown className="mr-1 h-3.5 w-3.5" /> Lihat isi penuh</>
                   )}
                 </Button>
+
+                {item.kind === 'agent' && item.approval && (
+                  <RecommendationToVideo
+                    input={{
+                      sourceKey: `agent-approval:${item.approval.id}`,
+                      title: item.title,
+                      body: item.body,
+                      originLabel: item.source,
+                    }}
+                  />
+                )}
 
                 <div className="flex flex-col gap-3 border-t border-border/30 pt-3 sm:flex-row sm:flex-wrap sm:items-end">
                   {item.kind === 'agent' && (

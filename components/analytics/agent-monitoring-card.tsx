@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Bot } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { RecommendationToVideo } from '@/components/dashboard/recommendation-to-video';
 import { supabase } from '@/lib/supabase-client';
 
 /**
@@ -19,6 +20,7 @@ export function AgentMonitoringCard() {
     pipeline_id: string;
   } | null>(null);
   const [draft, setDraft] = useState<{
+    id: string;
     title: string;
     body: string;
     status: string;
@@ -49,7 +51,7 @@ export function AgentMonitoringCard() {
       if (alive && stages?.[0]) setStage(stages[0]);
       const { data: drafts } = await supabase
         .from('agent_approvals')
-        .select('title,body,status,created_at')
+        .select('id,title,body,status,created_at')
         .eq('preset_key', 'analitik-channel')
         .order('created_at', { ascending: false })
         .limit(1);
@@ -129,6 +131,15 @@ export function AgentMonitoringCard() {
           <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-muted/50 p-3 text-sm">
             {draft.body}
           </pre>
+          <RecommendationToVideo
+            className="pt-1"
+            input={{
+              sourceKey: `agent-approval:${draft.id}`,
+              title: draft.title,
+              body: draft.body,
+              originLabel: 'Agen Analitik',
+            }}
+          />
         </div>
       )}
       {routed.length > 0 && (
