@@ -187,6 +187,11 @@ def contact_sheet(frame_paths, labels, out_path, cols=3, thumb_w=420):
 def upload_public(local_path, storage_path, content_type):
     with open(local_path, "rb") as f:
         raw = f.read()
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import media_storage
+    if media_storage.configured():
+        return media_storage.upload(
+            "clips", storage_path, raw, content_type), len(raw)
     vc.request("POST", f"{BASE}/storage/v1/object/clips/{storage_path}",
                raw=raw, content_type=content_type, upsert=True)
     return f"{BASE}/storage/v1/object/public/clips/{storage_path}", len(raw)

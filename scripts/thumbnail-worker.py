@@ -308,9 +308,15 @@ def process_job(job_id):
             finally:
                 os.unlink(rendered)
         storage_path = f"{job['user_id']}/thumbnails/generated/{job_id}.jpg"
-        vc.request("POST", f"{BASE}/storage/v1/object/assets/{storage_path}",
-                   raw=raw, content_type="image/jpeg", upsert=True)
-        public_url = f"{BASE}/storage/v1/object/public/assets/{storage_path}"
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import media_storage
+        if media_storage.configured():
+            public_url = media_storage.upload(
+                "assets", storage_path, raw, "image/jpeg")
+        else:
+            vc.request("POST", f"{BASE}/storage/v1/object/assets/{storage_path}",
+                       raw=raw, content_type="image/jpeg", upsert=True)
+            public_url = f"{BASE}/storage/v1/object/public/assets/{storage_path}"
 
         asset = existing_asset(job_id)
         if asset:

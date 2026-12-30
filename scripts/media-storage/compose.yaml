@@ -1,0 +1,37 @@
+# Storage media CreatorOS di VPS Rio (/opt/creatoros/media-storage).
+# .env di folder yang sama (chmod 600) berisi MEDIA_STORAGE_SECRET.
+# File media di /opt/creatoros/media (kuota 8 GiB di server-nya).
+# Network: coolify (nginx creatoros-web meneruskan /media/) +
+# worker_default (agent-worker upload internal).
+services:
+  media-storage:
+    image: python:3.12-alpine
+    container_name: creatoros-media-storage
+    restart: unless-stopped
+    command: ["python3", "/app/media-storage-server.py"]
+    env_file:
+      - .env
+    environment:
+      MEDIA_ROOT: /data/media
+      MEDIA_PORT: "8787"
+      MEDIA_QUOTA_BYTES: "8589934592"
+    volumes:
+      - ./media-storage-server.py:/app/media-storage-server.py:ro
+      - /opt/creatoros/media:/data/media
+    mem_limit: 128m
+    cpus: 0.5
+    networks:
+      - coolify
+      - worker
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  coolify:
+    external: true
+  worker:
+    external: true
+    name: worker_default

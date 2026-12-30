@@ -31,6 +31,8 @@ ROOT = os.environ.get("CREATOROS_ROOT") or os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))
 FEATURE = "video-preview-proxy"
 MAX_PREVIEW_BYTES = 32 * 1024 * 1024
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import media_storage  # noqa: E402
 
 if os.environ.get("SUPABASE_SERVICE_ROLE_KEY"):
     sys.path.insert(0, os.path.join(ROOT, "scripts", "agent-worker"))
@@ -42,11 +44,16 @@ if os.environ.get("SUPABASE_SERVICE_ROLE_KEY"):
         return sb.api(method, BASE + path, payload, prefer=prefer, timeout=120)
 
     def storage_get(bucket, path):
+        body = media_storage.download(bucket, path)
+        if body is not None:
+            return body
         _, body = sb.request_raw(
             "GET", f"{BASE}/storage/v1/object/{bucket}/{path}", timeout=600)
         return body
 
     def storage_put(bucket, path, raw, content_type):
+        if media_storage.configured():
+            return media_storage.upload(bucket, path, raw, content_type)
         sb.request_raw(
             "POST", f"{BASE}/storage/v1/object/{bucket}/{path}", raw=raw,
             content_type=content_type, upsert=True, timeout=600)
@@ -60,10 +67,15 @@ else:
     api_json = vc.api_json
 
     def storage_get(bucket, path):
+        body = media_storage.download(bucket, path)
+        if body is not None:
+            return body
         _, body = vc.request("GET", f"{BASE}/storage/v1/object/{bucket}/{path}")
         return body
 
     def storage_put(bucket, path, raw, content_type):
+        if media_storage.configured():
+            return media_storage.upload(bucket, path, raw, content_type)
         vc.request("POST", f"{BASE}/storage/v1/object/{bucket}/{path}",
                    raw=raw, content_type=content_type, upsert=True)
 
@@ -208,7 +220,8 @@ def process(job):
         p_duration, p_width, p_height, _ = probe(out)
         preview_path = f"{job['user_id']}/previews/{import_id}-preview.mp4"
         with open(out, "rb") as f:
-            storage_put("videos", preview_path, f.read(), "video/mp4")
+            preview_url = storage_put(
+                "videos", preview_path, f.read(), "video/mp4")
 
     # Baca ulang metadata supaya perubahan lain tidak tertimpa.
     _, rows = api_json(
@@ -223,6 +236,8 @@ def process(job):
         "preview_duration_seconds": round(p_duration, 2),
         "preview_created_at": now(),
         "preview_status": "ready",
+        "preview_url": preview_url,
+        "preview_storage": "vps" if preview_url else "supabase",
     })
     metadata.pop("preview_error", None)
     api_json("PATCH", f"/rest/v1/video_imports?id=eq.{import_id}",

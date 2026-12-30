@@ -317,9 +317,15 @@ def process_job(job_id):
                 clip_path = f"{user_id}/{job_id}/clip-{i}.mp4"
                 with open(out_path, "rb") as f:
                     raw = f.read()
-                request("POST", f"{BASE}/storage/v1/object/clips/{clip_path}",
-                        raw=raw, content_type="video/mp4", upsert=True)
-                public_url = f"{BASE}/storage/v1/object/public/clips/{clip_path}"
+                sys.path.insert(0, os.path.join(ROOT, "scripts"))
+                import media_storage
+                if media_storage.configured():
+                    public_url = media_storage.upload(
+                        "clips", clip_path, raw, "video/mp4")
+                else:
+                    request("POST", f"{BASE}/storage/v1/object/clips/{clip_path}",
+                            raw=raw, content_type="video/mp4", upsert=True)
+                    public_url = f"{BASE}/storage/v1/object/public/clips/{clip_path}"
                 api_json("POST", "/rest/v1/video_clips", {
                     "user_id": user_id, "title": title, "platform": "shorts",
                     "start_time": seg["start"], "end_time": seg["end"],

@@ -172,6 +172,18 @@ async function fetchVideoFile(supabase: ReturnType<typeof createClient>, draft: 
   const buckets = ["videos", "clips"];
 
 
+  // Hybrid storage: file di VPS Rio (creatoros.biz.id/media/...) diambil
+  // langsung tanpa egress Supabase Storage.
+  if (draft.video_url && draft.video_url.includes("/media/files/")) {
+    const res = await fetch(draft.video_url);
+    if (!res.ok) {
+      throw new Error(`File video di storage VPS tidak bisa diambil (${res.status}).`);
+    }
+    const buf = await res.arrayBuffer();
+    if (buf.byteLength === 0) throw new Error("File video di storage VPS kosong (0 bytes).");
+    return buf;
+  }
+
   if (!draft.video_storage_path) {
     if (draft.video_url && isYouTubeUrl(draft.video_url)) {
       throw new Error(

@@ -215,9 +215,15 @@ def transcribe(audio_path, language, speaker_labels):
 def upload_asset(job, ext, content, content_type, name, metadata):
     storage_path = f"{job['user_id']}/subtitles/{job['id']}.{ext}"
     raw = content.encode() if isinstance(content, str) else content
-    vc.request("POST", f"{BASE}/storage/v1/object/assets/{storage_path}",
-               raw=raw, content_type=content_type, upsert=True)
-    public_url = f"{BASE}/storage/v1/object/public/assets/{storage_path}"
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import media_storage
+    if media_storage.configured():
+        public_url = media_storage.upload(
+            "assets", storage_path, raw, content_type)
+    else:
+        vc.request("POST", f"{BASE}/storage/v1/object/assets/{storage_path}",
+                   raw=raw, content_type=content_type, upsert=True)
+        public_url = f"{BASE}/storage/v1/object/public/assets/{storage_path}"
     # Idempotent per job+ext: reuse the assets row if a retry re-runs.
     _, rows = vc.api_json(
         "GET", "/rest/v1/assets?metadata-%3E%3Ejob_id=eq." + job["id"]

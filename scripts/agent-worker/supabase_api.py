@@ -92,7 +92,34 @@ def api(method, url, payload=None, prefer=None, timeout=60):
 
 def request_raw(method, url, raw=None, content_type=None, upsert=False,
                 prefer=None, timeout=300):
-    """Panggilan mentah (upload/download Storage): (status, bytes)."""
+    """Panggilan mentah (upload/download Storage): (status, bytes).
+
+    Hybrid storage: objek Storage dibaca/ditulis ke VPS Rio dulu
+    (media_storage), Supabase hanya fallback file lama. Ini memotong
+    egress Supabase dari render/preview/clipper/unduhan worker.
+    """
+    marker = "/storage/v1/object/"
+    if marker in url:
+        import sys
+        sys.path.insert(0, os.path.dirname(
+            os.path.dirname(os.path.abspath(__file__))))
+        import media_storage
+        if media_storage.configured():
+            rest = url.split(marker, 1)[1].split("?")[0]
+            bucket, _, path = rest.partition("/")
+            if bucket and path:
+                if method == "GET":
+                    body = media_storage.download(bucket, path)
+                    if body is not None:
+                        return 200, body
+                elif method == "POST" and raw is not None:
+                    media_storage.upload(
+                        bucket, path, raw,
+                        content_type or "application/octet-stream")
+                    return 200, b"{}"
+                elif method == "DELETE":
+                    media_storage.delete(bucket, path)
+                    return 200, b"{}"
     return _request(method, url, data=raw, content_type=content_type,
                     prefer=prefer, upsert=upsert, timeout=timeout)
 

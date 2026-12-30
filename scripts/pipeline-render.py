@@ -1097,6 +1097,12 @@ def compress_if_needed(local_path):
 def upload_public(local_path, storage_path):
     with open(local_path, "rb") as f:
         raw = f.read()
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import media_storage
+    if media_storage.configured():
+        # Hybrid: MP4 render ke storage VPS Rio, bukan egress Supabase.
+        return media_storage.upload(
+            "clips", storage_path, raw, "video/mp4"), len(raw)
     if hasattr(queue, "request_raw"):
         # Worker VPS: upload langsung dengan kredensial environment.
         request = queue.request_raw

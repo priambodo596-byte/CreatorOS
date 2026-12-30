@@ -499,6 +499,13 @@ export default function VideoStudioPage() {
       return () => { cancelled = true; };
     }
 
+    const previewUrlVps = row.metadata?.preview_url as string | undefined;
+    if (previewUrlVps) {
+      // Hybrid storage: preview di VPS Rio, tanpa egress Supabase.
+      setPreviewUrl(previewUrlVps);
+      setPreviewNote('Preview kualitas ringan untuk file besar; export tetap memakai file asli.');
+      return () => { cancelled = true; };
+    }
     const previewPath = row.metadata?.preview_path as string | undefined;
     if (previewPath) {
       const bucket = (row.metadata?.preview_bucket as string | undefined) ?? 'videos';
@@ -518,6 +525,12 @@ export default function VideoStudioPage() {
         .eq('id', row.id)
         .maybeSingle();
       if (cancelled) return;
+      const freshUrl = (fresh?.metadata as Record<string, unknown> | null)?.preview_url as string | undefined;
+      if (freshUrl) {
+        setPreviewUrl(freshUrl);
+        setPreviewNote('Preview kualitas ringan untuk file besar; export tetap memakai file asli.');
+        return;
+      }
       const freshPath = (fresh?.metadata as Record<string, unknown> | null)?.preview_path as string | undefined;
       if (freshPath) {
         const bucket = ((fresh?.metadata as Record<string, unknown>)?.preview_bucket as string | undefined) ?? 'videos';
